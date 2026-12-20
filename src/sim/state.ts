@@ -1,5 +1,5 @@
 import { catalogEntry, type ObjectType } from "./catalog"
-import { type Level, refund, START_COINS, type Summary, summarize, upgradeCost } from "./economy"
+import { type Level, MAX_COINS, refund, START_COINS, type Summary, summarize, upgradeCost } from "./economy"
 import { fitsOnIsland, footprint, GRID_SIZE, type Spot, tileIndex, tilesUnder } from "./grid"
 import type { SavedIsland, SavedObject } from "./save"
 
@@ -61,7 +61,7 @@ export class Island {
 
   /** Earns the income for some passing time. */
   advance(seconds: number) {
-    this.#coins += (this.#summary.incomePerMinute / 60) * seconds
+    this.#gain((this.#summary.incomePerMinute / 60) * seconds)
   }
 
   place(type: ObjectType, spot: Spot): boolean {
@@ -98,7 +98,7 @@ export class Island {
     if (!object) return
     this.#cover(object, undefined)
     this.#objects.delete(id)
-    this.#coins += refund(object)
+    this.#gain(refund(object))
     this.#changed()
   }
 
@@ -114,6 +114,10 @@ export class Island {
   /** Back to an empty island with the starting coins. */
   reset() {
     this.load({ coins: START_COINS, objects: [] })
+  }
+
+  #gain(coins: number) {
+    this.#coins = Math.min(this.#coins + coins, MAX_COINS)
   }
 
   #put(object: PlacedObject) {

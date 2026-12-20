@@ -28,12 +28,24 @@ export function createBuildMenu(onPick: (type: ObjectType) => void): BuildMenu {
   }
   document.body.append(menu)
 
+  let chosen: ObjectType | undefined
+  let coins = 0
+  const update = () => {
+    for (const [type, button] of buttons) {
+      button.setAttribute("aria-pressed", String(type === chosen))
+      // The chosen one stays on, because pressing it again puts it away.
+      button.disabled = catalogEntry(type).cost > coins && type !== chosen
+    }
+  }
+
   return {
-    showChosen(chosen) {
-      for (const [type, button] of buttons) button.setAttribute("aria-pressed", String(type === chosen))
+    showChosen(type) {
+      chosen = type
+      update()
     },
-    showAffordable(coins) {
-      for (const [type, button] of buttons) button.disabled = catalogEntry(type).cost > coins
+    showAffordable(amount) {
+      coins = amount
+      update()
     },
   }
 }

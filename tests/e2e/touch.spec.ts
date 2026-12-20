@@ -97,17 +97,22 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
         buttons.map((button) => {
           button.scrollIntoView({ block: "nearest", inline: "nearest" })
           const { left, top, right, bottom } = button.getBoundingClientRect()
-          return { label: button.textContent, left, top, right, bottom }
+          const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+          const behindDialog = document.querySelector("dialog[open]")?.contains(button) === false
+          return { label: button.textContent, left, top, right, bottom, covered: !behindDialog && !button.contains(onTop) }
         }),
       )
       expect(boxes.length).toBeGreaterThan(0)
       const bad = boxes.filter(
-        ({ left, top, right, bottom }) =>
-          right - left < 44 || bottom - top < 44 || left < 0 || top < 0 || right > width || bottom > height,
+        ({ left, top, right, bottom, covered }) =>
+          covered || right - left < 44 || bottom - top < 44 || left < 0 || top < 0 || right > width || bottom > height,
       )
       expect(bad).toEqual([])
     }
     await check("menu")
+    await page.getByText("Happiness 50%").tap()
+    await check("happiness")
+    await page.getByText("Happiness 50%").tap()
     await page.getByRole("button", { name: "Island menu" }).tap()
     await check("dialog")
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap()

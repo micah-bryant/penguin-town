@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { MAX_SAVE_BYTES } from "../../src/sim/save"
 import { onScreen } from "./tiles"
 
 const hud = (page: Page) => page.getByRole("region", { name: "Island" })
@@ -62,17 +63,18 @@ test("a broken upload is explained and changes nothing", async ({ page }) => {
   await openMenu(page)
   await upload(page, "photo.json", "not a save")
   await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Tycoon save file")
-  await upload(page, "big.json", " ".repeat(600_000))
-  await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Tycoon save file")
   const object = { type: "igloo", x: 1, z: 1, rotation: 0, level: 1 }
   await upload(page, "overlap.json", JSON.stringify({ version: 1, coins: 1, objects: [object, object] }))
   await expect(dialog(page).getByRole("alert")).toContainText("damaged")
+  const valid = JSON.stringify({ version: 1, coins: 1, objects: [object] })
+  await upload(page, "big.json", valid.padEnd(MAX_SAVE_BYTES + 1))
+  await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Tycoon save file")
   await page.screenshot({ path: "test-results/saves-problem.png" })
   await press(page, "Close")
   await expectShop(page)
 })
 
-test("starts fresh, and says so, when the stored island is unreadable", async ({ page }) => {
+test("starts fresh, says so and keeps a copy when the stored island is unreadable", async ({ page }) => {
   await page.goto("")
   await page.evaluate(() => {
     // Keep the game from saving over this as the page closes.
@@ -82,16 +84,52 @@ test("starts fresh, and says so, when the stored island is unreadable", async ({
   await page.reload()
   await expect(page.getByRole("status")).toContainText("couldn't be opened")
   await expect(hud(page)).toContainText("500 coins")
+  expect(await page.evaluate(() => localStorage["penguin-tycoon:unreadable"])).toBe("{broken")
+  await page.getByRole("button", { name: "OK" }).click()
+  await expect(page.getByRole("status")).toBeHidden()
 })
 
-test("an older tab stops saving once the island is open in a newer one", async ({ page, context }) => {
+test("only the newest tab saves, until another one is told to start over", async ({ page, context }) => {
   await page.goto("")
+  await buildShop(page)
   const newer = await context.newPage()
   await newer.goto("")
+  await expect(hud(newer)).toContainText("+29/min") // built moments ago in the older tab
   await expect(page.getByRole("status")).toContainText("open in another tab")
-  await buildShop(newer)
-  await newer.reload()
-  await page.close()
+
+  await page.mouse.click(...onScreen(page, 16, 16))
+  await selected(page).getByRole("button", { name: "Sell" }).click()
   await newer.reload()
   await expect(hud(newer)).toContainText("+29/min")
+
+  await openMenu(page)
+  await press(page, "New island")
+  await press(page, "Erase and start over")
+  await expect(newer.getByRole("status")).toContainText("open in another tab")
+  await newer.close()
+  await page.reload()
+  await expect(hud(page)).toContainText("+0/min")
+})
+
+test("coins earned without drawing, as in a hidden tab, are saved", async ({ page }) => {
+  await page.goto("")
+  await buildShop(page)
+  const coins = () => page.evaluate(() => JSON.parse(localStorage["penguin-tycoon:island"]).coins as number)
+  await page.evaluate(() => (window.requestAnimationFrame = () => 0))
+  const before = await coins()
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")))
+      return coins()
+    })
+    .toBeGreaterThan(before + 1)
+})
+
+test("keys pressed in the dialog leave the game alone", async ({ page }) => {
+  await page.goto("")
+  await page.getByRole("button", { name: "Pizza Parlor" }).click()
+  await openMenu(page)
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toBeHidden()
+  await expect(page.getByRole("region", { name: "Placing" })).toContainText("Pizza Parlor")
 })

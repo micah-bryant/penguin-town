@@ -219,7 +219,7 @@ export class Tools {
     if (this.#press && !this.#press.painting && this.#isDrag(this.#press.start, event)) {
       this.#startPainting()
       // Otherwise it is the camera moving, and stays so even if the pointer comes back.
-      if (!this.#press.painting) this.#press = undefined
+      if (!this.#press?.painting) this.#press = undefined
     }
     if (this.#press?.painting) this.#paint(event)
     if (mouse && this.#mode.kind !== "select") {
@@ -294,6 +294,10 @@ export class Tools {
       return
     }
     for (const tile of tilesBetween(this.#lastPainted ?? target.spot, target.spot)) {
+      if (!this.#affordable()) {
+        this.#press = undefined // end the stroke, or it would go on with gaps as coins trickle in
+        return
+      }
       this.#parts.island.place(this.#mode.type, { ...tile, rotation: 0 })
     }
     this.#lastPainted = target.spot

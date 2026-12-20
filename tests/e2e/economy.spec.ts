@@ -50,7 +50,8 @@ test("stops placing when the coins run out", async ({ page }) => {
   await page.mouse.click(...onScreen(page, 10, 10))
   await page.mouse.click(...onScreen(page, 20, 10))
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("not enough coins")
-  await page.keyboard.press("Escape")
+  await menuItem(page, "Pizza Parlor").click() // pressing it again puts it away
+  await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
   await page.mouse.click(...onScreen(page, 20, 10))
   await expect(selected(page)).toBeHidden()
 })

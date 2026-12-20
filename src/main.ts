@@ -18,6 +18,9 @@ import { createPlaceBar } from "./ui/placeBar"
 import { createSaveDialog } from "./ui/saveDialog"
 import { createStats } from "./ui/stats"
 
+/** On a rich island the coins change every frame, which is more often than anyone can read. */
+const COIN_DISPLAY_SECONDS = 0.1
+
 function start() {
   const canvas = document.querySelector<HTMLCanvasElement>("#view")!
   const view = createView(canvas)
@@ -31,17 +34,28 @@ function start() {
   view.scene.add(createIsland(), layer.group, guide.group)
   island.onChange(() => layer.update(island))
 
-  const notify = createNotice()
-  const { saveNow } = startAutosave(island, notify)
+  // Hidden tabs draw no frames but still earn, so this also runs before every save.
+  let earnedUntil = performance.now()
+  const earn = () => {
+    const now = performance.now()
+    island.advance((now - earnedUntil) / 1000)
+    earnedUntil = now
+  }
+  const getSave = () => {
+    earn()
+    return writeSave(island)
+  }
+
+  const { takeOver } = startAutosave(island, getSave, createNotice())
   const openSaveDialog = createSaveDialog({
-    getSave: () => writeSave(island),
+    getSave,
     onUpload(saved) {
+      takeOver()
       island.load(saved)
-      saveNow()
     },
     onNewIsland() {
+      takeOver()
       island.reset()
-      saveNow()
     },
   })
   const hud = createHud(openSaveDialog)
@@ -72,19 +86,29 @@ function start() {
   })
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
-  const showSummary = () => hud.showSummary(island.summary)
-  island.onChange(showSummary)
-  showSummary()
-
   let shownCoins: number | undefined
-  view.start((seconds) => {
-    island.advance(seconds)
+  const showCoins = () => {
     const coins = Math.floor(island.coins)
-    if (coins !== shownCoins) {
-      shownCoins = coins
-      hud.showCoins(coins)
-      menu.showAffordable(coins)
-      tools.refresh() // something may have become affordable
+    if (coins === shownCoins) return
+    shownCoins = coins
+    hud.showCoins(coins)
+    menu.showAffordable(coins)
+    tools.refresh() // something may have become affordable
+  }
+  const showIsland = () => {
+    hud.showSummary(island.summary)
+    showCoins()
+  }
+  island.onChange(showIsland)
+  showIsland()
+
+  let sinceShown = 0
+  view.start((seconds) => {
+    earn()
+    sinceShown += seconds
+    if (sinceShown > COIN_DISPLAY_SECONDS) {
+      sinceShown = 0
+      showCoins()
     }
     showStats?.(seconds)
   })

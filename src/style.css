@@ -143,8 +143,12 @@ body {
 .hud {
   top: calc(0.6rem + env(safe-area-inset-top));
   left: calc(0.6rem + env(safe-area-inset-left));
-  width: 13rem;
+  box-sizing: border-box;
+  width: 15rem;
+  /* Stays clear of the build menu on a phone held sideways. */
+  max-height: calc(100dvh - 7.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding: 0.5rem 0.8rem;
+  overflow-y: auto;
 }
 
 .hud p,
@@ -159,8 +163,11 @@ body {
 
 .hud > p {
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.6rem;
   align-items: baseline;
   justify-content: space-between;
+  white-space: nowrap;
   font-size: 0.95rem;
 }
 
@@ -222,9 +229,16 @@ body {
   right: 0;
   left: 0;
   z-index: 1;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
   width: fit-content;
   max-width: min(26rem, calc(100vw - 3.5rem));
   margin: 0 auto;
+}
+
+.notice p {
+  margin: 0;
 }
 
 .save-dialog {

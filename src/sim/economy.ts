@@ -1,6 +1,8 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 
 export const START_COINS = 500
+/** Where counting in whole coins is still exact. */
+export const MAX_COINS = 1e15
 
 export type Level = 1 | 2 | 3
 

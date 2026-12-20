@@ -1,18 +1,17 @@
-const SHOWN_MS = 8_000
+import { createButton } from "./button"
 
-/** Short messages to the player. Returns a function that shows one. */
+/** Messages the player shouldn't miss. Returns a function that shows one until it is dismissed. */
 export function createNotice(): (message: string) => void {
-  const box = document.createElement("p")
+  const box = document.createElement("div")
   box.className = "panel notice"
   box.setAttribute("role", "status")
   box.hidden = true
+  const text = document.createElement("p")
+  box.append(text, createButton("OK", () => (box.hidden = true)))
   document.body.append(box)
 
-  let timer: number | undefined
   return (message) => {
-    box.textContent = message
+    text.textContent = message
     box.hidden = false
-    clearTimeout(timer)
-    timer = window.setTimeout(() => (box.hidden = true), SHOWN_MS)
   }
 }

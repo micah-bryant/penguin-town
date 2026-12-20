@@ -61,9 +61,18 @@ test.each([
   ["a building before the edge", save({ objects: [{ ...igloo, z: -1 }] })],
   ["a bad rotation", save({ objects: [{ ...igloo, rotation: 4 }] })],
   ["a bad level", save({ objects: [{ ...igloo, level: 4 }] })],
+  ["an upgraded decoration", save({ objects: [{ ...igloo, type: "bench", level: 2 }] })],
   ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 5 }] })],
 ])("refuses %s", (_, text) => {
   expect(() => readSave(text)).toThrow(SaveError)
+})
+
+test("the richest island can still be saved and loaded", () => {
+  const island = new Island()
+  island.load(readSave(save({ coins: 1e15, objects: [{ ...igloo, type: "coffeeShop" }] })))
+  island.advance(3600)
+  island.sell(island.objectAt(4, 4)!.id)
+  expect(readSave(writeSave(island)).coins).toBe(1e15)
 })
 
 test("ignores extra fields instead of keeping them", () => {

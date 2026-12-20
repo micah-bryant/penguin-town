@@ -1,11 +1,10 @@
-import { OBJECT_TYPES, type ObjectType } from "./catalog"
-import type { Level } from "./economy"
+import { catalogEntry, OBJECT_TYPES, type ObjectType } from "./catalog"
+import { type Level, MAX_COINS } from "./economy"
 import { fitsOnIsland, footprint, type Rotation, type Spot, tilesUnder } from "./grid"
 
 const VERSION = 1
 /** Far above any real save: a completely full island is under 100 KB. */
 export const MAX_SAVE_BYTES = 500_000
-const MAX_COINS = 1e15
 
 export interface SavedObject extends Readonly<Spot> {
   readonly type: ObjectType
@@ -39,7 +38,7 @@ function readObject(value: unknown, taken: Set<number>): SavedObject {
   const { x, z, rotation, level } = value
   const type = OBJECT_TYPES.find((known) => known === value.type)
   if (!type || !isWhole(x, 0, Infinity) || !isWhole(z, 0, Infinity)) throw damaged
-  if (!isWhole(rotation, 0, 3) || !isWhole(level, 1, 3)) throw damaged
+  if (!isWhole(rotation, 0, 3) || !isWhole(level, 1, catalogEntry(type).kind === "building" ? 3 : 1)) throw damaged
 
   const object = { type, x, z, rotation: rotation as Rotation, level: level as Level }
   const size = footprint(type, object.rotation)

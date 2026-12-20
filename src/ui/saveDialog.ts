@@ -11,7 +11,7 @@ interface Actions {
 function download(text: string) {
   const link = document.createElement("a")
   link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }))
-  link.download = `penguin-island-${new Date().toISOString().slice(0, 10)}.json`
+  link.download = `penguin-island-${new Date().toLocaleDateString("sv")}.json` // Swedish dates are year-month-day
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000) // some browsers start reading late
 }
@@ -25,6 +25,9 @@ async function readFile(file: File): Promise<SavedIsland> {
 export function createSaveDialog({ getSave, onUpload, onNewIsland }: Actions): () => void {
   const dialog = document.createElement("dialog")
   dialog.className = "panel save-dialog"
+  // The game listens for keys on the window, and must not react to the ones pressed in here.
+  dialog.tabIndex = -1
+  dialog.addEventListener("keydown", (event) => event.stopPropagation())
   const title = document.createElement("h2")
   title.id = "save-title"
   title.textContent = "Your island"
