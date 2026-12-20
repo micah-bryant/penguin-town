@@ -3,7 +3,7 @@ import type { BufferGeometry } from "three"
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
 import { placeholderGeometry } from "./render/placeholders"
-import { GroundPicker, PlacementGuide } from "./render/placement"
+import { Picker, PlacementGuide } from "./render/placement"
 import { createView } from "./render/scene"
 import { OBJECT_TYPES, type ObjectType } from "./sim/catalog"
 import { Island } from "./sim/state"
@@ -40,7 +40,7 @@ function start() {
   const tools = new Tools({
     canvas,
     controls: view.controls,
-    picker: new GroundPicker(view.camera, canvas),
+    picker: new Picker(view.camera, canvas),
     guide,
     layer,
     island,

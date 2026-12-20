@@ -68,11 +68,10 @@ test("dragging with a building in hand moves the camera instead of building", as
   await page.mouse.move(640, 300)
   await page.mouse.down()
   await page.mouse.move(640, 340, { steps: 4 })
-  await page.mouse.move(640, 300, { steps: 4 })
-  await page.mouse.move(700, 330, { steps: 4 })
+  await page.mouse.move(640, 300, { steps: 4 }) // back where it started, so it looks like a click
   await page.mouse.up()
   await page.keyboard.press("Escape")
-  await page.mouse.click(700, 330)
+  await page.mouse.click(640, 300)
   await expect(selected(page)).toBeHidden()
 })
 
@@ -86,4 +85,48 @@ test("Escape cancels a move and puts the building back", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expectTile(page, 20, 10, undefined)
   await expectTile(page, 10, 10, "Igloo")
+})
+
+test("clicking a roof selects that building, not what is behind it", async ({ page }) => {
+  await menuItem(page, "Pizza Parlor").click()
+  await clickTile(page, 15, 15)
+  await menuItem(page, "Igloo").click()
+  await clickTile(page, 15, 11)
+  await page.keyboard.press("Escape")
+  await page.mouse.click(...onScreen(page, 15, 15, 2))
+  await expect(selected(page)).toContainText("Pizza Parlor")
+})
+
+test("a path dragged over the sea stops at the edge and doesn't follow the shore", async ({ page }) => {
+  await menuItem(page, "Path").click()
+  await page.mouse.move(...onScreen(page, 29, 12))
+  await page.mouse.down()
+  await page.mouse.move(...onScreen(page, 31, 12), { steps: 4 })
+  await page.mouse.move(...onScreen(page, 34, 12), { steps: 4 })
+  await page.mouse.move(...onScreen(page, 34, 20), { steps: 8 })
+  await page.mouse.move(...onScreen(page, 29, 20), { steps: 8 })
+  await page.mouse.up()
+  await page.keyboard.press("Escape")
+  await page.screenshot({ path: "test-results/building-shore.png" })
+  await expectTile(page, 31, 12, "Path")
+  await expectTile(page, 31, 16, undefined)
+  await expectTile(page, 30, 16, undefined)
+  await expectTile(page, 29, 20, "Path")
+})
+
+test("the selection marker shows on a path surrounded by path", async ({ page }) => {
+  await menuItem(page, "Path").click()
+  for (const z of [14, 15, 16]) {
+    await page.mouse.move(...onScreen(page, 14, z))
+    await page.mouse.down()
+    await page.mouse.move(...onScreen(page, 16, z))
+    await page.mouse.up()
+  }
+  await page.keyboard.press("Escape")
+  const [x, y] = onScreen(page, 15, 15)
+  const middle = () => page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } })
+  const plain = await middle()
+  await clickTile(page, 15, 15)
+  await expect(selected(page)).toContainText("Path")
+  await expect.poll(async () => (await middle()).equals(plain)).toBe(false)
 })

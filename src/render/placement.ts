@@ -5,11 +5,12 @@ import { centerOf, facing } from "./objects"
 
 const ALLOWED = 0x3ecf5b
 const BLOCKED = 0xe8483f
-const ABOVE_SNOW = 0.04
+/** Markers also have to show on top of path tiles. */
+const MARKER_HEIGHT = 0.09
 const SELECTION_BORDER = 0.15
 
-/** The point on the snow under the pointer, in tiles, or undefined when pointing at the sky. */
-export class GroundPicker {
+/** Works out what the pointer is over. */
+export class Picker {
   readonly #raycaster = new THREE.Raycaster()
   readonly #ground = new THREE.Plane(new THREE.Vector3(0, 1, 0))
   readonly #pointer = new THREE.Vector2()
@@ -22,11 +23,17 @@ export class GroundPicker {
     this.#canvas = canvas
   }
 
-  pick(clientX: number, clientY: number): { x: number; z: number } | undefined {
+  /** The line of sight through a point on the screen. Only valid until the next call. */
+  ray(clientX: number, clientY: number): THREE.Raycaster {
     const box = this.#canvas.getBoundingClientRect()
     this.#pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2)
     this.#raycaster.setFromCamera(this.#pointer, this.#camera)
-    if (!this.#raycaster.ray.intersectPlane(this.#ground, this.#hit)) return undefined
+    return this.#raycaster
+  }
+
+  /** The point at snow level, in tiles, or undefined when pointing at the sky. */
+  ground(clientX: number, clientY: number): { x: number; z: number } | undefined {
+    if (!this.ray(clientX, clientY).ray.intersectPlane(this.#ground, this.#hit)) return undefined
     return { x: this.#hit.x + GRID_SIZE / 2, z: this.#hit.z + GRID_SIZE / 2 }
   }
 }
@@ -60,9 +67,9 @@ export class PlacementGuide {
       geometries.path,
       new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false }),
     )
-    this.#lines.position.y = ABOVE_SNOW / 2
-    this.#pad.position.y = ABOVE_SNOW
-    this.#selection.position.y = ABOVE_SNOW
+    this.#lines.position.y = MARKER_HEIGHT - 0.01
+    this.#pad.position.y = MARKER_HEIGHT
+    this.#selection.position.y = MARKER_HEIGHT
     this.#lines.visible = false
     this.group.add(this.#ghost, this.#pad, this.#lines, this.#selection)
     this.hideGhost()

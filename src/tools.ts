@@ -1,13 +1,15 @@
 import { MOUSE, TOUCH } from "three"
 import type { MapControls } from "three/addons/controls/MapControls.js"
 import type { ObjectLayer } from "./render/objects"
-import { type GroundPicker, type PlacementGuide, snapToGrid } from "./render/placement"
+import { type Picker, type PlacementGuide, snapToGrid } from "./render/placement"
 import { catalogEntry, type ObjectType } from "./sim/catalog"
 import { fitsOnIsland, footprint, GRID_SIZE, type Rotation, type Spot, tilesBetween, turn } from "./sim/grid"
 import type { Island, PlacedObject } from "./sim/state"
 
 /** A press that travels further than this many pixels is a drag, not a click. */
 const CLICK_SLOP = { mouse: 5, touch: 12 }
+/** How many tiles off the edge still counts as aiming at the island. Painting allows none. */
+const EDGE_MARGIN = 1.5
 
 type Mode =
   | { kind: "select"; id?: number }
@@ -35,7 +37,7 @@ export interface ToolStatus {
 interface Parts {
   canvas: HTMLCanvasElement
   controls: MapControls
-  picker: GroundPicker
+  picker: Picker
   guide: PlacementGuide
   layer: ObjectLayer
   island: Island
@@ -54,7 +56,8 @@ export class Tools {
   /** Last mouse position over the island, to keep aiming while the camera moves. */
   #hover: PointerEvent | undefined
   readonly #pointersDown = new Set<number>()
-  #press: PointerEvent | undefined
+  /** The press in progress, unless it has become a camera gesture. */
+  #press: { start: PointerEvent; painting: boolean } | undefined
   #lastPainted: Spot | undefined
 
   constructor(parts: Parts) {
@@ -145,10 +148,15 @@ export class Tools {
   /** Where the thing in hand would go right now. */
   #target(): { spot: Spot; allowed: boolean } | undefined {
     const mode = this.#mode
-    if (mode.kind === "select" || !this.#aim) return undefined
+    if (mode.kind === "select" || !this.#aim || !this.#aimedAtIsland(this.#aim)) return undefined
     const spot = snapToGrid(mode.type, this.#rotation, this.#aim)
     const allowed = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
     return { spot, allowed }
+  }
+
+  #aimedAtIsland({ x, z }: Point): boolean {
+    const margin = this.#painting() ? 0 : EDGE_MARGIN
+    return Math.min(x, z) >= -margin && Math.max(x, z) < GRID_SIZE + margin
   }
 
   /** Brings the preview, the selection marker and the panels up to date. */
@@ -177,7 +185,7 @@ export class Tools {
   }
 
   #aimAt(event: PointerEvent) {
-    this.#aim = this.#parts.picker.pick(event.clientX, event.clientY)
+    this.#aim = this.#parts.picker.ground(event.clientX, event.clientY)
   }
 
   #cameraMoved() {
@@ -192,18 +200,20 @@ export class Tools {
       this.#press = this.#lastPainted = undefined // a two-finger camera gesture
       return
     }
-    this.#press = event
+    this.#press = { start: event, painting: false }
     // A finger might be the first of two, so it only starts painting once it moves or lifts.
-    if (event.pointerType === "mouse" && event.button === 0 && this.#painting()) this.#paint(event)
+    if (event.pointerType === "mouse") this.#startPainting()
   }
 
   #move(event: PointerEvent) {
     const mouse = event.pointerType === "mouse"
     this.#hover = mouse ? event : undefined
-    if (this.#painting() && this.#press?.button === 0) {
-      if (!mouse && !this.#lastPainted && this.#isDrag(this.#press, event)) this.#paint(this.#press)
-      if (this.#lastPainted) this.#paint(event)
+    if (this.#press && !this.#press.painting && this.#isDrag(this.#press.start, event)) {
+      this.#startPainting()
+      // Otherwise it is the camera moving, and stays so even if the pointer comes back.
+      if (!this.#press.painting) this.#press = undefined
     }
+    if (this.#press?.painting) this.#paint(event)
     if (mouse && this.#mode.kind !== "select") {
       this.#aimAt(event)
       this.#refresh()
@@ -212,9 +222,8 @@ export class Tools {
 
   #up(event: PointerEvent) {
     const press = this.#press
-    const painted = this.#lastPainted !== undefined
     this.#cancelPress(event)
-    if (!press || painted || this.#isDrag(press, event)) return
+    if (!press || press.painting || this.#isDrag(press.start, event)) return
     if (event.button === 0) this.#click(event)
     else if (event.button === 2 && this.#mode.kind !== "select") this.deselect()
   }
@@ -225,8 +234,10 @@ export class Tools {
   }
 
   #leave(event: PointerEvent) {
-    if (event.pointerType !== "mouse" || this.#mode.kind === "select") return
-    this.#hover = this.#aim = undefined
+    if (event.pointerType !== "mouse") return
+    this.#hover = undefined
+    if (this.#mode.kind === "select") return
+    this.#aim = undefined
     this.#refresh()
   }
 
@@ -247,18 +258,33 @@ export class Tools {
   }
 
   #selectAt(event: PointerEvent) {
-    const { island, picker } = this.#parts
-    const point = picker.pick(event.clientX, event.clientY)
+    const { island, layer, picker } = this.#parts
+    const hitId = layer.hit(picker.ray(event.clientX, event.clientY))
+    if (hitId !== undefined) {
+      this.#enter({ kind: "select", id: hitId })
+      return
+    }
+    // Just beside a model can still be on its tiles.
+    const point = picker.ground(event.clientX, event.clientY)
     const tile: Spot = { x: Math.floor(point?.x ?? -1), z: Math.floor(point?.z ?? -1), rotation: 0 }
     const object = fitsOnIsland(tile, { width: 1, depth: 1 }) ? island.objectAt(tile.x, tile.z) : undefined
     this.#enter({ kind: "select", id: object?.id })
+  }
+
+  #startPainting() {
+    if (!this.#press || this.#press.start.button !== 0 || !this.#painting()) return
+    this.#press.painting = true
+    this.#paint(this.#press.start)
   }
 
   /** Lays tiles in an unbroken line from the last painted one, however fast the pointer moves. */
   #paint(event: PointerEvent) {
     this.#aimAt(event)
     const target = this.#target()
-    if (!target || this.#mode.kind !== "build") return
+    if (!target || this.#mode.kind !== "build") {
+      this.#lastPainted = undefined // off the island; start a new line on return
+      return
+    }
     for (const tile of tilesBetween(this.#lastPainted ?? target.spot, target.spot)) {
       this.#parts.island.place(this.#mode.type, { ...tile, rotation: 0 })
     }

@@ -21,6 +21,8 @@ export class ObjectLayer {
   /** Left out of the drawing, for an object that is being moved. */
   hiddenId: number | undefined
   readonly #meshes = new Map<ObjectType, THREE.InstancedMesh>()
+  /** The object behind each instance of a mesh. */
+  readonly #ids = new Map<THREE.Object3D, number[]>()
   readonly #geometries: Record<ObjectType, THREE.BufferGeometry>
   readonly #material = new THREE.MeshLambertMaterial({ vertexColors: true })
 
@@ -52,7 +54,14 @@ export class ObjectLayer {
       mesh.count = objects.length
       mesh.instanceMatrix.needsUpdate = true
       mesh.computeBoundingSphere()
+      this.#ids.set(mesh, objects.map(({ id }) => id))
     }
+  }
+
+  /** The nearest object along a line of sight. */
+  hit(raycaster: THREE.Raycaster): number | undefined {
+    const [nearest] = raycaster.intersectObjects(this.group.children, false)
+    return nearest && this.#ids.get(nearest.object)?.[nearest.instanceId!]
   }
 
   #meshWithRoom(type: ObjectType, count: number): THREE.InstancedMesh {
@@ -60,6 +69,7 @@ export class ObjectLayer {
     if (existing && existing.instanceMatrix.count >= count) return existing
     if (existing) {
       this.group.remove(existing)
+      this.#ids.delete(existing)
       existing.dispose()
     }
     const mesh = new THREE.InstancedMesh(this.#geometries[type], this.#material, Math.max(8, count * 2))
