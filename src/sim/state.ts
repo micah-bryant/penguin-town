@@ -1,6 +1,6 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 import { type Level, MAX_COINS, refund, START_COINS, type Summary, summarize, upgradeCost } from "./economy"
-import { fitsOnIsland, footprint, GRID_SIZE, type Spot, tileIndex, tilesUnder } from "./grid"
+import { GRID_SIZE, type Spot, suits, tileIndex, tilesUnder } from "./grid"
 import type { SavedIsland, SavedObject } from "./save"
 
 export interface PlacedObject extends SavedObject {
@@ -46,9 +46,8 @@ export class Island {
 
   /** `movingId` is an object whose own tiles don't count as taken. */
   canPlace(type: ObjectType, spot: Spot, movingId?: number): boolean {
-    const size = footprint(type, spot.rotation)
-    if (!fitsOnIsland(spot, size)) return false
-    for (const tile of tilesUnder(spot, size)) {
+    if (!suits(type, spot)) return false
+    for (const tile of tilesUnder(type, spot)) {
       const occupant = this.#tiles[tile]
       if (occupant !== undefined && occupant !== movingId) return false
     }
@@ -59,15 +58,26 @@ export class Island {
     return this.#coins >= cost
   }
 
+  /** True when there can only be one, and it already stands. */
+  isTaken(type: ObjectType): boolean {
+    if (!catalogEntry(type).unique) return false
+    for (const object of this.#objects.values()) if (object.type === type) return true
+    return false
+  }
+
+  /** Whether another of these could be bought, wherever it would go. */
+  canBuy(type: ObjectType): boolean {
+    return this.canAfford(catalogEntry(type).cost) && !this.isTaken(type)
+  }
+
   /** Earns the income for some passing time. */
   advance(seconds: number) {
     this.#gain((this.#summary.incomePerMinute / 60) * seconds)
   }
 
   place(type: ObjectType, spot: Spot): boolean {
-    const { cost } = catalogEntry(type)
-    if (!this.canAfford(cost) || !this.canPlace(type, spot)) return false
-    this.#coins -= cost
+    if (!this.canBuy(type) || !this.canPlace(type, spot)) return false
+    this.#coins -= catalogEntry(type).cost
     this.#put({ id: this.#nextId++, type, level: 1, ...spot })
     this.#changed()
     return true
@@ -126,7 +136,7 @@ export class Island {
   }
 
   #cover(object: PlacedObject, id: number | undefined) {
-    for (const tile of tilesUnder(object, footprint(object.type, object.rotation))) this.#tiles[tile] = id
+    for (const tile of tilesUnder(object.type, object)) this.#tiles[tile] = id
   }
 
   #changed() {

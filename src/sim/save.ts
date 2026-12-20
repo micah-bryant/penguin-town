@@ -1,8 +1,9 @@
 import { catalogEntry, OBJECT_TYPES, type ObjectType } from "./catalog"
 import { type Level, MAX_COINS } from "./economy"
-import { fitsOnIsland, footprint, type Rotation, type Spot, tilesUnder } from "./grid"
+import { type Rotation, type Spot, suits, tilesUnder } from "./grid"
 
-const VERSION = 1
+/** 2: a new coastline and only one of most buildings, so version 1 islands no longer fit. */
+const VERSION = 2
 /** Far above any real save: a completely full island is under 100 KB. */
 export const MAX_SAVE_BYTES = 500_000
 
@@ -41,9 +42,8 @@ function readObject(value: unknown, taken: Set<number>): SavedObject {
   if (!isWhole(rotation, 0, 3) || !isWhole(level, 1, catalogEntry(type).kind === "building" ? 3 : 1)) throw damaged
 
   const object = { type, x, z, rotation: rotation as Rotation, level: level as Level }
-  const size = footprint(type, object.rotation)
-  if (!fitsOnIsland(object, size)) throw damaged
-  for (const tile of tilesUnder(object, size)) {
+  if (!suits(type, object)) throw damaged
+  for (const tile of tilesUnder(type, object)) {
     if (taken.has(tile)) throw damaged
     taken.add(tile)
   }
@@ -65,5 +65,10 @@ export function readSave(text: string): SavedIsland {
     throw new SaveError("This save file is damaged: its coins don't make sense.")
   }
   const taken = new Set<number>()
-  return { coins, objects: data.objects.map((object) => readObject(object, taken)) }
+  const objects = data.objects.map((object) => readObject(object, taken))
+  const landmarks = objects.map(({ type }) => type).filter((type) => catalogEntry(type).unique)
+  if (new Set(landmarks).size < landmarks.length) {
+    throw new SaveError("This save file is damaged: it has a building twice that there can only be one of.")
+  }
+  return { coins, objects }
 }

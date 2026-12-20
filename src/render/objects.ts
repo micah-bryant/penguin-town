@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { type ObjectType } from "../sim/catalog"
 import { footprint, GRID_SIZE, type Spot } from "../sim/grid"
 import type { Island, PlacedObject } from "../sim/state"
+import type { Model } from "./assets"
 
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -23,11 +24,10 @@ export class ObjectLayer {
   readonly #meshes = new Map<ObjectType, THREE.InstancedMesh>()
   /** The object behind each instance of a mesh. */
   readonly #ids = new Map<THREE.Object3D, number[]>()
-  readonly #geometries: Record<ObjectType, THREE.BufferGeometry>
-  readonly #material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  readonly #models: Record<ObjectType, Model>
 
-  constructor(geometries: Record<ObjectType, THREE.BufferGeometry>) {
-    this.#geometries = geometries
+  constructor(models: Record<ObjectType, Model>) {
+    this.#models = models
   }
 
   update(island: Island) {
@@ -72,7 +72,8 @@ export class ObjectLayer {
       this.#ids.delete(existing)
       existing.dispose()
     }
-    const mesh = new THREE.InstancedMesh(this.#geometries[type], this.#material, Math.max(8, count * 2))
+    const { geometry, materials } = this.#models[type]
+    const mesh = new THREE.InstancedMesh(geometry, materials, Math.max(8, count * 2))
     mesh.castShadow = true
     mesh.receiveShadow = true
     this.#meshes.set(type, mesh)

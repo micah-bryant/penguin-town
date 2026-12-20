@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import type { ObjectType } from "../sim/catalog"
-import { footprint, GRID_SIZE, type Rotation, type Spot } from "../sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, type Spot } from "../sim/grid"
+import type { Model } from "./assets"
 import { centerOf, facing } from "./objects"
 
 const ALLOWED = 0x3ecf5b
@@ -46,25 +47,41 @@ export function snapToGrid(type: ObjectType, rotation: Rotation, point: { x: num
   return { x: snap(point.x, width), z: snap(point.z, depth), rotation }
 }
 
+/** The outline of every tile that can be built on. */
+function landLines(): THREE.BufferGeometry {
+  const points: number[] = []
+  const line = (x1: number, z1: number, x2: number, z2: number) => {
+    const middle = GRID_SIZE / 2
+    points.push(x1 - middle, 0, z1 - middle, x2 - middle, 0, z2 - middle)
+  }
+  for (let z = 0; z <= GRID_SIZE; z++) {
+    for (let x = 0; x <= GRID_SIZE; x++) {
+      if (isLand(x, z) || isLand(x - 1, z)) line(x, z, x, z + 1)
+      if (isLand(x, z) || isLand(x, z - 1)) line(x, z, x + 1, z)
+    }
+  }
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3))
+}
+
 /** Shows where something would go (green or red), the tile lines, and what is selected. */
 export class PlacementGuide {
   readonly group = new THREE.Group()
-  readonly #geometries: Record<ObjectType, THREE.BufferGeometry>
+  readonly #models: Record<ObjectType, Model>
   readonly #ghost: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
   readonly #pad = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }),
   )
-  readonly #lines = new THREE.GridHelper(GRID_SIZE, GRID_SIZE, 0x9cc4dd, 0x9cc4dd)
+  readonly #lines = new THREE.LineSegments(landLines(), new THREE.LineBasicMaterial({ color: 0x9cc4dd }))
   readonly #selection = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xff9a1f }),
   )
 
-  constructor(geometries: Record<ObjectType, THREE.BufferGeometry>) {
-    this.#geometries = geometries
+  constructor(models: Record<ObjectType, Model>) {
+    this.#models = models
     this.#ghost = new THREE.Mesh(
-      geometries.path,
+      models.path.geometry,
       new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false }),
     )
     this.#lines.position.y = MARKER_HEIGHT - 0.01
@@ -78,7 +95,7 @@ export class PlacementGuide {
 
   showGhost(type: ObjectType, spot: Spot, allowed: boolean) {
     const color = allowed ? ALLOWED : BLOCKED
-    this.#ghost.geometry = this.#geometries[type]
+    this.#ghost.geometry = this.#models[type].geometry
     this.#ghost.material.color.set(color)
     centerOf(type, spot, this.#ghost.position)
     facing(spot.rotation, this.#ghost.quaternion)

@@ -1,0 +1,104 @@
+"""Red and white spiral tower on rocks, with a railed gallery and a gray pointed roof."""
+
+import math
+
+RED = "#c8322b"
+WHITE = "#f4f2ee"
+GRAY = "#8c8984"
+DARK = "#55535c"
+BEAM = "#fff6b0"
+TOWER = 2.35
+
+
+def radius(z):
+    return 0.62 - 0.2 * (z / TOWER) ** 0.8
+
+
+def spiral(m):
+    """One red and one white ribbon winding up the tower."""
+    sides = m.q(48, 14)
+    pitch = TOWER / 2.5
+    for color, start in ((WHITE, 0), (RED, pitch / 2)):
+        for turn in range(-1, 3):
+            rows = []
+            for k in range(sides + 1):
+                a = 2 * math.pi * k / sides
+                low = min(TOWER, max(0, start + pitch * (turn + k / sides)))
+                high = min(TOWER, max(0, low if low >= TOWER else start + pitch * (turn + k / sides) + pitch / 2))
+                rows.append((a, low, high))
+            if all(high - low < 1e-6 for _, low, high in rows):
+                continue
+            strip = [[(radius(z) * math.cos(a), radius(z) * math.sin(a), z) for a, *ends in rows for z in (ends[i],)] for i in (0, 1)]
+            m.sheet(strip, color, smooth=True)
+
+
+def build(m):
+    with m.at(0.02, 0.12):
+        # Rocks and snow around the foot.
+        for i in range(m.q(11, 8)):
+            a = 2 * math.pi * i / m.q(11, 8) + 0.3
+            if abs(math.atan2(math.cos(a), -math.sin(a))) < 0.5:
+                continue  # keeps the door clear
+            size = 0.15 + 0.05 * math.sin(i * 2.7)
+            with m.at(0.7 * math.cos(a), 0.7 * math.sin(a), 0, turn=i * 47):
+                m.box(size * 1.7, size * 1.4, size * 1.3, "#6b6d76", bevel=0.05, top=(0.7, 0.75))
+                with m.at(z=size * 1.28):
+                    m.snow(size * 1.3, size * 1.1, 0.05, drip=0.04, seed=i, detail=0.5)
+        m.cyl(0.67, 0.08, GRAY, sides=m.q(48, 14))
+        spiral(m)
+
+        # Door, steps and round windows.
+        with m.at(0, -0.6, 0.08):
+            n = m.q(16, 5)
+            frame = [(0.2 * math.cos(math.pi * k / n), 0.32 + 0.2 * math.sin(math.pi * k / n)) for k in range(n + 1)]
+            with m.at(y=-0.06):
+                m.slab([(-0.2, 0), (0.2, 0), *frame], 0.2, "#7d7a76")
+            with m.at(y=-0.075):
+                m.slab([(x * 0.76, z * 0.94) for x, z in [(-0.2, 0), (0.2, 0), *frame]], 0.1, "#b98a4e")
+            with m.at(0, -0.07, 0.32, tilt=90):
+                m.cyl(0.055, 0.025, "#cfe8ee", sides=m.q(20, 8), material="glow")
+            with m.at(0.1, -0.09, 0.2):
+                m.ball(0.02, "#dcdcdc", sides=m.q(12, 5))
+        for i, y in enumerate((-0.86, -0.76)):
+            with m.at(0, y):
+                m.box(0.5, 0.12, 0.04 * (i + 1), "#8a6a48")
+        for angle, z in ((-18, 0.98), (20, 1.62), (120, 0.75), (165, 1.45), (-100, 1.2), (-140, 1.9)):
+            with m.at(turn=angle):
+                with m.at(0, -radius(z) + 0.02, z, tilt=90):
+                    m.cyl(0.095, 0.05, "#7d7a76", sides=m.q(28, 8))
+                    m.cyl(0.065, 0.058, "#bfe6f2", sides=m.q(28, 8), material="glow")
+
+        # Gallery with a railing.
+        sides = 8
+        with m.at(z=TOWER):
+            m.lathe([(0.43, -0.02), (0.56, 0.1), (0.6, 0.12), (0.6, 0.2)], GRAY, sides=m.q(40, 12), smooth=False)
+            for i in range(sides):
+                a, b = (2 * math.pi * (i + k + 0.5) / sides for k in (0, 1))
+                corner = (0.56 * math.cos(a), 0.56 * math.sin(a))
+                following = (0.56 * math.cos(b), 0.56 * math.sin(b))
+                with m.at(*corner, 0.2):
+                    m.cyl(0.016, 0.2, RED, sides=m.q(10, 4))
+                    with m.at(z=0.215):
+                        m.ball(0.028, "#e8c348", sides=m.q(16, 5))
+                for z in (0.3, 0.37):
+                    m.tube([(*corner, z), (*following, z)], 0.01, "#a3a6ad", sides=m.q(8, 4))
+
+            # Lamp room: glass around the light, wooden uprights.
+            with m.at(z=0.2):
+                m.lathe([(0.36, 0), (0.3, 0.42)], BEAM, sides=8, smooth=False, material="glow")
+                m.lathe([(0.39, 0), (0.385, 0.06)], "#8f8458", sides=8, smooth=False)
+                for i in range(8):
+                    a = 2 * math.pi * (i + 0.5) / 8
+                    m.tube([(0.365 * math.cos(a), 0.365 * math.sin(a), 0), (0.305 * math.cos(a), 0.305 * math.sin(a), 0.42)], 0.02, "#8f8458", sides=m.q(8, 4))
+
+            # Roof.
+            with m.at(z=0.6):
+                m.lathe([(0.4, 0), (0.43, 0.04), (0.39, 0.08), (0.2, 0.34), (0.05, 0.56), (0, 0.57)], DARK, sides=m.q(40, 12), smooth=False)
+                with m.at(z=0.6):
+                    m.ball(0.05, "#c9c9cf", sides=m.q(20, 6))
+                n = m.q(40, 12)
+                angles = [2 * math.pi * (k + 0.5) / n for k in range(n)]
+                rows = [(0.45, 0.0, -0.03), (0.465, 0.06, 0.0), (0.4, 0.13, 0.03), (0.27, 0.25, 0.09)]
+                wave = [math.sin(3 * a) + 0.5 * math.sin(5 * a + 1) for a in angles]
+                rings = [[((r - u * w) * math.cos(a), (r - u * w) * math.sin(a), z + u * w) for a, w in zip(angles, wave)] for r, z, u in rows]
+                m.loft(rings, "#f6faff", smooth=True)

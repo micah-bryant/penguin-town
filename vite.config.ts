@@ -29,6 +29,7 @@ export default defineConfig({
     },
   ],
   // Three.js alone is larger than Vite's default warning limit.
-  build: { chunkSizeWarningLimit: 900 },
+  // Models stay files: the policy above doesn't allow fetching inlined ones.
+  build: { chunkSizeWarningLimit: 900, assetsInlineLimit: 0 },
   test: { include: ["tests/unit/**/*.test.ts"] },
 })

@@ -17,7 +17,7 @@ test("a shop costs coins, earns them back, and can be upgraded", async ({ page }
   await menuItem(page, "Coffee Shop").click()
   await page.mouse.click(...onScreen(page, 16, 16))
   await page.keyboard.press("Escape")
-  await expect(hud(page)).toContainText("+29/min")
+  await expect(hud(page)).toContainText("+38/min")
   const before = await coins(page)
   expect(before).toBeLessThan(360)
   await expect.poll(() => coins(page), { timeout: 20_000 }).toBeGreaterThan(before)
@@ -46,12 +46,11 @@ test("explains what drives happiness", async ({ page }) => {
 })
 
 test("stops placing when the coins run out", async ({ page }) => {
-  await menuItem(page, "Pizza Parlor").click()
-  await page.mouse.click(...onScreen(page, 10, 10))
-  await page.mouse.click(...onScreen(page, 20, 10))
+  await menuItem(page, "Igloo").click()
+  for (const x of [8, 11, 14, 17, 20]) await page.mouse.click(...onScreen(page, x, 12))
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("not enough coins")
-  await menuItem(page, "Pizza Parlor").click() // pressing it again puts it away
+  await menuItem(page, "Igloo").click() // pressing it again puts it away
   await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
-  await page.mouse.click(...onScreen(page, 20, 10))
+  await page.mouse.click(...onScreen(page, 14, 18))
   await expect(selected(page)).toBeHidden()
 })

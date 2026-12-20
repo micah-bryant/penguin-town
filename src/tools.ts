@@ -3,7 +3,7 @@ import type { MapControls } from "three/addons/controls/MapControls.js"
 import type { ObjectLayer } from "./render/objects"
 import { type Picker, type PlacementGuide, snapToGrid } from "./render/placement"
 import { catalogEntry, type ObjectType } from "./sim/catalog"
-import { fitsOnIsland, footprint, GRID_SIZE, type Rotation, type Spot, tilesBetween, turn } from "./sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, tilesBetween, turn } from "./sim/grid"
 import type { Island, PlacedObject } from "./sim/state"
 
 /** A press that travels further than this many pixels is a drag, not a click. */
@@ -142,7 +142,10 @@ export class Tools {
 
   #islandChanged() {
     const mode = this.#mode
-    if (mode.kind !== "build" && mode.id !== undefined && !this.#parts.island.get(mode.id)) this.deselect()
+    const { island } = this.#parts
+    const gone = mode.kind !== "build" && mode.id !== undefined && !island.get(mode.id)
+    const finished = mode.kind === "build" && island.isTaken(mode.type) // there can't be another
+    if (gone || finished) this.deselect()
     else this.refresh()
   }
 
@@ -158,7 +161,7 @@ export class Tools {
   /** Moving is free; building has to be paid for. */
   #affordable(): boolean {
     const mode = this.#mode
-    return mode.kind !== "build" || this.#parts.island.canAfford(catalogEntry(mode.type).cost)
+    return mode.kind !== "build" || this.#parts.island.canBuy(mode.type)
   }
 
   #aimedAtIsland({ x, z }: Point): boolean {
@@ -275,7 +278,7 @@ export class Tools {
     // Just beside a model can still be on its tiles.
     const point = picker.ground(event.clientX, event.clientY)
     const tile: Spot = { x: Math.floor(point?.x ?? -1), z: Math.floor(point?.z ?? -1), rotation: 0 }
-    const object = fitsOnIsland(tile, { width: 1, depth: 1 }) ? island.objectAt(tile.x, tile.z) : undefined
+    const object = isLand(tile.x, tile.z) ? island.objectAt(tile.x, tile.z) : undefined
     this.#enter({ kind: "select", id: object?.id })
   }
 

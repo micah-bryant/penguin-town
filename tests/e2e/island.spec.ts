@@ -75,3 +75,11 @@ test("explains the problem when WebGL is missing", async ({ browser }) => {
   await expect(page.getByRole("alert")).toContainText("WebGL")
   await page.close()
 })
+
+test("explains the problem when a model doesn't download", async ({ browser }) => {
+  const page = await browser.newPage()
+  await page.route("**/dojo*.glb", (route) => route.abort())
+  await page.goto("/penguin-tycoon/")
+  await expect(page.getByRole("alert")).toContainText("Check your connection")
+  await page.close()
+})

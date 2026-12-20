@@ -39,8 +39,7 @@ test("builds, turns, moves and sells using only taps", async ({ page }) => {
   await page.screenshot({ path: "test-results/touch-placing.png" })
   await placing(page).getByRole("button", { name: "Rotate" }).tap()
   await placing(page).getByRole("button", { name: "Place" }).tap()
-  await expect(placing(page).getByRole("button", { name: "Place" })).toBeDisabled()
-  await placing(page).getByRole("button", { name: "Done" }).tap()
+  await expect(placing(page)).toBeHidden() // there can only be one
   await expect(build(page)).toBeVisible()
 
   await expectTile(page, 14, 13, "Pizza Parlor") // only reached because it was turned
@@ -56,10 +55,17 @@ test("builds, turns, moves and sells using only taps", async ({ page }) => {
 })
 
 test("a tap alone builds nothing until it is confirmed", async ({ page }) => {
-  await build(page).getByRole("button", { name: "Coffee Shop" }).tap()
+  const igloo = build(page).getByRole("button", { name: "Igloo" })
+  await igloo.tap()
   await tapTile(page, 14, 12)
   await placing(page).getByRole("button", { name: "Done" }).tap()
   await expectTile(page, 14, 12, undefined)
+  await igloo.tap()
+  await tapTile(page, 14, 12)
+  await placing(page).getByRole("button", { name: "Place" }).tap()
+  await expect(placing(page).getByRole("button", { name: "Place" })).toBeDisabled() // until the next tap
+  await placing(page).getByRole("button", { name: "Done" }).tap()
+  await expectTile(page, 14, 12, "Igloo")
 })
 
 test("one finger draws a path and a tap adds one tile", async ({ page }) => {
@@ -119,7 +125,6 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
     await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
     await check("placing")
     await placing(page).getByRole("button", { name: "Place" }).tap()
-    await placing(page).getByRole("button", { name: "Done" }).tap()
     await page.touchscreen.tap(width / 2, height / 2)
     await expect(selected(page)).toContainText("Pizza Parlor")
     await check("selected")

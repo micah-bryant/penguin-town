@@ -1,12 +1,10 @@
 import "./style.css"
-import type { BufferGeometry } from "three"
 import { startAutosave } from "./autosave"
+import { loadObjectModels } from "./render/assets"
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
-import { placeholderGeometry } from "./render/placeholders"
 import { Picker, PlacementGuide } from "./render/placement"
-import { createView } from "./render/scene"
-import { OBJECT_TYPES, type ObjectType } from "./sim/catalog"
+import { createView, type View } from "./render/scene"
 import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
 import { Tools } from "./tools"
@@ -21,16 +19,10 @@ import { createStats } from "./ui/stats"
 /** On a rich island the coins change every frame, which is more often than anyone can read. */
 const COIN_DISPLAY_SECONDS = 0.1
 
-function start() {
-  const canvas = document.querySelector<HTMLCanvasElement>("#view")!
-  const view = createView(canvas)
+function startGame(canvas: HTMLCanvasElement, view: View, models: Awaited<ReturnType<typeof loadObjectModels>>) {
   const island = new Island()
-
-  const geometries = Object.fromEntries(
-    OBJECT_TYPES.map((type) => [type, placeholderGeometry(type)]),
-  ) as Record<ObjectType, BufferGeometry>
-  const layer = new ObjectLayer(geometries)
-  const guide = new PlacementGuide(geometries)
+  const layer = new ObjectLayer(models)
+  const guide = new PlacementGuide(models)
   view.scene.add(createIsland(), layer.group, guide.group)
   island.onChange(() => layer.update(island))
 
@@ -59,7 +51,7 @@ function start() {
     },
   })
   const hud = createHud(openSaveDialog)
-  const menu = createBuildMenu((type) => tools.build(type))
+  const menu = createBuildMenu(island, (type) => tools.build(type))
   const showSelected = createInspector(island, {
     onUpgrade: (id) => island.upgrade(id),
     onMove: (id) => tools.startMoving(id),
@@ -92,11 +84,12 @@ function start() {
     if (coins === shownCoins) return
     shownCoins = coins
     hud.showCoins(coins)
-    menu.showAffordable(coins)
-    tools.refresh() // something may have become affordable
+    menu.refresh() // something may have become affordable
+    tools.refresh()
   }
   const showIsland = () => {
     hud.showSummary(island.summary)
+    menu.refresh()
     showCoins()
   }
   island.onChange(showIsland)
@@ -114,11 +107,21 @@ function start() {
   })
 }
 
-try {
-  start()
-} catch (error) {
-  console.error(error)
-  const message = document.querySelector<HTMLElement>("#fatal")!
-  message.textContent = "Penguin Tycoon couldn't start. It needs a browser with WebGL 2 turned on."
-  message.hidden = false
+async function start() {
+  const status = document.querySelector<HTMLElement>("#status")!
+  let problem = "It needs a browser with WebGL 2 turned on."
+  try {
+    const canvas = document.querySelector<HTMLCanvasElement>("#view")!
+    const view = createView(canvas)
+    problem = "Some of it didn't download. Check your connection and reload the page."
+    const models = await loadObjectModels()
+    problem = "Something went wrong. Reloading the page may help."
+    startGame(canvas, view, models)
+    status.hidden = true
+  } catch (error) {
+    console.error(error)
+    status.textContent = `Penguin Tycoon couldn't start. ${problem}`
+  }
 }
+
+void start()

@@ -7,8 +7,8 @@ export const START_VIEW = {
   fov: 35,
   near: 1,
   far: 500,
-  position: [0, 37, 45],
-  target: [0, 0, 2],
+  position: [0, 31, 38],
+  target: [0, 0, 0],
 } as const
 
 const SKY = 0xbfe6f8

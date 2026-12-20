@@ -1,0 +1,400 @@
+"""Building blocks for the game's models.
+
+Units: 1 = one tile. Z is up and the front faces -Y, which becomes +Z in the game.
+Every model is one mesh whose colors are stored on its faces, with up to three materials:
+"body" (plain), "glow" (lit windows and lamps) and "tint" (recolored by the game).
+A model is built at one of two qualities from the same script: "full" to judge its
+likeness, and "web" for the game.
+"""
+
+import math
+from contextlib import contextmanager
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector, noise
+
+MATERIALS = ("body", "glow", "tint")
+
+SNOW = "#f6faff"
+SNOW_SHADE = "#cfdcf2"
+
+
+def rgba(color):
+    """'#rrggbb' as Blender's 8-bit color layers take it."""
+    return (*[int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)], 1.0)
+
+
+class Model:
+    def __init__(self, quality):
+        assert quality in ("full", "web")
+        self.full = quality == "full"
+        self.bm = bmesh.new()
+        self.bm.loops.layers.color.new("Color")
+        self._matrix = Matrix()
+        self.flare = 0
+        """How much wider everything gets per unit of height, for a cartoon look."""
+        self.stretch = 1
+        """Scales the finished height."""
+
+    def q(self, full, web):
+        """Picks a value by quality."""
+        return full if self.full else web
+
+    @contextmanager
+    def at(self, x=0, y=0, z=0, turn=0, tilt=0, lean=0, scale=1):
+        """Moves everything made inside: turn around Z, tilt around X, lean around Y (degrees)."""
+        before = self._matrix
+        angles = Euler([math.radians(a) for a in (tilt, lean, turn)])
+        self._matrix = before @ Matrix.Translation((x, y, z)) @ angles.to_matrix().to_4x4() @ Matrix.Scale(scale, 4)
+        try:
+            yield
+        finally:
+            self._matrix = before
+
+    def _commit(self, part, color, material="body", smooth=False):
+        """Colors a finished part and adds it. `color` is a hex string or a function of a face."""
+        part.normal_update()
+        layer = part.loops.layers.color.new("Color")
+        for face in part.faces:
+            shade = rgba(color(face) if callable(color) else color)
+            face.material_index = MATERIALS.index(material)
+            face.smooth = smooth
+            for loop in face.loops:
+                loop[layer] = shade
+        part.transform(self._matrix)
+        mesh = bpy.data.meshes.new("part")
+        part.to_mesh(mesh)
+        part.free()
+        self.bm.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
+
+    # --- solids; all stand on (0, 0, 0) unless moved with at() ---
+
+    def box(self, w, d, h, color, bevel=0, top=(1, 1), **kw):
+        """A block; `top` scales its upper face to taper it."""
+        part = bmesh.new()
+        bmesh.ops.create_cube(part, size=1)
+        for v in part.verts:
+            s = top if v.co.z > 0 else (1, 1)
+            v.co = Vector((v.co.x * w * s[0], v.co.y * d * s[1], (v.co.z + 0.5) * h))
+        if bevel and (self.full or bevel >= 0.04):
+            bmesh.ops.bevel(part, geom=part.edges[:], offset=bevel, segments=self.q(3, 1), affect="EDGES", profile=0.5)
+        self._commit(part, color, **kw)
+
+    def loft(self, rings, color, **kw):
+        """Joins rings of points, listed counter-clockwise seen from where the rings lead. One point closes an end."""
+        part = bmesh.new()
+        rings = [[part.verts.new(p) for p in ring] for ring in rings]
+        for low, high in zip(rings, rings[1:]):
+            count = max(len(low), len(high))
+            for i in range(count):
+                j = (i + 1) % count
+                corners = [low[i % len(low)], low[j % len(low)], high[j % len(high)], high[i % len(high)]]
+                part.faces.new(list(dict.fromkeys(corners)))
+        if len(rings[0]) > 1:
+            part.faces.new(rings[0][::-1])
+        if len(rings[-1]) > 1:
+            part.faces.new(rings[-1])
+        self._commit(part, color, **kw)
+
+    def sheet(self, rows, color, **kw):
+        """An open surface through rows of points, each running left to right and rows going up, seen from its outside."""
+        part = bmesh.new()
+        rows = [[part.verts.new(p) for p in row] for row in rows]
+        for low, high in zip(rows, rows[1:]):
+            for i in range(len(low) - 1):
+                part.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
+        self._commit(part, color, **kw)
+
+    def lathe(self, profile, color, sides=None, smooth=True, squash=1, **kw):
+        """Spins (radius, height) points around Z. A radius of 0 closes an end."""
+        sides = sides or self.q(48, 12)
+        angles = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
+        rings = [
+            [(r * math.cos(a), r * math.sin(a) * squash, z) for a in angles] if r else [(0, 0, z)] for r, z in profile
+        ]
+        self.loft(rings, color, smooth=smooth, **kw)
+
+    def cyl(self, r, h, color, top=None, sides=None, smooth=False, **kw):
+        self.lathe([(r, 0), (r if top is None else top, h)], color, sides=sides, smooth=smooth, **kw)
+
+    def ball(self, r, color, scale=(1, 1, 1), sides=None, **kw):
+        """Centered on the origin, unlike the other solids."""
+        sides = sides or self.q(40, 10)
+        part = bmesh.new()
+        bmesh.ops.create_uvsphere(part, u_segments=sides, v_segments=max(4, sides // 2), radius=r)
+        for v in part.verts:
+            v.co = Vector(a * b for a, b in zip(v.co, scale))
+        self._commit(part, color, smooth=True, **kw)
+
+    def slab(self, points, depth, color, back_face=False, **kw):
+        """An outline in X and Z, given counter-clockwise from the front, made `depth` thick toward the back.
+        Most stand against a wall, so the web version only has a back face when asked."""
+        part = bmesh.new()
+        front = [part.verts.new((x, 0, z)) for x, z in points]
+        back = [part.verts.new((x, depth, z)) for x, z in points]
+        part.faces.new(front)
+        if back_face or self.full:
+            part.faces.new(back[::-1])
+        for i in range(len(points)):
+            j = (i + 1) % len(points)
+            part.faces.new((front[j], front[i], back[i], back[j]))
+        self._commit(part, color, **kw)
+
+    def tube(self, points, r, color, sides=None, **kw):
+        """A round bar through a list of points."""
+        sides = sides or self.q(12, 5)
+        pts = [Vector(p) for p in points]
+        rings = []
+        along = pts[1] - pts[0]
+        frame = along.to_track_quat("Z", "Y").to_matrix()
+        for i, p in enumerate(pts):
+            # Bend the frame along with the bar, so the bar never twists.
+            before, along = along, pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+            frame = before.rotation_difference(along).to_matrix() @ frame
+            angles = [2 * math.pi * k / sides for k in range(sides)]
+            rings.append([p + frame @ Vector((r * math.cos(a), r * math.sin(a), 0)) for a in angles])
+        self.loft(rings, color, smooth=True, **kw)
+
+    def text(self, text, size, color, depth=0.03, bold=0.02, width=None, vertical=False, **kw):
+        """Raised lettering facing -Y, centered on the origin. `size` is the height of a capital."""
+        if vertical:
+            for i, letter in enumerate(text):
+                with self.at(z=size * 1.22 * ((len(text) - 1) / 2 - i)):
+                    self.text(letter, size, color, depth, bold, width, **kw)
+            return
+        curve = bpy.data.curves.new("text", "FONT")
+        curve.body = text
+        curve.align_x = "CENTER"
+        curve.resolution_u = self.q(4, 2)
+        curve.offset = bold
+        curve.fill_mode = "FRONT"
+        curve.extrude = self.q(0.5, 0.5 if depth > 0.015 else 0)
+        obj = bpy.data.objects.new("text", curve)
+        part = bmesh.new()
+        part.from_mesh(obj.to_mesh())
+        curve_depth = 0.5 if curve.extrude else 1
+        bpy.data.objects.remove(obj)
+        bpy.data.curves.remove(curve)
+        xs = [v.co.x for v in part.verts]
+        scale = size / CAPITAL
+        stretch = width / (max(xs) - min(xs)) if width else scale
+        middle = (max(xs) + min(xs)) / 2
+        for v in part.verts:
+            v.co = Vector(((v.co.x - middle) * stretch, -(v.co.z + curve_depth) * depth, (v.co.y - CAPITAL / 2) * scale))
+        self._commit(part, color, **kw)
+
+    # --- things the buildings share ---
+
+    def snow(self, w, d, h, drip=0.06, seed=0, corner=0.3, detail=1):
+        """Snow lying on a w by d surface: rounded, with a wavy edge hanging a little over the side."""
+        n = self.q(96, max(8, round(16 * detail)))
+        radius = min(w, d) * corner
+        inward = min(0.16, 0.3 * min(w, d))
+
+        def wave(x, y):
+            return noise.noise(Vector((x * 4.3 + seed * 7.3, y * 4.3 - seed * 2.1, seed * 1.7 + 0.5)))
+
+        # (how far outside the edge, height); the first row is the hanging edge.
+        rows = [(0.012, None), (0.03, h * 0.3), (-inward * 0.35, h * 0.85), (-inward, h)]
+        if not self.full:
+            rows = [rows[0], rows[2]]
+        rings = []
+        for grow, height in rows:
+            ring = []
+            for x, y in _rounded(w / 2 + grow, d / 2 + grow, max(0.005, radius + grow), n):
+                swell = wave(x, y)
+                z = -drip * max(0.1, 0.6 + 1.5 * swell) if height is None else height * (1 + 0.14 * swell)
+                ring.append((x, y, z))
+            rings.append(ring)
+        rings.append([(0, 0, h * 1.08)])
+        self.loft(rings, lambda f: SNOW_SHADE if f.normal.z < 0.2 else SNOW, smooth=True)
+
+    def gable(self, w, d, rise, color, thick=0.05, over=0.1):
+        """A roof of two slopes meeting in a ridge that runs front to back. The origin is between the eaves."""
+        slope = math.hypot(w / 2, rise) + over
+        angle = math.degrees(math.atan2(rise, w / 2))
+        for side in (-1, 1):
+            with self.at(z=rise, lean=side * angle):
+                with self.at(side * slope / 2):
+                    self.box(slope, d, thick, color)
+        with self.at(z=rise + thick * 0.55):
+            self.box(thick * 2, d + 0.01, thick, color)
+
+    def ring(self, r, thick, color):
+        """A swimming-ring shape lying flat."""
+        n, sides = self.q(28, 9), self.q(12, 5)
+        part = bmesh.new()
+        rows = []
+        for a in (2 * math.pi * k / n for k in range(n)):
+            spots = ((r + thick * math.cos(b), thick + thick * math.sin(b)) for b in (2 * math.pi * k / sides for k in range(sides)))
+            rows.append([part.verts.new((out * math.cos(a), out * math.sin(a), z)) for out, z in spots])
+        for k, row in enumerate(rows):
+            after = rows[(k + 1) % n]
+            for i in range(sides):
+                j = (i + 1) % sides
+                part.faces.new((row[i], after[i], after[j], row[j]))
+        self._commit(part, color, smooth=True)
+
+    def awning(self, w, reach, drop, colors, stripes, thick=0.03, frill=0.07):
+        """Striped cloth sloping down and forward from the origin."""
+        step = w / stripes
+        for i in range(stripes):
+            x = -w / 2 + step * (i + 0.5)
+            color = colors[i % len(colors)]
+            part = bmesh.new()
+            rows = [(0, 0), (-reach * 0.55, -drop * 0.42), (-reach, -drop)]
+            tops = [[part.verts.new((x + side * step / 2, y, z)) for side in (-1, 1)] for y, z in rows]
+            lows = [[part.verts.new((x + side * step / 2, y, z - thick)) for side in (-1, 1)] for y, z in rows]
+            for a, b in zip(tops, tops[1:]):
+                part.faces.new((b[0], b[1], a[1], a[0]))
+            for a, b in zip(lows, lows[1:]):
+                part.faces.new((a[0], a[1], b[1], b[0]))
+            for side in (0, 1):
+                for k in range(2):
+                    quad = (tops[k][side], lows[k][side], lows[k + 1][side], tops[k + 1][side])
+                    part.faces.new(quad if side == 0 else quad[::-1])
+            self._commit(part, color)
+            n = self.q(10, 3)
+            edge = [(-math.cos(math.pi * k / n) * step / 2, -math.sin(math.pi * k / n) * frill) for k in range(n + 1)]
+            with self.at(x, -reach, -drop):
+                self.slab([*edge, (step / 2, thick * 0.3), (-step / 2, thick * 0.3)][:], 0.015, color)
+
+    def window(self, w, h, frame, pane="#fdf2a0", bars=(1, 1), arch=0, sill=None, border=0.035, depth=0.05):
+        """A lit window on a wall facing -Y, centered on its bottom edge. `arch` rounds the top by that height."""
+
+        def outline(grow):
+            half = w / 2 + grow
+            points = [(-half, -grow), (half, -grow), (half, h - arch)]
+            n = self.q(16, 4)
+            if arch:
+                points += [(half * math.cos(t), h - arch + (arch + grow) * math.sin(t)) for t in (math.pi * k / n for k in range(1, n))]
+                points.append((-half, h - arch))
+            else:
+                points[2] = (half, h + grow)
+                points.append((-half, h + grow))
+            return points
+
+        with self.at(y=-depth):
+            self.slab(outline(border), depth, frame)
+        with self.at(y=-depth - 0.004):
+            self.slab(outline(0), depth, pane, material="glow")
+        bar = border * 0.55
+        for i in range(1, bars[0] + 1):
+            x = -w / 2 + w * i / (bars[0] + 1)
+            with self.at(x, -depth - 0.008):
+                self.box(bar, 0.02, h - arch * (0.04 if bars[0] == 1 else 0.35), frame)
+        for i in range(1, bars[1] + 1):
+            with self.at(0, -depth - 0.006, h * i / (bars[1] + 1) - bar / 2):
+                self.box(w, 0.018, bar, frame)
+        if sill:
+            with self.at(0, -depth / 2 - 0.02, -border - 0.03):
+                self.box(w + border * 3, depth + 0.06, 0.035, sill, bevel=0.008)
+
+    def door(self, w, h, frame, leaf, pane="#fdf2a0", leaves=1, glass=(0.5, 0.55), handle="#d9d9d9"):
+        """A door on a wall facing -Y, standing on the origin. `glass` is the pane's share of a leaf."""
+        self.box(w + 0.1, 0.05, h + 0.05, frame)
+        one = w / leaves
+        for i in range(leaves):
+            x = -w / 2 + one * (i + 0.5)
+            with self.at(x, -0.02):
+                self.box(one - 0.012, 0.05, h, leaf)
+                with self.at(y=-0.006, z=h * (0.94 - glass[1])):
+                    self.box(one * glass[0], 0.05, h * glass[1], pane, material="glow")
+                side = 1 if i == 0 else -1
+                with self.at(side * one * 0.36, -0.035, h * 0.4):
+                    self.box(0.022, 0.03, h * 0.16, handle)
+
+    def bush(self, w, d, h, color="#5d9478", light="#a5d0b0", seed=0):
+        """A row of leafy clumps."""
+        count = max(2, round(w / h * self.q(1.9, 1.2)))
+        for i in range(count):
+            size = h * (0.56 + 0.1 * math.sin(seed + i * 2.4))
+            with self.at(-w / 2 + w * (i + 0.5) / count, 0.18 * d * math.sin(i * 3 + seed), size * 0.8):
+                shade = lambda f: light if f.normal.z > 0.6 else color
+                self.ball(size, shade, scale=(1.05, min(1.1, d / h), 1), sides=self.q(20, 6))
+
+    def finish(self, name):
+        """Turns the parts into one object in the scene."""
+        mesh = bpy.data.meshes.new(name)
+        if not self.full:  # nobody looks up from below the ground
+            hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
+            bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
+        for v in self.bm.verts:
+            v.co.x *= 1 + self.flare * v.co.z
+            v.co.y *= 1 + self.flare * v.co.z
+            v.co.z *= self.stretch
+        self.bm.to_mesh(mesh)
+        self.bm.free()
+        used = sorted({p.material_index for p in mesh.polygons})
+        for index in used:
+            mesh.materials.append(_material(MATERIALS[index]))
+        for polygon in mesh.polygons:
+            polygon.material_index = used.index(polygon.material_index)
+        mesh.color_attributes.active_color_index = 0
+        mesh.color_attributes.render_color_index = 0
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+
+# Height of a capital in Blender's built-in font, at size 1.
+CAPITAL = 0.69
+
+
+def curve(points, count):
+    """`count` points along a smooth curve through the given ones."""
+    pts = [Vector(p) for p in points]
+    pts = [2 * pts[0] - pts[1], *pts, 2 * pts[-1] - pts[-2]]
+    result = []
+    for k in range(count):
+        t = k / (count - 1) * (len(points) - 1)
+        i = min(int(t), len(points) - 2)
+        t -= i
+        a, b, c, d = pts[i : i + 4]
+        result.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)))
+    return result
+
+
+def _rounded(half_w, half_d, radius, count):
+    """Evenly spread points around a rectangle with round corners, counter-clockwise."""
+    radius = min(radius, half_w, half_d)
+    flat_w, flat_d, arc = 2 * (half_w - radius), 2 * (half_d - radius), math.pi * radius / 2
+    sides = [(flat_d, half_w, -flat_d / 2), (flat_w, half_d, flat_w / 2), (flat_d, -half_w, flat_d / 2), (flat_w, -half_d, -flat_w / 2)]
+    total = 2 * (flat_w + flat_d) + 4 * arc
+    points = []
+    for k in range(count):
+        along = total * (k + 0.5) / count
+        for i, (length, edge, start) in enumerate(sides):
+            if along <= length:
+                move = along if i in (0, 3) else -along
+                points.append((edge, start + move) if i % 2 == 0 else (start + move, edge))
+                break
+            along -= length
+            if along <= arc:
+                angle = math.pi / 2 * (i + along / arc)
+                cx = (half_w - radius) * (1 if i in (0, 3) else -1)
+                cy = (half_d - radius) * (1 if i in (0, 1) else -1)
+                points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+                break
+            along -= arc
+    return points
+
+
+def _material(name):
+    existing = bpy.data.materials.get(name)
+    if existing:
+        return existing
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    shader = nodes["Principled BSDF"]
+    shader.inputs["Roughness"].default_value = 0.85
+    color = nodes.new("ShaderNodeVertexColor")
+    color.layer_name = "Color"
+    links.new(color.outputs["Color"], shader.inputs["Base Color"])
+    if name == "glow":
+        links.new(color.outputs["Color"], shader.inputs["Emission Color"])
+        shader.inputs["Emission Strength"].default_value = 0.45
+    return material

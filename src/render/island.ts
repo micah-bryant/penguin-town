@@ -1,9 +1,7 @@
 import * as THREE from "three"
-import { GRID_SIZE } from "../sim/grid"
+import { coastRadius } from "../sim/grid"
 
-const CORNER_RADIUS = 5
-const EDGE_MARGIN = 2.5
-const OUTLINE_POINTS = 128
+const OUTLINE_POINTS = 192
 const SNOW_RINGS = 14
 const SEA_LEVEL = -1.7
 
@@ -18,23 +16,6 @@ const COAST_RINGS = [
   { out: 1.1, y: -1.5, color: 0x8ccbee },
   { out: 1.9, y: -2.4, color: 0x5fb0df },
 ]
-
-/** Distance from the island's center to the snow edge in a direction. Always outside the grid. */
-export function coastRadius(angle: number): number {
-  const half = GRID_SIZE / 2 + EDGE_MARGIN
-  const inner = half - CORNER_RADIUS
-  const cos = Math.abs(Math.cos(angle))
-  const sin = Math.abs(Math.sin(angle))
-
-  // Rounded square: try the straight edge first, then the corner's arc.
-  let radius = half / Math.max(cos, sin)
-  if (radius * Math.min(cos, sin) > inner) {
-    const toCorner = inner * (cos + sin)
-    radius = toCorner + Math.sqrt(toCorner ** 2 - 2 * inner ** 2 + CORNER_RADIUS ** 2)
-  }
-  const wobble = Math.sin(angle * 5 + 1) + Math.sin(angle * 9 + 2.3) * 0.6 + Math.sin(angle * 17) * 0.3
-  return radius + wobble * 0.35
-}
 
 /** Soft drifts: 0 is bright snow, 1 is the deepest shade. */
 function driftShade(x: number, z: number): number {

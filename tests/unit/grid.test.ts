@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
-import { tilesBetween } from "../../src/sim/grid"
+import { OBJECT_TYPES } from "../../src/sim/catalog"
+import { GRID_SIZE, isLand, suits, tilesBetween } from "../../src/sim/grid"
 
 const line = (x1: number, z1: number, x2: number, z2: number) => [...tilesBetween({ x: x1, z: z1 }, { x: x2, z: z2 })]
 
@@ -24,4 +25,29 @@ test.each([
   for (const [i, tile] of tiles.slice(1).entries()) {
     expect(Math.abs(tile.x - tiles[i]!.x) + Math.abs(tile.z - tiles[i]!.z)).toBe(1)
   }
+})
+
+const everyTile = Array.from({ length: GRID_SIZE ** 2 }, (_, i) => ({ x: i % GRID_SIZE, z: Math.floor(i / GRID_SIZE) }))
+
+test("the island is one piece, with sea all around", () => {
+  const land = everyTile.filter(({ x, z }) => isLand(x, z))
+  const reached = new Set([land[0]!])
+  for (const { x, z } of reached) {
+    for (const next of land) if (Math.abs(next.x - x) + Math.abs(next.z - z) === 1) reached.add(next)
+  }
+  expect(reached.size).toBe(land.length)
+  expect(land.length).toBeGreaterThan(400)
+  for (const { x, z } of land) {
+    expect(Math.min(x, z)).toBeGreaterThan(0)
+    expect(Math.max(x, z)).toBeLessThan(GRID_SIZE - 1)
+  }
+})
+
+test("coastal buildings need the shore, others don't mind", () => {
+  const middle = { x: 15, z: 15, rotation: 0 } as const
+  for (const type of OBJECT_TYPES) expect(suits(type, middle), type).toBe(type !== "lighthouse" && type !== "surfShop")
+  const shore = Math.min(...everyTile.filter(({ x, z }) => z === 15 && isLand(x, z)).map(({ x }) => x))
+  // Two tiles in from the sea is near enough; three isn't.
+  expect(suits("lighthouse", { x: shore + 1, z: 14, rotation: 0 })).toBe(true)
+  expect(suits("lighthouse", { x: shore + 2, z: 14, rotation: 0 })).toBe(false)
 })

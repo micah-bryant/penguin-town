@@ -17,8 +17,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test("builds, selects, moves and sells", async ({ page }) => {
-  await menuItem(page, "Coffee Shop").click()
-  await expect(menuItem(page, "Coffee Shop")).toHaveAttribute("aria-pressed", "true")
+  await menuItem(page, "Igloo").click()
+  await expect(menuItem(page, "Igloo")).toHaveAttribute("aria-pressed", "true")
   await clickTile(page, 10, 10)
   await page.mouse.move(...onScreen(page, 11, 10))
   await page.screenshot({ path: "test-results/building-blocked.png" })
@@ -26,15 +26,15 @@ test("builds, selects, moves and sells", async ({ page }) => {
   await page.mouse.move(...onScreen(page, 16, 12))
   await page.screenshot({ path: "test-results/building-allowed.png" })
   await page.keyboard.press("Escape")
-  await expect(menuItem(page, "Coffee Shop")).toHaveAttribute("aria-pressed", "false")
+  await expect(menuItem(page, "Igloo")).toHaveAttribute("aria-pressed", "false")
 
-  await expectTile(page, 10, 10, "Coffee Shop")
+  await expectTile(page, 10, 10, "Igloo")
   await selected(page).getByRole("button", { name: "Move" }).click()
   await clickTile(page, 20, 14)
-  await expect(selected(page)).toContainText("Coffee Shop")
+  await expect(selected(page)).toContainText("Igloo")
   await page.screenshot({ path: "test-results/building-moved.png" })
   await expectTile(page, 10, 10, undefined)
-  await expectTile(page, 20, 14, "Coffee Shop")
+  await expectTile(page, 20, 14, "Igloo")
 
   await selected(page).getByRole("button", { name: "Sell" }).click()
   await expect(selected(page)).toBeHidden()
@@ -99,19 +99,19 @@ test("clicking a roof selects that building, not what is behind it", async ({ pa
 
 test("a path dragged over the sea stops at the edge and doesn't follow the shore", async ({ page }) => {
   await menuItem(page, "Path").click()
-  await page.mouse.move(...onScreen(page, 29, 12))
+  await page.mouse.move(...onScreen(page, 24, 12))
   await page.mouse.down()
-  await page.mouse.move(...onScreen(page, 31, 12), { steps: 4 })
+  await page.mouse.move(...onScreen(page, 28, 12), { steps: 4 })
   await page.mouse.move(...onScreen(page, 34, 12), { steps: 4 })
   await page.mouse.move(...onScreen(page, 34, 20), { steps: 8 })
-  await page.mouse.move(...onScreen(page, 29, 20), { steps: 8 })
+  await page.mouse.move(...onScreen(page, 24, 20), { steps: 8 })
   await page.mouse.up()
   await page.keyboard.press("Escape")
   await page.screenshot({ path: "test-results/building-shore.png" })
-  await expectTile(page, 31, 12, "Path")
-  await expectTile(page, 31, 16, undefined)
-  await expectTile(page, 30, 16, undefined)
-  await expectTile(page, 29, 20, "Path")
+  await expectTile(page, 26, 12, "Path")
+  await expectTile(page, 29, 16, undefined)
+  await expectTile(page, 28, 16, undefined)
+  await expectTile(page, 24, 20, "Path")
 })
 
 test("the selection marker shows on a path surrounded by path", async ({ page }) => {
@@ -129,4 +129,30 @@ test("the selection marker shows on a path surrounded by path", async ({ page })
   await clickTile(page, 15, 15)
   await expect(selected(page)).toContainText("Path")
   await expect.poll(async () => (await middle()).equals(plain)).toBe(false)
+})
+
+test("a landmark can only be built once, until it is sold", async ({ page }) => {
+  await menuItem(page, "Coffee Shop").click()
+  await clickTile(page, 12, 12)
+  await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
+  await expect(menuItem(page, "Coffee Shop")).toContainText("built")
+  await expect(menuItem(page, "Coffee Shop")).toBeDisabled()
+  await clickTile(page, 12, 12)
+  await selected(page).getByRole("button", { name: "Sell" }).click()
+  await expect(menuItem(page, "Coffee Shop")).toBeEnabled()
+})
+
+test("a lighthouse only goes by the sea", async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage["penguin-tycoon:island"] = JSON.stringify({ version: 2, coins: 20_000, objects: [] })
+    Object.defineProperty(Storage.prototype, "setItem", { value: () => {} }) // or leaving the page saves over it
+  })
+  await page.reload()
+  await menuItem(page, "Lighthouse").click()
+  await expect(page.getByRole("region", { name: "Placing" })).toContainText("by the sea")
+  await clickTile(page, 15, 15)
+  await expect(menuItem(page, "Lighthouse")).not.toContainText("built")
+  await clickTile(page, 4, 17)
+  await expect(menuItem(page, "Lighthouse")).toContainText("built")
+  await page.screenshot({ path: "test-results/building-lighthouse.png" })
 })

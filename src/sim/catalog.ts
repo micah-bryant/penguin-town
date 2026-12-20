@@ -13,15 +13,21 @@ export interface CatalogEntry {
   crowding: number
   /** Holding the button and dragging lays a trail of these. */
   paintable?: true
+  /** An island can only have one. */
+  unique?: true
+  /** Can only stand near the coast. */
+  coastal?: true
 }
 
-function building(
-  name: string,
-  [width, depth]: [number, number],
-  cost: number,
-  effects: { income?: number; happiness?: number; crowding?: number },
-): CatalogEntry {
+type Effects = Partial<Pick<CatalogEntry, "income" | "happiness" | "crowding" | "coastal">>
+
+function building(name: string, [width, depth]: [number, number], cost: number, effects: Effects): CatalogEntry {
   return { name, kind: "building", width, depth, cost, income: 0, happiness: 0, crowding: 0, ...effects }
+}
+
+/** A building there can only be one of. */
+function landmark(...details: Parameters<typeof building>): CatalogEntry {
+  return { ...building(...details), unique: true }
 }
 
 function decoration(name: string, cost: number, happiness: number): CatalogEntry {
@@ -30,17 +36,25 @@ function decoration(name: string, cost: number, happiness: number): CatalogEntry
 
 /** Everything that can be placed on the island. */
 const CATALOG = {
-  coffeeShop: building("Coffee Shop", [2, 2], 150, { income: 30, happiness: 2, crowding: 4 }),
-  pizzaParlor: building("Pizza Parlor", [3, 2], 400, { income: 70, happiness: 2, crowding: 8 }),
-  giftShop: building("Gift Shop", [2, 2], 900, { income: 140, crowding: 12 }),
-  petShop: building("Pet Shop", [2, 2], 1200, { income: 100, happiness: 8, crowding: 8 }),
-  nightClub: building("Night Club", [3, 3], 2000, { income: 260, happiness: 10, crowding: 20 }),
-  skiLodge: building("Ski Lodge", [3, 3], 3500, { income: 400, happiness: 12, crowding: 22 }),
-  theater: building("Theater", [4, 3], 6000, { income: 650, happiness: 20, crowding: 30 }),
+  coffeeShop: landmark("Coffee Shop", [2, 2], 150, { income: 40, happiness: 2, crowding: 4 }),
+  pizzaParlor: landmark("Pizza Parlor", [3, 2], 300, { income: 60, happiness: 2, crowding: 8 }),
+  surfShop: landmark("Surf Shop", [3, 2], 700, { income: 90, happiness: 6, crowding: 8, coastal: true }),
+  giftShop: landmark("Gift Shop", [2, 2], 1200, { income: 130, crowding: 12 }),
+  sportShop: landmark("Sport Shop", [2, 2], 1700, { income: 160, happiness: 2, crowding: 10 }),
+  mineShack: landmark("Mine Shack", [3, 3], 2400, { income: 200, crowding: 14 }),
+  petShop: landmark("Pet Shop", [2, 2], 3000, { income: 190, happiness: 8, crowding: 8 }),
+  phoneOffice: landmark("Phone Office", [2, 2], 4000, { income: 260, crowding: 16 }),
+  nightClub: landmark("Night Club", [3, 3], 5500, { income: 320, happiness: 10, crowding: 20 }),
+  hotel: landmark("Hotel", [2, 2], 7500, { income: 400, happiness: 6, crowding: 20 }),
+  skiLodge: landmark("Ski Lodge", [3, 3], 10_000, { income: 480, happiness: 12, crowding: 22 }),
+  mall: landmark("Mall", [4, 3], 15_000, { income: 650, happiness: 4, crowding: 36 }),
+  theater: landmark("Theater", [4, 3], 20_000, { income: 760, happiness: 20, crowding: 30 }),
   igloo: building("Igloo", [2, 2], 100, { happiness: 4 }),
-  iceRink: building("Ice Rink", [3, 3], 600, { happiness: 20 }),
-  dojo: building("Dojo", [3, 3], 1500, { happiness: 40 }),
-  lighthouse: building("Lighthouse", [2, 2], 3000, { happiness: 70 }),
+  iceRink: landmark("Ice Rink", [3, 3], 500, { happiness: 20 }),
+  school: landmark("School", [4, 3], 2500, { happiness: 30 }),
+  dojo: landmark("Dojo", [3, 3], 4000, { happiness: 45 }),
+  sledMountain: landmark("Sled Mountain", [5, 5], 8000, { happiness: 70 }),
+  lighthouse: landmark("Lighthouse", [2, 2], 12_000, { happiness: 90, coastal: true }),
   path: { ...decoration("Path", 2, 0), paintable: true },
   pineTree: decoration("Pine Tree", 20, 1),
   lampPost: decoration("Lamp Post", 25, 1),

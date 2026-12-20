@@ -1,0 +1,2 @@
+# Models are small (under 2 MB together), so they live in plain git. GitHub Pages cannot serve Git LFS files.
+*.glb binary

@@ -1,7 +1,35 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 
-/** The island is a square of GRID_SIZE x GRID_SIZE tiles; one tile is one world unit. */
+/** The map is GRID_SIZE x GRID_SIZE tiles with the island in the middle; one tile is one world unit. */
 export const GRID_SIZE = 32
+
+/** Distance from the middle of the island to the edge of the snow, in a direction. */
+export function coastRadius(angle: number): number {
+  // A wide oval with bays and headlands.
+  const oval = 1 / Math.hypot(Math.cos(angle) / 14, Math.sin(angle) / 11.8)
+  const bays =
+    0.055 * Math.sin(2 * angle + 0.9) +
+    0.075 * Math.sin(3 * angle + 0.4) +
+    0.05 * Math.sin(5 * angle + 2.1) +
+    0.018 * Math.sin(11 * angle)
+  return oval * (1 + bays)
+}
+
+/** How far tiles stay from the edge of the snow. */
+const SHORE = 0.5
+
+/** Which tiles can be built on: those with all four corners on the snow. */
+const LAND = Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
+  const x = (index % GRID_SIZE) - GRID_SIZE / 2
+  const z = Math.floor(index / GRID_SIZE) - GRID_SIZE / 2
+  return [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]].every(
+    ([cornerX, cornerZ]) => Math.hypot(cornerX!, cornerZ!) < coastRadius(Math.atan2(cornerZ!, cornerX!)) - SHORE,
+  )
+})
+
+export function isLand(x: number, z: number): boolean {
+  return x >= 0 && z >= 0 && x < GRID_SIZE && z < GRID_SIZE && LAND[tileIndex(x, z)]!
+}
 
 /** Quarter turns. */
 export type Rotation = 0 | 1 | 2 | 3
@@ -28,8 +56,27 @@ export function footprint(type: ObjectType, rotation: Rotation): Size {
   return rotation % 2 === 0 ? { width, depth } : { width: depth, depth: width }
 }
 
-export function fitsOnIsland({ x, z }: Spot, { width, depth }: Size): boolean {
-  return x >= 0 && z >= 0 && x + width <= GRID_SIZE && z + depth <= GRID_SIZE
+/** How many tiles in from the edge still count as the coast. */
+const COAST_DEPTH = 2
+
+function isCoast(x: number, z: number): boolean {
+  for (let dz = -COAST_DEPTH; dz <= COAST_DEPTH; dz++) {
+    for (let dx = -COAST_DEPTH; dx <= COAST_DEPTH; dx++) if (!isLand(x + dx, z + dz)) return true
+  }
+  return false
+}
+
+/** Whether the ground suits it: all on land, and touching the coast if it belongs there. */
+export function suits(type: ObjectType, spot: Spot): boolean {
+  const { width, depth } = footprint(type, spot.rotation)
+  let coast = false
+  for (let z = spot.z; z < spot.z + depth; z++) {
+    for (let x = spot.x; x < spot.x + width; x++) {
+      if (!isLand(x, z)) return false
+      coast ||= isCoast(x, z)
+    }
+  }
+  return coast || !catalogEntry(type).coastal
 }
 
 interface Tile {
@@ -60,7 +107,9 @@ export function tileIndex(x: number, z: number): number {
   return z * GRID_SIZE + x
 }
 
-export function* tilesUnder({ x, z }: Spot, { width, depth }: Size): Generator<number> {
+/** The tiles something covers. */
+export function* tilesUnder(type: ObjectType, { x, z, rotation }: Spot): Generator<number> {
+  const { width, depth } = footprint(type, rotation)
   for (let dz = 0; dz < depth; dz++) {
     for (let dx = 0; dx < width; dx++) yield tileIndex(x + dx, z + dz)
   }

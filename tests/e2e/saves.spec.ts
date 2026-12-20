@@ -14,7 +14,7 @@ async function buildShop(page: Page) {
   await page.getByRole("button", { name: "Coffee Shop" }).click()
   await page.mouse.click(...onScreen(page, 16, 16))
   await page.keyboard.press("Escape")
-  await expect(hud(page)).toContainText("+29/min")
+  await expect(hud(page)).toContainText("+38/min")
 }
 
 async function upload(page: Page, name: string, text: string) {
@@ -24,7 +24,7 @@ async function upload(page: Page, name: string, text: string) {
 }
 
 async function expectShop(page: Page) {
-  await expect(hud(page)).toContainText("+29/min")
+  await expect(hud(page)).toContainText("+38/min")
   await page.mouse.click(...onScreen(page, 16, 16))
   await expect(selected(page)).toContainText("Coffee Shop")
 }
@@ -63,10 +63,10 @@ test("a broken upload is explained and changes nothing", async ({ page }) => {
   await openMenu(page)
   await upload(page, "photo.json", "not a save")
   await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Tycoon save file")
-  const object = { type: "igloo", x: 1, z: 1, rotation: 0, level: 1 }
-  await upload(page, "overlap.json", JSON.stringify({ version: 1, coins: 1, objects: [object, object] }))
+  const object = { type: "igloo", x: 12, z: 12, rotation: 0, level: 1 }
+  await upload(page, "overlap.json", JSON.stringify({ version: 2, coins: 1, objects: [object, object] }))
   await expect(dialog(page).getByRole("alert")).toContainText("damaged")
-  const valid = JSON.stringify({ version: 1, coins: 1, objects: [object] })
+  const valid = JSON.stringify({ version: 2, coins: 1, objects: [object] })
   await upload(page, "big.json", valid.padEnd(MAX_SAVE_BYTES + 1))
   await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Tycoon save file")
   await page.screenshot({ path: "test-results/saves-problem.png" })
@@ -94,13 +94,13 @@ test("only the newest tab saves, until another one is told to start over", async
   await buildShop(page)
   const newer = await context.newPage()
   await newer.goto("")
-  await expect(hud(newer)).toContainText("+29/min") // built moments ago in the older tab
+  await expect(hud(newer)).toContainText("+38/min") // built moments ago in the older tab
   await expect(page.getByRole("status")).toContainText("open in another tab")
 
   await page.mouse.click(...onScreen(page, 16, 16))
   await selected(page).getByRole("button", { name: "Sell" }).click()
   await newer.reload()
-  await expect(hud(newer)).toContainText("+29/min")
+  await expect(hud(newer)).toContainText("+38/min")
 
   await openMenu(page)
   await press(page, "New island")

@@ -4,14 +4,14 @@ import { Island } from "../../src/sim/state"
 
 // Expected numbers are worked out by hand from the plan's formulas, not from the code.
 
-const spot = (x: number) => ({ x, z: 0, rotation: 0 }) as const
+const spot = { x: 12, z: 12, rotation: 0 } as const
 
 test("an empty island is neutral", () => {
   expect(summarize([])).toEqual({ fun: 0, crowding: 0, happiness: 50, multiplier: 1, incomePerMinute: 0 })
 })
 
 test("income, fun and crowding add up", () => {
-  // Coffee Shop 30/2/4 and Gift Shop 140/0/12: good 12, bad 26, happiness 12/38.
+  // Coffee Shop 40/2/4 and Gift Shop 130/0/12: good 12, bad 26, happiness 12/38.
   const summary = summarize([
     { type: "coffeeShop", level: 1 },
     { type: "giftShop", level: 1 },
@@ -21,13 +21,13 @@ test("income, fun and crowding add up", () => {
 })
 
 test("upgrades raise income and fun but not crowding", () => {
-  // Level 3 Night Club: income 260 x 3.5 = 910, fun 35, crowding 20: happiness 45/75.
+  // Level 3 Night Club: income 320 x 3.5 = 1120, fun 35, crowding 20: happiness 45/75.
   expect(summarize([{ type: "nightClub", level: 3 }])).toEqual({
     fun: 35,
     crowding: 20,
     happiness: 60,
     multiplier: 1.1,
-    incomePerMinute: expect.closeTo(1001, 6),
+    incomePerMinute: expect.closeTo(1232, 6),
   })
 })
 
@@ -43,8 +43,8 @@ test("upgrade prices and refunds", () => {
 
 test("building, upgrading and selling always gives every coin back", () => {
   const island = new Island()
-  island.place("coffeeShop", spot(0))
-  const { id } = island.objectAt(0, 0)!
+  island.place("coffeeShop", spot)
+  const { id } = island.objectAt(12, 12)!
   expect(island.coins).toBe(350)
   expect(island.upgrade(id)).toBe(true)
   expect(island.coins).toBe(125)
@@ -56,7 +56,7 @@ test("building, upgrading and selling always gives every coin back", () => {
 
 test("refuses what it can't pay for", () => {
   const island = new Island()
-  expect(island.place("iceRink", spot(0))).toBe(false)
+  expect(island.place("nightClub", spot)).toBe(false)
   expect(island.coins).toBe(START_COINS)
   expect([...island.objects]).toEqual([])
 })
@@ -64,10 +64,10 @@ test("refuses what it can't pay for", () => {
 test("earns by elapsed time, however it is divided up", () => {
   const steady = new Island()
   const jumpy = new Island()
-  for (const island of [steady, jumpy]) island.place("coffeeShop", spot(0))
+  for (const island of [steady, jumpy]) island.place("coffeeShop", spot)
   for (let i = 0; i < 600; i++) steady.advance(0.1)
   jumpy.advance(60)
-  // One minute: 30 x (0.5 + 12/26) = 28.846
-  expect(jumpy.coins).toBeCloseTo(350 + 28.846, 3)
+  // One minute: 40 x (0.5 + 12/26) = 38.4615
+  expect(jumpy.coins).toBeCloseTo(350 + 38.4615, 3)
   expect(steady.coins).toBeCloseTo(jumpy.coins, 6)
 })

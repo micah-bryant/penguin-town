@@ -2,36 +2,36 @@ import { expect, test, vi } from "vitest"
 import { readSave, SaveError, writeSave } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
 
-const igloo = { type: "igloo", x: 4, z: 4, rotation: 0, level: 1 }
-const save = (changes: object = {}) => JSON.stringify({ version: 1, coins: 10, objects: [igloo], ...changes })
+const igloo = { type: "igloo", x: 12, z: 12, rotation: 0, level: 1 }
+const save = (changes: object = {}) => JSON.stringify({ version: 2, coins: 10, objects: [igloo], ...changes })
 
 test("an island survives being saved and loaded", () => {
   const island = new Island()
-  island.place("coffeeShop", { x: 0, z: 0, rotation: 3 })
-  island.upgrade(island.objectAt(0, 0)!.id)
-  island.place("path", { x: 31, z: 31, rotation: 0 })
+  island.place("coffeeShop", { x: 12, z: 12, rotation: 3 })
+  island.upgrade(island.objectAt(12, 12)!.id)
+  island.place("path", { x: 16, z: 20, rotation: 0 })
   island.advance(12.34)
 
   const copy = new Island()
-  copy.place("igloo", { x: 0, z: 0, rotation: 0 }) // must be gone afterwards
+  copy.place("igloo", { x: 12, z: 12, rotation: 0 }) // must be gone afterwards
   copy.load(readSave(writeSave(island)))
   expect(writeSave(copy)).toBe(writeSave(island))
   expect(copy.summary).toEqual(island.summary)
-  expect(copy.objectAt(0, 0)).toMatchObject({ type: "coffeeShop", rotation: 3, level: 2 })
-  expect(copy.place("bench", { x: 1, z: 1, rotation: 0 })).toBe(false)
+  expect(copy.objectAt(12, 12)).toMatchObject({ type: "coffeeShop", rotation: 3, level: 2 })
+  expect(copy.place("bench", { x: 13, z: 13, rotation: 0 })).toBe(false)
 })
 
 test("loading never reuses an id, so nothing stale stays selected", () => {
   const island = new Island()
-  island.place("igloo", { x: 4, z: 4, rotation: 0 })
-  const { id } = island.objectAt(4, 4)!
+  island.place("igloo", { x: 12, z: 12, rotation: 0 })
+  const { id } = island.objectAt(12, 12)!
   island.load(readSave(save()))
   expect(island.get(id)).toBeUndefined()
 })
 
 test("starting over clears the island and tells listeners once", () => {
   const island = new Island()
-  island.place("igloo", { x: 4, z: 4, rotation: 0 })
+  island.place("igloo", { x: 12, z: 12, rotation: 0 })
   const changed = vi.fn()
   island.onChange(changed)
   island.reset()
@@ -46,13 +46,14 @@ test.each([
   ["null", "null"],
   ["a list", "[]"],
   ["no version", save({ version: undefined })],
-  ["a later version", save({ version: 2 })],
+  ["an older version", save({ version: 1 })],
+  ["a later version", save({ version: 3 })],
   ["no objects", save({ objects: undefined })],
   ["objects that aren't a list", save({ objects: { length: 1 } })],
   ["coins as text", save({ coins: "10" })],
   ["negative coins", save({ coins: -1 })],
   ["missing coins", save({ coins: null })],
-  ["endless coins", `{"version":1,"coins":1e999,"objects":[]}`],
+  ["endless coins", `{"version":2,"coins":1e999,"objects":[]}`],
   ["an empty object", save({ objects: [null] })],
   ["an unknown building", save({ objects: [{ ...igloo, type: "castle" }] })],
   ["a built-in property name as a building", save({ objects: [{ ...igloo, type: "constructor" }] })],
@@ -62,7 +63,9 @@ test.each([
   ["a bad rotation", save({ objects: [{ ...igloo, rotation: 4 }] })],
   ["a bad level", save({ objects: [{ ...igloo, level: 4 }] })],
   ["an upgraded decoration", save({ objects: [{ ...igloo, type: "bench", level: 2 }] })],
-  ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 5 }] })],
+  ["two of a landmark", save({ objects: [{ ...igloo, type: "dojo" }, { ...igloo, type: "dojo", x: 18 }] })],
+  ["a lighthouse far from the sea", save({ objects: [{ ...igloo, type: "lighthouse", x: 15, z: 15 }] })],
+  ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 13 }] })],
 ])("refuses %s", (_, text) => {
   expect(() => readSave(text)).toThrow(SaveError)
 })
@@ -71,7 +74,7 @@ test("the richest island can still be saved and loaded", () => {
   const island = new Island()
   island.load(readSave(save({ coins: 1e15, objects: [{ ...igloo, type: "coffeeShop" }] })))
   island.advance(3600)
-  island.sell(island.objectAt(4, 4)!.id)
+  island.sell(island.objectAt(12, 12)!.id)
   expect(readSave(writeSave(island)).coins).toBe(1e15)
 })
 
