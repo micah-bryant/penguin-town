@@ -39,12 +39,20 @@ function addLights(scene: THREE.Scene) {
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement) {
   const controls = new MapControls(camera, canvas)
   controls.target.set(...START_VIEW.target)
-  controls.enableDamping = true
+  controls.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches
   controls.dampingFactor = 0.12
   controls.minDistance = 8
   controls.maxDistance = 75
   controls.maxPolarAngle = THREE.MathUtils.degToRad(76) // never reaches the ground
   controls.keyPanSpeed = 20
+  // Leave browser shortcuts such as Alt+Left alone; the controls would treat them as panning.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.altKey || event.metaKey) event.stopImmediatePropagation()
+    },
+    { capture: true },
+  )
   controls.listenToKeyEvents(window)
 
   // Keep the point being looked at on the island, moving the camera by the same amount.
@@ -80,6 +88,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
+    renderer.render(scene, camera) // resizing clears the canvas, which would flash
   }).observe(canvas)
 
   return {

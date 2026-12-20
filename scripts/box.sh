@@ -11,20 +11,26 @@ VOLUME=penguin-tycoon-node-modules
 
 net=(--network none)
 case "${1:-}" in
-  --net) net=(); shift ;;
+  --net) net=(--network bridge); shift ;;
   --port) net=(-p "127.0.0.1:$2:$2"); shift 2 ;;
 esac
 
 mkdir -p node_modules # mount point; packages themselves stay in the volume
 if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
+  # A new volume belongs to root. If handing it over fails, remove it so the next run retries.
+  trap 'docker volume rm "$VOLUME" >/dev/null 2>&1' EXIT
   docker volume create "$VOLUME" >/dev/null
   docker run --rm --network none --cap-drop ALL --cap-add CHOWN \
     -v "$VOLUME:/v" "$IMAGE" chown "$(id -u):$(id -g)" /v
+  trap - EXIT
 fi
+
+cpus=$(nproc 2>/dev/null || echo 2)
+[ "$cpus" -le 8 ] || cpus=8
 
 exec docker run --rm --init "${net[@]}" \
   --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
-  --memory 3g --cpus 8 --pids-limit 1024 --shm-size 1g \
+  --memory 3g --cpus "$cpus" --pids-limit 1024 --shm-size 1g \
   -e HOME=/tmp -e CI="${CI:-}" \
   -v "$PWD:/work" -v "$VOLUME:/work/node_modules" -w /work \
   "$IMAGE" "$@"

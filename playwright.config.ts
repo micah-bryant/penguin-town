@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test"
 
-const url = "http://localhost:4173/penguin-tycoon/"
+// Set BASE_URL to test a deployed copy instead of the local build.
+const deployed = process.env.BASE_URL
+const url = deployed ?? "http://localhost:4173/penguin-tycoon/"
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -12,7 +14,8 @@ export default defineConfig({
     baseURL: url,
     viewport: { width: 1280, height: 720 },
     trace: "retain-on-failure",
+    contextOptions: { reducedMotion: "reduce" }, // the camera stops at once instead of gliding
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
-  webServer: { command: "npm run preview -- --port 4173 --strictPort", url },
+  webServer: deployed ? undefined : { command: "npm run preview -- --port 4173 --strictPort", url },
 })
