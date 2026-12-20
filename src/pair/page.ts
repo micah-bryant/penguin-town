@@ -2,7 +2,7 @@
 import "./page.css"
 import { encode } from "uqr"
 import { createButton } from "../ui/button"
-import { CodeError } from "./code"
+import { CodeError, readCode } from "./code"
 import { invite, join, type Side } from "./connect"
 import { handOver, waitForReply } from "./handover"
 
@@ -66,8 +66,12 @@ function watch({ connection, channel }: Side) {
   status.setAttribute("role", "status")
   let slow: ReturnType<typeof setTimeout> | undefined
   connection.addEventListener("iceconnectionstatechange", () => {
-    note(`connection: ${connection.iceConnectionState}`)
-    if (connection.iceConnectionState === "disconnected") status.textContent = "The connection is interrupted."
+    const state = connection.iceConnectionState
+    note(`connection: ${state}`)
+    if (channel.readyState !== "open") return
+    if (state === "connected") status.textContent = "Connected again!"
+    else if (state === "disconnected") status.textContent = "The connection is interrupted."
+    else if (state === "failed") status.textContent = "The connection is lost. Reload both pages to start again."
   })
   const times: number[] = []
   let sentAt = 0
@@ -99,7 +103,8 @@ function watch({ connection, channel }: Side) {
       status.textContent = "Connecting…"
       slow = setTimeout(() => {
         note("gave up waiting")
-        status.textContent = "They can't find each other. Are both on the same Wi-Fi, and not on a guest network?"
+        status.textContent =
+          "They can't find each other. Are both on the same Wi-Fi, and not on a guest network? Reload both pages to try again."
       }, TOO_LONG_MS)
     },
   }
@@ -110,8 +115,9 @@ async function attempt(step: () => Promise<void>) {
   try {
     await step()
   } catch (error) {
-    note(`failed: ${String(error)}`)
-    say(error instanceof CodeError ? error.message : "That didn't work. Reload the page to start again.")
+    const isCode = error instanceof CodeError
+    note(`failed: ${isCode ? error.message : (error as Error).name}`) // a browser's message could hold an address
+    say(isCode ? error.message : "That didn't work. Reload the page to start again.")
   }
 }
 
@@ -119,19 +125,24 @@ async function startInvite() {
   const side = await invite()
   note(`invitation ready, ${side.code.length} characters`)
   const link = linkWith("join", side.code)
+  const { expectSoon } = watch(side) // comes first, to be in view on a phone
   say("1. Scan this with the other phone's normal camera app, or send it the link.")
   main.append(drawQr(link), ...createCopyBox("link", link))
   say("2. Then scan the code that appears there with this phone's camera app, and come back to this tab.")
   say("No luck? Paste the reply here instead.")
   const input = document.createElement("textarea")
   input.setAttribute("aria-label", "Reply")
-  const { expectSoon } = watch(side)
   let accepted = false
   const accept = (text: string, how: string) =>
     attempt(async () => {
       if (accepted) return
-      await side.accept(text.trim().replace(/^.*#reply=/, ""))
       accepted = true
+      try {
+        await side.accept(text.trim().replace(/^.*#reply=/, ""))
+      } catch (error) {
+        accepted = false // so that another reply can be pasted
+        throw error
+      }
       note(`reply accepted, ${how}`)
       expectSoon()
     })
@@ -146,13 +157,14 @@ async function startJoin(invitation: string) {
   const side = await join(invitation)
   note(`reply ready, ${side.code.length} characters`)
   const link = linkWith("reply", side.code)
+  watch(side)
   say("Scan this with the first phone's camera app, or send it back. Keep this page open.")
   main.append(drawQr(link), ...createCopyBox("reply", link))
-  watch(side)
 }
 
 async function passReplyOn(reply: string) {
-  const taken = await handOver(reply)
+  readCode(reply, "answer") // a broken one is better found out here, where it can be scanned again
+  const taken = await handOver(reply).catch(() => false) // the browser may not allow storage
   note(taken ? "reply taken by the other tab" : "reply not taken yet")
   say(
     taken

@@ -87,7 +87,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
-  scene.fog = new THREE.Fog(SKY, 90, 260)
+  scene.fog = new THREE.Fog(SKY, 115, 260)
   addLights(scene, options.reach * 1.5)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)

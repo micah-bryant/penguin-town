@@ -76,7 +76,7 @@ test.each([
   expect(() => readSave(text)).toThrow(SaveError)
 })
 
-test("ignores extra fields, such as the coins and levels of old saves, instead of keeping them", () => {
+test("ignores extra fields instead of keeping them", () => {
   const objects = readSave(
     save({ coins: 10, objects: [{ ...igloo, level: 3, html: "<img>" }], ["__proto__"]: { a: 1 } }),
   )
@@ -89,7 +89,7 @@ test("the classic layout is a valid island with every building and place on it",
   expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type).filter((type) => type !== "pineTree"))).toEqual(new Set(sights))
 })
 
-test("the classic layout leaves room to walk around every building", () => {
+test("no two buildings touch in the classic layout", () => {
   const island = new Island()
   island.load(CLASSIC_LAYOUT)
   for (const { type, x, z } of CLASSIC_LAYOUT.filter((each) => each.type !== "pineTree")) {

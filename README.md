@@ -39,6 +39,7 @@ Add `?stats` to the address to see frame rate and draw calls.
 | `src/render/`               | Everything drawn with Three.js.                                     |
 | `src/ui/`                   | Panels and buttons, in plain DOM.                                   |
 | `src/models/`               | The finished models, made by the scripts below.                     |
+| `src/pair/`                 | A test page, `pair.html`, to connect two phones on the same Wi-Fi.  |
 | `blender/`                  | Python scripts that build the models.                               |
 | `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                    |
 

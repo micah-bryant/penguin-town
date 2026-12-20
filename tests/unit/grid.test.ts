@@ -62,5 +62,5 @@ test("the iceberg only floats in open sea, on the map", () => {
   expect(suits("iceberg", { x: GRID_SIZE - 5, z: 0, rotation: 0 })).toBe(true)
   expect(suits("iceberg", { x: GRID_SIZE - 4, z: 0, rotation: 0 })).toBe(false)
   expect(suits("iceberg", { x: -1, z: 0, rotation: 0 })).toBe(false)
-  expect(suits("iceberg", { x: 2, z: 13, rotation: 0 })).toBe(false) // half on the shore
+  expect(suits("iceberg", { x: 1, z: 8, rotation: 0 })).toBe(false) // partly on the shore
 })

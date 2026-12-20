@@ -118,7 +118,7 @@ test("a path dragged over the sea stops at the edge and doesn't follow the shore
   await page.mouse.move(...onScreen(page, 41, 16), { steps: 4 })
   await page.mouse.move(...onScreen(page, 48, 16), { steps: 4 })
   await page.mouse.move(...onScreen(page, 48, 24), { steps: 8 })
-  await page.mouse.move(...onScreen(page, 37, 24), { steps: 8 })
+  await page.mouse.move(...onScreen(page, 37, 24)) // straight from the sea to land
   await page.mouse.up()
   await page.keyboard.press("Escape")
   await page.screenshot({ path: "test-results/building-shore.png" })

@@ -3,7 +3,7 @@
 // A browser describes a connection in some 600 characters, nearly all of them the same every time. A code holds only
 // the rest: a name and password for this one connection, the fingerprint of its key, and where to reach it.
 
-/** Thrown when a code can't be used. */
+/** Thrown when a code can't be made or used. The player sees the message as it is written. */
 export class CodeError extends Error {}
 
 const MOST_ADDRESSES = 4

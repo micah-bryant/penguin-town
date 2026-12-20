@@ -23,7 +23,7 @@ export function waitForReply(onReply: (reply: string) => void) {
 }
 
 /** Hands a reply to the waiting tab. Resolves to whether it was taken right away. */
-export function handOver(reply: string): Promise<boolean> {
+export async function handOver(reply: string): Promise<boolean> {
   localStorage.setItem(KEY, reply)
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), PATIENCE_MS)
