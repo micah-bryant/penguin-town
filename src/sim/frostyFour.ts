@@ -1,9 +1,8 @@
+import { other, type Player, type TableGame } from "./tableGame"
+
 export const COLUMNS = 7
 export const ROWS = 6
 const TO_WIN = 4
-
-/** The player with the star tokens, or the one with the moons. */
-export type Player = 0 | 1
 
 /** A place in the block of ice. Row 0 is at the bottom. */
 export interface Cell {
@@ -11,10 +10,8 @@ export interface Cell {
   row: number
 }
 
-const other = (player: Player): Player => (player === 0 ? 1 : 0)
-
 /** One game of Frosty Four: players take turns dropping a token, and four in a line win. */
-export class FrostyFour {
+export class FrostyFour implements TableGame {
   readonly #first: Player
   readonly #columns: Player[][] = Array.from({ length: COLUMNS }, () => [])
   readonly #moves: number[] = []
@@ -38,8 +35,8 @@ export class FrostyFour {
     return this.#line.length > 0 ? other(this.turn) : undefined
   }
 
-  get isDraw(): boolean {
-    return this.#moves.length === COLUMNS * ROWS && this.#line.length === 0
+  get isOver(): boolean {
+    return this.winner !== undefined || this.#moves.length === COLUMNS * ROWS
   }
 
   get canUndo(): boolean {

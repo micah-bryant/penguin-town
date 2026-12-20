@@ -14,6 +14,7 @@ import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createFrostyFour } from "./ui/frostyFour"
+import { createMancala } from "./ui/mancala"
 import { createInspector } from "./ui/inspector"
 import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
@@ -42,10 +43,11 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     },
   })
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
+  const tables = { frostyFour: createFrostyFour(), mancala: createMancala() }
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),
-    onPlay: createFrostyFour(),
+    onPlay: (game) => tables[game](),
   })
   const showSelected = createInspector({
     onGoInside: goInside,

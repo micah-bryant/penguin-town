@@ -12,7 +12,7 @@ A small browser game: build a snowy penguin island however you like.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
 - **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
-- Play **Frosty Four** at a table in the Ski Lodge: two players on one device, four tokens in a line win.
+- Two players can share a device for a table game: **Frosty Four** in the Ski Lodge, or **Mancala** in the Book Room.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.

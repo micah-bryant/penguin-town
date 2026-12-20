@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { type SavedObject, writeSave } from "../../src/sim/save"
 import { expect } from "./fixtures"
 
@@ -41,4 +41,16 @@ export async function settledPicture(take: () => Promise<Buffer>, before?: Buffe
     })
     .toBe(true)
   return picture
+}
+
+/** Checks that every button of a dialog is on the page without scrolling, and large enough for a finger. */
+export async function expectInReach(dialog: Locator, width: number, height: number) {
+  expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0)
+  for (const button of await dialog.getByRole("button").all()) {
+    const { x, y, width: wide, height: high } = (await button.boundingBox())!
+    expect(Math.min(wide, high)).toBeGreaterThanOrEqual(FINGER)
+    expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
+    expect(x + wide).toBeLessThanOrEqual(width)
+    expect(y + high).toBeLessThanOrEqual(height)
+  }
 }

@@ -1,4 +1,4 @@
-import type { Door, RoomName } from "../sim/rooms"
+import { type Door, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
 
@@ -6,7 +6,11 @@ import { createDialog } from "./dialog"
 const DOOR_MARGIN = 6
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: (to: RoomName) => void) {
+export function createRoomDialog(
+  onClose: () => void,
+  onPlay: (game: GameName) => void,
+  onDoor: (to: RoomName) => void,
+) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -16,7 +20,8 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
   panel.className = "panel"
   const status = document.createElement("p")
   status.setAttribute("role", "status")
-  const play = createButton("Play Frosty Four", onPlay)
+  let game: GameName | undefined
+  const play = createButton("", () => game && onPlay(game))
   play.className = "primary"
   panel.append(
     createButton("Back to the island", () => dialog.close()),
@@ -34,8 +39,10 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
     canvas,
     keys: dialog,
     open: () => dialog.showModal(),
-    describe(name: string, hasTable: boolean, ways: readonly Door[] = []) {
-      play.hidden = !hasTable
+    describe(name: string, table?: GameName, ways: readonly Door[] = []) {
+      game = table
+      play.hidden = !table
+      if (table) play.textContent = `Play ${GAMES[table]}`
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
       doors = ways.map(({ to, label }) => {

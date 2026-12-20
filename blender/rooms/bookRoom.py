@@ -101,7 +101,7 @@ def bookcase(m, w, h, rows):
                     f.books(m, w * 0.7, SPINES[j * 3 % 7 :] + SPINES[: j * 3 % 7], h=h / rows * 0.6)
 
 
-def bean_game(m):
+def mancala(m):
     """A stool with a board full of little pits."""
     m.cyl(0.1, 0.02, f.METAL_DARK, sides=10)
     m.cyl(0.03, 0.2, f.METAL_DARK, sides=7)
@@ -306,13 +306,13 @@ def build(m):
     with m.at(W / 2, 0.75, 1.3, turn=-90):
         f.frame(m, 0.75, 0.8, "#b59a78", "#e3d3ae")
         with m.at(0, -0.05, 0.22):
-            m.text("BEAN GAME", 0.12, "#5a3a24", depth=0.008, bold=0.012, width=0.69)
+            m.text("MANCALA", 0.12, "#5a3a24", depth=0.008, bold=0.012, width=0.69)
         for k in range(4):
             with m.at(-0.05 * (k % 2), -0.046, 0.05 - k * 0.1):
                 m.box(0.5 - 0.08 * (k % 2), 0.005, 0.025, "#7a5a3c")
     for x, y, sides in ((1.3, -0.3, (-1, 1)), (0.85, -1.05, (-1, 1)), (1.8, -1.0, (1,)), (1.35, -1.75, ())):
         with m.at(x, y):
-            bean_game(m)
+            mancala(m)
             for s in sides:
                 with m.at(s * 0.38):
                     m.spot("game", turn=-s * 90)

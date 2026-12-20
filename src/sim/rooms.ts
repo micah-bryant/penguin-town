@@ -75,13 +75,18 @@ export interface Door {
   label: string
 }
 
+/** The table games, with their names. */
+export const GAMES = { frostyFour: "Frosty Four", mancala: "Mancala" }
+
+export type GameName = keyof typeof GAMES
+
 interface RoomEntry {
   /** What penguins ask for at the counter. */
   order?: string
   /** Each visit follows one of these lists. */
   visits: Activity[][]
-  /** Has a table where the player can play Frosty Four. */
-  hasTable?: true
+  /** What the player can play at a table here. */
+  game?: GameName
   /** The ways to other rooms, and the words on their buttons. The room's model marks where each is, in the same order. */
   doors?: Door[]
 }
@@ -176,7 +181,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   skiLodge: {
-    hasTable: true,
+    game: "frostyFour",
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],
@@ -245,6 +250,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   bookRoom: {
+    game: "mancala",
     doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
       ["browse", "read"],

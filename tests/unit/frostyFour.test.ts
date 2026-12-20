@@ -14,7 +14,7 @@ test.each([
   ["falling", [6, 5, 5, 4, 4, 3, 4, 3, 3, 0, 3]],
   ["across, with the last token in the middle", [0, 0, 1, 1, 3, 3, 2]],
 ])("four in a line win: %s", (_, columns) => {
-  expect(play(...columns.slice(0, -1)).winner).toBeUndefined()
+  expect(play(...columns.slice(0, -1)).isOver).toBe(false)
   const game = play(...columns)
   expect(game.winner).toBe(0)
   expect(game.line).toHaveLength(4)
@@ -33,7 +33,7 @@ test("a full board without a line is a draw", () => {
   const columns = "010101101010 232323323232 454545545454 666666".replaceAll(" ", "")
   const game = play(...Array.from(columns, Number))
   expect(game.winner).toBeUndefined()
-  expect(game.isDraw).toBe(true)
+  expect(game.isOver).toBe(true)
 })
 
 test("undo takes back one token at a time, even the winning one", () => {

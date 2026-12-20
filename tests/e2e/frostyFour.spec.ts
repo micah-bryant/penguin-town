@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { FINGER, room, selected, storeIsland } from "./parts"
+import { expectInReach, room, selected, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 const board = (page: Page) => room(page, "Frosty Four")
@@ -67,14 +67,7 @@ for (const [width, height] of [
     await openBoard(page)
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: `test-results/frosty-four-${width}.png` })
-    const buttons = board(page).getByRole("button")
-    await expect(buttons).toHaveCount(10) // seven columns, Undo, New game and Close
-    for (const button of await buttons.all()) {
-      const { x, y, width: wide, height: high } = (await button.boundingBox())!
-      expect(Math.min(wide, high)).toBeGreaterThanOrEqual(FINGER)
-      expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
-      expect(x + wide).toBeLessThanOrEqual(width)
-      expect(y + high).toBeLessThanOrEqual(height)
-    }
+    await expect(board(page).getByRole("button")).toHaveCount(10) // seven columns, Undo, New game and Close
+    await expectInReach(board(page), width, height)
   })
 }

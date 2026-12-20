@@ -279,19 +279,146 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
-.frosty-four {
-  /* As large as fits, but wide enough to tap. */
-  --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 14rem) / 6), 76px);
-
+.table-game {
   box-sizing: border-box;
   max-width: calc(100vw - 1rem);
   max-height: calc(100dvh - 1rem);
   overflow: auto;
 }
 
-.frosty-four h2,
-.frosty-four p {
+.table-game h2,
+.table-game p {
   margin: 0.5rem 0;
+}
+
+.table-game .rules {
+  font-size: 0.85rem;
+}
+
+.frosty-four {
+  /* As large as fits, but wide enough to tap. */
+  --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 16rem) / 6), 76px);
+}
+
+.mancala {
+  --cell: clamp(44px, (100vw - 7rem) / 6, 84px);
+
+  width: fit-content;
+}
+
+.mancala .rules {
+  max-width: 34rem;
+}
+
+/* A wooden board: a store at each end, and the cups of the two players between them. */
+.beans {
+  display: grid;
+  grid-template: "moon-store moon-cups star-store" "moon-store star-cups star-store" / auto auto auto;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 1.2rem;
+  background: linear-gradient(160deg, #f3b552, #d98c25);
+}
+
+.cups {
+  display: grid;
+  grid-template-columns: repeat(6, var(--cell));
+}
+
+.cups.star {
+  grid-area: star-cups;
+}
+
+.cups.moon {
+  grid-area: moon-cups;
+}
+
+.store {
+  width: calc(var(--cell) * 0.55);
+}
+
+.store.star {
+  grid-area: star-store;
+}
+
+.store.moon {
+  grid-area: moon-store;
+}
+
+.store,
+.panel .cups button {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border-radius: 1rem;
+  background: none;
+  color: #3d2408;
+  opacity: 1;
+}
+
+.store span,
+.cups span {
+  display: grid;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  margin: 2px;
+  border-radius: 1rem;
+  background: #a8621a;
+  box-shadow: inset 0 3px 5px rgb(60 30 0 / 55%);
+}
+
+.cups span {
+  height: calc(var(--cell) - 4px);
+  border-radius: 50%;
+}
+
+.panel .cups button:enabled span {
+  background: #8a4a0c;
+  outline: 3px solid #fff3d6;
+}
+
+/* The usual yellow doesn't stand out from the wood. */
+.panel .cups button:focus-visible {
+  z-index: 1;
+  outline: 4px solid #0b2a4d;
+  outline-offset: -1px;
+}
+
+/* A bean's place is a share of the hole it is in. */
+.beans i {
+  display: grid;
+  grid-area: 1 / 1;
+}
+
+.beans i::after {
+  place-self: center;
+  width: calc(var(--cell) * 0.17);
+  height: calc(var(--cell) * 0.17);
+  border-radius: 50%;
+  background: #e0403a;
+  box-shadow: inset -1px -2px 0 rgb(0 0 0 / 25%);
+  content: "";
+}
+
+.beans i:nth-child(3n + 2)::after {
+  background: #58d06c;
+}
+
+.beans i:nth-child(3n)::after {
+  background: #4fb7ee;
+}
+
+.beans b {
+  grid-area: 1 / 1;
+  place-self: end center;
+  z-index: 1;
+  min-width: 1.2em;
+  margin-bottom: 1px;
+  border-radius: 0.6em;
+  background: rgb(255 243 214 / 92%);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-align: center;
 }
 
 /* A block of ice in a wooden frame, with a round hole for each token. */
@@ -332,27 +459,42 @@ dialog::backdrop {
   animation: token-drop 0.35s ease-in;
 }
 
-.ice .star {
+.ice .star,
+.store.star span {
   background: #ff8552;
 }
 
-.ice .moon {
+.ice .moon,
+.store.moon span {
   background: #5a3fa8;
 }
 
 .ice .star::after,
-.ice .moon::after {
+.ice .moon::after,
+.store::after {
   width: 56%;
   height: 56%;
   content: "";
 }
 
-.ice .star::after {
+/* On top of the beans, at the far end from their number. */
+.store::after {
+  z-index: 1;
+  grid-area: 1 / 1;
+  place-self: start center;
+  height: auto;
+  margin-top: 0.5rem;
+  aspect-ratio: 1;
+}
+
+.ice .star::after,
+.store.star::after {
   background: #fff3d6;
   clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 91%, 50% 70%, 21% 91%, 31% 57%, 2% 35%, 38% 35%);
 }
 
-.ice .moon::after {
+.ice .moon::after,
+.store.moon::after {
   border-radius: 50%;
   box-shadow: inset 0.45rem -0.15rem 0 #e6dcff;
 }
@@ -383,6 +525,10 @@ dialog::backdrop {
   .frosty-four[open] {
     display: flex;
     gap: 0.8rem;
+  }
+
+  .mancala {
+    --cell: clamp(44px, min((100vw - 7rem) / 6, (100dvh - 14.5rem) / 2), 84px);
   }
 }
 
