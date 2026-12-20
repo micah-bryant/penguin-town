@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run a command for this project inside the test container.
+#   scripts/box.sh npm test              offline (default)
+#   scripts/box.sh --net npm ci          with network, for installs
+#   scripts/box.sh --port 5173 npm run dev -- --host
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+IMAGE=mcr.microsoft.com/playwright:v1.66.1 # keep in step with @playwright/test
+VOLUME=penguin-tycoon-node-modules
+
+net=(--network none)
+case "${1:-}" in
+  --net) net=(); shift ;;
+  --port) net=(-p "127.0.0.1:$2:$2"); shift 2 ;;
+esac
+
+mkdir -p node_modules # mount point; packages themselves stay in the volume
+if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
+  docker volume create "$VOLUME" >/dev/null
+  docker run --rm --network none --cap-drop ALL --cap-add CHOWN \
+    -v "$VOLUME:/v" "$IMAGE" chown "$(id -u):$(id -g)" /v
+fi
+
+exec docker run --rm --init "${net[@]}" \
+  --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+  --memory 3g --cpus 8 --pids-limit 1024 --shm-size 1g \
+  -e HOME=/tmp -e CI="${CI:-}" \
+  -v "$PWD:/work" -v "$VOLUME:/work/node_modules" -w /work \
+  "$IMAGE" "$@"
