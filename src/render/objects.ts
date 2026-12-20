@@ -54,7 +54,10 @@ export class ObjectLayer {
       mesh.count = objects.length
       mesh.instanceMatrix.needsUpdate = true
       mesh.computeBoundingSphere()
-      this.#ids.set(mesh, objects.map(({ id }) => id))
+      this.#ids.set(
+        mesh,
+        objects.map(({ id }) => id),
+      )
     }
   }
 

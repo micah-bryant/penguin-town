@@ -2,11 +2,11 @@
 
 import math
 
+from lib import SNOW
 from mathutils import Vector, noise
 
 from models import pineTree
 
-SNOW = "#f6faff"
 SHADE = "#dbe6f6"
 ROCK = "#6b6f7c"
 RUBBER = "#d8353b"
@@ -74,7 +74,7 @@ def hut(m):
     with m.at(z=0.5):
         m.gable(0.5, 0.6, 0.24, "#6b6238")
         with m.at(z=0.05):
-            m.gable(0.48, 0.56, 0.24, "#f6faff", thick=0.12, over=0.05)
+            m.gable(0.48, 0.56, 0.24, SNOW, thick=0.12, over=0.05)
 
 
 def build(m):

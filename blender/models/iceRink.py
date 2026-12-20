@@ -78,7 +78,9 @@ def build(m):
                     m.cyl(0.03, 0.003, LINE, sides=m.q(20, 8))
 
     # Boards: white inside, blue outside, with a rail on top.
-    closed = lambda ring: [*ring, ring[0]]
+    def closed(ring):
+        return [*ring, ring[0]]
+
     outer = [closed(outline(0.03, 0.05, count)), closed(outline(0.06, 0.36, count))]
     inner = [closed(outline(-0.01, 0.36, count)), closed(outline(-0.04, 0.1, count))]
     m.sheet(outer, BOARD_BLUE, smooth=True)
@@ -89,20 +91,19 @@ def build(m):
     for k in range(0, count, count // 12):
         x, y, _ = ring[k]
         with m.at(x, y, 0.05, turn=math.degrees(math.atan2(y, x)) + 90):
-            m.box(0.07, 0.1, 0.36, "#d5e6fa", bevel=m.q(0.01, 0))
+            m.box(0.07, 0.1, 0.36, "#d5e6fa", bevel=0.01)
     with m.at(z=0.05):
         m.sheet([closed(outline(0.034, 0.0, count)), closed(outline(0.04, 0.07, count))], BOARD_DARK, smooth=True)
 
     # The way in, at the back and the front.
     for turn in (0, 180):
-        with m.at(0, 0, 0.05, turn=turn):
-            with m.at(y=-HALF_D - 0.01):
-                m.box(0.34, 0.15, 0.37, "#ffffff", bevel=m.q(0.015, 0))
-                for x in (-0.2, 0.2):
-                    with m.at(x):
-                        m.box(0.05, 0.16, 0.38, "#bcd2ee", bevel=m.q(0.01, 0))
-                with m.at(0.09, -0.07, 0.2):
-                    m.box(0.06, 0.03, 0.025, "#5b6f94")
+        with m.at(0, 0, 0.05, turn=turn), m.at(y=-HALF_D - 0.01):
+            m.box(0.34, 0.15, 0.37, "#ffffff", bevel=0.015)
+            for x in (-0.2, 0.2):
+                with m.at(x):
+                    m.box(0.05, 0.16, 0.38, "#bcd2ee", bevel=0.01)
+            with m.at(0.09, -0.07, 0.2):
+                m.box(0.06, 0.03, 0.025, "#5b6f94")
 
     for side in (-1, 1):
         with m.at(side * 1.08, 0, 0.1, turn=side * -90):

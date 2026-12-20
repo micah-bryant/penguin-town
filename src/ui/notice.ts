@@ -7,7 +7,10 @@ export function createNotice(): (message: string) => void {
   box.setAttribute("role", "status")
   box.hidden = true
   const text = document.createElement("p")
-  box.append(text, createButton("OK", () => (box.hidden = true)))
+  box.append(
+    text,
+    createButton("OK", () => (box.hidden = true)),
+  )
   document.body.append(box)
 
   return (message) => {

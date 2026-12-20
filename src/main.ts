@@ -1,10 +1,11 @@
 import "./style.css"
 import { startAutosave } from "./autosave"
-import { loadObjectModels } from "./render/assets"
+import { loadObjectModels, type Model } from "./render/assets"
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
 import { Picker, PlacementGuide } from "./render/placement"
 import { createView, type View } from "./render/scene"
+import type { ObjectType } from "./sim/catalog"
 import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
 import { Tools } from "./tools"
@@ -19,7 +20,7 @@ import { createStats } from "./ui/stats"
 /** On a rich island the coins change every frame, which is more often than anyone can read. */
 const COIN_DISPLAY_SECONDS = 0.1
 
-function startGame(canvas: HTMLCanvasElement, view: View, models: Awaited<ReturnType<typeof loadObjectModels>>) {
+function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectType, Model>) {
   const island = new Island()
   const layer = new ObjectLayer(models)
   const guide = new PlacementGuide(models)
@@ -51,7 +52,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Awaited<Return
     },
   })
   const hud = createHud(openSaveDialog)
-  const menu = createBuildMenu(island, (type) => tools.build(type))
+  const showChosen = createBuildMenu(island, (type) => tools.build(type))
   const showSelected = createInspector(island, {
     onUpgrade: (id) => island.upgrade(id),
     onMove: (id) => tools.startMoving(id),
@@ -73,7 +74,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Awaited<Return
     onStatus({ selected, holding }) {
       showSelected(selected)
       showHolding(holding)
-      menu.showChosen(holding?.moving ? undefined : holding?.type)
+      showChosen(holding?.moving ? undefined : holding?.type)
     },
   })
 
@@ -84,12 +85,10 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Awaited<Return
     if (coins === shownCoins) return
     shownCoins = coins
     hud.showCoins(coins)
-    menu.refresh() // something may have become affordable
-    tools.refresh()
+    tools.refresh() // something may have become affordable
   }
   const showIsland = () => {
     hud.showSummary(island.summary)
-    menu.refresh()
     showCoins()
   }
   island.onChange(showIsland)

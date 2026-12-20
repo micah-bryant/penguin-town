@@ -52,10 +52,10 @@ test("there can only be one of a landmark, until it is sold", () => {
 
 test("igloos and decorations can be repeated", () => {
   const island = new Island()
-  for (const type of ["igloo", "bench"] as const) {
-    expect(island.place(type, at(type === "igloo" ? 10 : 15, 12))).toBe(true)
-    expect(island.place(type, at(type === "igloo" ? 12 : 16, 12))).toBe(true)
-  }
+  expect(island.place("igloo", at(10, 12))).toBe(true)
+  expect(island.place("igloo", at(12, 12))).toBe(true)
+  expect(island.place("bench", at(15, 12))).toBe(true)
+  expect(island.place("bench", at(16, 12))).toBe(true)
 })
 
 test("refuses to overlap, but allows neighbors to touch", () => {
@@ -80,7 +80,7 @@ test("a blocked move changes nothing", () => {
   island.place("igloo", at(8, 8))
   island.place("igloo", at(12, 8))
   const { id } = island.objectAt(8, 8)!
-  const changed = vi.fn()
+  const changed = vi.fn<() => void>()
   island.onChange(changed)
   expect(island.move(id, at(11, 8))).toBe(false)
   expect(island.objectAt(8, 8)?.id).toBe(id)
@@ -93,4 +93,12 @@ test("selling frees every tile", () => {
   island.sell(island.objectAt(10, 10)!.id)
   expect([...island.objects]).toEqual([])
   expect(island.place("pizzaParlor", at(10, 10))).toBe(true)
+})
+
+test("a lighthouse can't be moved away from the sea", () => {
+  const island = new Island()
+  island.load({ coins: 0, objects: [{ type: "lighthouse", x: 4, z: 15, rotation: 0, level: 1 }] })
+  const { id } = island.objectAt(4, 15)!
+  expect(island.move(id, at(15, 15))).toBe(false)
+  expect(island.move(id, at(4, 16))).toBe(true)
 })

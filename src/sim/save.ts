@@ -1,6 +1,6 @@
 import { catalogEntry, OBJECT_TYPES, type ObjectType } from "./catalog"
 import { type Level, MAX_COINS } from "./economy"
-import { type Rotation, type Spot, suits, tilesUnder } from "./grid"
+import { GRID_SIZE, type Rotation, type Spot, suits, tilesUnder } from "./grid"
 
 /** 2: a new coastline and only one of most buildings, so version 1 islands no longer fit. */
 const VERSION = 2
@@ -38,7 +38,7 @@ function readObject(value: unknown, taken: Set<number>): SavedObject {
   if (!isRecord(value)) throw damaged
   const { x, z, rotation, level } = value
   const type = OBJECT_TYPES.find((known) => known === value.type)
-  if (!type || !isWhole(x, 0, Infinity) || !isWhole(z, 0, Infinity)) throw damaged
+  if (!type || !isWhole(x, 0, GRID_SIZE - 1) || !isWhole(z, 0, GRID_SIZE - 1)) throw damaged
   if (!isWhole(rotation, 0, 3) || !isWhole(level, 1, catalogEntry(type).kind === "building" ? 3 : 1)) throw damaged
 
   const object = { type, x, z, rotation: rotation as Rotation, level: level as Level }

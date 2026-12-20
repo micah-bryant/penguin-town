@@ -2,7 +2,7 @@
 
 import math
 
-from lib import curve
+from lib import GLASS, curve
 
 BRICK = "#a8693c"
 BRICK_DARK = "#86502c"
@@ -10,7 +10,6 @@ STONE = "#cfcabd"
 STONE_DARK = "#aaa598"
 TEAL = "#4a9c8d"
 TEAL_DARK = "#357a70"
-GLASS = "#93d3e8"
 
 
 def column(m, height):
@@ -43,7 +42,9 @@ def arcade(m):
                 column(m, 0.5)
         for x in (-0.28, 0.24):
             arc = [math.pi * k / n for k in range(n + 1)]
-            outline = [(0.26 * math.cos(a), 0.26 * math.sin(a)) for a in arc] + [(0.17 * math.cos(a), 0.17 * math.sin(a)) for a in reversed(arc)]
+            outline = [(0.26 * math.cos(a), 0.26 * math.sin(a)) for a in arc] + [
+                (0.17 * math.cos(a), 0.17 * math.sin(a)) for a in reversed(arc)
+            ]
             with m.at(x, -0.07, 0.48):
                 m.slab(outline, 0.16, STONE, back_face=True)
         with m.at(-0.02, 0.04, 0.74):
@@ -85,7 +86,7 @@ def build(m):
                         with m.at(x, y, 0.1 + i * step):
                             m.box(0.2, 0.2, step * 0.55, STONE_DARK if i % 2 else BRICK_DARK)
             with m.at(z=2.48):
-                m.box(1.36, 1.36, 0.16, STONE, bevel=m.q(0.02, 0))
+                m.box(1.36, 1.36, 0.16, STONE, bevel=0.02)
             with m.at(z=2.64):
                 m.box(1.42, 1.42, 0.62, lambda f: TEAL if abs(f.normal.y) > abs(f.normal.x) else TEAL_DARK, top=(0.16, 0.16))
             with m.at(z=3.26):
@@ -93,15 +94,14 @@ def build(m):
                 with m.at(z=0.06):
                     m.cyl(0.02, 0.26, "#d8b23c", sides=m.q(10, 5))
             for turn in (0, 90, 180, 270):
-                with m.at(turn=turn):
-                    with m.at(0, -0.56, 2.12):
-                        with m.at(tilt=90):
-                            m.cyl(0.27, 0.06, TEAL, sides=m.q(40, 14))
-                            with m.at(z=0.06):
-                                m.cyl(0.22, 0.015, "#f5f7f2", sides=m.q(40, 14), material="glow")
-                        for lean, size in ((62, 0.17), (-32, 0.12)):
-                            with m.at(0, -0.085, 0, lean=lean):
-                                m.box(0.025, 0.012, size, "#2f3138")
+                with m.at(turn=turn), m.at(0, -0.56, 2.12):
+                    with m.at(tilt=90):
+                        m.cyl(0.27, 0.06, TEAL, sides=m.q(40, 14))
+                        with m.at(z=0.06):
+                            m.cyl(0.22, 0.015, "#f5f7f2", sides=m.q(40, 14), material="glow")
+                    for lean, size in ((62, 0.17), (-32, 0.12)):
+                        with m.at(0, -0.085, 0, lean=lean):
+                            m.box(0.025, 0.012, size, "#2f3138")
 
         # Portico with the name on it, and steps down to the street.
         with m.at(0, -0.78, 0.42):
@@ -112,7 +112,7 @@ def build(m):
             with m.at(0, 0.23, 0.02):
                 m.door(0.52, 0.6, STONE, "#5d6068", pane=GLASS, leaves=2, glass=(0.6, 0.6), handle="#e0b63c")
             with m.at(z=0.72):
-                m.box(1.26, 0.6, 0.18, STONE, bevel=m.q(0.01, 0))
+                m.box(1.26, 0.6, 0.18, STONE, bevel=0.01)
                 with m.at(y=-0.3, z=0.09):
                     m.text("SCHOOL", 0.12, "#5b4a2a", depth=0.015, bold=0.03, width=0.8)
             with m.at(0, -0.3, 0.9):
@@ -139,4 +139,9 @@ def build(m):
             with m.at(z=1.76):
                 m.ball(0.04, "#e0b63c", sides=m.q(12, 5))
             with m.at(0, 0, 1.36):
-                m.slab([(-0.02, 0), (-0.02, 0.3), (-0.2, 0.34), (-0.42, 0.28), (-0.42, 0.0), (-0.2, 0.05)][::-1], 0.015, "#cc3333", back_face=True)
+                m.slab(
+                    [(-0.02, 0), (-0.02, 0.3), (-0.2, 0.34), (-0.42, 0.28), (-0.42, 0.0), (-0.2, 0.05)][::-1],
+                    0.015,
+                    "#cc3333",
+                    back_face=True,
+                )

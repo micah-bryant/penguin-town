@@ -96,7 +96,7 @@ def lantern(m):
 
 def build(m):
     # Stone terrace.
-    m.box(2.94, 2.94, 0.1, STONE, bevel=m.q(0.02, 0))
+    m.box(2.94, 2.94, 0.1, STONE, bevel=0.02)
     with m.at(0, -1.3, 0):
         m.box(1.0, 0.3, 0.06, "#8a8c95")
     with m.at(0, 0.2, 0.1):
@@ -112,7 +112,14 @@ def build(m):
                     if turn == 0 and abs(x) < 0.4:
                         continue
                     with m.at(x, -away, 0):
-                        m.box(2 * half / count * 0.96, 0.12, 0.26 + 0.05 * math.sin(i * 2.2 + turn), ("#6b6d76", "#7d7f88", "#5f616a")[i % 3], bevel=m.q(0.04, 0), top=(0.85, 0.6))
+                        m.box(
+                            2 * half / count * 0.96,
+                            0.12,
+                            0.26 + 0.05 * math.sin(i * 2.2 + turn),
+                            ("#6b6d76", "#7d7f88", "#5f616a")[i % 3],
+                            bevel=0.04,
+                            top=(0.85, 0.6),
+                        )
                 for x in (-half + 0.03, half - 0.03):
                     with m.at(x, -away):
                         m.box(0.08, 0.06, GROUND, WOOD)
@@ -123,7 +130,7 @@ def build(m):
         # Door.
         with m.at(0, front):
             with m.at(y=-0.1):
-                m.box(0.8, 0.28, 0.07, "#a9b0a4", bevel=m.q(0.01, 0))
+                m.box(0.8, 0.28, 0.07, "#a9b0a4", bevel=0.01)
             m.box(0.8, 0.12, GROUND, WOOD)
             with m.at(y=-0.03, z=0.07):
                 m.door(0.6, 0.74, WOOD_DARK, "#b57c68", pane="#3a2a26", leaves=2, glass=(0.6, 0.22), handle=WOOD_DARK)
@@ -134,7 +141,7 @@ def build(m):
             with m.at(side * 0.56, front - 0.19, 0.6):
                 lantern(m)
             with m.at(side * 0.86, front - 0.2, 0):
-                m.box(0.72, 0.3, 0.06, "#c9ccc4", bevel=m.q(0.015, 0))
+                m.box(0.72, 0.3, 0.06, "#c9ccc4", bevel=0.015)
                 with m.at(z=0.04):
                     m.bush(0.68, 0.26, 0.17, color="#4f8a5a", light="#9fd09a", seed=side)
 
@@ -151,9 +158,8 @@ def upper_floors(m, w, d):
     with m.at(z=1.08):
         m.box(2.1, 1.6, 0.34, CREAM)
         for turn, wide, away in ((0, 2.02, 0.8), (180, 2.02, 0.8), (90, 1.5, 1.05), (-90, 1.5, 1.05)):
-            with m.at(turn=turn):
-                with m.at(y=-away, z=0.02):
-                    screens(m, wide, 0.27, 4)
+            with m.at(turn=turn), m.at(y=-away, z=0.02):
+                screens(m, wide, 0.27, 4)
     with m.at(z=1.39):
         hip_roof(m, 2.74, 2.26, 0.52, 1.3, 1.0, m.q(4, 3))
     for side in (-1, 1):
@@ -164,9 +170,8 @@ def upper_floors(m, w, d):
     with m.at(z=1.86):
         m.box(1.24, 0.94, 0.42, CREAM)
         for turn, wide, away in ((180, 0.9, 0.47), (90, 0.7, 0.62), (-90, 0.7, 0.62)):
-            with m.at(turn=turn):
-                with m.at(y=-away, z=0.1):
-                    screens(m, wide, 0.24, 3)
+            with m.at(turn=turn), m.at(y=-away, z=0.1):
+                screens(m, wide, 0.24, 3)
     with m.at(0, -0.62, 1.6):
         m.box(1.12, 0.5, 0.3, CREAM)
         with m.at(y=-0.25, z=0.04):
@@ -194,9 +199,8 @@ def upper_floors(m, w, d):
     with m.at(z=2.54):
         m.box(0.78, 0.6, 0.26, CREAM)
         for turn, wide, away in ((0, 0.66, 0.3), (180, 0.66, 0.3), (90, 0.48, 0.39), (-90, 0.48, 0.39)):
-            with m.at(turn=turn):
-                with m.at(y=-away, z=0.03):
-                    screens(m, wide, 0.2, 2)
+            with m.at(turn=turn), m.at(y=-away, z=0.03):
+                screens(m, wide, 0.2, 2)
     with m.at(z=2.78):
         hip_roof(m, 1.3, 1.1, 0.5, 0.16, 0.1, m.q(4, 2))
         with m.at(z=0.5):

@@ -2,9 +2,10 @@
 
 import math
 
+from lib import SNOW
+
 GREEN = "#3c6b3d"
 GREEN_LIGHT = "#5a9150"
-SNOW = "#f6faff"
 SHADE = "#c9d5ee"
 
 

@@ -6,11 +6,14 @@ async function settledView(page: Page, name: string, timeout = 5_000): Promise<B
   const take = () => page.locator("#view").screenshot({ path: `test-results/island-${name}.png` })
   let shot = await take()
   await expect
-    .poll(async () => {
-      const previous = shot
-      shot = await take()
-      return shot.equals(previous)
-    }, { timeout })
+    .poll(
+      async () => {
+        const previous = shot
+        shot = await take()
+        return shot.equals(previous)
+      },
+      { timeout },
+    )
     .toBe(true)
   return shot
 }

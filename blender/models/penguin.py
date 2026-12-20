@@ -1,5 +1,6 @@
 """A small round penguin. The body uses the "tint" material, so the game can color each one."""
 
+import itertools
 import math
 
 from lib import curve
@@ -10,15 +11,25 @@ ORANGE = "#ee8d12"
 HEIGHT = 0.46
 
 # (radius, height): wide and low, running into a pointed head without a neck.
-BODY_SHAPE = [(0.14, 0.07), (0.3, 0.12), (0.375, 0.26), (0.365, 0.42), (0.3, 0.6), (0.225, 0.76), (0.15, 0.89), (0.075, 0.965), (0.03, 0.99)]
+BODY_SHAPE = [
+    (0.14, 0.07),
+    (0.3, 0.12),
+    (0.375, 0.26),
+    (0.365, 0.42),
+    (0.3, 0.6),
+    (0.225, 0.76),
+    (0.15, 0.89),
+    (0.075, 0.965),
+    (0.03, 0.99),
+]
 SQUASH = 0.9
 
 
-def radius_at(z):
-    for (r1, z1), (r2, z2) in zip(BODY_SHAPE, BODY_SHAPE[1:]):
+def radius_at(shape, z):
+    for (r1, z1), (r2, z2) in itertools.pairwise(shape):
         if z <= z2:
             return r1 + (r2 - r1) * (z - z1) / (z2 - z1)
-    return BODY_SHAPE[-1][0]
+    return shape[-1][0]
 
 
 def build(m):
@@ -34,7 +45,7 @@ def build(m):
                 m.ball(0.17, ORANGE, scale=(0.85, 1.25, 0.42), sides=m.q(28, 8))
 
         # Wide, low eyes that meet in the middle, resting on a big beak.
-        front = -radius_at(0.74) * SQUASH
+        front = -radius_at(BODY_SHAPE, 0.74) * SQUASH
         for side in (-1, 1):
             with m.at(side * 0.041, front + 0.02, 0.765, tilt=-30):
                 m.ball(0.046, "#ffffff", scale=(1, 0.6, 0.78), sides=m.q(24, 8))
@@ -48,16 +59,10 @@ def belly(m):
     """A white patch lying on the body, narrow under the beak and widest low down."""
     rows = curve([(0.2, 0.08, 0), (0.63, 0.14, 0), (0.72, 0.27, 0), (0.61, 0.42, 0), (0.46, 0.56, 0), (0.4, 0.68, 0)], m.q(30, 7))
     columns = m.q(24, 6)
-    shape = curve([(r, z, 0) for r, z in BODY_SHAPE], m.q(32, 9))
-
-    def radius(z):
-        for (r1, z1, _), (r2, z2, _) in zip(shape, shape[1:]):
-            if z <= z2:
-                return r1 + (r2 - r1) * (z - z1) / (z2 - z1)
-        return shape[-1][0]
+    shape = [(r, z) for r, z, _ in curve([(r, z, 0) for r, z in BODY_SHAPE], m.q(32, 9))]
 
     def ring(half_angle, z, lift):
-        r = radius(z) + lift
+        r = radius_at(shape, z) + lift
         angles = [-math.pi / 2 + half_angle * (2 * k / columns - 1) for k in range(columns + 1)]
         return [(r * math.cos(a), r * SQUASH * math.sin(a), z) for a in angles]
 

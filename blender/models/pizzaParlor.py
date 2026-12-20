@@ -40,9 +40,9 @@ def table(m, chairs):
                 with m.at(x, 0):
                     m.box(0.02, 0.1, 0.11, "#4a2a22")
             with m.at(z=0.1):
-                m.box(0.15, 0.15, 0.04, CHAIR, bevel=m.q(0.012, 0))
+                m.box(0.15, 0.15, 0.04, CHAIR, bevel=0.012)
             with m.at(y=-0.065, z=0.12, tilt=10):
-                m.box(0.15, 0.035, 0.2, CHAIR, bevel=m.q(0.012, 0))
+                m.box(0.15, 0.035, 0.2, CHAIR, bevel=0.012)
 
 
 def build(m):
@@ -59,7 +59,7 @@ def build(m):
         with m.at(z=h - 0.1):
             m.box(w + 0.08, d + 0.08, 0.06, TRIM)
         with m.at(z=h):
-            m.box(w + 0.14, d + 0.14, 0.09, WALL_DARK, bevel=m.q(0.015, 0))
+            m.box(w + 0.14, d + 0.14, 0.09, WALL_DARK, bevel=0.015)
         with m.at(0.02, 0.02, h + 0.09):
             m.snow(w + 0.06, d + 0.06, 0.1, drip=0.05, seed=2)
 
@@ -70,12 +70,11 @@ def build(m):
         for turn, x, y in ((90, w / 2, 0), (-90, -w / 2, 0), (180, 0, d / 2)):
             for shift in (-0.28, 0.28):
                 for z in (0.42, 1.28):
-                    with m.at(x, y, z, turn=turn):
-                        with m.at(shift):
-                            if z > 1:
-                                shuttered(m, 0.26, 0.34)
-                            else:
-                                m.window(0.24, 0.4, "#6a6796", pane=YELLOW, bars=(0, 0))
+                    with m.at(x, y, z, turn=turn), m.at(shift):
+                        if z > 1:
+                            shuttered(m, 0.26, 0.34)
+                        else:
+                            m.window(0.24, 0.4, "#6a6796", pane=YELLOW, bars=(0, 0))
 
         # The sign, with the pizza overlapping its top corner.
         with m.at(0, front - 0.06, 0.83):
@@ -90,7 +89,7 @@ def build(m):
         # Double doors between two tall windows.
         with m.at(0, front, 0):
             with m.at(y=-0.08):
-                m.box(0.78, 0.26, 0.06, "#7d8390", bevel=m.q(0.01, 0))
+                m.box(0.78, 0.26, 0.06, "#7d8390", bevel=0.01)
             with m.at(z=0.06):
                 m.door(0.56, 0.62, "#3b5f83", DOOR, pane=YELLOW, leaves=2, glass=(0.42, 0.62))
             for x in (-0.53, 0.53):

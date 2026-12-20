@@ -1,0 +1,14 @@
+# Tooling for the Blender scripts in blender/. They only run inside Blender, so there is no package here.
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = ["E501", "B905"] # the formatter handles length; rows are zipped with their neighbors on purpose
+
+[tool.pyright]
+include = ["blender"]
+extraPaths = ["blender"]
+pythonVersion = "3.11"
+reportMissingImports = false # bpy, bmesh and mathutils come with Blender

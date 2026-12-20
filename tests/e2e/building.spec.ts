@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { menuItem, selected, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
-const menuItem = (page: Page, name: string) => page.getByRole("navigation", { name: "Build" }).getByRole("button", { name })
-const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
 const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
 
 async function expectTile(page: Page, x: number, z: number, name: string | undefined) {
@@ -60,7 +59,12 @@ test("dragging paints an unbroken path and leaves the camera alone", async ({ pa
   await page.mouse.up()
   await page.keyboard.press("Escape")
   await page.screenshot({ path: "test-results/building-path.png" })
-  for (const [x, z] of [[8, 8], [14, 11], [20, 14]] as const) await expectTile(page, x, z, "Path")
+  for (const [x, z] of [
+    [8, 8],
+    [14, 11],
+    [20, 14],
+  ] as const)
+    await expectTile(page, x, z, "Path")
 })
 
 test("dragging with a building in hand moves the camera instead of building", async ({ page }) => {
@@ -143,10 +147,7 @@ test("a landmark can only be built once, until it is sold", async ({ page }) => 
 })
 
 test("a lighthouse only goes by the sea", async ({ page }) => {
-  await page.evaluate(() => {
-    localStorage["penguin-tycoon:island"] = JSON.stringify({ version: 2, coins: 20_000, objects: [] })
-    Object.defineProperty(Storage.prototype, "setItem", { value: () => {} }) // or leaving the page saves over it
-  })
+  await storeIsland(page, JSON.stringify({ version: 2, coins: 20_000, objects: [] }))
   await page.reload()
   await menuItem(page, "Lighthouse").click()
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("by the sea")

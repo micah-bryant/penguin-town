@@ -21,7 +21,7 @@ def brick_wall(m, w, d, h):
     for x in (-1, 1):
         for i in range(quoins):
             with m.at(x * (w / 2 - 0.02), -d / 2 + 0.02, h * (i + 0.15) / quoins):
-                m.box(0.1 if i % 2 else 0.07, 0.07, h / quoins * 0.7, QUOIN, bevel=m.q(0.008, 0))
+                m.box(0.1 if i % 2 else 0.07, 0.07, h / quoins * 0.7, QUOIN, bevel=0.008)
 
 
 def table(m):
@@ -34,9 +34,9 @@ def table(m):
     for side in (-1, 1):
         with m.at(side * 0.2, 0.0, 0, turn=side * 12):
             with m.at(z=0.07):
-                m.box(0.1, 0.11, 0.03, TEAL, bevel=m.q(0.01, 0))
+                m.box(0.1, 0.11, 0.03, TEAL, bevel=0.01)
             with m.at(side * 0.05, 0, 0.08, lean=side * 12):
-                m.box(0.025, 0.11, 0.15, TEAL, bevel=m.q(0.01, 0))
+                m.box(0.025, 0.11, 0.15, TEAL, bevel=0.01)
             m.cyl(0.03, 0.07, "#54433d", sides=m.q(12, 5))
 
 
@@ -52,15 +52,14 @@ def shop(m):
     with m.at(0, 0.3, 0):
         with m.at(-0.47, 0.02):
             brick_wall(m, 0.82, 1.1, 1.32)
-            with m.at(z=1.32):
-                with m.at(-0.02):
-                    m.box(0.85, 1.18, 0.07, TRIM, bevel=m.q(0.015, 0))
+            with m.at(z=1.32), m.at(-0.02):
+                m.box(0.85, 1.18, 0.07, TRIM, bevel=0.015)
             with m.at(z=1.39):
                 m.snow(0.92, 1.18, 0.1, drip=0.07, seed=1)
         with m.at(0.36, 0):
             brick_wall(m, 1.0, 1.14, 1.66)
             with m.at(z=1.66):
-                m.box(1.1, 1.24, 0.1, TRIM, bevel=m.q(0.02, 0))
+                m.box(1.1, 1.24, 0.1, TRIM, bevel=0.02)
             with m.at(z=1.76):
                 m.snow(1.1, 1.24, 0.12, drip=0.07, seed=4)
         with m.at(0, 0.0, 0):
@@ -74,7 +73,7 @@ def shop(m):
                 m.snow(0.34, 0.12, 0.05, drip=0.05, seed=x * 9)
         # A rolled paper notice on the left wing.
         with m.at(-0.36, -0.57, 1.04):
-            m.box(0.44, 0.04, 0.2, "#c3c8cf", bevel=m.q(0.015, 0))
+            m.box(0.44, 0.04, 0.2, "#c3c8cf", bevel=0.015)
             with m.at(y=-0.025, z=0.1):
                 m.text("NEWS", 0.1, "#3d424b", depth=0.01, width=0.32)
             for z in (0.0, 0.2):
@@ -85,10 +84,9 @@ def shop(m):
                     m.box(0.03, 0.06, 0.06, GOLD)
         # Other sides.
         for turn, x, y, wide in ((90, 0.86, 0, 1), (-90, -0.88, 0.12, 1), (180, 0.36, 0.57, 0), (180, -0.47, 0.59, 0)):
-            for shift in ((-0.26, 0.26) if wide else (0,)):
-                with m.at(x, y, 1.0 if x > 0 else 0.75, turn=turn):
-                    with m.at(shift):
-                        m.window(0.25, 0.36, TRIM, bars=(1, 1), arch=0.1, sill=TRIM)
+            for shift in (-0.26, 0.26) if wide else (0,):
+                with m.at(x, y, 1.0 if x > 0 else 0.75, turn=turn), m.at(shift):
+                    m.window(0.25, 0.36, TRIM, bars=(1, 1), arch=0.1, sill=TRIM)
 
         # Door on its round steps, under the rounded end of the awning.
         with m.at(-0.42, -0.56, 0):
@@ -98,7 +96,7 @@ def shop(m):
             with m.at(z=0.135):
                 m.box(0.36, 0.06, 0.52, TRIM)
                 with m.at(y=-0.02):
-                    m.box(0.29, 0.05, 0.48, "#66617f", bevel=m.q(0.01, 0))
+                    m.box(0.29, 0.05, 0.48, "#66617f", bevel=0.01)
                 for z, h in ((0.08, 0.13), (0.25, 0.18)):
                     with m.at(0, 0.005, z):
                         m.window(0.18, h, "#4d4963", bars=(1, 0), border=0.012)
@@ -116,7 +114,7 @@ def shop(m):
                 with m.at(z=-0.025):
                     m.box(0.34, 0.012, 0.025, "#6fb5b5")
         with m.at(0.4, -0.64, 0):
-            m.box(0.8, 0.15, 0.17, "#9b5a3c", bevel=m.q(0.012, 0))
+            m.box(0.8, 0.15, 0.17, "#9b5a3c", bevel=0.012)
             with m.at(z=0.15):
                 m.bush(0.76, 0.15, 0.1, seed=2)
 
@@ -140,9 +138,9 @@ def shop(m):
 
     # The tall sign stands off the left corner.
     with m.at(-0.8, -0.36, 0.42, lean=-1):
-        m.box(0.28, 0.09, 1.16, SIGN, bevel=m.q(0.015, 0))
+        m.box(0.28, 0.09, 1.16, SIGN, bevel=0.015)
         with m.at(y=0.0, z=-0.025):
-            m.box(0.33, 0.07, 1.21, "#6e4338", bevel=m.q(0.015, 0))
+            m.box(0.33, 0.07, 1.21, "#6e4338", bevel=0.015)
         with m.at(0, -0.045, 0.56):
             m.text("COFFEE", 0.145, "#ffe14a", vertical=True, depth=0.03)
         with m.at(z=1.19):

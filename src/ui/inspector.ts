@@ -26,7 +26,12 @@ export function createInspector(island: Island, actions: Actions): (object: Plac
   const sell = createButton("", () => actions.onSell(id))
   const buttons = document.createElement("div")
   buttons.className = "actions"
-  buttons.append(upgrade, createButton("Move", () => actions.onMove(id)), sell, createButton("Close", actions.onClose))
+  buttons.append(
+    upgrade,
+    createButton("Move", () => actions.onMove(id)),
+    sell,
+    createButton("Close", actions.onClose),
+  )
   panel.append(title, facts, buttons)
   document.body.append(panel)
 

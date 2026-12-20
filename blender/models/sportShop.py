@@ -1,11 +1,12 @@
 """Winter sports shop: yellow walls, a big blue sign, boards on a post and a heap of tubes."""
 
+from lib import GLASS
+
 WALL = "#dfbf7f"
 WALL_DARK = "#c4a05f"
 TRIM = "#9a5a3c"
 BAND = "#eba12f"
 BLUE = "#3c46b0"
-GLASS = "#93d3e8"
 
 
 def build(m):
@@ -16,7 +17,7 @@ def build(m):
         m.box(w, d, h, WALL)
         m.box(w + 0.06, d + 0.06, 0.1, WALL_DARK)
         with m.at(z=h - 0.16):
-            m.box(w + 0.12, d + 0.12, 0.22, BAND, bevel=m.q(0.015, 0))
+            m.box(w + 0.12, d + 0.12, 0.22, BAND, bevel=0.015)
         with m.at(z=h + 0.06):
             m.snow(w + 0.02, d + 0.02, 0.13, drip=0.08, seed=4)
         for x in (-0.42, 0.42):
@@ -36,10 +37,10 @@ def build(m):
         with m.at(-0.16, -0.05, 0.1):
             m.door(0.3, 0.58, "#6f7683", "#8b929e", pane=GLASS, glass=(0.75, 0.8))
         with m.at(y=-0.1):
-            m.box(1.1, 0.24, 0.08, "#b98350", bevel=m.q(0.01, 0))
+            m.box(1.1, 0.24, 0.08, "#b98350", bevel=0.01)
         # Sign.
         with m.at(0, -0.1, 0.78, lean=-1):
-            m.box(1.46, 0.14, 0.44, BLUE, bevel=m.q(0.015, 0))
+            m.box(1.46, 0.14, 0.44, BLUE, bevel=0.015)
             with m.at(y=-0.07, z=0.27):
                 m.text("SKI & SLED", 0.18, "#f4f7ff", depth=0.025, bold=0.035, width=1.26)
             with m.at(y=-0.07, z=0.1):
@@ -52,9 +53,14 @@ def build(m):
         m.cyl(0.025, 1.1, "#8b929e", sides=m.q(12, 5))
         for z, color, turn in ((0.2, "#d957c0", 8), (0.4, "#ee8a2c", -8), (0.6, "#43b05c", 6)):
             with m.at(0.02, -0.04, z, turn=turn):
-                m.box(0.32, 0.03, 0.11, color, bevel=m.q(0.013, 0))
+                m.box(0.32, 0.03, 0.11, color, bevel=0.013)
         with m.at(0, -0.03, 0.76):
-            m.slab([(0, 0), (0.13, 0.12), (0.07, 0.12), (0.07, 0.4), (-0.07, 0.4), (-0.07, 0.12), (-0.13, 0.12)], 0.04, "#f0b52e", back_face=True)
+            m.slab(
+                [(0, 0), (0.13, 0.12), (0.07, 0.12), (0.07, 0.4), (-0.07, 0.4), (-0.07, 0.12), (-0.13, 0.12)],
+                0.04,
+                "#f0b52e",
+                back_face=True,
+            )
     # Tubes piled by the door.
     for x, y, z, color in ((0.66, -0.74, 0, "#3f67c8"), (0.64, -0.74, 0.13, "#e0559d"), (0.67, -0.75, 0.26, "#58b648")):
         with m.at(x, y, z):

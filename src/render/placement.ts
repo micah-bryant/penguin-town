@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import type { ObjectType } from "../sim/catalog"
-import { footprint, GRID_SIZE, isLand, type Rotation, type Spot } from "../sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, type Point } from "../sim/grid"
 import type { Model } from "./assets"
 import { centerOf, facing } from "./objects"
 
@@ -33,17 +33,20 @@ export class Picker {
   }
 
   /** The point at snow level, in tiles, or undefined when pointing at the sky. */
-  ground(clientX: number, clientY: number): { x: number; z: number } | undefined {
+  ground(clientX: number, clientY: number): Point | undefined {
     if (!this.ray(clientX, clientY).ray.intersectPlane(this.#ground, this.#hit)) return undefined
     return { x: this.#hit.x + GRID_SIZE / 2, z: this.#hit.z + GRID_SIZE / 2 }
   }
 }
 
-/** Centers a footprint on a point, snapped to tiles and kept on the island. */
-export function snapToGrid(type: ObjectType, rotation: Rotation, point: { x: number; z: number }): Spot {
+/** The first of `size` tiles in a row that are centered on a place, kept on the map. */
+function snap(value: number, size: number): number {
+  return THREE.MathUtils.clamp(Math.round(value - size / 2), 0, GRID_SIZE - size)
+}
+
+/** Centers a footprint on a point, snapped to tiles and kept on the map. */
+export function snapToGrid(type: ObjectType, rotation: Rotation, point: Point): Spot {
   const { width, depth } = footprint(type, rotation)
-  const snap = (value: number, size: number) =>
-    THREE.MathUtils.clamp(Math.round(value - size / 2), 0, GRID_SIZE - size)
   return { x: snap(point.x, width), z: snap(point.z, depth), rotation }
 }
 

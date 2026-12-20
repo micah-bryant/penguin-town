@@ -2,13 +2,14 @@
 
 import math
 
+from lib import GLASS
+
 WALL = "#d9c070"
 WALL_DARK = "#b79a4b"
 TRIM = "#a85f3c"
 SIGN = "#5a4fd0"
 PHONE = "#c8dcd8"
 PHONE_DARK = "#8fa9a6"
-GLASS = "#93d3e8"
 
 
 def handset(m, length, r):
@@ -29,7 +30,7 @@ def build(m):
         m.box(w, d, h, WALL)
         m.box(w + 0.06, d + 0.06, 0.12, WALL_DARK)
         with m.at(z=h):
-            m.box(w + 0.16, d + 0.16, 0.1, TRIM, bevel=m.q(0.015, 0))
+            m.box(w + 0.16, d + 0.16, 0.1, TRIM, bevel=0.015)
         with m.at(z=h + 0.1):
             m.snow(w + 0.06, d + 0.06, 0.12, drip=0.07, seed=3)
         for x in (-0.52, 0.52):
@@ -54,10 +55,10 @@ def build(m):
                 m.tube([(x, 0, z) for x, z in arc], 0.035, "#ffffff", sides=m.q(12, 5))
                 for x, z in (arc[0], arc[-1]):
                     with m.at(x + 0.02, 0.02, z - 0.045):
-                        m.box(0.1, 0.05, 0.09, "#ffffff", bevel=m.q(0.015, 0))
+                        m.box(0.1, 0.05, 0.09, "#ffffff", bevel=0.015)
         # Sign.
         with m.at(0, -0.1, 0.91, lean=1):
-            m.box(1.36, 0.13, 0.43, SIGN, bevel=m.q(0.015, 0))
+            m.box(1.36, 0.13, 0.43, SIGN, bevel=0.015)
             with m.at(y=-0.065, z=0.3):
                 m.text("PHONE", 0.15, "#ffffff", depth=0.025, bold=0.035, width=0.8)
             with m.at(y=-0.065, z=0.11):

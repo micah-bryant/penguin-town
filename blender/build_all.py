@@ -1,6 +1,6 @@
-"""Builds the game's models into src/models.
+"""Builds the game's models into src/models, or detailed versions to look at into blender/full.
 
-    blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- [name ...]
+blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- [--full] [name ...]
 """
 
 import importlib
@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE))
 
 from lib import Model  # noqa: E402
 
-OUTPUT = HERE.parent / "src" / "models"
+OUTPUT = {"web": HERE.parent / "src" / "models", "full": HERE / "full"}
 
 
 def model_names():
@@ -35,10 +35,11 @@ def triangles(obj):
 
 if __name__ == "__main__":
     names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    for name in names or model_names():
-        obj = build(name, "web")
+    quality = "full" if "--full" in names else "web"
+    for name in [name for name in names if name != "--full"] or model_names():
+        obj = build(name, quality)
         bpy.ops.export_scene.gltf(
-            filepath=str(OUTPUT / f"{name}.glb"),
+            filepath=str(OUTPUT[quality] / f"{name}.glb"),
             export_format="GLB",
             export_yup=True,
             export_texcoords=False,

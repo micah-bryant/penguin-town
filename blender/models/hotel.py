@@ -2,6 +2,8 @@
 
 import math
 
+from lib import GLASS
+
 WALL = "#98a06a"
 WALL_DARK = "#7b8352"
 STONE = "#a89cba"
@@ -10,7 +12,6 @@ GOLD = "#e0ad2f"
 TEAL = "#4fb3a9"
 GREEN = "#2f9148"
 ORANGE = "#f07f28"
-GLASS = "#93d3e8"
 
 
 def octagon(m, r, z, h, color, top=None):
@@ -26,9 +27,9 @@ def build(m):
             for y in (-0.62, 0.62):
                 for i in range(4):
                     with m.at(x, y, 0.02 + i * 0.23):
-                        m.box(0.24 if i % 2 else 0.2, 0.22, 0.2, STONE_DARK if i % 2 else STONE, bevel=m.q(0.02, 0))
+                        m.box(0.24 if i % 2 else 0.2, 0.22, 0.2, STONE_DARK if i % 2 else STONE, bevel=0.02)
         with m.at(z=0.92):
-            m.box(1.78, 1.5, 0.12, STONE, bevel=m.q(0.02, 0))
+            m.box(1.78, 1.5, 0.12, STONE, bevel=0.02)
 
         # Tower, with a tall window on every second side.
         octagon(m, 0.76, 1.04, 1.3, WALL)
@@ -37,11 +38,10 @@ def build(m):
         octagon(m, 0.9, 2.37, 0.14, STONE, top=0.95)
         flat = 0.76 * math.cos(math.pi / 8)
         for turn in (0, 90, 180, 270):
-            with m.at(turn=turn):
-                with m.at(0, -flat, 1.34):
-                    m.window(0.36, 0.62, "#7a5a3a", pane=GLASS, bars=(1, 2), border=0.045, sill="#5b5a78")
-                    with m.at(0, -0.03, 0.76):
-                        m.awning(0.48, 0.2, 0.16, (GREEN, ORANGE), 4, frill=0.04)
+            with m.at(turn=turn), m.at(0, -flat, 1.34):
+                m.window(0.36, 0.62, "#7a5a3a", pane=GLASS, bars=(1, 2), border=0.045, sill="#5b5a78")
+                with m.at(0, -0.03, 0.76):
+                    m.awning(0.48, 0.2, 0.16, (GREEN, ORANGE), 4, frill=0.04)
         # Dome, with snow on its shoulders.
         n = m.q(14, 5)
         dome = [(0.78 * math.cos(math.pi / 2 * k / n), 0.62 * math.sin(math.pi / 2 * k / n)) for k in range(n)]
@@ -56,14 +56,16 @@ def build(m):
         with m.at(0, -0.84, 2.45):
             with m.at(tilt=90):
                 m.cyl(0.17, 0.05, "#8a7337", sides=m.q(28, 10))
-            points = [(r * math.sin(math.pi * k / 5), r * math.cos(math.pi * k / 5)) for k in range(10) for r in [0.14 if k % 2 == 0 else 0.06]]
+            points = [
+                (r * math.sin(math.pi * k / 5), r * math.cos(math.pi * k / 5)) for k in range(10) for r in [0.14 if k % 2 == 0 else 0.06]
+            ]
             with m.at(y=-0.07):
                 m.slab(points[::-1], 0.03, GOLD)
 
         # Way in.
         with m.at(0, -0.67):
             with m.at(y=-0.03):
-                m.box(0.94, 0.2, 0.86, STONE_DARK, bevel=m.q(0.02, 0))
+                m.box(0.94, 0.2, 0.86, STONE_DARK, bevel=0.02)
             with m.at(y=-0.135, z=0.04):
                 m.window(0.46, 0.66, STONE, pane=GOLD, bars=(1, 0), arch=0.2, border=0.07)
                 for x in (-0.115, 0.115):
@@ -82,8 +84,8 @@ def build(m):
             for z in (0.3, 1.1):  # held to the tower
                 with m.at(0.2, 0.03, z):
                     m.box(0.3, 0.04, 0.04, "#8a7337")
-            m.box(0.27, 0.1, 1.64, "#c9523f", bevel=m.q(0.02, 0))
+            m.box(0.27, 0.1, 1.64, "#c9523f", bevel=0.02)
             with m.at(y=-0.005, z=-0.03):
-                m.box(0.32, 0.08, 1.7, "#e8836b", bevel=m.q(0.02, 0))
+                m.box(0.32, 0.08, 1.7, "#e8836b", bevel=0.02)
             with m.at(y=-0.05, z=0.82):
                 m.text("HOTEL", 0.22, "#ffd84a", vertical=True, depth=0.03, bold=0.03)

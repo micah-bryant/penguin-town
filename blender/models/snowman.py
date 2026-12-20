@@ -2,7 +2,8 @@
 
 import math
 
-SNOW = "#f6faff"
+from lib import SNOW
+
 COAL = "#26282e"
 
 
@@ -15,7 +16,7 @@ def build(m):
     with m.at(z=0.715):
         m.lathe([(0.13, 0), (0.155, 0.015), (0.155, 0.055), (0.125, 0.075)], "#c8322b", sides=m.q(32, 9))
     with m.at(0.07, -0.2, 0.56, lean=8):
-        m.box(0.075, 0.03, 0.19, "#b02a24", bevel=m.q(0.008, 0))
+        m.box(0.075, 0.03, 0.19, "#b02a24", bevel=0.008)
     for side in (-1, 1):
         with m.at(side * 0.05, -0.132, 0.9):
             m.ball(0.02, COAL, sides=m.q(16, 5))

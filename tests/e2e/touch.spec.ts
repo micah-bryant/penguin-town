@@ -1,12 +1,12 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { selected } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
 
 const build = (page: Page) => page.getByRole("navigation", { name: "Build" })
 const placing = (page: Page) => page.getByRole("region", { name: "Placing" })
-const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
 const tapTile = (page: Page, x: number, z: number) => page.touchscreen.tap(...onScreen(page, x, z))
 
 /** Presses, drags and lifts any number of fingers together. Each finger is a list of points. */
@@ -74,7 +74,14 @@ test("one finger draws a path and a tap adds one tile", async ({ page }) => {
   await tapTile(page, 18, 10)
   await placing(page).getByRole("button", { name: "Done" }).tap()
   await page.screenshot({ path: "test-results/touch-path.png" })
-  for (const [x, z] of [[13, 10], [14, 12], [16, 15], [18, 18], [18, 10]] as const) await expectTile(page, x, z, "Path")
+  for (const [x, z] of [
+    [13, 10],
+    [14, 12],
+    [16, 15],
+    [18, 18],
+    [18, 10],
+  ] as const)
+    await expectTile(page, x, z, "Path")
 })
 
 test("two fingers move the camera without drawing", async ({ page }) => {
@@ -82,8 +89,16 @@ test("two fingers move the camera without drawing", async ({ page }) => {
   await build(page).getByRole("button", { name: "Path" }).tap()
   const before = await canvas.screenshot()
   // Pinch out and back in, ending with the camera where it started.
-  const left: Finger[] = [[150, 400], [100, 400], [150, 400]]
-  const right: Finger[] = [[250, 400], [300, 400], [250, 400]]
+  const left: Finger[] = [
+    [150, 400],
+    [100, 400],
+    [150, 400],
+  ]
+  const right: Finger[] = [
+    [250, 400],
+    [300, 400],
+    [250, 400],
+  ]
   await drag(page, left.slice(0, 2), right.slice(0, 2))
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
   await drag(page, left.slice(1), right.slice(1))
@@ -94,7 +109,10 @@ test("two fingers move the camera without drawing", async ({ page }) => {
   }
 })
 
-for (const [width, height] of [[360, 640], [740, 360]] as const) {
+for (const [width, height] of [
+  [360, 640],
+  [740, 360],
+] as const) {
   test(`every control fits and is easy to tap at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     const check = async (name: string) => {
@@ -105,7 +123,14 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
           const { left, top, right, bottom } = button.getBoundingClientRect()
           const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
           const behindDialog = document.querySelector("dialog[open]")?.contains(button) === false
-          return { label: button.textContent, left, top, right, bottom, covered: !behindDialog && !button.contains(onTop) }
+          return {
+            label: button.textContent,
+            left,
+            top,
+            right,
+            bottom,
+            covered: !behindDialog && !button.contains(onTop),
+          }
         }),
       )
       expect(boxes.length).toBeGreaterThan(0)
@@ -130,7 +155,11 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
     await check("selected")
     // The panel must not hide what it describes.
     const panel = (await selected(page).boundingBox())!
-    const covered = width / 2 > panel.x && width / 2 < panel.x + panel.width && height / 2 > panel.y && height / 2 < panel.y + panel.height
+    const covered =
+      width / 2 > panel.x &&
+      width / 2 < panel.x + panel.width &&
+      height / 2 > panel.y &&
+      height / 2 < panel.y + panel.height
     expect(covered).toBe(false)
   })
 }

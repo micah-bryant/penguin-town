@@ -1,11 +1,10 @@
 import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { hud, selected, storeIsland } from "./parts"
 import { MAX_SAVE_BYTES } from "../../src/sim/save"
 import { onScreen } from "./tiles"
 
-const hud = (page: Page) => page.getByRole("region", { name: "Island" })
-const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Your island" })
 const openMenu = (page: Page) => hud(page).getByRole("button", { name: "Island menu" }).click()
 const press = (page: Page, name: string) => dialog(page).getByRole("button", { name }).click()
@@ -75,13 +74,8 @@ test("a broken upload is explained and changes nothing", async ({ page }) => {
 })
 
 test("starts fresh, says so and keeps a copy when the stored island is unreadable", async ({ page }) => {
+  await storeIsland(page, "{broken")
   await page.goto("")
-  await page.evaluate(() => {
-    // Keep the game from saving over this as the page closes.
-    Object.defineProperty(Storage.prototype, "setItem", { value: () => {} })
-    localStorage["penguin-tycoon:island"] = "{broken"
-  })
-  await page.reload()
   await expect(page.getByRole("status")).toContainText("couldn't be opened")
   await expect(hud(page)).toContainText("500 coins")
   expect(await page.evaluate(() => localStorage["penguin-tycoon:unreadable"])).toBe("{broken")

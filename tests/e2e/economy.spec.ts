@@ -1,10 +1,8 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { hud, menuItem, selected } from "./parts"
 import { onScreen } from "./tiles"
 
-const hud = (page: Page) => page.getByRole("region", { name: "Island" })
-const menuItem = (page: Page, name: string) => page.getByRole("navigation", { name: "Build" }).getByRole("button", { name })
-const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
 const coins = async (page: Page) => Number((await hud(page).locator("strong").innerText()).replace(/\D/g, ""))
 
 test.beforeEach(async ({ page }) => {

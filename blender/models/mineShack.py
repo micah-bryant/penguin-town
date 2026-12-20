@@ -1,11 +1,12 @@
 """Crooked red barn over the mine, with a hoist, a lookout on the roof and cart rails."""
 
+from lib import GLASS
+
 WALL = "#934257"
 WALL_DARK = "#742c3f"
 ROOF = "#b04c66"
 ROOF_LIGHT = "#c56a80"
 TRIM = "#a5684f"
-GLASS = "#93d3e8"
 
 
 def pane(m, w, h, bars=(1, 1)):
@@ -41,7 +42,12 @@ def build(m):
             with m.at(side * 0.58, 0.04, high + 0.03):
                 count = m.q(8, 4)
                 for i in range(count):
-                    cut = [(0, 0), (side * (wide + 0.12), -rise * (wide + 0.12) / wide), (side * (wide + 0.12), -rise * (wide + 0.12) / wide + 0.05), (0, 0.05)]
+                    cut = [
+                        (0, 0),
+                        (side * (wide + 0.12), -rise * (wide + 0.12) / wide),
+                        (side * (wide + 0.12), -rise * (wide + 0.12) / wide + 0.05),
+                        (0, 0.05),
+                    ]
                     with m.at(y=1.65 * (i / count - 0.5)):
                         m.slab(cut if side > 0 else cut[::-1], 1.65 / count - 0.012, ROOF if i % 2 else ROOF_LIGHT, back_face=True)
 
@@ -55,7 +61,7 @@ def build(m):
             with m.at(0, 0, 0.94):
                 m.awning(0.72, 0.2, 0.16, ("#d98f63", "#bd7049"), m.q(8, 6), frill=0.03)
             with m.at(y=-0.06, z=0.96):
-                m.box(0.62, 0.06, 0.24, "#dc9a68", bevel=m.q(0.012, 0))
+                m.box(0.62, 0.06, 0.24, "#dc9a68", bevel=0.012)
                 with m.at(y=-0.03, z=0.12):
                     m.text("MINE", 0.14, "#3a1a14", depth=0.015, bold=0.03)
             with m.at(0, 0, 1.3):
@@ -74,9 +80,8 @@ def build(m):
         with m.at(0.18, 0.28, 1.6, lean=2):
             m.box(0.42, 0.42, 0.72, WALL)
             for turn in (0, 90, 180, 270):
-                with m.at(turn=turn):
-                    with m.at(0, -0.21, 0.44):
-                        m.window(0.2, 0.16, TRIM, pane=GLASS, bars=(0, 0), border=0.03)
+                with m.at(turn=turn), m.at(0, -0.21, 0.44):
+                    m.window(0.2, 0.16, TRIM, pane=GLASS, bars=(0, 0), border=0.03)
             with m.at(z=0.72):
                 with m.at(y=-0.21):
                     m.slab([(-0.21, 0), (0.21, 0), (0, 0.22)], 0.42, WALL, back_face=True)

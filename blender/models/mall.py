@@ -2,12 +2,13 @@
 
 import math
 
+from lib import GLASS
+
 GREEN = "#4f8a55"
 GREEN_DARK = "#2f6040"
 LIGHT = "#74ad70"
 BRICK = "#d98548"
 CREAM = "#eadfc6"
-GLASS = "#93d3e8"
 GOLD = "#f2cb45"
 
 
@@ -18,9 +19,8 @@ def ribs(m, w, reach, rise, count, left, right):
     for i in range(1, count):
         x = w * (i / count - 0.5)
         length = math.hypot(reach, rise) * min(1, (x + w / 2) / left, (w / 2 - x) / right)
-        with m.at(x, 0, 0, tilt=angle):
-            with m.at(y=length / 2):
-                m.box(0.035, length, 0.04, GREEN_DARK)
+        with m.at(x, 0, 0, tilt=angle), m.at(y=length / 2):
+            m.box(0.035, length, 0.04, GREEN_DARK)
     m.tube([(w / 2, 0, 0.02), (w / 2 - right, reach, rise + 0.02)], 0.035, GREEN_DARK)
 
 
@@ -30,12 +30,12 @@ def build(m):
         m.box(3.1, depth, 1.2, CREAM)
         m.box(3.2, depth + 0.1, 0.14, "#cbbfa4")
         with m.at(z=1.2):
-            m.box(3.22, depth + 0.12, 0.08, GREEN_DARK, bevel=m.q(0.01, 0))
+            m.box(3.22, depth + 0.12, 0.08, GREEN_DARK, bevel=0.01)
         # Upper hall, with a roof of ribbed metal running round it.
         with m.at(0, 0.2, 1.28):
             m.box(2.3, 1.5, 0.62, CREAM)
             with m.at(z=0.62):
-                m.box(2.44, 1.64, 0.09, GREEN, bevel=m.q(0.012, 0))
+                m.box(2.44, 1.64, 0.09, GREEN, bevel=0.012)
             with m.at(z=0.71):
                 m.snow(2.34, 1.54, 0.12, drip=0.06, seed=5)
         for turn, w, out, reach, left, right in (
@@ -44,9 +44,8 @@ def build(m):
             (90, depth + 0.12, 1.61, 0.48, 0.66, 0.28),
             (-90, depth + 0.12, 1.61, 0.48, 0.28, 0.66),
         ):
-            with m.at(turn=turn):
-                with m.at(0, -out, 1.28):
-                    ribs(m, w, reach, 0.34, m.q(18, 9), left, right)
+            with m.at(turn=turn), m.at(0, -out, 1.28):
+                ribs(m, w, reach, 0.34, m.q(18, 9), left, right)
         # Glass lantern on top.
         with m.at(0, 0.25, 2.06):
             m.lathe([(0.4, 0), (0.4, 0.2)], GLASS, sides=8, smooth=False, material="glow")
@@ -63,7 +62,7 @@ def build(m):
             with m.at(side * 1.2, front - 0.04):
                 m.box(0.7, 0.12, 1.1, BRICK)
                 with m.at(y=-0.03):
-                    m.box(0.76, 0.14, 0.2, CREAM, bevel=m.q(0.015, 0))
+                    m.box(0.76, 0.14, 0.2, CREAM, bevel=0.015)
                 with m.at(side * 0.04, -0.1, 0.46):
                     m.cyl(0.07, 0.4, "#fdf2a0", sides=m.q(16, 6), material="glow")
                     for z in (-0.02, 0.12, 0.26, 0.4):
@@ -85,7 +84,12 @@ def build(m):
             n = m.q(28, 9)
 
             def arch(half, base, rise):
-                return [(-half, 0), (half, 0), *((half * math.cos(a), base + rise * math.sin(a)) for a in (math.pi * k / n for k in range(n + 1)))]
+                return [
+                    (-half, 0),
+                    (half, 0),
+                    *((half * math.cos(a), base + rise * math.sin(a)) for a in (math.pi * k / n for k in range(n + 1))),
+                ]
+
             m.slab(arch(0.84, 0.82, 0.74), 0.5, LIGHT)
             with m.at(y=-0.05):  # the gable over it
                 m.slab([(-1.16, 0.84), (-0.94, 0.84), (0, 1.62), (0.94, 0.84), (1.16, 0.84), (0, 1.84)], 0.6, GREEN, back_face=True)
@@ -105,7 +109,7 @@ def build(m):
 
         # Sign.
         with m.at(0, front + 0.3, 1.8, tilt=4):
-            m.box(1.7, 0.1, 0.52, "#54492c", bevel=m.q(0.03, 0))
+            m.box(1.7, 0.1, 0.52, "#54492c", bevel=0.03)
             with m.at(y=-0.05, z=0.26):
                 m.text("MALL", 0.4, GOLD, depth=0.06, bold=0.025, width=1.46)
         for side in (-1, 1):

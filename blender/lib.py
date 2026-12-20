@@ -7,6 +7,7 @@ A model is built at one of two qualities from the same script: "full" to judge i
 likeness, and "web" for the game.
 """
 
+import itertools
 import math
 from contextlib import contextmanager
 
@@ -18,6 +19,7 @@ MATERIALS = ("body", "glow", "tint")
 
 SNOW = "#f6faff"
 SNOW_SHADE = "#cfdcf2"
+GLASS = "#93d3e8"
 
 
 def rgba(color):
@@ -42,7 +44,16 @@ class Model:
         return full if self.full else web
 
     @contextmanager
-    def at(self, x=0, y=0, z=0, turn=0, tilt=0, lean=0, scale=1):
+    def at(
+        self,
+        x: float = 0,
+        y: float = 0,
+        z: float = 0,
+        turn: float = 0,
+        tilt: float = 0,
+        lean: float = 0,
+        scale: float = 1,
+    ):
         """Moves everything made inside: turn around Z, tilt around X, lean around Y (degrees)."""
         before = self._matrix
         angles = Euler([math.radians(a) for a in (tilt, lean, turn)])
@@ -71,14 +82,14 @@ class Model:
 
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 
-    def box(self, w, d, h, color, bevel=0, top=(1, 1), **kw):
+    def box(self, w, d, h, color, bevel: float = 0, top=(1, 1), **kw):
         """A block; `top` scales its upper face to taper it."""
         part = bmesh.new()
         bmesh.ops.create_cube(part, size=1)
         for v in part.verts:
             s = top if v.co.z > 0 else (1, 1)
             v.co = Vector((v.co.x * w * s[0], v.co.y * d * s[1], (v.co.z + 0.5) * h))
-        if bevel and (self.full or bevel >= 0.04):
+        if bevel and (self.full or bevel > 0.04):
             bmesh.ops.bevel(part, geom=part.edges[:], offset=bevel, segments=self.q(3, 1), affect="EDGES", profile=0.5)
         self._commit(part, color, **kw)
 
@@ -86,7 +97,7 @@ class Model:
         """Joins rings of points, listed counter-clockwise seen from where the rings lead. One point closes an end."""
         part = bmesh.new()
         rings = [[part.verts.new(p) for p in ring] for ring in rings]
-        for low, high in zip(rings, rings[1:]):
+        for low, high in itertools.pairwise(rings):
             count = max(len(low), len(high))
             for i in range(count):
                 j = (i + 1) % count
@@ -102,18 +113,16 @@ class Model:
         """An open surface through rows of points, each running left to right and rows going up, seen from its outside."""
         part = bmesh.new()
         rows = [[part.verts.new(p) for p in row] for row in rows]
-        for low, high in zip(rows, rows[1:]):
+        for low, high in itertools.pairwise(rows):
             for i in range(len(low) - 1):
                 part.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
         self._commit(part, color, **kw)
 
-    def lathe(self, profile, color, sides=None, smooth=True, squash=1, **kw):
+    def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):
         """Spins (radius, height) points around Z. A radius of 0 closes an end."""
         sides = sides or self.q(48, 12)
         angles = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
-        rings = [
-            [(r * math.cos(a), r * math.sin(a) * squash, z) for a in angles] if r else [(0, 0, z)] for r, z in profile
-        ]
+        rings = [[(r * math.cos(a), r * math.sin(a) * squash, z) for a in angles] if r else [(0, 0, z)] for r, z in profile]
         self.loft(rings, color, smooth=smooth, **kw)
 
     def cyl(self, r, h, color, top=None, sides=None, smooth=False, **kw):
@@ -187,7 +196,7 @@ class Model:
 
     # --- things the buildings share ---
 
-    def snow(self, w, d, h, drip=0.06, seed=0, corner=0.3, detail=1):
+    def snow(self, w, d, h, drip=0.06, seed: float = 0, corner=0.3, detail: float = 1):
         """Snow lying on a w by d surface: rounded, with a wavy edge hanging a little over the side."""
         n = self.q(96, max(8, round(16 * detail)))
         radius = min(w, d) * corner
@@ -216,9 +225,8 @@ class Model:
         slope = math.hypot(w / 2, rise) + over
         angle = math.degrees(math.atan2(rise, w / 2))
         for side in (-1, 1):
-            with self.at(z=rise, lean=side * angle):
-                with self.at(side * slope / 2):
-                    self.box(slope, d, thick, color)
+            with self.at(z=rise, lean=side * angle), self.at(side * slope / 2):
+                self.box(slope, d, thick, color)
         with self.at(z=rise + thick * 0.55):
             self.box(thick * 2, d + 0.01, thick, color)
 
@@ -237,8 +245,9 @@ class Model:
                 part.faces.new((row[i], after[i], after[j], row[j]))
         self._commit(part, color, smooth=True)
 
-    def awning(self, w, reach, drop, colors, stripes, thick=0.03, frill=0.07):
+    def awning(self, w, reach, drop, colors, stripes, frill=0.07):
         """Striped cloth sloping down and forward from the origin."""
+        thick = 0.03
         step = w / stripes
         for i in range(stripes):
             x = -w / 2 + step * (i + 0.5)
@@ -247,9 +256,9 @@ class Model:
             rows = [(0, 0), (-reach * 0.55, -drop * 0.42), (-reach, -drop)]
             tops = [[part.verts.new((x + side * step / 2, y, z)) for side in (-1, 1)] for y, z in rows]
             lows = [[part.verts.new((x + side * step / 2, y, z - thick)) for side in (-1, 1)] for y, z in rows]
-            for a, b in zip(tops, tops[1:]):
+            for a, b in itertools.pairwise(tops):
                 part.faces.new((b[0], b[1], a[1], a[0]))
-            for a, b in zip(lows, lows[1:]):
+            for a, b in itertools.pairwise(lows):
                 part.faces.new((a[0], a[1], b[1], b[0]))
             for side in (0, 1):
                 for k in range(2):
@@ -259,9 +268,9 @@ class Model:
             n = self.q(10, 3)
             edge = [(-math.cos(math.pi * k / n) * step / 2, -math.sin(math.pi * k / n) * frill) for k in range(n + 1)]
             with self.at(x, -reach, -drop):
-                self.slab([*edge, (step / 2, thick * 0.3), (-step / 2, thick * 0.3)][:], 0.015, color)
+                self.slab([*edge, (step / 2, thick * 0.3), (-step / 2, thick * 0.3)], 0.015, color)
 
-    def window(self, w, h, frame, pane="#fdf2a0", bars=(1, 1), arch=0, sill=None, border=0.035, depth=0.05):
+    def window(self, w, h, frame, pane="#fdf2a0", bars=(1, 1), arch: float = 0, sill=None, border=0.035, depth=0.05):
         """A lit window on a wall facing -Y, centered on its bottom edge. `arch` rounds the top by that height."""
 
         def outline(grow):
@@ -306,14 +315,13 @@ class Model:
                 with self.at(side * one * 0.36, -0.035, h * 0.4):
                     self.box(0.022, 0.03, h * 0.16, handle)
 
-    def bush(self, w, d, h, color="#5d9478", light="#a5d0b0", seed=0):
+    def bush(self, w, d, h, color="#5d9478", light="#a5d0b0", seed: float = 0):
         """A row of leafy clumps."""
         count = max(2, round(w / h * self.q(1.9, 1.2)))
         for i in range(count):
             size = h * (0.56 + 0.1 * math.sin(seed + i * 2.4))
             with self.at(-w / 2 + w * (i + 0.5) / count, 0.18 * d * math.sin(i * 3 + seed), size * 0.8):
-                shade = lambda f: light if f.normal.z > 0.6 else color
-                self.ball(size, shade, scale=(1.05, min(1.1, d / h), 1), sides=self.q(20, 6))
+                self.ball(size, lambda f: light if f.normal.z > 0.6 else color, scale=(1.05, min(1.1, d / h), 1), sides=self.q(20, 6))
 
     def finish(self, name):
         """Turns the parts into one object in the scene."""
@@ -383,9 +391,6 @@ def _rounded(half_w, half_d, radius, count):
 
 
 def _material(name):
-    existing = bpy.data.materials.get(name)
-    if existing:
-        return existing
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     nodes, links = material.node_tree.nodes, material.node_tree.links

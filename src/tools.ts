@@ -3,24 +3,18 @@ import type { MapControls } from "three/addons/controls/MapControls.js"
 import type { ObjectLayer } from "./render/objects"
 import { type Picker, type PlacementGuide, snapToGrid } from "./render/placement"
 import { catalogEntry, type ObjectType } from "./sim/catalog"
-import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, tilesBetween, turn } from "./sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, tilesBetween, turn, type Point } from "./sim/grid"
 import type { Island, PlacedObject } from "./sim/state"
 
 /** A press that travels further than this many pixels is a drag, not a click. */
 const CLICK_SLOP = { mouse: 5, touch: 12 }
-/** How many tiles off the edge still counts as aiming at the island. Painting allows none. */
+/** How many tiles off the map still show a preview. Painting allows none. */
 const EDGE_MARGIN = 1.5
 
 type Mode =
-  | { kind: "select"; id?: number }
-  | { kind: "build"; type: ObjectType }
-  | { kind: "move"; id: number; type: ObjectType }
+  { kind: "select"; id?: number } | { kind: "build"; type: ObjectType } | { kind: "move"; id: number; type: ObjectType }
 
 /** A place on the island, in tiles. */
-interface Point {
-  x: number
-  z: number
-}
 
 export interface ToolStatus {
   selected?: PlacedObject
@@ -293,7 +287,7 @@ export class Tools {
     this.#aimAt(event)
     const target = this.#target()
     if (!target || this.#mode.kind !== "build") {
-      this.#lastPainted = undefined // off the island; start a new line on return
+      this.#lastPainted = undefined // off the map; start a new line on return
       return
     }
     for (const tile of tilesBetween(this.#lastPainted ?? target.spot, target.spot)) {

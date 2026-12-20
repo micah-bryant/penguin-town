@@ -32,7 +32,7 @@ test("loading never reuses an id, so nothing stale stays selected", () => {
 test("starting over clears the island and tells listeners once", () => {
   const island = new Island()
   island.place("igloo", { x: 12, z: 12, rotation: 0 })
-  const changed = vi.fn()
+  const changed = vi.fn<() => void>()
   island.onChange(changed)
   island.reset()
   expect([...island.objects]).toEqual([])
@@ -59,11 +59,24 @@ test.each([
   ["a built-in property name as a building", save({ objects: [{ ...igloo, type: "constructor" }] })],
   ["a fraction of a tile", save({ objects: [{ ...igloo, x: 1.5 }] })],
   ["a building off the edge", save({ objects: [{ ...igloo, x: 31 }] })],
+  [
+    "a bench so far away that adding one tile changes nothing",
+    save({ objects: [{ ...igloo, type: "bench", x: 2 ** 53 }] }),
+  ],
+  ["a bench at the end of the universe", save({ objects: [{ ...igloo, type: "bench", z: 1e308 }] })],
   ["a building before the edge", save({ objects: [{ ...igloo, z: -1 }] })],
   ["a bad rotation", save({ objects: [{ ...igloo, rotation: 4 }] })],
   ["a bad level", save({ objects: [{ ...igloo, level: 4 }] })],
   ["an upgraded decoration", save({ objects: [{ ...igloo, type: "bench", level: 2 }] })],
-  ["two of a landmark", save({ objects: [{ ...igloo, type: "dojo" }, { ...igloo, type: "dojo", x: 18 }] })],
+  [
+    "two of a landmark",
+    save({
+      objects: [
+        { ...igloo, type: "dojo" },
+        { ...igloo, type: "dojo", x: 18 },
+      ],
+    }),
+  ],
   ["a lighthouse far from the sea", save({ objects: [{ ...igloo, type: "lighthouse", x: 15, z: 15 }] })],
   ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 13 }] })],
 ])("refuses %s", (_, text) => {

@@ -22,9 +22,12 @@ const SHORE = 0.5
 const LAND = Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
   const x = (index % GRID_SIZE) - GRID_SIZE / 2
   const z = Math.floor(index / GRID_SIZE) - GRID_SIZE / 2
-  return [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]].every(
-    ([cornerX, cornerZ]) => Math.hypot(cornerX!, cornerZ!) < coastRadius(Math.atan2(cornerZ!, cornerX!)) - SHORE,
-  )
+  return [
+    [x, z],
+    [x + 1, z],
+    [x, z + 1],
+    [x + 1, z + 1],
+  ].every(([cornerX, cornerZ]) => Math.hypot(cornerX!, cornerZ!) < coastRadius(Math.atan2(cornerZ!, cornerX!)) - SHORE)
 })
 
 export function isLand(x: number, z: number): boolean {
@@ -35,6 +38,12 @@ export function isLand(x: number, z: number): boolean {
 export type Rotation = 0 | 1 | 2 | 3
 
 /** Where something stands: its lowest-numbered corner tile, and which way it's turned. */
+/** A place on the map, in tiles. */
+export interface Point {
+  x: number
+  z: number
+}
+
 export interface Spot {
   x: number
   z: number
@@ -79,18 +88,13 @@ export function suits(type: ObjectType, spot: Spot): boolean {
   return coast || !catalogEntry(type).coastal
 }
 
-interface Tile {
-  x: number
-  z: number
-}
-
 /** The tiles from one to another, each sharing a side with the one before. Includes both ends. */
-export function* tilesBetween(from: Tile, to: Tile): Generator<Tile> {
+export function* tilesBetween(from: Point, to: Point): Generator<Point> {
   const across = Math.abs(to.x - from.x)
   const along = Math.abs(to.z - from.z)
   let { x, z } = from
   yield { x, z }
-  for (let dx = 0, dz = 0; dx < across || dz < along; ) {
+  for (let dx = 0, dz = 0; dx < across || dz < along;) {
     // Step along whichever direction is further behind the straight line.
     if ((dx + 0.5) * along < (dz + 0.5) * across) {
       x += Math.sign(to.x - from.x)

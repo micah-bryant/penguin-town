@@ -2,6 +2,8 @@
 
 import math
 
+from lib import SNOW
+
 RED = "#c8322b"
 WHITE = "#f4f2ee"
 GRAY = "#8c8984"
@@ -63,10 +65,9 @@ def build(m):
             with m.at(0, y):
                 m.box(0.5, 0.12, 0.04 * (i + 1), "#8a6a48")
         for angle, z in ((-18, 0.98), (20, 1.62), (120, 0.75), (165, 1.45), (-100, 1.2), (-140, 1.9)):
-            with m.at(turn=angle):
-                with m.at(0, -radius(z) + 0.02, z, tilt=90):
-                    m.cyl(0.095, 0.05, "#7d7a76", sides=m.q(28, 8))
-                    m.cyl(0.065, 0.058, "#bfe6f2", sides=m.q(28, 8), material="glow")
+            with m.at(turn=angle), m.at(0, -radius(z) + 0.02, z, tilt=90):
+                m.cyl(0.095, 0.05, "#7d7a76", sides=m.q(28, 8))
+                m.cyl(0.065, 0.058, "#bfe6f2", sides=m.q(28, 8), material="glow")
 
         # Gallery with a railing.
         sides = 8
@@ -89,7 +90,12 @@ def build(m):
                 m.lathe([(0.39, 0), (0.385, 0.06)], "#8f8458", sides=8, smooth=False)
                 for i in range(8):
                     a = 2 * math.pi * (i + 0.5) / 8
-                    m.tube([(0.365 * math.cos(a), 0.365 * math.sin(a), 0), (0.305 * math.cos(a), 0.305 * math.sin(a), 0.42)], 0.02, "#8f8458", sides=m.q(8, 4))
+                    m.tube(
+                        [(0.365 * math.cos(a), 0.365 * math.sin(a), 0), (0.305 * math.cos(a), 0.305 * math.sin(a), 0.42)],
+                        0.02,
+                        "#8f8458",
+                        sides=m.q(8, 4),
+                    )
 
             # Roof.
             with m.at(z=0.6):
@@ -100,5 +106,7 @@ def build(m):
                 angles = [2 * math.pi * (k + 0.5) / n for k in range(n)]
                 rows = [(0.45, 0.0, -0.03), (0.465, 0.06, 0.0), (0.4, 0.13, 0.03), (0.27, 0.25, 0.09)]
                 wave = [math.sin(3 * a) + 0.5 * math.sin(5 * a + 1) for a in angles]
-                rings = [[((r - u * w) * math.cos(a), (r - u * w) * math.sin(a), z + u * w) for a, w in zip(angles, wave)] for r, z, u in rows]
-                m.loft(rings, "#f6faff", smooth=True)
+                rings = [
+                    [((r - u * w) * math.cos(a), (r - u * w) * math.sin(a), z + u * w) for a, w in zip(angles, wave)] for r, z, u in rows
+                ]
+                m.loft(rings, SNOW, smooth=True)

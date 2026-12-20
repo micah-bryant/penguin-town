@@ -40,7 +40,7 @@ def shop(m):
         m.box(w, d, h, WALL)
         m.box(w + 0.06, d + 0.06, 0.07, "#b3a888")
         with m.at(z=h):
-            m.box(w + 0.1, d + 0.1, 0.16, TRIM, bevel=m.q(0.015, 0))
+            m.box(w + 0.1, d + 0.1, 0.16, TRIM, bevel=0.015)
         with m.at(z=h + 0.16):
             m.snow(w + 0.04, d + 0.04, 0.1, drip=0.06, seed=7)
         for x in (-1, 1):
@@ -69,7 +69,7 @@ def shop(m):
                         m.slab([(-0.05, 0), (0.03, 0), (0.13, 0.36), (0.05, 0.36)], 0.01, "#d5dde0")
                 m.window(w - 0.24, 0.4, WOOD, pane=GLASS, bars=(0, 0), border=0.045, sill=WOOD)
                 with m.at(y=-0.075, z=0.05, lean=-6):
-                    m.box(0.42, 0.02, 0.14, "#e0ae4a", bevel=m.q(0.008, 0))
+                    m.box(0.42, 0.02, 0.14, "#e0ae4a", bevel=0.008)
                     with m.at(y=-0.01, z=0.07):
                         m.text("PETS", 0.085, "#5c3a17", depth=0.01)
         with m.at(0, front - 0.02, 1.08):
@@ -80,9 +80,8 @@ def shop(m):
         for turn, x, y, shifts in ((90, w / 2, 0, (-0.3, 0.3)), (180, 0, d / 2, (-0.26, 0.26))):
             for shift in shifts:
                 for z in (0.5, 1.25):
-                    with m.at(x, y, z, turn=turn):
-                        with m.at(shift):
-                            m.window(0.2, 0.3, TRIM, bars=(0, 1), sill=TRIM)
+                    with m.at(x, y, z, turn=turn), m.at(shift):
+                        m.window(0.2, 0.3, TRIM, bars=(0, 1), sill=TRIM)
 
     # A lower room on the left holds the door.
     with m.at(-0.54, 0.2):
@@ -96,7 +95,7 @@ def shop(m):
             m.snow(0.76, 1.24, 0.12, drip=0.12, seed=9)
         with m.at(-0.02, -0.55):
             with m.at(y=-0.09):
-                m.box(0.46, 0.22, 0.06, "#a59a78", bevel=m.q(0.01, 0))
+                m.box(0.46, 0.22, 0.06, "#a59a78", bevel=0.01)
             with m.at(z=0.06):
                 m.door(0.3, 0.52, WOOD_DARK, WOOD, pane=GLASS, glass=(0.6, 0.42))
             with m.at(y=-0.02, z=0.84):

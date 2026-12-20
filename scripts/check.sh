@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Full local check: lint, unit tests and build side by side, then browser tests on that build.
+# Full check, to run inside the container: the quick steps side by side, then browser tests on that build.
 set -uo pipefail
+steps="lint format:check typecheck:python test build" # build also checks the TypeScript types
 logs=$(mktemp -d)
-for step in lint test build; do
+for step in $steps; do
   (npm run --silent "$step" >"$logs/$step" 2>&1; echo $? >"$logs/$step.code") &
 done
 wait
 failed=0
-for step in lint test build; do
+for step in $steps; do
   code=$(cat "$logs/$step.code")
   echo "== $step (exit $code)"
   tail -n 40 "$logs/$step"
@@ -15,4 +16,4 @@ for step in lint test build; do
 done
 [ "$failed" = 0 ] || exit 1
 echo "== e2e"
-npx playwright test "$@"
+npm run --silent e2e -- "$@"

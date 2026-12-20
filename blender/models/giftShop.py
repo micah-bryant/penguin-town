@@ -12,9 +12,9 @@ BRICK = "#a85f48"
 
 def gift(m):
     """The present on its pink panel, facing -Y."""
-    m.box(0.36, 0.07, 0.52, "#b5479a", bevel=m.q(0.012, 0))
+    m.box(0.36, 0.07, 0.52, "#b5479a", bevel=0.012)
     with m.at(y=-0.04, z=0.1):
-        m.box(0.23, 0.06, 0.22, "#f7b9d3", bevel=m.q(0.008, 0))
+        m.box(0.23, 0.06, 0.22, "#f7b9d3", bevel=0.008)
         with m.at(y=-0.006):
             m.box(0.045, 0.06, 0.225, "#a3376f")
             with m.at(z=0.09):
@@ -30,7 +30,12 @@ def arrow(m):
     """Curves down from the gift panel and points at the door."""
     purple = "#8a5398"
     with m.at(y=-0.03):
-        m.slab([(-0.1, 0.0), (-0.1, -0.55), (-0.05, -0.66), (0.04, -0.71), (0.04, -0.6), (0.0, -0.55), (0.0, 0.0)], 0.06, purple, back_face=True)
+        m.slab(
+            [(-0.1, 0.0), (-0.1, -0.55), (-0.05, -0.66), (0.04, -0.71), (0.04, -0.6), (0.0, -0.55), (0.0, 0.0)],
+            0.06,
+            purple,
+            back_face=True,
+        )
         m.slab([(0.04, -0.78), (0.17, -0.65), (0.04, -0.52)], 0.06, purple, back_face=True)
 
 
@@ -50,7 +55,7 @@ def shop(m):
             with m.at(0, 0, 1.1 + i * 0.13):
                 m.box(w + 0.008, d + 0.008, 0.008, "#494259")
         with m.at(z=h):
-            m.box(w + 0.1, d + 0.1, 0.07, WALL_LIGHT, bevel=m.q(0.015, 0))
+            m.box(w + 0.1, d + 0.1, 0.07, WALL_LIGHT, bevel=0.015)
         with m.at(z=h + 0.07):
             m.snow(w + 0.08, d + 0.08, 0.11, drip=0.06, seed=5)
 
@@ -63,13 +68,12 @@ def shop(m):
         for turn, x, y in ((90, w / 2, 0), (-90, -w / 2, 0), (180, 0, d / 2)):
             for shift in (-0.3, 0.3):
                 for z in (0.35, 1.1):
-                    with m.at(x, y, z, turn=turn):
-                        with m.at(shift):
-                            m.window(0.24, 0.26, FRAME, sill=FRAME)
+                    with m.at(x, y, z, turn=turn), m.at(shift):
+                        m.window(0.24, 0.26, FRAME, sill=FRAME)
 
         # Sign band and awning.
         with m.at(0, front - 0.04, 0.8):
-            m.box(w + 0.06, 0.1, 0.25, "#6f4f8c", bevel=m.q(0.012, 0))
+            m.box(w + 0.06, 0.1, 0.25, "#6f4f8c", bevel=0.012)
             with m.at(y=-0.012, z=0.025):
                 m.box(w, 0.1, 0.2, SIGN)
             with m.at(y=-0.06, z=0.125):
@@ -80,7 +84,7 @@ def shop(m):
         # Door on the left, display window on the right.
         with m.at(-0.45, front):
             with m.at(y=-0.07):
-                m.box(0.5, 0.24, 0.07, STONE, bevel=m.q(0.01, 0))
+                m.box(0.5, 0.24, 0.07, STONE, bevel=0.01)
             with m.at(z=0.07):
                 m.door(0.32, 0.53, FRAME, "#7d7a8c", glass=(0.62, 0.66))
         with m.at(0.25, front, 0.13):
@@ -122,5 +126,16 @@ def shop(m):
         m.tube([(-0.22, 0, 0.34), (0.22, 0, 0.34)], 0.011, "#3c3a44")
         for x, color in ((-0.13, "#5b6fa8"), (0, "#7fb58f"), (0.13, "#e68aa8")):
             with m.at(x, 0, 0.1, turn=50):
-                shirt = [(-0.055, 0), (0.055, 0), (0.055, 0.12), (0.09, 0.1), (0.11, 0.15), (0.05, 0.22), (-0.05, 0.22), (-0.11, 0.15), (-0.09, 0.1), (-0.055, 0.12)]
+                shirt = [
+                    (-0.055, 0),
+                    (0.055, 0),
+                    (0.055, 0.12),
+                    (0.09, 0.1),
+                    (0.11, 0.15),
+                    (0.05, 0.22),
+                    (-0.05, 0.22),
+                    (-0.11, 0.15),
+                    (-0.09, 0.1),
+                    (-0.055, 0.12),
+                ]
                 m.slab(shirt, 0.03, color, back_face=True)

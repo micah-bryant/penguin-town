@@ -22,7 +22,7 @@ def star(m, r, color):
     m.slab(points, 0.02, color, material="glow")
 
 
-def arch(half, rise, n, base=0):
+def arch(half, rise, n, base: float = 0):
     """Points over an arch from right to left."""
     return [(half * math.cos(math.pi * k / n), base + rise * math.sin(math.pi * k / n)) for k in range(n + 1)]
 
@@ -38,10 +38,9 @@ def jukebox(m):
     # Gold bands clamp the tubes, and a grille fills the top of the arch.
     for side in (-1, 1):
         with m.at(side * 0.33, -0.04, 0.52):
-            m.box(0.25, 0.16, 0.08, GOLD, bevel=m.q(0.015, 0))
-        with m.at(side * 0.19, -0.04, 0.9, lean=side * 30):
-            with m.at(z=-0.1):
-                m.box(0.08, 0.16, 0.22, GOLD, bevel=m.q(0.015, 0))
+            m.box(0.25, 0.16, 0.08, GOLD, bevel=0.015)
+        with m.at(side * 0.19, -0.04, 0.9, lean=side * 30), m.at(z=-0.1):
+            m.box(0.08, 0.16, 0.22, GOLD, bevel=0.015)
     with m.at(y=-0.06, z=0.74):
         m.slab([(-0.19, 0), (0.19, 0), *arch(0.19, 0.17, n)], 0.06, GOLD)
         with m.at(y=-0.012, z=0.03):
@@ -55,12 +54,14 @@ def jukebox(m):
             c = face.calc_center_median()
             return shades[(int((math.atan2(c.y, c.x) + math.pi) * 3.2) + int((c.z + 1) * 17)) % 4]
 
-        profile = [(0.215 * math.sin(math.pi * i / (facets // 2)), -0.215 * math.cos(math.pi * i / (facets // 2))) for i in range(1, facets // 2)]
+        profile = [
+            (0.215 * math.sin(math.pi * i / (facets // 2)), -0.215 * math.cos(math.pi * i / (facets // 2))) for i in range(1, facets // 2)
+        ]
         m.lathe([(0, -0.215), *profile, (0, 0.215)], shade, sides=facets, smooth=False)
 
 
 def speaker(m):
-    m.box(0.3, 0.24, 0.52, "#3a3d46", bevel=m.q(0.015, 0))
+    m.box(0.3, 0.24, 0.52, "#3a3d46", bevel=0.015)
     with m.at(y=-0.122, z=0.02):
         m.box(0.26, 0.01, 0.48, "#5a5e69")
     for z, r in ((0.17, 0.11), (0.39, 0.07)):
@@ -74,24 +75,23 @@ def build(m):
     with m.at(0, 0.36):
         front = -d / 2
         m.box(w, d, 1.1, WALL)
-        m.box(w + 0.1, d + 0.1, 0.16, WALL_DARK, bevel=m.q(0.02, 0))
+        m.box(w + 0.1, d + 0.1, 0.16, WALL_DARK, bevel=0.02)
         for x in (-1.12, -0.62, 0.62, 1.12):
             with m.at(x, front - 0.02):
-                m.box(0.16, 0.08, 1.1, WALL_LIGHT, bevel=m.q(0.015, 0))
+                m.box(0.16, 0.08, 1.1, WALL_LIGHT, bevel=0.015)
         with m.at(z=1.1):
-            m.box(w + 0.14, d + 0.14, 0.13, WALL_LIGHT, bevel=m.q(0.03, 0))
+            m.box(w + 0.14, d + 0.14, 0.13, WALL_LIGHT, bevel=0.03)
             with m.at(z=0.13):
                 m.box(w + 0.02, d + 0.02, 0.05, WALL_DARK)
         # Upper storey, set back behind the jukebox.
         with m.at(0, 0.25, 1.28):
             m.box(w - 0.2, d - 0.5, 0.7, WALL)
             with m.at(z=0.7):
-                m.box(w - 0.1, d - 0.4, 0.08, WALL_LIGHT, bevel=m.q(0.015, 0))
+                m.box(w - 0.1, d - 0.4, 0.08, WALL_LIGHT, bevel=0.015)
             with m.at(z=0.78):
                 m.snow(w - 0.1, d - 0.4, 0.1, drip=0.08, seed=4)
-        with m.at(0, front + 0.14, 1.28):
-            with m.at(scale=1.2):
-                jukebox(m)
+        with m.at(0, front + 0.14, 1.28), m.at(scale=1.2):
+            jukebox(m)
 
         # Spotlights on drums, and colored stage lights above.
         for side in (-1, 1):

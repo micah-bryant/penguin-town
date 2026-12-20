@@ -31,7 +31,8 @@ export function startAutosave(
 
   const tabs = new BroadcastChannel(KEY)
   tabs.addEventListener("message", () => {
-    if (!replaced) notify("Your island is now open in another tab, so this one has stopped saving. Reload to carry on here.")
+    if (!replaced)
+      notify("Your island is now open in another tab, so this one has stopped saving. Reload to carry on here.")
     replaced = true
   })
   const takeOver = () => {

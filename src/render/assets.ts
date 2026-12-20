@@ -28,7 +28,10 @@ async function loadModel(name: string): Promise<Model> {
     if (node instanceof THREE.Mesh) parts.push(node)
   })
   return {
-    geometry: mergeGeometries(parts.map((part) => part.geometry), true),
+    geometry: mergeGeometries(
+      parts.map((part) => part.geometry),
+      true,
+    ),
     materials: parts.map((part) => MATERIALS[(part.material as THREE.Material).name]!),
   }
 }

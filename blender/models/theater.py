@@ -34,7 +34,9 @@ def mask(m):
         m.slab(outline(1), 0.07, "#efe6c4")
     for side in (-1, 1):
         with m.at(side * 0.19, -0.028, 0.02, lean=side * -16):
-            eye = [(0.105 * math.cos(2 * math.pi * k / m.q(20, 8)), 0.05 * math.sin(2 * math.pi * k / m.q(20, 8))) for k in range(m.q(20, 8))]
+            eye = [
+                (0.105 * math.cos(2 * math.pi * k / m.q(20, 8)), 0.05 * math.sin(2 * math.pi * k / m.q(20, 8))) for k in range(m.q(20, 8))
+            ]
             m.slab(eye, 0.03, "#2c2622")
     for z in (0.05, -0.06):
         m.tube([(0.4, 0.03, 0.04), (0.54, 0.03, 0.04 + z), (0.66, 0.03, z * 2.2)], 0.022, "#3a3438")
@@ -59,15 +61,14 @@ def build(m):
         for i in range(m.q(34, 12)):
             side = (0, 90, 180, -90)[i % 4]
             half, away = (w / 2, d / 2) if side in (0, 180) else (d / 2, w / 2)
-            with m.at(turn=side):
-                with m.at(half * 0.85 * math.sin(i * 2.3), -away, 0.25 + (i * 0.618 % 1) * 1.7):
-                    m.box(0.17, 0.015, 0.06, BRICK_DARK if i % 3 else BRICK_LIGHT)
+            with m.at(turn=side), m.at(half * 0.85 * math.sin(i * 2.3), -away, 0.25 + (i * 0.618 % 1) * 1.7):
+                m.box(0.17, 0.015, 0.06, BRICK_DARK if i % 3 else BRICK_LIGHT)
         for x in (-1, 1):
             for y in (-1, 1):
                 with m.at(x * (w / 2 - 0.06), y * (d / 2 - 0.06)):
                     m.box(0.22, 0.22, h, BRICK_DARK)
         with m.at(z=h):
-            m.box(w + 0.16, d + 0.16, 0.1, "#c9593b", bevel=m.q(0.02, 0))
+            m.box(w + 0.16, d + 0.16, 0.1, "#c9593b", bevel=0.02)
 
         # Raised front wall with the name.
         with m.at(0, front + 0.18, h + 0.1):
@@ -116,7 +117,7 @@ def build(m):
                 tip = (x * 1.07, y * 1.07, z + 0.06)
                 m.tube([tip, *((p[0], p[1] - 0.015, p[2] + 0.035) for p in (eave[i], middle[i], top[i]))], 0.04, RIDGE, sides=m.q(10, 5))
             with m.at(0, -0.17, 0.9):
-                m.box(wide * 0.82, 0.4, 0.06, RIDGE, bevel=m.q(0.015, 0))
+                m.box(wide * 0.82, 0.4, 0.06, RIDGE, bevel=0.015)
                 with m.at(z=0.06):
                     m.snow(wide * 0.8, 0.36, 0.07, drip=0.05, seed=5)
 
@@ -134,7 +135,7 @@ def build(m):
         for side in (-1, 1):
             with m.at(side * 0.9, front):
                 with m.at(y=-0.12):
-                    m.box(0.62, 0.34, 0.1, STONE, bevel=m.q(0.015, 0))
+                    m.box(0.62, 0.34, 0.1, STONE, bevel=0.015)
                 with m.at(z=0.1):
                     m.door(0.44, 0.68, "#b8472a", "#dba046", pane="#fff07a", glass=(0.66, 0.58), handle=INK)
                     n = m.q(16, 6)
@@ -143,7 +144,9 @@ def build(m):
                         m.slab(fan, 0.06, "#fff07a", material="glow")
                     for a in (45, 90, 135):
                         t = math.radians(a)
-                        m.tube([(0, -0.035, 0.74), (0.22 * math.cos(t), -0.035, 0.74 + 0.16 * math.sin(t))], 0.01, "#b8472a", sides=m.q(8, 4))
+                        m.tube(
+                            [(0, -0.035, 0.74), (0.22 * math.cos(t), -0.035, 0.74 + 0.16 * math.sin(t))], 0.01, "#b8472a", sides=m.q(8, 4)
+                        )
         with m.at(0, front - 0.12):
             m.box(0.66, 0.36, 0.98, "#b8472a")
             with m.at(y=-0.01):
@@ -164,6 +167,5 @@ def build(m):
 
         for turn, x, y, shifts in ((90, w / 2, 0, (-0.5, 0.5)), (-90, -w / 2, 0, (-0.5, 0.5)), (180, 0, d / 2, (-0.9, 0, 0.9))):
             for shift in shifts:
-                with m.at(x, y, 0.6, turn=turn):
-                    with m.at(shift):
-                        m.window(0.44, 0.8, "#d9a860", pane="#fff07a", bars=(1, 2), arch=0.2, sill="#d9a860")
+                with m.at(x, y, 0.6, turn=turn), m.at(shift):
+                    m.window(0.44, 0.8, "#d9a860", pane="#fff07a", bars=(1, 2), arch=0.2, sill="#d9a860")

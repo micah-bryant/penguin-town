@@ -42,7 +42,9 @@ body {
   border-radius: 0.4rem;
   background: rgb(0 0 0 / 60%);
   color: #fff;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
   pointer-events: none;
 }
 
