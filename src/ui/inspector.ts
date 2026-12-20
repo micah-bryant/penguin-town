@@ -1,18 +1,11 @@
 import { catalogEntry } from "../sim/catalog"
 import type { PlacedObject } from "../sim/state"
+import { createButton } from "./button"
 
 interface Actions {
   onMove(id: number): void
   onSell(id: number): void
   onClose(): void
-}
-
-function button(label: string, onClick: () => void): HTMLButtonElement {
-  const element = document.createElement("button")
-  element.type = "button"
-  element.textContent = label
-  element.addEventListener("click", onClick)
-  return element
 }
 
 /** The panel for the selected object. Returns a function that shows or hides it. */
@@ -27,9 +20,9 @@ export function createInspector(actions: Actions): (object: PlacedObject | undef
   const buttons = document.createElement("div")
   buttons.className = "actions"
   buttons.append(
-    button("Move", () => actions.onMove(id)),
-    button("Sell", () => actions.onSell(id)),
-    button("Close", () => actions.onClose()),
+    createButton("Move", () => actions.onMove(id)),
+    createButton("Sell", () => actions.onSell(id)),
+    createButton("Close", actions.onClose),
   )
   panel.append(title, buttons)
   document.body.append(panel)

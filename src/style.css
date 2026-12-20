@@ -5,6 +5,9 @@ body {
   overflow: hidden;
   background: #a9dcf5;
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #view {
@@ -48,13 +51,16 @@ body {
   padding: 0.6rem;
   border: 3px solid #fff;
   border-radius: 1rem;
-  background: #1c6fb5;
+  /* Not fully opaque: behind a solid panel, Chromium without a GPU leaves a hole in the canvas. */
+  background: rgb(28 111 181 / 95%);
   color: #fff;
   box-shadow: 0 4px 14px rgb(0 40 80 / 35%);
 }
 
 .panel button {
-  padding: 0.45rem 0.7rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
   border: 0;
   border-radius: 0.6rem;
   background: #fff;
@@ -62,10 +68,23 @@ body {
   font: inherit;
   font-weight: bold;
   cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom */
 }
 
-.panel button:hover {
-  background: #ffe9a8;
+.panel button.primary {
+  background: #58d06c;
+  color: #07320f;
+}
+
+.panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .panel button:enabled:hover {
+    background: #ffe9a8;
+  }
 }
 
 .panel button:focus-visible {
@@ -79,14 +98,15 @@ body {
 
 .build-menu {
   right: 0;
-  bottom: 0.75rem;
+  bottom: calc(0.6rem + env(safe-area-inset-bottom));
   left: 0;
   display: flex;
   gap: 0.4rem;
   width: fit-content;
-  max-width: calc(100vw - 3.5rem);
+  max-width: calc(100vw - 2.4rem - env(safe-area-inset-left) - env(safe-area-inset-right));
   margin: 0 auto;
   overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 .build-menu button {
@@ -94,6 +114,7 @@ body {
   flex: none;
   flex-direction: column;
   align-items: center;
+  touch-action: pan-x;
   font-size: 0.85rem;
 }
 
@@ -103,8 +124,8 @@ body {
 }
 
 .inspector {
-  top: 0.75rem;
-  right: 0.75rem;
+  top: calc(0.6rem + env(safe-area-inset-top));
+  right: calc(0.6rem + env(safe-area-inset-right));
   width: 15rem;
 }
 
@@ -117,4 +138,39 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+.place-bar {
+  right: 0;
+  bottom: calc(6.4rem + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: calc(100vw - 2.4rem);
+  margin: 0 auto;
+}
+
+.place-bar p {
+  margin: 0 0.4rem;
+  font-weight: bold;
+}
+
+/* Small screens: the placing controls take the build menu's place, so the island stays visible. */
+@media (max-width: 600px), (max-height: 500px) {
+  .place-bar {
+    bottom: calc(0.6rem + env(safe-area-inset-bottom));
+  }
+
+  .place-bar p {
+    width: 100%;
+    text-align: center;
+  }
+
+  body:has(.place-bar:not([hidden])) .build-menu {
+    display: none;
+  }
 }

@@ -6,6 +6,7 @@ import { centerOf, facing } from "./objects"
 const ALLOWED = 0x3ecf5b
 const BLOCKED = 0xe8483f
 const ABOVE_SNOW = 0.04
+const SELECTION_BORDER = 0.15
 
 /** The point on the snow under the pointer, in tiles, or undefined when pointing at the sky. */
 export class GroundPicker {
@@ -48,9 +49,9 @@ export class PlacementGuide {
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }),
   )
   readonly #lines = new THREE.GridHelper(GRID_SIZE, GRID_SIZE, 0x9cc4dd, 0x9cc4dd)
-  readonly #selection = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.12, 1)),
-    new THREE.LineBasicMaterial({ color: 0xff8a1f }),
+  readonly #selection = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xff9a1f }),
   )
 
   constructor(geometries: Record<ObjectType, THREE.BufferGeometry>) {
@@ -61,7 +62,7 @@ export class PlacementGuide {
     )
     this.#lines.position.y = ABOVE_SNOW / 2
     this.#pad.position.y = ABOVE_SNOW
-    this.#selection.position.y = 0.06
+    this.#selection.position.y = ABOVE_SNOW
     this.#lines.visible = false
     this.group.add(this.#ghost, this.#pad, this.#lines, this.#selection)
     this.hideGhost()
@@ -89,7 +90,9 @@ export class PlacementGuide {
 
   select(object: ({ type: ObjectType } & Spot) | undefined) {
     this.#selection.visible = object !== undefined
-    if (object) this.#frame(this.#selection, object.type, object)
+    if (!object) return
+    this.#frame(this.#selection, object.type, object)
+    this.#selection.scale.addScalar(SELECTION_BORDER * 2)
   }
 
   #frame(marker: THREE.Object3D, type: ObjectType, spot: Spot) {

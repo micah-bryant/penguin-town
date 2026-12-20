@@ -26,7 +26,7 @@ if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
 fi
 
 cpus=$(nproc 2>/dev/null || echo 2)
-[ "$cpus" -le 8 ] || cpus=8
+[ "$cpus" -le 14 ] || cpus=14
 
 exec docker run --rm --init "${net[@]}" \
   --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \

@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test"
+import { defineConfig, devices } from "@playwright/test"
 
 // Set BASE_URL to test a deployed copy instead of the local build.
 const deployed = process.env.BASE_URL
@@ -8,14 +8,20 @@ export default defineConfig({
   testDir: "tests/e2e",
   forbidOnly: true,
   // Software rendering is CPU-heavy; more workers only slow each other down.
-  workers: 2,
+  workers: 3,
+  fullyParallel: true,
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   use: {
     baseURL: url,
-    viewport: { width: 1280, height: 720 },
     trace: "retain-on-failure",
     contextOptions: { reducedMotion: "reduce" }, // the camera stops at once instead of gliding
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
+  projects: [
+    { name: "desktop", testIgnore: /touch/, use: { viewport: { width: 1280, height: 720 } } },
+    // Drawn at normal sharpness: these tests are about touch and layout, and it is far quicker.
+    { name: "phone", testMatch: /touch/, use: { ...devices["Pixel 7"], deviceScaleFactor: 1 } },
+  ],
   webServer: deployed ? undefined : { command: "npm run preview -- --port 4173 --strictPort", url },
 })

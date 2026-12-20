@@ -1,4 +1,5 @@
 import { catalogEntry, OBJECT_TYPES, type ObjectType } from "../sim/catalog"
+import { createButton } from "./button"
 
 /** The row of things to build. Returns a function that highlights the chosen one. */
 export function createBuildMenu(onPick: (type: ObjectType) => void): (chosen: ObjectType | undefined) => void {
@@ -9,15 +10,13 @@ export function createBuildMenu(onPick: (type: ObjectType) => void): (chosen: Ob
   const buttons = new Map<ObjectType, HTMLButtonElement>()
   for (const type of OBJECT_TYPES) {
     const { name, width, depth } = catalogEntry(type)
-    const button = document.createElement("button")
-    button.type = "button"
-    const size = document.createElement("small")
-    size.textContent = `${width}×${depth}`
-    button.append(name, size)
-    button.addEventListener("click", () => {
+    const button = createButton(name, () => {
       onPick(type)
       button.blur() // so later key presses go to the game, not the button
     })
+    const size = document.createElement("small")
+    size.textContent = `${width}×${depth}`
+    button.append(size)
     buttons.set(type, button)
     menu.append(button)
   }

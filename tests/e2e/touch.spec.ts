@@ -1,0 +1,119 @@
+import type { Page } from "@playwright/test"
+import { expect, test } from "./fixtures"
+import { onScreen } from "./tiles"
+
+type Finger = [x: number, y: number]
+
+const build = (page: Page) => page.getByRole("navigation", { name: "Build" })
+const placing = (page: Page) => page.getByRole("region", { name: "Placing" })
+const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
+const tapTile = (page: Page, x: number, z: number) => page.touchscreen.tap(...onScreen(page, x, z))
+
+/** Presses, drags and lifts any number of fingers together. Each finger is a list of points. */
+async function drag(page: Page, ...fingers: Finger[][]) {
+  const cdp = await page.context().newCDPSession(page)
+  const points = (step: number) => fingers.map((path, id) => ({ id, x: path[step]![0], y: path[step]![1] }))
+  // Real fingers never land at exactly the same moment.
+  for (let count = 1; count <= fingers.length; count++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0).slice(0, count) })
+  }
+  for (let step = 1; step < fingers[0]!.length; step++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(step) })
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+}
+
+async function expectTile(page: Page, x: number, z: number, name: string | undefined) {
+  await tapTile(page, x, z)
+  if (name) await expect(selected(page)).toContainText(name)
+  else await expect(selected(page)).toBeHidden()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("")
+})
+
+test("builds, turns, moves and sells using only taps", async ({ page }) => {
+  await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
+  await tapTile(page, 14, 12)
+  await page.screenshot({ path: "test-results/touch-placing.png" })
+  await placing(page).getByRole("button", { name: "Rotate" }).tap()
+  await placing(page).getByRole("button", { name: "Place" }).tap()
+  await expect(placing(page).getByRole("button", { name: "Place" })).toBeDisabled()
+  await placing(page).getByRole("button", { name: "Done" }).tap()
+  await expect(build(page)).toBeVisible()
+
+  await expectTile(page, 14, 13, "Pizza Parlor") // only reached because it was turned
+  await page.screenshot({ path: "test-results/touch-selected.png" })
+  await selected(page).getByRole("button", { name: "Move" }).tap()
+  await tapTile(page, 18, 18)
+  await placing(page).getByRole("button", { name: "Place" }).tap()
+  await expect(selected(page)).toContainText("Pizza Parlor")
+  await expectTile(page, 14, 12, undefined)
+  await expectTile(page, 18, 18, "Pizza Parlor")
+  await selected(page).getByRole("button", { name: "Sell" }).tap()
+  await expectTile(page, 18, 18, undefined)
+})
+
+test("a tap alone builds nothing until it is confirmed", async ({ page }) => {
+  await build(page).getByRole("button", { name: "Coffee Shop" }).tap()
+  await tapTile(page, 14, 12)
+  await placing(page).getByRole("button", { name: "Done" }).tap()
+  await expectTile(page, 14, 12, undefined)
+})
+
+test("one finger draws a path and a tap adds one tile", async ({ page }) => {
+  await build(page).getByRole("button", { name: "Path" }).tap()
+  await drag(page, [onScreen(page, 13, 10), onScreen(page, 14, 12), onScreen(page, 18, 18)])
+  await tapTile(page, 18, 10)
+  await placing(page).getByRole("button", { name: "Done" }).tap()
+  await page.screenshot({ path: "test-results/touch-path.png" })
+  for (const [x, z] of [[13, 10], [14, 12], [16, 15], [18, 18], [18, 10]] as const) await expectTile(page, x, z, "Path")
+})
+
+test("two fingers move the camera without drawing", async ({ page }) => {
+  const canvas = page.locator("#view")
+  await build(page).getByRole("button", { name: "Path" }).tap()
+  const before = await canvas.screenshot()
+  // Pinch out and back in, ending with the camera where it started.
+  const left: Finger[] = [[150, 400], [100, 400], [150, 400]]
+  const right: Finger[] = [[250, 400], [300, 400], [250, 400]]
+  await drag(page, left.slice(0, 2), right.slice(0, 2))
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
+  await drag(page, left.slice(1), right.slice(1))
+  await placing(page).getByRole("button", { name: "Done" }).tap()
+  for (const [x, y] of [left[0]!, right[0]!, left[1]!, right[1]!]) {
+    await page.touchscreen.tap(x, y)
+    await expect(selected(page)).toBeHidden()
+  }
+})
+
+for (const [width, height] of [[360, 640], [740, 360]] as const) {
+  test(`every control fits and is easy to tap at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const check = async (name: string) => {
+      await page.screenshot({ path: `test-results/touch-${width}-${name}.png` })
+      const boxes = await page.locator(".panel button:visible").evaluateAll((buttons) =>
+        buttons.map((button) => {
+          button.scrollIntoView({ block: "nearest", inline: "nearest" })
+          const { left, top, right, bottom } = button.getBoundingClientRect()
+          return { label: button.textContent, left, top, right, bottom }
+        }),
+      )
+      expect(boxes.length).toBeGreaterThan(0)
+      const bad = boxes.filter(
+        ({ left, top, right, bottom }) =>
+          right - left < 44 || bottom - top < 44 || left < 0 || top < 0 || right > width || bottom > height,
+      )
+      expect(bad).toEqual([])
+    }
+    await check("menu")
+    await build(page).getByRole("button", { name: "Theater" }).tap()
+    await check("placing")
+    await placing(page).getByRole("button", { name: "Place" }).tap()
+    await placing(page).getByRole("button", { name: "Done" }).tap()
+    await page.touchscreen.tap(width / 2, height / 2)
+    await expect(selected(page)).toContainText("Theater")
+    await check("selected")
+  })
+}

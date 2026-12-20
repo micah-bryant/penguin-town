@@ -10,6 +10,7 @@ import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createInspector } from "./ui/inspector"
+import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
 
 function start() {
@@ -31,6 +32,11 @@ function start() {
     onSell: (id) => island.remove(id),
     onClose: () => tools.deselect(),
   })
+  const showHolding = createPlaceBar({
+    onPlace: () => tools.confirm(),
+    onRotate: () => tools.rotate(),
+    onCancel: () => tools.deselect(),
+  })
   const tools = new Tools({
     canvas,
     controls: view.controls,
@@ -38,9 +44,10 @@ function start() {
     guide,
     layer,
     island,
-    onModeChange(selected, building) {
+    onStatus({ selected, holding }) {
       showSelected(selected)
-      showChosen(building)
+      showHolding(holding)
+      showChosen(holding?.moving ? undefined : holding?.type)
     },
   })
 

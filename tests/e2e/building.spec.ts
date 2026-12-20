@@ -4,7 +4,7 @@ import { onScreen } from "./tiles"
 
 const menuItem = (page: Page, name: string) => page.getByRole("navigation", { name: "Build" }).getByRole("button", { name })
 const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
-const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(x, z))
+const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
 
 async function expectTile(page: Page, x: number, z: number, name: string | undefined) {
   await clickTile(page, x, z)
@@ -20,10 +20,10 @@ test("builds, selects, moves and sells", async ({ page }) => {
   await menuItem(page, "Coffee Shop").click()
   await expect(menuItem(page, "Coffee Shop")).toHaveAttribute("aria-pressed", "true")
   await clickTile(page, 10, 10)
-  await page.mouse.move(...onScreen(11, 10))
+  await page.mouse.move(...onScreen(page, 11, 10))
   await page.screenshot({ path: "test-results/building-blocked.png" })
   await clickTile(page, 11, 10) // overlaps, so nothing happens
-  await page.mouse.move(...onScreen(16, 12))
+  await page.mouse.move(...onScreen(page, 16, 12))
   await page.screenshot({ path: "test-results/building-allowed.png" })
   await page.keyboard.press("Escape")
   await expect(menuItem(page, "Coffee Shop")).toHaveAttribute("aria-pressed", "false")
@@ -43,7 +43,7 @@ test("builds, selects, moves and sells", async ({ page }) => {
 
 test("R turns a building before it is placed", async ({ page }) => {
   await menuItem(page, "Pizza Parlor").click() // 3 wide, 2 deep
-  await page.mouse.move(...onScreen(12, 12))
+  await page.mouse.move(...onScreen(page, 12, 12))
   await page.keyboard.press("r")
   await clickTile(page, 12, 12)
   await page.keyboard.press("Escape")
@@ -54,9 +54,9 @@ test("R turns a building before it is placed", async ({ page }) => {
 
 test("dragging paints an unbroken path and leaves the camera alone", async ({ page }) => {
   await menuItem(page, "Path").click()
-  await page.mouse.move(...onScreen(8, 8))
+  await page.mouse.move(...onScreen(page, 8, 8))
   await page.mouse.down()
-  await page.mouse.move(...onScreen(20, 14)) // one big jump
+  await page.mouse.move(...onScreen(page, 20, 14)) // one big jump
   await page.mouse.up()
   await page.keyboard.press("Escape")
   await page.screenshot({ path: "test-results/building-path.png" })
@@ -82,7 +82,7 @@ test("Escape cancels a move and puts the building back", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expectTile(page, 10, 10, "Igloo")
   await selected(page).getByRole("button", { name: "Move" }).click()
-  await page.mouse.move(...onScreen(20, 10))
+  await page.mouse.move(...onScreen(page, 20, 10))
   await page.keyboard.press("Escape")
   await expectTile(page, 20, 10, undefined)
   await expectTile(page, 10, 10, "Igloo")
