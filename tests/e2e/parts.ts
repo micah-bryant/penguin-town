@@ -43,21 +43,24 @@ export async function settledPicture(take: () => Promise<Buffer>, before?: Buffe
   return picture
 }
 
-/** Checks that every button of a dialog is in view without scrolling, large enough for a finger, and has nothing over its middle. */
+/**
+ * Checks that every button of a dialog is in view without scrolling, large enough for a finger, and has nothing over
+ * its middle. Looks at all of them in one go, because asking about each square of a board takes minutes on a slow machine.
+ */
 export async function expectInReach(dialog: Locator, width: number, height: number) {
   expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0)
-  for (const button of await dialog.getByRole("button").all()) {
-    const { x, y, width: wide, height: high } = (await button.boundingBox())!
-    expect(Math.min(wide, high)).toBeGreaterThanOrEqual(FINGER)
-    expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
-    expect(x + wide).toBeLessThanOrEqual(width)
-    expect(y + high).toBeLessThanOrEqual(height)
-    const isOnTop = await button.evaluate(
-      (element, [middleX, middleY]) => {
-        return element.contains(document.elementFromPoint(middleX, middleY))
-      },
-      [x + wide / 2, y + high / 2] as const,
-    )
-    expect(isOnTop).toBe(true)
-  }
+  const outOfReach = await dialog.getByRole("button").evaluateAll(
+    (buttons, screen) =>
+      buttons
+        .filter((button) => {
+          const { left, top, right, bottom, width: wide, height: high } = button.getBoundingClientRect()
+          const isLargeEnough = Math.min(wide, high) >= screen.finger
+          const isInView = Math.min(left, top) >= 0 && right <= screen.width && bottom <= screen.height
+          const isOnTop = button.contains(document.elementFromPoint(left + wide / 2, top + high / 2))
+          return !(isLargeEnough && isInView && isOnTop)
+        })
+        .map((button) => button.ariaLabel ?? button.textContent),
+    { width, height, finger: FINGER },
+  )
+  expect(outOfReach).toEqual([])
 }
