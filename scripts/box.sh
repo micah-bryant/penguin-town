@@ -12,12 +12,19 @@ VOLUME=penguin-town-node-modules
 # Offline means a network of its own with no way out, and none to this computer either. Unlike no network at all,
 # it gives the container an address, so that two pages in a test can connect directly, as two phones do on Wi-Fi.
 OFFLINE=penguin-town-offline
-docker network inspect "$OFFLINE" >/dev/null 2>&1 ||
-  docker network create --internal --opt com.docker.network.bridge.inhibit_ipv4=true "$OFFLINE" >/dev/null
-net=(--network "$OFFLINE")
+net=()
 case "${1:-}" in
   --net) net=(--network bridge); shift ;;
   --port) net=(-p "127.0.0.1:$2:$2"); shift 2 ;;
+  *)
+    docker network inspect "$OFFLINE" >/dev/null 2>&1 ||
+      docker network create --internal --opt com.docker.network.bridge.inhibit_ipv4=true "$OFFLINE" >/dev/null
+    if [ "$(docker network inspect -f '{{.Internal}}' "$OFFLINE")" != true ]; then
+      echo "The network $OFFLINE has a way out. Remove it, and it is made again without one." >&2
+      exit 1
+    fi
+    net=(--network "$OFFLINE")
+    ;;
 esac
 
 mkdir -p node_modules # mount point; packages themselves stay in the volume

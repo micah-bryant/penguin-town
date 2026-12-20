@@ -1,4 +1,4 @@
-import { type Message, readMessage, writeMessage } from "../pair/messages"
+import { type Message, readMessage, respond, writeMessage } from "../pair/messages"
 import { type Pairing, startInvite, startJoin } from "../pair/pairing"
 import { type GameName, GAMES } from "../sim/rooms"
 import { other, type Player, type TableGame } from "../sim/tableGame"
@@ -19,7 +19,7 @@ interface Parts<Game, Move> {
   begin(first: Player): Game
   /**
    * Holds the buttons to play with. It has the class `flipped` while this phone plays Moon with another phone, so that
-   * a board can turn its own side toward its player.
+   * a board can turn Moon's side toward its player, with the buttons in the order they then show.
    */
   board: HTMLElement
   /** Brings the board up to date. Returns what to tell the players. */
@@ -101,6 +101,7 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     started.connected.then(
       ({ connection, channel: opened }) => {
         if (pairing !== started) return // given up on
+        const hadKeyboard = started.element.contains(document.activeElement)
         started.element.remove()
         channel = opened
         me = player
@@ -114,6 +115,7 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
           begin(0) // the phone that invited starts
           send({ kind: "new", round: ++round, first })
         } else show()
+        if (hadKeyboard) (board.querySelector<HTMLButtonElement>("button:enabled") ?? board).focus() // not lost
       },
       () => {}, // the steps say what went wrong
     )
@@ -130,10 +132,11 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
   function receive(data: unknown) {
     const message = readMessage(data, isMove)
     if (!message || me === undefined) return
-    if (message.kind === "new" && message.round > round) {
+    const response = respond(message, round, game.turn === me)
+    if (response === "begin" && message.kind === "new") {
       round = message.round
       begin(message.first)
-    } else if (message.kind === "move" && message.round === round && game.turn !== me) {
+    } else if (response === "move" && message.kind === "move") {
       apply(game, message.move)
       show()
     }
@@ -150,6 +153,7 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     undo.hidden = me !== undefined // a move can't be taken back on two phones
     undo.disabled = !game.canUndo
     again.classList.toggle("primary", game.isOver)
+    again.disabled = channel !== undefined && round === 0 // until the first game together begins
     phones.textContent = channel ? "Stop playing on two phones" : isPairing ? "Cancel" : "Play on two phones"
     // The button that was pressed may just have been turned off, and then the keyboard would go to the island.
     const pressed = document.activeElement
@@ -170,7 +174,6 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     /** Opens the game to play with the phone that sent an invitation. */
     join(code: string) {
       dialog.showModal()
-      if (pairing) leave()
       pair(startJoin(code), 1)
     },
   }

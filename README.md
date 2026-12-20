@@ -12,7 +12,7 @@ A small browser game: build a snowy penguin island however you like.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Inside, tap a door, stairs or ladder to go through it. Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
 - **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
-- Two players can share a device for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
+- Two players can share a device, or play on two phones on the same Wi-Fi, for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
 - The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
 - Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
@@ -35,15 +35,15 @@ scripts/python.sh --fix                            # lint and format the Blender
 
 Add `?stats` to the address to see frame rate and draw calls.
 
-| Folder                      | What is in it                                                       |
-| --------------------------- | ------------------------------------------------------------------- |
-| `src/sim/`                  | The rules: catalog, map, rooms, saves. No drawing and no page code. |
-| `src/render/`               | Everything drawn with Three.js.                                     |
-| `src/ui/`                   | Panels and buttons, in plain DOM.                                   |
-| `src/models/`               | The finished models, made by the scripts below.                     |
-| `src/pair/`                 | A test page, `pair.html`, to connect two phones on the same Wi-Fi.  |
-| `blender/`                  | Python scripts that build the models.                               |
-| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                    |
+| Folder                      | What is in it                                                             |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `src/sim/`                  | The rules: catalog, map, rooms, saves. No drawing and no page code.       |
+| `src/render/`               | Everything drawn with Three.js.                                           |
+| `src/ui/`                   | Panels and buttons, in plain DOM.                                         |
+| `src/models/`               | The finished models, made by the scripts below.                           |
+| `src/pair/`                 | Two phones on the same Wi-Fi finding each other, and the moves they send. |
+| `blender/`                  | Python scripts that build the models.                                     |
+| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                          |
 
 `src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins and the snow, `src/inside.ts` shows the rooms, and `src/autosave.ts` keeps the island in the browser.
 

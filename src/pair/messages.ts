@@ -5,6 +5,15 @@ import type { Player } from "../sim/tableGame"
 
 export type Message<Move> = { kind: "new"; round: number; first: Player } | { kind: "move"; round: number; move: Move }
 
+/**
+ * What a phone does with a message: begins the new game, makes the other phone's move, or leaves it out. `round` is
+ * how many games the phones have started together.
+ */
+export function respond<Move>(message: Message<Move>, round: number, isMyTurn: boolean): "begin" | "move" | "ignore" {
+  if (message.kind === "new") return message.round > round ? "begin" : "ignore" // both pressed New game at once
+  return message.round === round && !isMyTurn ? "move" : "ignore"
+}
+
 export const writeMessage = <Move>(message: Message<Move>) => JSON.stringify(message)
 
 const isRound = (value: unknown) => Number.isInteger(value) && (value as number) > 0

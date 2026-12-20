@@ -40,7 +40,10 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
     button.classList.toggle("dark", (columnOf(square) + rowOf(square)) % 2 === 0)
     return button
   })
-  for (let row = SIDE - 1; row >= 0; row--) board.append(...buttons.slice(row * SIDE, (row + 1) * SIDE))
+  /** The squares as the page lists them, row 8 first. Turned toward Moon, the same squares come in the opposite order. */
+  const fromTop = Array.from({ length: SIDE }, (_, i) => buttons.slice((SIDE - 1 - i) * SIDE, (SIDE - i) * SIDE)).flat()
+  board.append(...fromTop)
+  let isTurned = false
 
   let shown: BoardGame<Kind, P> | undefined
   /** The square of the piece that the player wants to move. */
@@ -60,6 +63,10 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   }
 
   const draw = (game: BoardGame<Kind, P>) => {
+    if (isTurned !== board.classList.contains("flipped")) {
+      isTurned = !isTurned
+      board.append(...(isTurned ? fromTop.toReversed() : fromTop)) // so that the keyboard goes the way the eye does
+    }
     const isNew = game !== shown
     shown = game
     if (picked !== undefined && (isNew || game.movesFrom(picked).length === 0)) picked = undefined
@@ -85,7 +92,7 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   /** Lets a piece that was just moved come from where it was. */
   const slide = ({ from, to }: Move) => {
     const [right, up] = [columnOf(from) - columnOf(to), rowOf(from) - rowOf(to)]
-    const turned = board.classList.contains("flipped") ? -1 : 1 // the board is upside down, and so is the way
+    const turned = isTurned ? -1 : 1 // the board is upside down, and so is the way
     const start = `translate(${turned * right * 100}%, ${-turned * up * 100}%)`
     buttons[to]!.firstElementChild!.animate(
       { transform: [start, "none"], zIndex: [1, 1] }, // above the pieces it passes

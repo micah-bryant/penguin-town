@@ -437,10 +437,6 @@ dialog::backdrop {
   grid-template: "star-store star-cups moon-store" "star-store moon-cups moon-store" / auto auto auto;
 }
 
-.beans.flipped .cups {
-  direction: rtl;
-}
-
 .cups.star {
   grid-area: star-cups;
 }
@@ -551,14 +547,6 @@ dialog::backdrop {
   flex: none;
   grid-template-columns: repeat(8, var(--cell));
   background: #dff1f8;
-}
-
-/* Moon's side toward Moon, on Moon's phone: the squares in the opposite order. */
-.squares.flipped {
-  display: flex;
-  flex-direction: row-reverse;
-  flex-wrap: wrap-reverse;
-  width: calc(8 * var(--cell));
 }
 
 .squares + div {

@@ -22,6 +22,7 @@ export interface Pairing {
 function createSteps() {
   const element = document.createElement("div")
   element.className = "pairing"
+  element.setAttribute("aria-live", "polite") // each step is read out as it shows
   const say = (text: string) => {
     const line = document.createElement("p")
     line.textContent = text
@@ -52,6 +53,7 @@ const opened = (side: Side) =>
 export function startInvite(game: GameName): Pairing {
   const { element, say, attempt } = createSteps()
   let stopWaiting: (() => void) | undefined
+  let hasStopped = false
   let slow: ReturnType<typeof setTimeout> | undefined
   const invited = attempt(invite)
   const connected = invited.then(async (side) => {
@@ -89,7 +91,7 @@ export function startInvite(game: GameName): Pairing {
       createButton("Connect", () => accept(input.value)),
     )
     element.append(byHand)
-    stopWaiting = waitForReply(accept)
+    if (!hasStopped) stopWaiting = waitForReply(accept) // a reply now would be for another invitation
     await opened(side)
     clearTimeout(slow)
     return side
@@ -98,6 +100,7 @@ export function startInvite(game: GameName): Pairing {
     element,
     connected,
     stop() {
+      hasStopped = true
       stopWaiting?.()
       clearTimeout(slow)
       void invited.then(

@@ -96,7 +96,14 @@ export function createMancala() {
     next()
   }
 
+  let isTurned = false
   const draw = (game: Mancala) => {
+    if (isTurned !== board.classList.contains("flipped")) {
+      // Turned toward Moon, or back: the cups and rows come in the opposite order, as the eye and keyboard see them.
+      isTurned = !isTurned
+      for (const row of board.querySelectorAll(".cups")) row.append(...Array.from(row.children).toReversed())
+      board.append(...Array.from(board.children).toReversed())
+    }
     clearTimeout(timer)
     for (const [hole, count] of counts.entries()) show(hole, count) // in case beans were still on their way
     counts = holes.map((_, hole) => game.beansIn(hole))

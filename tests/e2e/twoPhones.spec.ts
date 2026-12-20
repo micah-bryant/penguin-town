@@ -5,7 +5,8 @@ import { onScreen } from "./tiles"
 
 // Two phones on the same Wi-Fi, played by two browser windows that share nothing but the network: they really connect,
 // directly. The tests run without the internet, and then a browser only tells a page its addresses if the page may use
-// the microphone, as a phone on Wi-Fi does anyway. So both windows may, though the game never asks for it.
+// the microphone. (A phone on Wi-Fi, which has a way out, is told them anyway.) So both windows may use it, though the
+// game never asks for it.
 
 /** A second phone, which fails the test on any error in its browser, as the first one's page does. */
 async function otherPhone(browser: Browser, baseURL: string) {
@@ -20,10 +21,10 @@ async function otherPhone(browser: Browser, baseURL: string) {
 }
 
 /**
- * Invites the other phone from a game that is open on the first, and answers as the second. The first phone's camera
- * opening the reply's link is played by a new tab.
+ * Invites the other phone from a game that is open on the first, and answers as the second. The reply comes back as
+ * the first phone's camera brings it, in a new tab, or pasted.
  */
-async function pair(host: Page, guest: Page, game: string) {
+async function pair(host: Page, guest: Page, game: string, how: "camera" | "paste") {
   await room(host, game).getByRole("button", { name: "Play on two phones" }).click()
   const invitation = await room(host, game).getByRole("textbox", { name: "link", includeHidden: true }).inputValue()
   expect(invitation).toContain("#game=")
@@ -33,10 +34,16 @@ async function pair(host: Page, guest: Page, game: string) {
   expect(new URL(guest.url()).hash).toBe("") // taken off, so that reloading doesn't answer it again
   const reply = await room(guest, game).getByRole("textbox", { name: "reply", includeHidden: true }).inputValue()
 
-  const camera = await host.context().newPage()
-  await camera.goto(reply)
-  await expect(camera.getByText("Done. Go back to the game.")).toBeVisible()
-  await camera.close()
+  if (how === "camera") {
+    const camera = await host.context().newPage()
+    await camera.goto(reply)
+    await expect(camera.getByText(/go back to the game/i)).toBeVisible() // taken at once or a little later
+    await camera.close()
+  } else {
+    await room(host, game).getByText("No camera? Paste the reply").click()
+    await room(host, game).getByRole("textbox", { name: "Reply" }).fill(reply)
+    await room(host, game).getByRole("button", { name: "Connect" }).click()
+  }
   await expect(room(host, game).getByRole("status")).toContainText("You play Star.")
   await expect(room(guest, game).getByRole("status")).toContainText("You play Moon.")
 }
@@ -44,10 +51,14 @@ async function pair(host: Page, guest: Page, game: string) {
 const square = (page: Page, name: string) => room(page, "Chess").getByRole("button", { name: new RegExp(`^${name}:`) })
 const cup = (page: Page, player: "Star" | "Moon", number: number) =>
   room(page, "Mancala").getByRole("button", { name: `${player}'s cup ${number}:` })
+const storeX = async (page: Page, player: "Star" | "Moon") =>
+  (await room(page, "Mancala")
+    .getByRole("img", { name: `${player}'s store` })
+    .boundingBox())!.x
 
-async function goInside(page: Page, type: "coffeeShop", upstairs = false) {
+async function goIntoCoffeeShop(page: Page, upstairs = false) {
   await page.context().grantPermissions(["microphone"])
-  await storeIsland(page, [{ type, x: 22, z: 22, rotation: 0 }])
+  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }])
   await page.goto("")
   await page.mouse.click(...onScreen(page, 22.5, 22.5, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()
@@ -63,57 +74,79 @@ test("two phones play chess: each moves only its own pieces, sees the other's, a
 }) => {
   const phone = await otherPhone(browser, baseURL!)
   const guest = phone.page
-  await goInside(host, "coffeeShop")
-  await host.getByRole("button", { name: "Play Chess" }).click()
-  await pair(host, guest, "Chess")
+  try {
+    await goIntoCoffeeShop(host)
+    await host.getByRole("button", { name: "Play Chess" }).click()
+    await pair(host, guest, "Chess", "camera")
 
-  await expect(square(guest, "e7")).toBeDisabled() // Star starts
-  await expect(room(guest, "Chess").getByRole("button", { name: "Undo" })).toBeHidden()
-  // Turned toward Moon: Moon's pieces at the bottom, and the h column on the left.
-  const [a1, h8] = [await square(guest, "a1").boundingBox(), await square(guest, "h8").boundingBox()]
-  expect(a1!.y).toBeLessThan(h8!.y)
-  expect(a1!.x).toBeGreaterThan(h8!.x)
+    await expect(square(guest, "e7")).toBeDisabled() // Star starts
+    await expect(room(guest, "Chess").getByRole("button", { name: "Undo" })).toBeHidden()
+    // Turned toward Moon: Moon's pieces at the bottom, and the h column on the left.
+    const [a1, h8] = [await square(guest, "a1").boundingBox(), await square(guest, "h8").boundingBox()]
+    expect(a1!.y).toBeLessThan(h8!.y)
+    expect(a1!.x).toBeGreaterThan(h8!.x)
 
-  await square(host, "e2").click()
-  await square(host, "e4").click()
-  await expect(square(guest, "e4")).toHaveAccessibleName("e4: Star's pawn")
-  await expect(square(host, "d2")).toBeDisabled() // now it's Moon's turn
-  await square(guest, "e7").click()
-  await square(guest, "e5").click()
-  await expect(square(host, "e5")).toHaveAccessibleName("e5: Moon's pawn")
+    await square(host, "e2").click()
+    await square(host, "e4").click()
+    await expect(square(guest, "e4")).toHaveAccessibleName("e4: Star's pawn")
+    await expect(square(host, "d2")).toBeDisabled() // now it's Moon's turn
+    await square(guest, "e7").click()
+    await square(guest, "e5").click()
+    await expect(square(host, "e5")).toHaveAccessibleName("e5: Moon's pawn")
 
-  await room(guest, "Chess").getByRole("button", { name: "New game" }).click()
-  await expect(square(host, "e4")).toHaveAccessibleName("e4: empty")
-  await expect(room(host, "Chess").getByRole("status")).toContainText("Moon's turn.") // the other player starts
-  await expect(square(host, "e2")).toBeDisabled()
+    await room(guest, "Chess").getByRole("button", { name: "New game" }).click()
+    await expect(square(host, "e4")).toHaveAccessibleName("e4: empty")
+    await expect(room(host, "Chess").getByRole("status")).toContainText("Moon's turn.") // the other player starts
+    await expect(square(host, "e2")).toBeDisabled()
 
-  await room(guest, "Chess").getByRole("button", { name: "Stop playing on two phones" }).click()
-  await expect(room(host, "Chess").getByRole("status")).toContainText("The other phone has left.")
-  await expect(room(host, "Chess").getByRole("button", { name: "Undo" })).toBeVisible() // one phone again
-  await expect(square(host, "e7")).toBeEnabled()
-  await host.screenshot({ path: "test-results/two-phones-host.png" })
-  expect(phone.problems).toEqual([])
-  await phone.close()
+    await room(guest, "Chess").getByRole("button", { name: "Stop playing on two phones" }).click()
+    await expect(room(host, "Chess").getByRole("status")).toContainText("The other phone has left.")
+    await expect(room(host, "Chess").getByRole("button", { name: "Undo" })).toBeVisible() // one phone again
+    await expect(square(host, "e7")).toBeEnabled()
+    await host.screenshot({ path: "test-results/two-phones-host.png" })
+    expect(phone.problems).toEqual([])
+  } finally {
+    await phone.close()
+  }
 })
 
-test("two phones play Mancala, and the beans the other phone sowed arrive", async ({
+test("two phones play Mancala: a reply pasted by hand, going again, and the first phone leaving", async ({
   page: host,
   browser,
   baseURL,
 }) => {
   const phone = await otherPhone(browser, baseURL!)
   const guest = phone.page
-  await goInside(host, "coffeeShop", true)
-  await host.getByRole("button", { name: "Play Mancala" }).click()
-  await pair(host, guest, "Mancala")
+  try {
+    await goIntoCoffeeShop(host, true)
+    await host.getByRole("button", { name: "Play Mancala" }).click()
+    await pair(host, guest, "Mancala", "paste")
+    expect(await storeX(guest, "Moon")).toBeGreaterThan(await storeX(guest, "Star")) // Moon's side toward Moon
+    expect(await storeX(host, "Moon")).toBeLessThan(await storeX(host, "Star"))
 
-  await expect(cup(guest, "Moon", 1)).toBeDisabled()
-  await cup(host, "Star", 1).click()
-  await expect(cup(guest, "Star", 1)).toHaveAccessibleName("Star's cup 1: 0 beans")
-  await expect(cup(guest, "Moon", 1)).toBeEnabled()
-  await cup(guest, "Moon", 1).click()
-  await expect(cup(host, "Moon", 1)).toHaveAccessibleName("Moon's cup 1: 0 beans")
-  await guest.screenshot({ path: "test-results/two-phones-guest.png" })
-  expect(phone.problems).toEqual([])
-  await phone.close()
+    await expect(cup(guest, "Moon", 1)).toBeDisabled()
+    await cup(host, "Star", 3).click() // its last bean ends in Star's store
+    await expect(room(guest, "Mancala").getByRole("status")).toContainText("Star goes again.")
+    await expect(cup(guest, "Moon", 1)).toBeDisabled()
+    await cup(host, "Star", 1).click()
+    await expect(cup(guest, "Star", 1)).toHaveAccessibleName("Star's cup 1: 0 beans")
+    await cup(guest, "Moon", 1).click()
+    await expect(cup(host, "Moon", 1)).toHaveAccessibleName("Moon's cup 1: 0 beans")
+    await guest.screenshot({ path: "test-results/two-phones-guest.png" })
+
+    await room(host, "Mancala").getByRole("button", { name: "Stop playing on two phones" }).click()
+    await expect(room(guest, "Mancala").getByRole("status")).toContainText("The other phone has left.")
+    await expect(room(guest, "Mancala").getByRole("button", { name: "Undo" })).toBeVisible()
+    expect(await storeX(guest, "Moon")).toBeLessThan(await storeX(guest, "Star")) // turned back
+    expect(phone.problems).toEqual([])
+  } finally {
+    await phone.close()
+  }
+})
+
+test("the page for a reply says what to do when the game doesn't take it, or the code is broken", async ({ page }) => {
+  await page.goto("pair.html#reply=broken")
+  await expect(page.getByText("That code isn't complete. Copy all of it and try again.")).toBeVisible()
+  await page.goto("pair.html")
+  await expect(page.getByText(/passes on a reply from another phone/)).toBeVisible()
 })
