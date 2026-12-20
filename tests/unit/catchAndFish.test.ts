@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { Key } from "../../src/sim/arcade"
 import { bagsFor, CoffeeCatch, LEVELS, MOST_BAGS, TRUCK_EDGE } from "../../src/sim/coffeeCatch"
-import { FISH_FOR, FishingHole, HEIGHT, SURFACE, type Swimmer } from "../../src/sim/fishingHole"
+import { FISH_FOR, FishingHole, HEIGHT, SURFACE, type Swimmer, WIDTH } from "../../src/sim/fishingHole"
 
 /** The time between two pictures, in seconds. */
 const STEP = 1 / 60
@@ -234,6 +234,25 @@ describe("Fishing Hole", () => {
     random = kind
     follow(game, name, () => !game.hasFish)
     expect([game.worms, game.isBaited, game.caught]).toEqual([3, true, 0])
+  })
+
+  test("barrels drop into the water beside the hole, and reach the line at different depths", () => {
+    const depths = [0.58, 0.71].map((random) => {
+      const game = new FishingHole(() => random) // only barrels, dropped further away with a larger number
+      game.aim(SURFACE)
+      let highest = HEIGHT
+      let depth = 0
+      for (let i = 0; depth === 0 && i < 20 / STEP; i++) {
+        game.advance(STEP, NOTHING)
+        const barrel = game.visitors.find(({ kind }) => kind === "barrel")
+        highest = Math.min(highest, (barrel?.y ?? HEIGHT) - (barrel?.height ?? 0) / 2)
+        if (barrel && Math.abs(barrel.x - WIDTH / 2) < 0.5) depth = barrel.y
+      }
+      expect(highest).toBeGreaterThanOrEqual(SURFACE) // never on the ice
+      return depth
+    })
+    expect(depths[0]).toBeGreaterThan(SURFACE)
+    expect(depths[1]! - depths[0]!).toBeGreaterThan(5)
   })
 
   test("a tin of worms gives one worm", () => {

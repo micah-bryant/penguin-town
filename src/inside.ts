@@ -125,10 +125,10 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   const point = new THREE.Vector3()
   /** Where a place in the room is on the page. The result is reused by the next call. */
   function onPage({ view: { camera } }: Stage, x: number, y: number, z: number) {
-    const { clientWidth, clientHeight } = dialog.canvas
+    const { width, height } = dialog.pageSize() // measured once, not after each door moves
     point.set(x, y, z).project(camera)
     if (point.z > 1) point.multiplyScalar(-1000) // behind the camera, where left and right swap: far off the page
-    return point.set(((1 + point.x) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight, 0)
+    return point.set(((1 + point.x) / 2) * width, ((1 - point.y) / 2) * height, 0)
   }
 
   function drawBubble(on: Stage, i: number, visitor: Visitor, order: string | undefined) {

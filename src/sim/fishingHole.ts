@@ -19,7 +19,7 @@ const CRAB_SPEED = 10
 /** Seconds the crab waits by the hole before it cuts the line. */
 const CRAB_WAIT = 2
 /** How fast barrels, boots and worm tins drift sideways as they sink, in units per second. */
-export const SINKER_DRIFT = 5
+const SINKER_DRIFT = 5
 /** The deepest and shallowest anything swims. */
 const DEPTHS = { top: SURFACE + 9, bottom: HEIGHT - 6 }
 
@@ -56,8 +56,8 @@ const isAway = ({ x, y, width }: Box) => Math.abs(x - WIDTH / 2) > (WIDTH + widt
 /**
  * The hook goes up and down. A fish bites the worm and counts once it is out of the water. Barrels and boots knock a
  * fish off the hook. Jellyfish shock the line wherever they touch it, sharks bite the hook, and the crab waits by the
- * hole and then cuts the line, unless the hook is out of the water by then: each of these takes the worm, and any fish. A tin of
- * worms gives one more. Without worms the game is over; the big fish, which only bites a fish on the hook, wins it.
+ * hole and then cuts the line, unless the hook is out of the water by then: each of these takes the worm, and any
+ * fish. A tin of worms gives one more. Without worms the game is over; the big fish, which only bites a fish on the hook, wins it.
  */
 export class FishingHole implements ArcadeGame {
   readonly hook: Box = { x: WIDTH / 2, y: SURFACE, width: 3, height: 4 }
@@ -164,7 +164,7 @@ export class FishingHole implements ArcadeGame {
       // that depends on how far away it was dropped and how fast it sinks.
       const x = WIDTH / 2 - way * (6 + 30 * this.#random())
       const sinking = 6 + 4 * this.#random()
-      this.#visitors.push({ kind, x, y: SURFACE, width, height, speed: way * SINKER_DRIFT, sinking })
+      this.#visitors.push({ kind, x, y: SURFACE + height / 2, width, height, speed: way * SINKER_DRIFT, sinking })
       return
     }
     const speed = { shark: 24, bigFish: 9 }[kind as string] ?? 9 + 6 * this.#random()

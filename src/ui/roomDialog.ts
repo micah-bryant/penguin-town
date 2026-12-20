@@ -86,12 +86,18 @@ export function createRoomDialog(onClose: () => void) {
   return {
     canvas,
     keys: dialog,
-    open: () => dialog.showModal(),
+    open() {
+      forget() // it measures nothing while closed
+      dialog.showModal()
+    },
+    /** The size of the page the room is drawn on. */
+    pageSize: () => measurePage(),
     /** Names the room and puts its ways on the page, until each is placed by `placeDoor`. */
     describe(name: string, ways: readonly Way[] = []) {
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
       nameSizes.clear()
+      forget()
       doors = ways.map(({ label, go, isRepeat }) => {
         const door = createButton("", go)
         door.className = "door"
@@ -116,10 +122,10 @@ export function createRoomDialog(onClose: () => void) {
      */
     placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
-      const { width, panelRight, panelBottom } = measurePage()
+      const { width, height, panelRight, panelBottom } = measurePage()
       const half = clamp(size, DOORWAY_SIZES.smallest, DOORWAY_SIZES.largest) / 2
       const left = clamp(x, half, width - half)
-      const top = clamp(y, half, page!.height - half)
+      const top = clamp(y, half, height - half)
       const isBesidePanel = left - half > panelRight + DOOR_MARGIN
       const isBehindPanel = !isBesidePanel && top - half < panelBottom + DOOR_MARGIN
       const isCrowded = placed
@@ -151,6 +157,7 @@ export function createRoomDialog(onClose: () => void) {
     showStatus(text: string) {
       status.textContent = text
       status.hidden = text === ""
+      forget() // the panel may have changed size
     },
     /** Shows a thought bubble with its bottom at a point of the page, or hides it when there is no text. */
     showBubble(i: number, text: string | undefined, x = 0, y = 0) {
