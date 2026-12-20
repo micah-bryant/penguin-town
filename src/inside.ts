@@ -22,6 +22,8 @@ const UNDERNEATH = { ahead: 0, up: -0.02 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** How far apart the two penguins of a snowball fight stand. */
 const THROW_DISTANCE = 2.6
+/** How far from its middle a doorway can be tapped, in the room's units. */
+const DOORWAY_REACH = 0.7
 /** How far the player can look around, which is as far as the largest room goes. */
 const REACH = 6.5
 
@@ -141,9 +143,12 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     dialog.showBubble(i, text, place.x, place.y)
   }
 
+  const sideways = new THREE.Vector3()
   function drawDoor(on: Stage, i: number, { x, y, z }: Point) {
-    const place = onPage(on, x, y, z)
-    dialog.placeDoor(i, place.x, place.y)
+    sideways.setFromMatrixColumn(on.view.camera.matrixWorld, 0).multiplyScalar(DOORWAY_REACH)
+    const edge = onPage(on, x + sideways.x, y + sideways.y, z + sideways.z).x
+    const { x: left, y: top } = onPage(on, x, y, z)
+    dialog.placeDoor(i, left, top, 2 * Math.abs(edge - left))
   }
 
   function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {

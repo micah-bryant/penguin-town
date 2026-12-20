@@ -155,6 +155,19 @@ test("the room on show stays when the next one doesn't download", async ({ conte
   await arrivedIn(page, "Book Room")
 })
 
+test("the stairs themselves lead upstairs, and show where they go when pointed at", async ({ page }) => {
+  await goInside(page, "coffeeShop")
+  const stairs = page.getByRole("button", { name: "Go upstairs" })
+  const name = stairs.getByText("Go upstairs")
+  await expect(name).toHaveCSS("opacity", "0") // nothing covers the room
+  const { width, height } = (await stairs.boundingBox())!
+  expect(Math.min(width, height)).toBeGreaterThan(60) // about as large as the stairs
+  await stairs.hover()
+  await expect(name).toHaveCSS("opacity", "1")
+  await stairs.click()
+  await arrivedIn(page, "Book Room")
+})
+
 test("doors stay within reach when the camera moves away from them", async ({ page }) => {
   await goInside(page, "hotel")
   await page.mouse.move(640, 400)

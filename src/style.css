@@ -268,15 +268,56 @@ dialog::backdrop {
   pointer-events: none;
 }
 
+/* A doorway, stairs or ladder that can be tapped. Its name shows when it is pointed at, or when it is out of reach. */
 .door {
   position: absolute;
   top: 0;
   left: 0;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.door span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding: 0.3rem 0.8rem;
   border: 3px solid #fff;
   border-radius: 1.5rem;
   background: #17497a;
-  color: #fff;
-  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% -0.3rem;
+}
+
+.door:focus-visible,
+.door:not(.away):hover {
+  border-color: #fff;
+  background: rgb(255 255 255 / 20%);
+}
+
+.door:focus-visible span,
+.door:hover span {
+  opacity: 1;
+}
+
+.door.away {
+  padding: 0.4rem 0.8rem;
+  border-color: #fff;
+  border-radius: 1.5rem;
+  background: #17497a;
+}
+
+.door.away span {
+  position: static;
+  padding: 0;
+  border: 0;
+  opacity: 1;
+  translate: none;
 }
 
 .table-game {

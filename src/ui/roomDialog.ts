@@ -4,6 +4,10 @@ import { createDialog } from "./dialog"
 
 /** Pixels between the button of a door and the edge of the page, the panel or another door, at least. */
 const DOOR_MARGIN = 6
+/** The smallest a doorway may be on the page, so that a finger can still tap it. */
+const SMALLEST_DOORWAY = 48
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
 export function createRoomDialog(
@@ -29,9 +33,30 @@ export function createRoomDialog(
 
   let tables: HTMLButtonElement[] = []
   let doors: HTMLButtonElement[] = []
-  /** The middle of each door's button, for the next ones to stay clear of. */
-  const middles: { x: number; y: number }[] = []
+  /** Where each door's button is, for the next ones to stay clear of. */
+  const placed: { x: number; y: number; halfWidth: number; halfHeight: number }[] = []
   const bubbles: HTMLElement[] = []
+  /**
+   * Where a door's name goes around a point of the page, or at the nearest edge if that is out of view. It never goes
+   * behind the panel, and moves below or above the doors before it if they are in the way.
+   */
+  function placeName(i: number, x: number, y: number) {
+    const door = doors[i]!
+    const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
+    const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
+    const left = clamp(x, halfWidth, canvas.clientWidth - halfWidth)
+    const besidePanel = left - halfWidth > panel.offsetLeft + panel.offsetWidth
+    const highest = halfHeight + (besidePanel ? 0 : panel.offsetTop + panel.offsetHeight)
+    let top = clamp(y, highest, canvas.clientHeight - halfHeight)
+    for (const other of placed.slice(0, i))
+      if (
+        Math.abs(left - other.x) < halfWidth + other.halfWidth &&
+        Math.abs(top - other.y) < halfHeight + other.halfHeight
+      )
+        top = other.y + (halfHeight + other.halfHeight) * (other.y + 3 * halfHeight > canvas.clientHeight ? -1 : 1)
+    return { x: left, y: top, halfWidth, halfHeight }
+  }
+
   return {
     canvas,
     keys: dialog,
@@ -47,8 +72,11 @@ export function createRoomDialog(
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
       doors = ways.map(({ to, label }) => {
-        const door = createButton(label, () => onDoor(to))
+        const door = createButton("", () => onDoor(to))
         door.className = "door"
+        const words = document.createElement("span") // shown when the doorway is pointed at, or away from it
+        words.textContent = label
+        door.append(words)
         return door
       })
       panel.before(...doors)
@@ -57,24 +85,30 @@ export function createRoomDialog(
       canvas.setAttribute("aria-label", `Penguins inside the ${name}`)
     },
     /**
-     * Puts a door's button around a point of the page, or at the nearest edge if that is out of view.
-     * It never goes behind the panel, and moves below or above the doors before it if they are in the way.
+     * Makes the doorway itself the button: `size` is how wide it looks on the page, around a point of the page. If the
+     * doorway is out of view, behind the panel or too close to another door, the button shows the door's name
+     * instead, as near as it can.
      */
-    placeDoor(i: number, x: number, y: number) {
+    placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
-      const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
-      const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
-      const left = Math.max(halfWidth, Math.min(canvas.clientWidth - halfWidth, x))
-      const besidePanel = left - halfWidth > panel.offsetLeft + panel.offsetWidth
-      const highest = halfHeight + (besidePanel ? 0 : panel.offsetTop + panel.offsetHeight)
-      let top = Math.max(highest, Math.min(canvas.clientHeight - halfHeight, y))
-      for (const [j, other] of middles.slice(0, i).entries()) {
-        const reach = halfWidth + doors[j]!.offsetWidth / 2
-        if (Math.abs(left - other.x) < reach && Math.abs(top - other.y) < 2 * halfHeight)
-          top = other.y + 2 * halfHeight * (other.y + 3 * halfHeight > canvas.clientHeight ? -1 : 1)
-      }
-      middles[i] = { x: left, y: top }
-      door.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`
+      const half = Math.max(size, SMALLEST_DOORWAY) / 2
+      const left = clamp(x, half, canvas.clientWidth - half)
+      const top = clamp(y, half, canvas.clientHeight - half)
+      const panelRight = panel.offsetLeft + panel.offsetWidth + DOOR_MARGIN
+      const panelBottom = panel.offsetTop + panel.offsetHeight + DOOR_MARGIN
+      const isBehindPanel = left - half < panelRight && top - half < panelBottom
+      const isCrowded = placed
+        .slice(0, i)
+        .some(
+          (other) =>
+            Math.abs(left - other.x) < half + other.halfWidth && Math.abs(top - other.y) < half + other.halfHeight,
+        )
+      const isOnDoorway = Math.hypot(left - x, top - y) < half / 2 && !isBehindPanel && !isCrowded
+      door.classList.toggle("away", !isOnDoorway)
+      door.style.width = door.style.height = isOnDoorway ? `${2 * half}px` : ""
+      if (isOnDoorway) placed[i] = { x: left, y: top, halfWidth: half, halfHeight: half }
+      else placed[i] = placeName(i, x, y)
+      door.style.transform = `translate(${placed[i]!.x}px, ${placed[i]!.y}px) translate(-50%, -50%)`
     },
     /** Tells the player how loading is going. An empty text removes the line. */
     showStatus(text: string) {
