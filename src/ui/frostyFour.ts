@@ -73,6 +73,11 @@ export function createFrostyFour(): () => void {
       (columns.find(({ button }) => !button.disabled)?.button ?? again).focus()
   }
 
+  // Holding Enter presses a button again and again, which could go on to clear a game that was just won.
+  dialog.addEventListener("keydown", (event) => {
+    if (event.repeat && event.key === "Enter") event.preventDefault()
+  })
+
   show()
   return () => dialog.showModal()
 }

@@ -9,7 +9,7 @@ const BLOCKED = 0xe8483f
 /** Markers also have to show on top of path tiles. */
 const MARKER_HEIGHT = 0.09
 /** Just above the water. Everything on land stands at 0. */
-export const SEA_LEVEL = -1.6
+export const AFLOAT_HEIGHT = -1.6
 const SELECTION_BORDER = 0.15
 
 const isAfloat = (type: ObjectType) => catalogEntry(type).at === "sea"
@@ -41,7 +41,7 @@ export class Picker {
    * With something in hand that floats, it is the point on the water instead.
    */
   ground(clientX: number, clientY: number, holding?: ObjectType): Point | undefined {
-    this.#ground.constant = holding && isAfloat(holding) ? -SEA_LEVEL : 0
+    this.#ground.constant = holding && isAfloat(holding) ? -AFLOAT_HEIGHT : 0
     if (!this.ray(clientX, clientY).ray.intersectPlane(this.#ground, this.#hit)) return undefined
     return { x: this.#hit.x + GRID_SIZE / 2, z: this.#hit.z + GRID_SIZE / 2 }
   }
@@ -131,7 +131,7 @@ export class PlacementGuide {
 
   #frame(marker: THREE.Object3D, type: ObjectType, spot: Spot) {
     const { width, depth } = footprint(type, spot.rotation)
-    centerOf(type, spot, marker.position).y = isAfloat(type) ? SEA_LEVEL : MARKER_HEIGHT
+    centerOf(type, spot, marker.position).y = isAfloat(type) ? AFLOAT_HEIGHT : MARKER_HEIGHT
     marker.scale.set(width, 1, depth)
   }
 }

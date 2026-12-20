@@ -20,9 +20,9 @@ test("nothing moves by itself when the player prefers less motion", async ({ pag
   await storeIsland(page, [{ type: "coffeeShop", x: 15, z: 15, rotation: 0 }]) // brings penguins
   await page.goto("")
   await page.clock.fastForward(100) // enough to draw the first picture
-  const before = await snowPicture(page)
+  const before = await page.screenshot()
   await page.clock.fastForward(10_000)
-  expect((await snowPicture(page)).equals(before)).toBe(true)
+  expect((await page.screenshot()).equals(before)).toBe(true)
 })
 
 test("the classic layout places everything there can be one of", async ({ page }) => {

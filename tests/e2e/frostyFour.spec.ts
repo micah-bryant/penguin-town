@@ -45,7 +45,10 @@ test("closing the board leads back to the lodge and keeps the game", async ({ pa
 
 test("a game played with the keyboard ends at New game, and Escape only closes the board", async ({ page }) => {
   await openBoard(page)
-  for (const number of [1, 1, 2, 2, 3, 3, 4]) await column(page, number).press("Enter")
+  for (const number of [1, 1, 2, 2, 3, 3]) await column(page, number).press("Enter")
+  await column(page, 4).focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.down("Enter") // held a little too long
+  await page.keyboard.up("Enter")
   await expect(board(page).getByRole("status")).toHaveText("Star wins!")
   await expect(board(page).getByRole("button", { name: "New game" })).toBeFocused()
   await page.keyboard.press("Escape")

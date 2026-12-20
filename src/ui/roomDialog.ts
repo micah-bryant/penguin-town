@@ -50,7 +50,7 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
     },
     /**
      * Puts a door's button around a point of the page, or at the nearest edge if that is out of view.
-     * It goes below the panel and the doors before it rather than behind them.
+     * It never goes behind the panel, and moves below or above the doors before it if they are in the way.
      */
     placeDoor(i: number, x: number, y: number) {
       const door = doors[i]!

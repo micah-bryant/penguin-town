@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { keptObjects, menuItem, selected, settledPicture } from "./parts"
-import { SEA_LEVEL } from "../../src/render/placement"
+import { AFLOAT_HEIGHT } from "../../src/render/placement"
 import { onScreen } from "./tiles"
 
 const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
@@ -171,7 +171,7 @@ test("the iceberg only goes in the sea", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("in the sea")
   await clickTile(page, 15, 15)
   await expect(menuItem(page, "Iceberg")).not.toContainText("built")
-  const inTheWater = onScreen(page, 26, 3.5, SEA_LEVEL)
+  const inTheWater = onScreen(page, 26, 3.5, AFLOAT_HEIGHT)
   await page.mouse.click(...inTheWater)
   await expect(menuItem(page, "Iceberg")).toContainText("built")
   expect(await keptObjects(page)).toEqual([{ type: "iceberg", x: 24, z: 2, rotation: 0 }]) // right under the pointer
