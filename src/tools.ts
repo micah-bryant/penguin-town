@@ -31,6 +31,7 @@ export interface ToolStatus {
     /** Fingers have no hover, so they choose a spot first and then confirm it. */
     touch: boolean
     canPlace: boolean
+    affordable: boolean
   }
 }
 
@@ -94,7 +95,7 @@ export class Tools {
 
   rotate() {
     this.#rotation = turn(this.#rotation)
-    this.#refresh()
+    this.refresh()
   }
 
   /** Puts down what is in hand, if it fits where it is aimed. */
@@ -109,7 +110,7 @@ export class Tools {
     } else if (mode.kind === "move" && island.move(mode.id, target.spot)) {
       this.#enter({ kind: "select", id: mode.id })
     }
-    this.#refresh()
+    this.refresh()
   }
 
   deselect() {
@@ -132,7 +133,7 @@ export class Tools {
     controls.mouseButtons.LEFT = painting ? null : MOUSE.PAN
     controls.touches.ONE = painting ? null : TOUCH.PAN
     controls.touches.TWO = painting ? TOUCH.DOLLY_PAN : TOUCH.DOLLY_ROTATE
-    this.#refresh()
+    this.refresh()
   }
 
   #painting(): boolean {
@@ -142,7 +143,7 @@ export class Tools {
   #islandChanged() {
     const mode = this.#mode
     if (mode.kind !== "build" && mode.id !== undefined && !this.#parts.island.get(mode.id)) this.deselect()
-    else this.#refresh()
+    else this.refresh()
   }
 
   /** Where the thing in hand would go right now. */
@@ -150,8 +151,14 @@ export class Tools {
     const mode = this.#mode
     if (mode.kind === "select" || !this.#aim || !this.#aimedAtIsland(this.#aim)) return undefined
     const spot = snapToGrid(mode.type, this.#rotation, this.#aim)
-    const allowed = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
-    return { spot, allowed }
+    const fits = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
+    return { spot, allowed: fits && this.#affordable() }
+  }
+
+  /** Moving is free; building has to be paid for. */
+  #affordable(): boolean {
+    const mode = this.#mode
+    return mode.kind !== "build" || this.#parts.island.canAfford(catalogEntry(mode.type).cost)
   }
 
   #aimedAtIsland({ x, z }: Point): boolean {
@@ -160,7 +167,7 @@ export class Tools {
   }
 
   /** Brings the preview, the selection marker and the panels up to date. */
-  #refresh() {
+  refresh() {
     const { guide, island, onStatus } = this.#parts
     const mode = this.#mode
     if (mode.kind === "select") {
@@ -180,6 +187,7 @@ export class Tools {
         moving: mode.kind === "move",
         touch: this.#touch,
         canPlace: target?.allowed ?? false,
+        affordable: this.#affordable(),
       },
     })
   }
@@ -191,7 +199,7 @@ export class Tools {
   #cameraMoved() {
     if (!this.#hover || this.#mode.kind === "select") return
     this.#aimAt(this.#hover)
-    this.#refresh()
+    this.refresh()
   }
 
   #down(event: PointerEvent) {
@@ -216,7 +224,7 @@ export class Tools {
     if (this.#press?.painting) this.#paint(event)
     if (mouse && this.#mode.kind !== "select") {
       this.#aimAt(event)
-      this.#refresh()
+      this.refresh()
     }
   }
 
@@ -238,7 +246,7 @@ export class Tools {
     this.#hover = undefined
     if (this.#mode.kind === "select") return
     this.#aim = undefined
-    this.#refresh()
+    this.refresh()
   }
 
   #isDrag(from: PointerEvent, to: PointerEvent): boolean {
@@ -251,7 +259,7 @@ export class Tools {
     else if (this.#painting()) this.#paint(event)
     else {
       this.#aimAt(event)
-      if (this.#touch) this.#refresh()
+      if (this.#touch) this.refresh()
       else this.confirm()
     }
     this.#lastPainted = undefined

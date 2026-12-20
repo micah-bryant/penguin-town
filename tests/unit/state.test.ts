@@ -64,10 +64,10 @@ test("a blocked move changes nothing", () => {
   expect(changed).not.toHaveBeenCalled()
 })
 
-test("removing frees every tile", () => {
+test("selling frees every tile", () => {
   const island = new Island()
-  island.place("theater", at(2, 2))
-  island.remove(island.objectAt(2, 2)!.id)
+  island.place("pizzaParlor", at(2, 2))
+  island.sell(island.objectAt(2, 2)!.id)
   expect([...island.objects]).toEqual([])
-  expect(island.place("theater", at(2, 2))).toBe(true)
+  expect(island.place("pizzaParlor", at(2, 2))).toBe(true)
 })

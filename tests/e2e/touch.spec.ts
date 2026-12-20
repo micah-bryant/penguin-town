@@ -108,12 +108,16 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
       expect(bad).toEqual([])
     }
     await check("menu")
-    await build(page).getByRole("button", { name: "Theater" }).tap()
+    await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
     await check("placing")
     await placing(page).getByRole("button", { name: "Place" }).tap()
     await placing(page).getByRole("button", { name: "Done" }).tap()
     await page.touchscreen.tap(width / 2, height / 2)
-    await expect(selected(page)).toContainText("Theater")
+    await expect(selected(page)).toContainText("Pizza Parlor")
     await check("selected")
+    // The panel must not hide what it describes.
+    const panel = (await selected(page).boundingBox())!
+    const covered = width / 2 > panel.x && width / 2 < panel.x + panel.width && height / 2 > panel.y && height / 2 < panel.y + panel.height
+    expect(covered).toBe(false)
   })
 }

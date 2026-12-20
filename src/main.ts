@@ -9,6 +9,7 @@ import { OBJECT_TYPES, type ObjectType } from "./sim/catalog"
 import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
+import { createHud } from "./ui/hud"
 import { createInspector } from "./ui/inspector"
 import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
@@ -26,10 +27,12 @@ function start() {
   view.scene.add(createIsland(), layer.group, guide.group)
   island.onChange(() => layer.update(island))
 
-  const showChosen = createBuildMenu((type) => tools.build(type))
-  const showSelected = createInspector({
+  const hud = createHud()
+  const menu = createBuildMenu((type) => tools.build(type))
+  const showSelected = createInspector(island, {
+    onUpgrade: (id) => island.upgrade(id),
     onMove: (id) => tools.startMoving(id),
-    onSell: (id) => island.remove(id),
+    onSell: (id) => island.sell(id),
     onClose: () => tools.deselect(),
   })
   const showHolding = createPlaceBar({
@@ -47,12 +50,27 @@ function start() {
     onStatus({ selected, holding }) {
       showSelected(selected)
       showHolding(holding)
-      showChosen(holding?.moving ? undefined : holding?.type)
+      menu.showChosen(holding?.moving ? undefined : holding?.type)
     },
   })
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
-  view.start((seconds) => showStats?.(seconds))
+  const showSummary = () => hud.showSummary(island.summary)
+  island.onChange(showSummary)
+  showSummary()
+
+  let shownCoins: number | undefined
+  view.start((seconds) => {
+    island.advance(seconds)
+    const coins = Math.floor(island.coins)
+    if (coins !== shownCoins) {
+      shownCoins = coins
+      hud.showCoins(coins)
+      menu.showAffordable(coins)
+      tools.refresh() // something may have become affordable
+    }
+    showStats?.(seconds)
+  })
 }
 
 try {

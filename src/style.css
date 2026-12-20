@@ -36,7 +36,7 @@ body {
 
 .stats {
   position: fixed;
-  top: 0.5rem;
+  top: 45%;
   left: 0.5rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.4rem;
@@ -77,7 +77,9 @@ body {
 }
 
 .panel button:disabled {
-  opacity: 0.45;
+  background: #fff;
+  color: #17497a;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -126,12 +128,63 @@ body {
 .inspector {
   top: calc(0.6rem + env(safe-area-inset-top));
   right: calc(0.6rem + env(safe-area-inset-right));
-  width: 15rem;
+  width: 17rem;
 }
 
 .inspector h2 {
   margin: 0 0 0.6rem;
   font-size: 1.15rem;
+}
+
+.inspector p {
+  margin: 0 0 0.6rem;
+}
+
+.hud {
+  top: calc(0.6rem + env(safe-area-inset-top));
+  left: calc(0.6rem + env(safe-area-inset-left));
+  width: 13rem;
+  padding: 0.5rem 0.8rem;
+}
+
+.hud p,
+.hud ul {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.hud ul {
+  padding: 0.2rem 0 0.4rem 1.1rem;
+}
+
+.hud > p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.95rem;
+}
+
+.hud strong {
+  font-size: 1.15rem;
+}
+
+.hud summary {
+  min-height: 44px;
+  padding-top: 0.5rem;
+  box-sizing: border-box;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud summary:focus-visible {
+  outline: 3px solid #ffb727;
+}
+
+.hud progress {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  accent-color: #ffc83d;
 }
 
 .actions {
@@ -171,6 +224,21 @@ body {
   }
 
   body:has(.place-bar:not([hidden])) .build-menu {
+    display: none;
+  }
+}
+
+/* Too narrow for the selection panel beside the coins, so it takes the menu's place as well. */
+@media (max-width: 600px) {
+  .inspector {
+    top: auto;
+    right: 0;
+    bottom: calc(0.6rem + env(safe-area-inset-bottom));
+    left: 0;
+    margin: 0 auto;
+  }
+
+  body:has(.inspector:not([hidden])) .build-menu {
     display: none;
   }
 }
