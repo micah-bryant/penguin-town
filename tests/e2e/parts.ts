@@ -10,11 +10,11 @@ export const selected = (page: Page) => page.getByRole("region", { name: "Select
 
 /** Puts an island in the browser before the game starts, each time the page loads. */
 export const storeIsland = (page: Page, objects: SavedObject[]) =>
-  page.addInitScript((text) => (localStorage["penguin-tycoon:island"] = text), writeSave(objects))
+  page.addInitScript((text) => (localStorage["penguin-town:island"] = text), writeSave(objects))
 
 /** What stands on the island, as the browser keeps it. */
 export const keptObjects = (page: Page): Promise<SavedObject[]> =>
-  page.evaluate(() => JSON.parse(localStorage["penguin-tycoon:island"]).objects)
+  page.evaluate(() => JSON.parse(localStorage["penguin-town:island"]).objects)
 
 export const room = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true })
 

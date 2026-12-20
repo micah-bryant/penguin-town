@@ -1,8 +1,8 @@
-# Penguin Tycoon
+# Penguin Town
 
 A small browser game: build a snowy penguin island however you like.
 
-**Play:** https://micah-bryant.github.io/penguin-tycoon/
+**Play:** https://micah-bryant.github.io/penguin-town/
 
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
@@ -25,7 +25,7 @@ Everything except Blender runs in a container, so Docker is all you need unless 
 
 ```bash
 scripts/box.sh --net npm ci                        # install packages
-scripts/box.sh --port 5173 npm run dev -- --host   # play at http://localhost:5173/penguin-tycoon/
+scripts/box.sh --port 5173 npm run dev -- --host   # play at http://localhost:5173/penguin-town/
 scripts/box.sh scripts/check.sh                    # lint, format, types, unit tests, build, browser tests
 scripts/box.sh npm run format                      # format the TypeScript
 scripts/python.sh --fix                            # lint and format the Blender scripts

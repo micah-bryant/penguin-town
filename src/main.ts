@@ -95,7 +95,7 @@ async function start() {
     status.hidden = true
   } catch (error) {
     console.error(error)
-    status.textContent = `Penguin Tycoon couldn't start. ${problem}`
+    status.textContent = `Penguin Town couldn't start. ${problem}`
   }
 }
 

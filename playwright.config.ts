@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test"
 
 // Set BASE_URL to test a deployed copy instead of the local build.
 const deployed = process.env.BASE_URL
-const url = deployed ?? "http://localhost:4173/penguin-tycoon/"
+const url = deployed ?? "http://localhost:4173/penguin-town/"
 
 export default defineConfig({
   testDir: "tests/e2e",

@@ -2,8 +2,8 @@ import { readSave, writeSave } from "./sim/save"
 import type { Island } from "./sim/state"
 
 // Every project on micah-bryant.github.io shares one storage area, hence the prefix.
-const KEY = "penguin-tycoon:island"
-const UNREADABLE_KEY = "penguin-tycoon:unreadable"
+const KEY = "penguin-town:island"
+const UNREADABLE_KEY = "penguin-town:unreadable"
 
 /**
  * Restores the last island kept in this browser, then saves this one at every change.

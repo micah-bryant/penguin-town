@@ -12,8 +12,8 @@ const CSP = [
 ].join("; ")
 
 export default defineConfig({
-  // Project site: https://micah-bryant.github.io/penguin-tycoon/
-  base: "/penguin-tycoon/",
+  // Project site: https://micah-bryant.github.io/penguin-town/
+  base: "/penguin-town/",
   plugins: [
     {
       // Build only: the dev server injects inline styles that this policy would block.

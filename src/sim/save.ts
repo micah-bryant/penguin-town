@@ -52,9 +52,9 @@ export function readSave(text: string): SavedObject[] {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new SaveError("This isn't a Penguin Tycoon save file.")
+    throw new SaveError("This isn't a Penguin Town save file.")
   }
-  if (!isRecord(data) || !Array.isArray(data.objects)) throw new SaveError("This isn't a Penguin Tycoon save file.")
+  if (!isRecord(data) || !Array.isArray(data.objects)) throw new SaveError("This isn't a Penguin Town save file.")
   if (data.version !== VERSION) throw new SaveError("This save file is from a different version of the game.")
   const taken = new Set<number>()
   const objects = data.objects.map((object) => readObject(object, taken))

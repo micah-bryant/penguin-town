@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE=mcr.microsoft.com/playwright:v1.66.1 # keep in step with @playwright/test
-VOLUME=penguin-tycoon-node-modules
+VOLUME=penguin-town-node-modules
 
 net=(--network none)
 case "${1:-}" in

@@ -18,7 +18,7 @@ function download(text: string) {
 }
 
 async function readFile(file: File): Promise<SavedObject[]> {
-  if (file.size > MAX_SAVE_BYTES) throw new SaveError("This isn't a Penguin Tycoon save file.")
+  if (file.size > MAX_SAVE_BYTES) throw new SaveError("This isn't a Penguin Town save file.")
   return readSave(await file.text())
 }
 
