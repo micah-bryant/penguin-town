@@ -92,6 +92,6 @@ test("the richest island can still be saved and loaded", () => {
 })
 
 test("ignores extra fields instead of keeping them", () => {
-  const { objects } = readSave(save({ objects: [{ ...igloo, html: "<img>" }], __proto__: { a: 1 } }))
+  const { objects } = readSave(save({ objects: [{ ...igloo, html: "<img>" }], ["__proto__"]: { a: 1 } }))
   expect(objects).toEqual([igloo])
 })

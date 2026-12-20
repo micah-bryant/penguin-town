@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
-import { expect, test } from "./fixtures"
+import { expect, test, waitForGame } from "./fixtures"
 import { hud, selected, storeIsland } from "./parts"
 import { MAX_SAVE_BYTES } from "../../src/sim/save"
 import { onScreen } from "./tiles"
@@ -83,18 +83,29 @@ test("starts fresh, says so and keeps a copy when the stored island is unreadabl
   await expect(page.getByRole("status")).toBeHidden()
 })
 
+test("warns when the browser can't keep the island", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("full")
+    }
+  })
+  await page.goto("")
+  await expect(page.getByRole("status")).toContainText("won't keep your island")
+})
+
 test("only the newest tab saves, until another one is told to start over", async ({ page, context }) => {
   await page.goto("")
   await buildShop(page)
   const newer = await context.newPage()
   await newer.goto("")
+  await waitForGame(newer)
   await expect(hud(newer)).toContainText("+38/min") // built moments ago in the older tab
   await expect(page.getByRole("status")).toContainText("open in another tab")
 
   await page.mouse.click(...onScreen(page, 16, 16))
   await selected(page).getByRole("button", { name: "Sell" }).click()
-  await newer.reload()
-  await expect(hud(newer)).toContainText("+38/min")
+  await expect(selected(page)).toBeHidden()
+  expect(await page.evaluate(() => localStorage["penguin-tycoon:island"])).toContain("coffeeShop")
 
   await openMenu(page)
   await press(page, "New island")
@@ -108,15 +119,14 @@ test("only the newest tab saves, until another one is told to start over", async
 test("coins earned without drawing, as in a hidden tab, are saved", async ({ page }) => {
   await page.goto("")
   await buildShop(page)
-  const coins = () => page.evaluate(() => JSON.parse(localStorage["penguin-tycoon:island"]).coins as number)
-  await page.evaluate(() => (window.requestAnimationFrame = () => 0))
-  const before = await coins()
-  await expect
-    .poll(async () => {
-      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")))
-      return coins()
+  const savedCoins = () =>
+    page.evaluate(() => {
+      window.dispatchEvent(new Event("pagehide"))
+      return JSON.parse(localStorage["penguin-tycoon:island"]).coins as number
     })
-    .toBeGreaterThan(before + 1)
+  await page.evaluate(() => (window.requestAnimationFrame = () => 0))
+  const before = await savedCoins()
+  await expect.poll(savedCoins).toBeGreaterThan(before + 1)
 })
 
 test("keys pressed in the dialog leave the game alone", async ({ page }) => {

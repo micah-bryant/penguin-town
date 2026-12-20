@@ -4,11 +4,20 @@ A small browser game: build a snowy penguin island however you like.
 
 **Play:** https://micah-bryant.github.io/penguin-tycoon/
 
+![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
+
+- Place shops, igloos, paths and trees anywhere on the island. Shops earn coins, and fun places keep the penguins happy, which raises all income.
+- Every landmark can be built once. The Surf Shop and the Lighthouse have to be near the sea.
+- Only want to build and watch? **Island menu > Free build** gives a million coins.
+- It works with a mouse or by touch. `R` rotates and `Esc` cancels.
+
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.
+
+This is a fan project, not for profit and not connected to Disney or Club Penguin. All models are made from scratch, and no original files are included.
 
 ## Development
 
-Everything runs in a container, so Docker is the only requirement.
+Everything except Blender runs in a container, so Docker is all you need unless you change the models.
 
 ```bash
 scripts/box.sh --net npm ci                        # install packages
@@ -29,7 +38,9 @@ Add `?stats` to the address to see frame rate and draw calls.
 | `blender/`                  | Python scripts that build the models.                                 |
 | `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                      |
 
-`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, and `src/autosave.ts` keeps the island in the browser.
+`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins, snow and coin labels, and `src/autosave.ts` keeps the island in the browser.
+
+The models are small (under 0.3 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
 
 ### Adding or changing a building
 

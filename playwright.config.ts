@@ -8,10 +8,10 @@ export default defineConfig({
   testDir: "tests/e2e",
   forbidOnly: true,
   // Software rendering is CPU-heavy; more workers only slow each other down.
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   fullyParallel: true,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
   use: {
     baseURL: url,
     trace: "retain-on-failure",

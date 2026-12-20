@@ -8,8 +8,9 @@ export interface CatalogEntry {
   cost: number
   /** Coins per minute before happiness is counted. */
   income: number
+  /** Points that raise happiness. The player sees them as "Fun". */
   happiness: number
-  /** How much it wears on happiness. */
+  /** Points that lower happiness. */
   crowding: number
   /** Holding the button and dragging lays a trail of these. */
   paintable?: true

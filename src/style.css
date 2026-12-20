@@ -243,31 +243,31 @@ body {
   margin: 0;
 }
 
-.save-dialog {
+.island-menu {
   box-sizing: border-box;
   width: min(26rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
   overflow-y: auto;
 }
 
-.save-dialog::backdrop {
+.island-menu::backdrop {
   background: rgb(0 30 60 / 45%);
 }
 
-.save-dialog h2 {
+.island-menu h2 {
   margin: 0;
 }
 
-.save-dialog p {
+.island-menu p {
   margin: 0.5rem 0 0.8rem;
 }
 
-.save-dialog .problem {
+.island-menu .problem {
   color: #ffe08a;
   font-weight: bold;
 }
 
-.save-dialog .problem:empty {
+.island-menu .problem:empty {
   display: none;
 }
 
@@ -299,5 +299,37 @@ body {
 
   body:has(.inspector:not([hidden])) .build-menu {
     display: none;
+  }
+}
+
+.coin-pops {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coin-pops span {
+  position: absolute;
+  color: #ffd84d;
+  font-weight: bold;
+  text-shadow:
+    0 1px 3px #17375e,
+    0 0 2px #17375e;
+  animation: coin-pop 1.4s ease-out forwards;
+}
+
+@keyframes coin-pop {
+  from {
+    transform: translate(-50%, 0);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -2.4rem);
   }
 }

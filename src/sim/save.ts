@@ -2,7 +2,7 @@ import { catalogEntry, OBJECT_TYPES, type ObjectType } from "./catalog"
 import { type Level, MAX_COINS } from "./economy"
 import { GRID_SIZE, type Rotation, type Spot, suits, tilesUnder } from "./grid"
 
-/** 2: a new coastline and only one of most buildings, so version 1 islands no longer fit. */
+/** Raise this when older saves stop being valid. Version 2 brought a new coastline and buildings there can only be one of. */
 const VERSION = 2
 /** Far above any real save: a completely full island is under 100 KB. */
 export const MAX_SAVE_BYTES = 500_000
@@ -17,7 +17,7 @@ export interface SavedIsland {
   readonly objects: readonly SavedObject[]
 }
 
-/** The message is written for the player. */
+/** Thrown when a save can't be used. The player sees the message as it is written. */
 export class SaveError extends Error {}
 
 export function writeSave(island: { coins: number; objects: Iterable<SavedObject> }): string {

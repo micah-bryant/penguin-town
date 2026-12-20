@@ -9,7 +9,8 @@ const EVERY_MS = 10_000
 
 /**
  * Restores the last island kept in this browser, then keeps saving this one.
- * Only one tab saves at a time. `takeOver` makes it this one.
+ * With several tabs open only the newest one saves, so they don't overwrite each other.
+ * `takeOver` makes this tab the one that saves.
  */
 export function startAutosave(
   island: Island,

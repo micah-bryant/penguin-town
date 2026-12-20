@@ -1,5 +1,14 @@
 import { catalogEntry, type ObjectType } from "./catalog"
-import { type Level, MAX_COINS, refund, START_COINS, type Summary, summarize, upgradeCost } from "./economy"
+import {
+  FREE_BUILD_COINS,
+  type Level,
+  MAX_COINS,
+  refund,
+  START_COINS,
+  type Summary,
+  summarize,
+  upgradeCost,
+} from "./economy"
 import { GRID_SIZE, type Spot, suits, tileIndex, tilesUnder } from "./grid"
 import type { SavedIsland, SavedObject } from "./save"
 
@@ -44,7 +53,7 @@ export class Island {
     return id === undefined ? undefined : this.#objects.get(id)
   }
 
-  /** `movingId` is an object whose own tiles don't count as taken. */
+  /** Whether it fits there. When moving an object, pass its id so its own tiles don't count as taken. */
   canPlace(type: ObjectType, spot: Spot, movingId?: number): boolean {
     if (!suits(type, spot)) return false
     for (const tile of tilesUnder(type, spot)) {
@@ -70,7 +79,7 @@ export class Island {
     return this.canAfford(catalogEntry(type).cost) && !this.isTaken(type)
   }
 
-  /** Earns the income for some passing time. */
+  /** Adds the income earned in this many seconds. */
   advance(seconds: number) {
     this.#gain((this.#summary.incomePerMinute / 60) * seconds)
   }
@@ -109,6 +118,12 @@ export class Island {
     this.#cover(object, undefined)
     this.#objects.delete(id)
     this.#gain(refund(object))
+    this.#changed()
+  }
+
+  /** Coins for players who only want to build and watch. */
+  giveFreeBuildCoins() {
+    this.#gain(FREE_BUILD_COINS)
     this.#changed()
   }
 

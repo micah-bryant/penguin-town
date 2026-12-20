@@ -1,7 +1,9 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 
 export const START_COINS = 500
-/** Where counting in whole coins is still exact. */
+/** What the free build button gives: enough for everything there is, fully upgraded, and then some. */
+export const FREE_BUILD_COINS = 1_000_000
+/** The most coins an island can hold. Far above this, JavaScript numbers can't add a single coin exactly. */
 export const MAX_COINS = 1e15
 
 export type Level = 1 | 2 | 3
@@ -49,6 +51,10 @@ export interface Summary {
   incomePerMinute: number
 }
 
+/**
+ * Happiness is the good points' share of all points. Good is 10 + fun, bad is 10 + crowding.
+ * The two tens put an empty island at 50% and soften the effect of the first buildings.
+ */
 export function summarize(objects: Iterable<Upgradable>): Summary {
   let income = 0
   let fun = 0

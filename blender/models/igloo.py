@@ -80,7 +80,7 @@ def build(m):
 
     # The arched way in, built from two rows of blocks.
     inner, outer = 0.26, 0.38
-    tall = 1.85  # a penguin has to fit through
+    tall = 1.85  # height of the opening compared with its radius; a penguin has to fit through
     stones = 7
     for row, y in enumerate((-0.88, -0.71)):
         for i in range(stones):

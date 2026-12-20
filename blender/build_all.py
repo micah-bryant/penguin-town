@@ -22,7 +22,7 @@ def model_names():
 
 
 def build(name, quality):
-    """Leaves just this model in the scene."""
+    """Builds one model in an empty scene, so the export holds nothing else."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     model = Model(quality)
     importlib.import_module(f"models.{name}").build(model)

@@ -21,13 +21,14 @@ function fullIsland(): string {
 }
 
 test("a full island with one of everything stays cheap to draw", async ({ page }) => {
+  test.slow() // a full island takes a while without a graphics card
   await storeIsland(page, fullIsland())
   await page.goto("?stats")
   const stats = page.locator(".stats")
-  await expect(stats).toContainText("draw calls")
-  for (const type of OBJECT_TYPES.filter((each) => catalogEntry(each).unique)) {
-    await expect(page.getByRole("button", { name: catalogEntry(type).name })).toContainText("built")
-  }
+  await expect(stats).toContainText(/\| [1-9]\d* draw calls/) // 0 until the first picture is drawn
+  const landmarks = OBJECT_TYPES.filter((type) => catalogEntry(type).unique)
+  const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
+  await expect(built).toHaveCount(landmarks.length)
   await page.screenshot({ path: "test-results/models-full.png" })
   const [, calls, triangles] = (await stats.innerText()).match(/\| (\d+) draw calls \| (\d+) triangles/)!.map(Number)
   console.log(`full island: ${calls} draw calls, ${triangles} triangles`)

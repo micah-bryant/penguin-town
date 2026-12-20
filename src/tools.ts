@@ -8,13 +8,14 @@ import type { Island, PlacedObject } from "./sim/state"
 
 /** A press that travels further than this many pixels is a drag, not a click. */
 const CLICK_SLOP = { mouse: 5, touch: 12 }
-/** How many tiles off the map still show a preview. Painting allows none. */
+/**
+ * How far off the map, in tiles, pointing still shows a preview.
+ * Painting allows none, or a path dragged over the sea would follow the edge.
+ */
 const EDGE_MARGIN = 1.5
 
 type Mode =
   { kind: "select"; id?: number } | { kind: "build"; type: ObjectType } | { kind: "move"; id: number; type: ObjectType }
-
-/** A place on the island, in tiles. */
 
 export interface ToolStatus {
   selected?: PlacedObject
@@ -269,7 +270,7 @@ export class Tools {
       this.#enter({ kind: "select", id: hitId })
       return
     }
-    // Just beside a model can still be on its tiles.
+    // The click missed every model, but may still be on a tile that one covers.
     const point = picker.ground(event.clientX, event.clientY)
     const tile: Spot = { x: Math.floor(point?.x ?? -1), z: Math.floor(point?.z ?? -1), rotation: 0 }
     const object = isLand(tile.x, tile.z) ? island.objectAt(tile.x, tile.z) : undefined

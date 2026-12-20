@@ -37,13 +37,13 @@ export function isLand(x: number, z: number): boolean {
 /** Quarter turns. */
 export type Rotation = 0 | 1 | 2 | 3
 
-/** Where something stands: its lowest-numbered corner tile, and which way it's turned. */
-/** A place on the map, in tiles. */
+/** A place on the map, in tiles. Can be a fraction, such as where the pointer is. */
 export interface Point {
   x: number
   z: number
 }
 
+/** Where something stands: its lowest-numbered corner tile, and which way it's turned. */
 export interface Spot {
   x: number
   z: number
@@ -111,7 +111,7 @@ export function tileIndex(x: number, z: number): number {
   return z * GRID_SIZE + x
 }
 
-/** The tiles something covers. */
+/** The index (see tileIndex) of every tile an object covers. */
 export function* tilesUnder(type: ObjectType, { x, z, rotation }: Spot): Generator<number> {
   const { width, depth } = footprint(type, rotation)
   for (let dz = 0; dz < depth; dz++) {

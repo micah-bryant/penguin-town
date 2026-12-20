@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { refund, START_COINS, summarize, upgradeCost } from "../../src/sim/economy"
 import { Island } from "../../src/sim/state"
 
-// Expected numbers are worked out by hand from the plan's formulas, not from the code.
+// Expected numbers are worked out by hand, so a mistake in the formulas can't hide here.
 
 const spot = { x: 12, z: 12, rotation: 0 } as const
 
@@ -11,7 +11,8 @@ test("an empty island is neutral", () => {
 })
 
 test("income, fun and crowding add up", () => {
-  // Coffee Shop 40/2/4 and Gift Shop 130/0/12: good 12, bad 26, happiness 12/38.
+  // Income/fun/crowding: Coffee Shop 40/2/4, Gift Shop 130/0/12.
+  // Good points are 10 + 2 and bad points 10 + 16, so happiness is 12/38.
   const summary = summarize([
     { type: "coffeeShop", level: 1 },
     { type: "giftShop", level: 1 },

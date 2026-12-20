@@ -1,11 +1,14 @@
+import { FREE_BUILD_COINS } from "../sim/economy"
 import { MAX_SAVE_BYTES, readSave, type SavedIsland, SaveError } from "../sim/save"
 import { createButton } from "./button"
+import { formatCoins } from "./format"
 
 interface Actions {
   /** The text of a save file for the island as it is now. */
   getSave(): string
   onUpload(saved: SavedIsland): void
   onNewIsland(): void
+  onFreeBuild(): void
 }
 
 function download(text: string) {
@@ -21,15 +24,15 @@ async function readFile(file: File): Promise<SavedIsland> {
   return readSave(await file.text())
 }
 
-/** Save files and starting over. Returns a function that opens the dialog. */
-export function createSaveDialog({ getSave, onUpload, onNewIsland }: Actions): () => void {
+/** Save files, starting over and free coins. Returns a function that opens the menu. */
+export function createIslandMenu({ getSave, onUpload, onNewIsland, onFreeBuild }: Actions): () => void {
   const dialog = document.createElement("dialog")
-  dialog.className = "panel save-dialog"
+  dialog.className = "panel island-menu"
   // The game listens for keys on the window, and must not react to the ones pressed in here.
   dialog.tabIndex = -1
   dialog.addEventListener("keydown", (event) => event.stopPropagation())
   const title = document.createElement("h2")
-  title.id = "save-title"
+  title.id = "island-menu-title"
   title.textContent = "Your island"
   dialog.setAttribute("aria-labelledby", title.id)
   const text = document.createElement("p")
@@ -59,6 +62,10 @@ export function createSaveDialog({ getSave, onUpload, onNewIsland }: Actions): (
     createButton("Download save", () => download(getSave())),
     createButton("Upload save", () => file.click()),
     createButton("New island", () => show("confirm")),
+    createButton(`Free build: get ${formatCoins(FREE_BUILD_COINS)} coins`, () => {
+      onFreeBuild()
+      dialog.close()
+    }),
     createButton("Close", () => dialog.close()),
   )
   const confirm = document.createElement("div")

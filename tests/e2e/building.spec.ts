@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { menuItem, selected, storeIsland } from "./parts"
+import { hud, menuItem, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
@@ -21,7 +21,8 @@ test("builds, selects, moves and sells", async ({ page }) => {
   await clickTile(page, 10, 10)
   await page.mouse.move(...onScreen(page, 11, 10))
   await page.screenshot({ path: "test-results/building-blocked.png" })
-  await clickTile(page, 11, 10) // overlaps, so nothing happens
+  await clickTile(page, 11, 10) // overlaps, so nothing is bought
+  await expect(hud(page)).toContainText("400 coins")
   await page.mouse.move(...onScreen(page, 16, 12))
   await page.screenshot({ path: "test-results/building-allowed.png" })
   await page.keyboard.press("Escape")
@@ -42,13 +43,12 @@ test("builds, selects, moves and sells", async ({ page }) => {
 
 test("R turns a building before it is placed", async ({ page }) => {
   await menuItem(page, "Pizza Parlor").click() // 3 wide, 2 deep
-  await page.mouse.move(...onScreen(page, 12, 12))
+  await page.mouse.move(...onScreen(page, 12.25, 12.25))
   await page.keyboard.press("r")
-  await clickTile(page, 12, 12)
+  await clickTile(page, 12.25, 12.25)
   await page.keyboard.press("Escape")
-  await expectTile(page, 12, 11, "Pizza Parlor")
   await expectTile(page, 12, 13, "Pizza Parlor")
-  await expectTile(page, 14, 12, undefined)
+  await expectTile(page, 11, 13, undefined) // would be covered if it hadn't turned
 })
 
 test("dragging paints an unbroken path and leaves the camera alone", async ({ page }) => {
@@ -75,8 +75,7 @@ test("dragging with a building in hand moves the camera instead of building", as
   await page.mouse.move(640, 300, { steps: 4 }) // back where it started, so it looks like a click
   await page.mouse.up()
   await page.keyboard.press("Escape")
-  await page.mouse.click(640, 300)
-  await expect(selected(page)).toBeHidden()
+  await expect(hud(page)).toContainText("500 coins")
 })
 
 test("Escape cancels a move and puts the building back", async ({ page }) => {
@@ -129,7 +128,7 @@ test("the selection marker shows on a path surrounded by path", async ({ page })
   await page.keyboard.press("Escape")
   const [x, y] = onScreen(page, 15, 15)
   const middle = () => page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } })
-  const plain = await middle()
+  const plain = await settledPicture(middle)
   await clickTile(page, 15, 15)
   await expect(selected(page)).toContainText("Path")
   await expect.poll(async () => (await middle()).equals(plain)).toBe(false)

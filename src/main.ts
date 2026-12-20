@@ -1,6 +1,7 @@
 import "./style.css"
 import { startAutosave } from "./autosave"
-import { loadObjectModels, type Model } from "./render/assets"
+import { bringToLife } from "./life"
+import { loadObjectModels, loadPenguin, type Model, type Part } from "./render/assets"
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
 import { Picker, PlacementGuide } from "./render/placement"
@@ -12,15 +13,15 @@ import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createHud } from "./ui/hud"
 import { createInspector } from "./ui/inspector"
+import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
 import { createPlaceBar } from "./ui/placeBar"
-import { createSaveDialog } from "./ui/saveDialog"
 import { createStats } from "./ui/stats"
 
 /** On a rich island the coins change every frame, which is more often than anyone can read. */
 const COIN_DISPLAY_SECONDS = 0.1
 
-function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectType, Model>) {
+function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectType, Model>, penguin: Part[]) {
   const island = new Island()
   const layer = new ObjectLayer(models)
   const guide = new PlacementGuide(models)
@@ -40,7 +41,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectT
   }
 
   const { takeOver } = startAutosave(island, getSave, createNotice())
-  const openSaveDialog = createSaveDialog({
+  const openIslandMenu = createIslandMenu({
     getSave,
     onUpload(saved) {
       takeOver()
@@ -50,8 +51,9 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectT
       takeOver()
       island.reset()
     },
+    onFreeBuild: () => island.giveFreeBuildCoins(),
   })
-  const hud = createHud(openSaveDialog)
+  const hud = createHud(openIslandMenu)
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
   const showSelected = createInspector(island, {
     onUpgrade: (id) => island.upgrade(id),
@@ -94,6 +96,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectT
   island.onChange(showIsland)
   showIsland()
 
+  const live = bringToLife(island, view, penguin)
   let sinceShown = 0
   view.start((seconds) => {
     earn()
@@ -102,6 +105,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, models: Record<ObjectT
       sinceShown = 0
       showCoins()
     }
+    live(seconds)
     showStats?.(seconds)
   })
 }
@@ -113,9 +117,9 @@ async function start() {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
     const view = createView(canvas)
     problem = "Some of it didn't download. Check your connection and reload the page."
-    const models = await loadObjectModels()
+    const [models, penguin] = await Promise.all([loadObjectModels(), loadPenguin()])
     problem = "Something went wrong. Reloading the page may help."
-    startGame(canvas, view, models)
+    startGame(canvas, view, models, penguin)
     status.hidden = true
   } catch (error) {
     console.error(error)

@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest"
+import { OBJECT_TYPES } from "../../src/sim/catalog"
+import { refund } from "../../src/sim/economy"
 import { GRID_SIZE, isLand, type Rotation } from "../../src/sim/grid"
 import { Island } from "../../src/sim/state"
 
@@ -101,4 +103,10 @@ test("a lighthouse can't be moved away from the sea", () => {
   const { id } = island.objectAt(4, 15)!
   expect(island.move(id, at(15, 15))).toBe(false)
   expect(island.move(id, at(4, 16))).toBe(true)
+})
+
+test("free build pays for one of everything, fully upgraded", () => {
+  const island = new Island()
+  island.giveFreeBuildCoins()
+  expect(island.canAfford(OBJECT_TYPES.reduce((sum, type) => sum + refund({ type, level: 3 }), 0))).toBe(true)
 })

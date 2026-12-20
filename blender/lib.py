@@ -23,11 +23,13 @@ GLASS = "#93d3e8"
 
 
 def rgba(color):
-    """'#rrggbb' as Blender's 8-bit color layers take it."""
+    """Turns '#rrggbb' into the four numbers a color layer takes. Those store screen colors, so nothing is converted."""
     return (*[int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)], 1.0)
 
 
 class Model:
+    """A model being built. Each method adds a shape at the place set by at(), and finish() joins them into one object."""
+
     def __init__(self, quality):
         assert quality in ("full", "web")
         self.full = quality == "full"
@@ -40,7 +42,7 @@ class Model:
         """Scales the finished height."""
 
     def q(self, full, web):
-        """Picks a value by quality."""
+        """Returns `full` for the detailed version and `web` for the light one in the game."""
         return full if self.full else web
 
     @contextmanager
@@ -89,12 +91,17 @@ class Model:
         for v in part.verts:
             s = top if v.co.z > 0 else (1, 1)
             v.co = Vector((v.co.x * w * s[0], v.co.y * d * s[1], (v.co.z + 0.5) * h))
+        # Small bevels can't be seen in the game, so the web version skips them.
         if bevel and (self.full or bevel > 0.04):
             bmesh.ops.bevel(part, geom=part.edges[:], offset=bevel, segments=self.q(3, 1), affect="EDGES", profile=0.5)
         self._commit(part, color, **kw)
 
     def loft(self, rings, color, **kw):
-        """Joins rings of points, listed counter-clockwise seen from where the rings lead. One point closes an end."""
+        """Joins rings of points into a solid, like skin over ribs.
+
+        List each ring counter-clockwise as seen from the last ring's end, or the faces point inward.
+        A ring of one point makes a tip.
+        """
         part = bmesh.new()
         rings = [[part.verts.new(p) for p in ring] for ring in rings]
         for low, high in itertools.pairwise(rings):
@@ -110,7 +117,10 @@ class Model:
         self._commit(part, color, **kw)
 
     def sheet(self, rows, color, **kw):
-        """An open surface through rows of points, each running left to right and rows going up, seen from its outside."""
+        """An open surface through rows of points.
+
+        Seen from outside, each row runs left to right and lies above the one before.
+        """
         part = bmesh.new()
         rows = [[part.verts.new(p) for p in row] for row in rows]
         for low, high in itertools.pairwise(rows):
@@ -119,13 +129,14 @@ class Model:
         self._commit(part, color, **kw)
 
     def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):
-        """Spins (radius, height) points around Z. A radius of 0 closes an end."""
+        """Spins (radius, height) points around Z. A radius of 0 closes an end. `squash` flattens it front to back."""
         sides = sides or self.q(48, 12)
         angles = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
         rings = [[(r * math.cos(a), r * math.sin(a) * squash, z) for a in angles] if r else [(0, 0, z)] for r, z in profile]
         self.loft(rings, color, smooth=smooth, **kw)
 
     def cyl(self, r, h, color, top=None, sides=None, smooth=False, **kw):
+        """An upright cylinder, or a cone when `top` gives a different upper radius."""
         self.lathe([(r, 0), (r if top is None else top, h)], color, sides=sides, smooth=smooth, **kw)
 
     def ball(self, r, color, scale=(1, 1, 1), sides=None, **kw):
@@ -352,7 +363,7 @@ CAPITAL = 0.69
 
 
 def curve(points, count):
-    """`count` points along a smooth curve through the given ones."""
+    """`count` points along a smooth curve (a Catmull-Rom spline) through the given ones."""
     pts = [Vector(p) for p in points]
     pts = [2 * pts[0] - pts[1], *pts, 2 * pts[-1] - pts[-2]]
     result = []

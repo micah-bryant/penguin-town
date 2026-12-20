@@ -39,7 +39,7 @@ export class Picker {
   }
 }
 
-/** The first of `size` tiles in a row that are centered on a place, kept on the map. */
+/** The first tile of a row of `size` tiles, centered on `value` as closely as possible and kept on the map. */
 function snap(value: number, size: number): number {
   return THREE.MathUtils.clamp(Math.round(value - size / 2), 0, GRID_SIZE - size)
 }

@@ -76,6 +76,7 @@ export class ObjectLayer {
       existing.dispose()
     }
     const { geometry, materials } = this.#models[type]
+    // An instanced mesh can't grow, so make room for twice as many as needed now.
     const mesh = new THREE.InstancedMesh(geometry, materials, Math.max(8, count * 2))
     mesh.castShadow = true
     mesh.receiveShadow = true

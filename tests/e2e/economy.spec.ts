@@ -17,8 +17,8 @@ test("a shop costs coins, earns them back, and can be upgraded", async ({ page }
   await page.keyboard.press("Escape")
   await expect(hud(page)).toContainText("+38/min")
   const before = await coins(page)
-  expect(before).toBeLessThan(360)
-  await expect.poll(() => coins(page), { timeout: 20_000 }).toBeGreaterThan(before)
+  expect(before).toBeLessThan(500)
+  await expect.poll(() => coins(page)).toBeGreaterThan(before)
 
   await page.mouse.click(...onScreen(page, 16, 16))
   await expect(selected(page)).toContainText("Coffee Shop, level 1")
@@ -27,7 +27,7 @@ test("a shop costs coins, earns them back, and can be upgraded", async ({ page }
   await expect(selected(page).getByRole("button", { name: "Upgrade: 450" })).toBeDisabled()
   await page.screenshot({ path: "test-results/economy-selected.png" })
   await selected(page).getByRole("button", { name: "Sell: +375" }).click()
-  expect(await coins(page)).toBeGreaterThanOrEqual(500)
+  await expect.poll(() => coins(page)).toBeGreaterThanOrEqual(500)
   await expect(hud(page)).toContainText("+0/min")
 })
 

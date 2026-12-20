@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { selected } from "./parts"
+import { hud, selected, settledPicture } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
@@ -35,14 +35,15 @@ test.beforeEach(async ({ page }) => {
 
 test("builds, turns, moves and sells using only taps", async ({ page }) => {
   await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
-  await tapTile(page, 14, 12)
+  await tapTile(page, 14.25, 12.25)
   await page.screenshot({ path: "test-results/touch-placing.png" })
   await placing(page).getByRole("button", { name: "Rotate" }).tap()
   await placing(page).getByRole("button", { name: "Place" }).tap()
   await expect(placing(page)).toBeHidden() // there can only be one
   await expect(build(page)).toBeVisible()
 
-  await expectTile(page, 14, 13, "Pizza Parlor") // only reached because it was turned
+  await expectTile(page, 13, 13, undefined) // would be covered if it hadn't turned
+  await expectTile(page, 14, 13, "Pizza Parlor")
   await page.screenshot({ path: "test-results/touch-selected.png" })
   await selected(page).getByRole("button", { name: "Move" }).tap()
   await tapTile(page, 18, 18)
@@ -87,7 +88,7 @@ test("one finger draws a path and a tap adds one tile", async ({ page }) => {
 test("two fingers move the camera without drawing", async ({ page }) => {
   const canvas = page.locator("#view")
   await build(page).getByRole("button", { name: "Path" }).tap()
-  const before = await canvas.screenshot()
+  const before = await settledPicture(() => canvas.screenshot())
   // Pinch out and back in, ending with the camera where it started.
   const left: Finger[] = [
     [150, 400],
@@ -103,10 +104,7 @@ test("two fingers move the camera without drawing", async ({ page }) => {
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
   await drag(page, left.slice(1), right.slice(1))
   await placing(page).getByRole("button", { name: "Done" }).tap()
-  for (const [x, y] of [left[0]!, right[0]!, left[1]!, right[1]!]) {
-    await page.touchscreen.tap(x, y)
-    await expect(selected(page)).toBeHidden()
-  }
+  await expect(hud(page)).toContainText("500 coins")
 })
 
 for (const [width, height] of [

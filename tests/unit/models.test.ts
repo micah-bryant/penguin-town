@@ -33,3 +33,7 @@ test.each(OBJECT_TYPES)("the %s model fits its tiles, stands on the ground and s
   expect(model.triangles).toBeLessThanOrEqual(kind === "building" ? 4400 : 470)
   for (const material of model.materials) expect(["body", "glow"]).toContain(material)
 })
+
+test("the penguin has the part that takes its color", () => {
+  expect(describeModel("penguin").materials).toContain("tint")
+})
