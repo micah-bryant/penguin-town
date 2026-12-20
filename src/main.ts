@@ -1,11 +1,48 @@
 import "./style.css"
+import type { BufferGeometry } from "three"
 import { createIsland } from "./render/island"
+import { ObjectLayer } from "./render/objects"
+import { placeholderGeometry } from "./render/placeholders"
+import { GroundPicker, PlacementGuide } from "./render/placement"
 import { createView } from "./render/scene"
+import { OBJECT_TYPES, type ObjectType } from "./sim/catalog"
+import { Island } from "./sim/state"
+import { Tools } from "./tools"
+import { createBuildMenu } from "./ui/buildMenu"
+import { createInspector } from "./ui/inspector"
 import { createStats } from "./ui/stats"
 
 function start() {
-  const view = createView(document.querySelector<HTMLCanvasElement>("#view")!)
-  view.scene.add(createIsland())
+  const canvas = document.querySelector<HTMLCanvasElement>("#view")!
+  const view = createView(canvas)
+  const island = new Island()
+
+  const geometries = Object.fromEntries(
+    OBJECT_TYPES.map((type) => [type, placeholderGeometry(type)]),
+  ) as Record<ObjectType, BufferGeometry>
+  const layer = new ObjectLayer(geometries)
+  const guide = new PlacementGuide(geometries)
+  view.scene.add(createIsland(), layer.group, guide.group)
+  island.onChange(() => layer.update(island))
+
+  const showChosen = createBuildMenu((type) => tools.build(type))
+  const showSelected = createInspector({
+    onMove: (id) => tools.startMoving(id),
+    onSell: (id) => island.remove(id),
+    onClose: () => tools.deselect(),
+  })
+  const tools = new Tools({
+    canvas,
+    controls: view.controls,
+    picker: new GroundPicker(view.camera, canvas),
+    guide,
+    layer,
+    island,
+    onModeChange(selected, building) {
+      showSelected(selected)
+      showChosen(building)
+    },
+  })
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
   view.start((seconds) => showStats?.(seconds))

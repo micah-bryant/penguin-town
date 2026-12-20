@@ -33,12 +33,88 @@ body {
 
 .stats {
   position: fixed;
+  top: 0.5rem;
   left: 0.5rem;
-  bottom: 0.5rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.4rem;
   background: rgb(0 0 0 / 60%);
   color: #fff;
   font: 12px ui-monospace, monospace;
   pointer-events: none;
+}
+
+.panel {
+  position: fixed;
+  padding: 0.6rem;
+  border: 3px solid #fff;
+  border-radius: 1rem;
+  background: #1c6fb5;
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(0 40 80 / 35%);
+}
+
+.panel button {
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #17497a;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.panel button:hover {
+  background: #ffe9a8;
+}
+
+.panel button:focus-visible {
+  outline: 3px solid #ffb727;
+  outline-offset: 1px;
+}
+
+.panel button[aria-pressed="true"] {
+  background: #ffc83d;
+}
+
+.build-menu {
+  right: 0;
+  bottom: 0.75rem;
+  left: 0;
+  display: flex;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: calc(100vw - 3.5rem);
+  margin: 0 auto;
+  overflow-x: auto;
+}
+
+.build-menu button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.build-menu small {
+  font-weight: normal;
+  opacity: 0.75;
+}
+
+.inspector {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 15rem;
+}
+
+.inspector h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.15rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
