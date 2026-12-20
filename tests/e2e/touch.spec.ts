@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, FINGER, keptObjects, selected, settledPicture, storeIsland } from "./parts"
+import { arrivedIn, expectInReach, FINGER, keptObjects, room, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
@@ -175,6 +175,30 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Back to the island" }).tap()
     await expect(page.getByRole("dialog")).toBeHidden()
     await expect(selected(page)).toContainText("Coffee Shop")
+  })
+  test(`every arcade machine fits and has buttons to tap at ${width}x${height}`, async ({ page }) => {
+    await storeIsland(page, [{ type: "nightClub", x: 21, z: 21, rotation: 0 }])
+    await page.reload()
+    await page.setViewportSize({ width, height })
+    await page.touchscreen.tap(...onScreen(page, 22, 22, 0.4))
+    await selected(page).getByRole("button", { name: "Go inside" }).tap()
+    await page.getByRole("button", { name: "Go upstairs" }).tap()
+    await arrivedIn(page, "Dance Lounge")
+    for (const name of ["Snow Invaders", "Star Run", "Cold Feet", "Nuts & Gears"]) {
+      await page.getByRole("button", { name: `Play ${name}` }).tap()
+      await expectInReach(room(page, name), width, height)
+      const pad = room(page, name).locator(".pad button")
+      expect(await pad.count()).toBe(await pad.filter({ visible: true }).count())
+      const screen = (await room(page, name).getByRole("application").boundingBox())!
+      const frame = (await room(page, name).boundingBox())!
+      expect(screen.x + screen.width).toBeLessThan(frame.x + frame.width - 10) // inside the edge of the dialog
+      await page.screenshot({ path: `test-results/arcade-${width}-${name.split(" ")[0]}.png` })
+      await room(page, name).getByRole("button", { name: "Close" }).tap()
+    }
+    await page.getByRole("button", { name: "Play Star Run" }).tap()
+    await room(page, "Star Run").getByRole("button", { name: "Start" }).tap()
+    await room(page, "Star Run").getByRole("button", { name: "Fire" }).tap()
+    await expect(room(page, "Star Run")).toContainText(/Shots 3|Level 2/) // a hit clears the first level
   })
   test(`doors, panel and table stay apart inside at ${width}x${height}`, async ({ page }) => {
     await storeIsland(page, [

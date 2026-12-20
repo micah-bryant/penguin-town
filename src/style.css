@@ -623,6 +623,96 @@ dialog::backdrop {
   }
 }
 
+/*
+ * An arcade machine: its screen is as large as fits beside the rest. --shape is the screen's height for each unit of
+ * its width.
+ */
+.arcade {
+  --rest: 15rem;
+
+  box-sizing: border-box;
+  width: min(26rem, calc(100vw - 1rem));
+  max-width: none; /* browsers keep dialogs narrower */
+  max-height: 100dvh;
+  overflow: auto;
+}
+
+.arcade canvas {
+  --height: min(100dvh - var(--rest), 40rem, min(24.4rem, 100vw - 2.6rem) * var(--shape));
+
+  display: block;
+  width: calc(var(--height) / var(--shape));
+  margin: 0 auto;
+  border-radius: 0.6rem;
+  outline: none;
+  touch-action: none;
+}
+
+.arcade canvas:focus-visible {
+  box-shadow: 0 0 0 3px #ffb727;
+}
+
+.arcade h2,
+.arcade p {
+  margin: 0.4rem 0;
+}
+
+.arcade .rules {
+  font-size: 0.85rem;
+}
+
+.arcade [role="status"] {
+  font-weight: bold;
+}
+
+.arcade [role="status"]:empty {
+  margin: 0;
+}
+
+/* Buttons in place of a keyboard. */
+.pad {
+  display: none;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.pad button {
+  flex: 1;
+  max-width: 6rem;
+  touch-action: none;
+}
+
+@media (any-pointer: coarse) {
+  .arcade:has(.pad button) {
+    --rest: 19rem;
+  }
+
+  .pad:not(:empty) {
+    display: flex;
+  }
+}
+
+@media (max-height: 500px) {
+  .arcade[open] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 24rem);
+    column-gap: 0.8rem;
+    width: fit-content;
+  }
+
+  .arcade canvas {
+    --height: min(100dvh - 2rem, (100vw - 20rem) * var(--shape));
+
+    grid-row: 1 / 3;
+  }
+
+  .arcade .pad {
+    grid-area: 2 / 2;
+    align-self: end;
+  }
+}
+
 /* Small screens: the placing controls take the build menu's place, so the island stays visible. */
 @media (max-width: 600px), (max-height: 500px) {
   .place-bar {

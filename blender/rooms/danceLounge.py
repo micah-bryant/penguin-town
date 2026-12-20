@@ -223,7 +223,7 @@ def build(m):
         m.spot("throw", x, 0.5, turn=180)
 
     for x, y, turn, look in (
-        (-1.72, 2.0, 18, ("#8a1f28", "#b03038", "#4a4a52", "ROBOTS", YELLOW)),
+        (-1.72, 2.0, 18, ("#8a1f28", "#b03038", "#4a4a52", "SNOW INVADERS", YELLOW)),
         (-2.6, 1.55, 42, ("#2a6fa8", "#c07a1e", "#e8d8a8", "NUTS & GEARS", "#ffc23f")),
         (1.72, 2.0, -18, ("#4a4a9c", "#3f78c4", "#bfe0f4", "COLD FEET", "#e8f4ff")),
         (2.6, 1.55, -42, ("#8fa0b4", "#5f7f9c", "#7fa890", "STAR RUN", "#ffffff")),

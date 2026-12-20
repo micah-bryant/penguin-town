@@ -13,6 +13,7 @@ A small browser game: build a snowy penguin island however you like.
 - Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
 - **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
 - Two players can share a device for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
+- The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.

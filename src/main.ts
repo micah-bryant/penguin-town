@@ -15,8 +15,12 @@ import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createCheckers } from "./ui/checkers"
 import { createChess } from "./ui/chess"
+import { createColdFeet } from "./ui/coldFeet"
 import { createFrostyFour } from "./ui/frostyFour"
 import { createMancala } from "./ui/mancala"
+import { createNutsAndGears } from "./ui/nutsAndGears"
+import { createSnowInvaders } from "./ui/snowInvaders"
+import { createStarRun } from "./ui/starRun"
 import { createInspector } from "./ui/inspector"
 import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
@@ -45,16 +49,20 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     },
   })
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
-  const tables = {
+  const games = {
     chess: createChess(),
     checkers: createCheckers(),
     frostyFour: createFrostyFour(),
     mancala: createMancala(),
+    snowInvaders: createSnowInvaders(),
+    starRun: createStarRun(),
+    coldFeet: createColdFeet(),
+    nutsAndGears: createNutsAndGears(),
   }
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),
-    onPlay: (game) => tables[game](),
+    onPlay: (game) => games[game](),
   })
   const showSelected = createInspector({
     onGoInside: goInside,
