@@ -33,16 +33,27 @@ export function createRoomDialog(onClose: () => void) {
   panel.className = "panel"
   const status = document.createElement("p")
   status.setAttribute("role", "status")
-  panel.append(
-    createButton("Back to the island", () => dialog.close()),
-    title,
-    status,
-  )
+  const back = createButton("Back to the island", () => dialog.close())
+  panel.append(back, title, status)
   dialog.append(canvas, panel)
 
   let doors: HTMLButtonElement[] = []
-  /** Where the panel ends on the page, measured once for each picture. */
-  let panelEdge = { right: 0, bottom: 0 }
+  /**
+   * The size of the page and where the panel ends on it, and the size of each door's name: measured when first needed
+   * and again only after a change, because measuring right after moving things makes the browser lay out the page.
+   */
+  let page: { width: number; height: number; panelRight: number; panelBottom: number } | undefined
+  const nameSizes = new Map<HTMLButtonElement, { halfWidth: number; halfHeight: number }>()
+  const measurePage = () =>
+    (page ??= {
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      panelRight: panel.offsetLeft + panel.offsetWidth,
+      panelBottom: panel.offsetTop + panel.offsetHeight,
+    })
+  const forget = () => (page = undefined)
+  addEventListener("resize", forget)
+  new ResizeObserver(forget).observe(panel)
   /** Where each door's button is, for the next ones to stay clear of. */
   const placed: { x: number; y: number; halfWidth: number; halfHeight: number }[] = []
   const bubbles: HTMLElement[] = []
@@ -52,18 +63,23 @@ export function createRoomDialog(onClose: () => void) {
    */
   function placeName(i: number, x: number, y: number) {
     const door = doors[i]!
-    const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
-    const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
-    const left = clamp(x, halfWidth, canvas.clientWidth - halfWidth)
-    const besidePanel = left - halfWidth > panelEdge.right
-    const highest = halfHeight + (besidePanel ? 0 : panelEdge.bottom)
-    let top = clamp(y, highest, canvas.clientHeight - halfHeight)
+    const { width, height, panelRight, panelBottom } = measurePage()
+    let size = nameSizes.get(door)
+    if (!size) {
+      size = { halfWidth: door.offsetWidth / 2 + DOOR_MARGIN, halfHeight: door.offsetHeight / 2 + DOOR_MARGIN }
+      nameSizes.set(door, size)
+    }
+    const { halfWidth, halfHeight } = size
+    const left = clamp(x, halfWidth, width - halfWidth)
+    const besidePanel = left - halfWidth > panelRight
+    const highest = halfHeight + (besidePanel ? 0 : panelBottom)
+    let top = clamp(y, highest, height - halfHeight)
     for (const other of placed.slice(0, i))
       if (
         Math.abs(left - other.x) < halfWidth + other.halfWidth &&
         Math.abs(top - other.y) < halfHeight + other.halfHeight
       )
-        top = other.y + (halfHeight + other.halfHeight) * (other.y + 3 * halfHeight > canvas.clientHeight ? -1 : 1)
+        top = other.y + (halfHeight + other.halfHeight) * (other.y + 3 * halfHeight > height ? -1 : 1)
     return { x: left, y: top, halfWidth, halfHeight }
   }
 
@@ -75,6 +91,7 @@ export function createRoomDialog(onClose: () => void) {
     describe(name: string, ways: readonly Way[] = []) {
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
+      nameSizes.clear()
       doors = ways.map(({ label, go, isRepeat }) => {
         const door = createButton("", go)
         door.className = "door"
@@ -99,12 +116,12 @@ export function createRoomDialog(onClose: () => void) {
      */
     placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
+      const { width, panelRight, panelBottom } = measurePage()
       const half = clamp(size, DOORWAY_SIZES.smallest, DOORWAY_SIZES.largest) / 2
-      const left = clamp(x, half, canvas.clientWidth - half)
-      const top = clamp(y, half, canvas.clientHeight - half)
-      if (i === 0)
-        panelEdge = { right: panel.offsetLeft + panel.offsetWidth, bottom: panel.offsetTop + panel.offsetHeight }
-      const isBehindPanel = left - half < panelEdge.right + DOOR_MARGIN && top - half < panelEdge.bottom + DOOR_MARGIN
+      const left = clamp(x, half, width - half)
+      const top = clamp(y, half, page!.height - half)
+      const isBesidePanel = left - half > panelRight + DOOR_MARGIN
+      const isBehindPanel = !isBesidePanel && top - half < panelBottom + DOOR_MARGIN
       const isCrowded = placed
         .slice(0, i)
         .some(
@@ -114,6 +131,7 @@ export function createRoomDialog(onClose: () => void) {
       const isOnDoorway = Math.hypot(left - x, top - y) < half / 2 && !isBehindPanel && !isCrowded
       // Another table for the same game isn't needed when it can't be on its table.
       door.hidden = !isOnDoorway && door.tabIndex === -1
+      if (door.hidden && door === document.activeElement) back.focus() // rather than nowhere
       if (door.hidden) {
         placed[i] = { x: -Infinity, y: -Infinity, halfWidth: 0, halfHeight: 0 } // in nobody's way
         return
@@ -121,8 +139,9 @@ export function createRoomDialog(onClose: () => void) {
       door.classList.toggle("away", !isOnDoorway)
       // The name shows beside the edge of the page it is near, rather than past it.
       door.classList.toggle("name-start", left < NAME_ROOM.side)
-      door.classList.toggle("name-end", left > canvas.clientWidth - NAME_ROOM.side)
-      door.classList.toggle("name-below", top - half < NAME_ROOM.above)
+      door.classList.toggle("name-end", left > width - NAME_ROOM.side)
+      const roomAbove = top - half - (isBesidePanel ? 0 : panelBottom)
+      door.classList.toggle("name-below", roomAbove < NAME_ROOM.above) // not off the page, nor under the panel
       door.style.width = door.style.height = isOnDoorway ? `${2 * half}px` : ""
       if (isOnDoorway) placed[i] = { x: left, y: top, halfWidth: half, halfHeight: half }
       else placed[i] = placeName(i, x, y)

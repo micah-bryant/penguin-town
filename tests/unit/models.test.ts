@@ -79,7 +79,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(triangles).toBeLessThanOrEqual(15_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
-    const places = markedIn(room).filter((place) => !(place in GAMES)) // games are tested below
+    const places = markedIn(room).filter((place) => !(place in GAMES)) // games are tested above
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))

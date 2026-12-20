@@ -50,7 +50,7 @@ const BAG_HEIGHT = 3.6
 export const createCoffeeCatch = () =>
   createArcadeMachine({
     game: "coffeeCatch",
-    help: "Move the mouse, or a finger, to walk. Catch the bags of coffee, five at most, and at the platform on the left click or tap to drop each one off. Dodge everything else!",
+    help: "Move the mouse, a finger or the arrow keys to walk. Catch the bags of coffee, five at most, and at the platform on the left click, tap or press the space bar to drop each one off. Dodge everything else!",
     width: WIDTH,
     height: HEIGHT,
     touchKeys: {}, // played with the mouse or a finger, as in the original

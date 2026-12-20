@@ -200,7 +200,9 @@ for (const [width, height] of [
     await room(page, "Star Run").getByRole("button", { name: "Fire" }).tap()
     await expect(room(page, "Star Run")).toContainText(/Shots 3|Level 2/) // a hit clears the first level
   })
-  test(`the machines downstairs fit and have buttons to tap at ${width}x${height}`, async ({ page }) => {
+  test(`the machines downstairs fit, and are played by touching the game itself at ${width}x${height}`, async ({
+    page,
+  }) => {
     await storeIsland(page, [
       { type: "coffeeShop", x: 17, z: 21, rotation: 0 },
       { type: "skiLodge", x: 22, z: 21, rotation: 0 },

@@ -121,7 +121,8 @@ export function createArcadeMachine<Game extends ArcadeGame>(parts: Parts<Game>)
     const { width, height } = canvas.getBoundingClientRect()
     if (isRunning) use?.(game, (event.offsetX / width) * parts.width, (event.offsetY / height) * parts.height)
   }
-  canvas.addEventListener("pointerdown", atPointer(parts.onTap))
+  const tap = atPointer(parts.onTap)
+  canvas.addEventListener("pointerdown", (event) => event.button === 0 && tap(event)) // not a right click
   canvas.addEventListener("pointerdown", atPointer(parts.onPoint))
   canvas.addEventListener("pointermove", atPointer(parts.onPoint))
 

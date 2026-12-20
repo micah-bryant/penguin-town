@@ -159,11 +159,11 @@ test("the stairs themselves lead upstairs, and show where they go when pointed a
   await goInside(page, "coffeeShop")
   const stairs = page.getByRole("button", { name: "Go upstairs" })
   const name = stairs.getByText("Go upstairs")
-  await expect(name).toHaveCSS("opacity", "0") // nothing covers the room
   // About as large as the stairs, once the first picture has placed it.
   await expect
     .poll(async () => Math.min((await stairs.boundingBox())!.width, (await stairs.boundingBox())!.height))
     .toBeGreaterThan(60)
+  await expect(name).toHaveCSS("opacity", "0") // nothing covers the room
   await stairs.hover()
   await expect(name).toHaveCSS("opacity", "1")
   await stairs.click()
@@ -175,7 +175,8 @@ test("games open from the tables and machines themselves, with one button for ea
   await expect(page.locator(".door")).toHaveCount(5) // the ladder, the fishing door and three tables
   const table = page.getByRole("button", { name: "Play Frosty Four" })
   await expect(table).toHaveCount(1)
-  await expect(table).not.toHaveClass(/away/) // it is on the table
+  await expect(table).toHaveAttribute("style", /translate/) // placed by the first picture
+  await expect(table).not.toHaveClass(/away/) // on the table, rather than its name somewhere near
   await page.getByRole("button", { name: "Play Fishing Hole" }).click()
   await expect(room(page, "Fishing Hole")).toBeVisible()
 })

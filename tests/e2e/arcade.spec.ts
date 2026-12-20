@@ -36,16 +36,16 @@ test("Coffee Catch is in the Coffee Shop: bags are caught, and dropped off at th
   await expect(machine).toContainText("Lives 3 · Bags 0 of 20")
   await machine.getByRole("button", { name: "Start" }).click()
   await newGameWithRandom(machine, 0.48) // only bags, which land where the penguin starts
-  await expect(machine).toContainText(/Score [1-9]/)
-  await page.screenshot({ path: "test-results/arcade-coffeeCatch.png" })
   const screen = machine.getByRole("application")
   const { width, height } = (await screen.boundingBox())!
   const platform = { x: width * 0.05, y: height / 2 }
-  await screen.hover({ position: platform }) // the penguin follows to the platform
+  await expect(machine).toContainText(/Score [1-9]/)
+  await screen.hover({ position: platform }) // the penguin follows to the platform, before its arms are too full
   await expect(async () => {
     await screen.click({ position: platform })
     await expect(machine).toContainText(/Bags [1-5] of 20/, { timeout: 1000 })
   }).toPass()
+  await page.screenshot({ path: "test-results/arcade-coffeeCatch.png" })
 })
 
 test("in Fishing Hole, in the Ski Lodge, the hook goes where the water is pointed at", async ({ page }) => {
@@ -56,12 +56,10 @@ test("in Fishing Hole, in the Ski Lodge, the hook goes where the water is pointe
   const screen = machine.getByRole("application")
   const { width, height } = (await screen.boundingBox())!
   await screen.hover({ position: { x: width / 2, y: height * 0.31 } })
+  await expect(machine).toContainText("A fish bites!")
   await page.screenshot({ path: "test-results/arcade-fishingHole.png" })
-  await expect(async () => {
-    await screen.hover({ position: { x: width / 2, y: height * 0.31 } })
-    await screen.hover({ position: { x: width / 2, y: 2 } }) // a fish that has bitten comes out
-    await expect(machine).toContainText("Fish 1", { timeout: 3000 })
-  }).toPass()
+  await screen.hover({ position: { x: width / 2, y: height * 0.05 } }) // and comes out with the hook
+  await expect(machine).toContainText("Worms 3 · Fish 1")
 })
 
 test("Cold Feet is played with the arrow keys, and closing the machine keeps the game", async ({ page }) => {

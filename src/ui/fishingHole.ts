@@ -80,12 +80,12 @@ function drawSwimmer(
 export const createFishingHole = () =>
   createArcadeMachine({
     game: "fishingHole",
-    help: "Move the mouse, or a finger, up and down the water to move the hook. Pull fish up through the hole. Barrels and boots knock fish off; jellyfish, sharks and the crab under the ice take your worm. After 60 fish, catch the big one with a fish!",
+    help: "Move the mouse, a finger or the arrow keys up and down to move the hook. Pull fish up through the hole. Barrels and boots knock fish off; jellyfish, sharks and the crab under the ice take your worm. After 60 fish, catch the big one with a fish!",
     width: WIDTH,
     height: HEIGHT,
     touchKeys: {}, // played with the mouse or a finger, as in the original
     begin: () => new FishingHole(),
-    describe: ({ worms, caught }) => `Worms ${worms} · Fish ${caught}`,
+    describe: ({ worms, caught, hasFish }) => `Worms ${worms} · Fish ${caught}${hasFish ? " · A fish bites!" : ""}`,
     praise: ({ hasWon }) => (hasWon ? "You caught the big fish!" : undefined),
     onPoint: (game, _, y) => game.aim(y),
     draw(context, game) {

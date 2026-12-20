@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { Key } from "../../src/sim/arcade"
-import { bagsFor, CoffeeCatch, LEVELS, MOST_BAGS } from "../../src/sim/coffeeCatch"
-import { FISH_FOR, FishingHole, HEIGHT, SURFACE } from "../../src/sim/fishingHole"
+import { bagsFor, CoffeeCatch, LEVELS, MOST_BAGS, TRUCK_EDGE } from "../../src/sim/coffeeCatch"
+import { FISH_FOR, FishingHole, HEIGHT, SURFACE, type Swimmer } from "../../src/sim/fishingHole"
 
 /** The time between two pictures, in seconds. */
 const STEP = 1 / 60
@@ -13,6 +13,16 @@ function wait(game: CoffeeCatch | FishingHole, seconds: number) {
 /** Lets time pass until something is true, for at most a few minutes of the game. */
 function waitUntil(game: CoffeeCatch | FishingHole, isDone: () => boolean) {
   for (let i = 0; !isDone() && i < 300 / STEP; i++) game.advance(STEP, NOTHING)
+  expect(isDone()).toBe(true)
+}
+
+/** Keeps the hook at the depth of the first of a kind until something is true, for things that sink. */
+function follow(game: FishingHole, kind: Swimmer, isDone: () => boolean) {
+  for (let i = 0; !isDone() && i < 300 / STEP; i++) {
+    const it = game.visitors.find((visitor) => visitor.kind === kind)
+    if (it) game.aim(it.y)
+    game.advance(STEP, NOTHING)
+  }
   expect(isDone()).toBe(true)
 }
 
@@ -79,10 +89,22 @@ describe("Coffee Catch", () => {
     expect([game.level, game.delivered, game.score]).toEqual([1, 0, 0])
     emptyTruck(game)
     expect([game.level, game.delivered, game.lives]).toEqual([2, 0, 3])
+    expect(game.flights).toHaveLength(0) // the air is cleared for the next truck
     expect(game.score).toBe(bagsFor(1) * (2 + 3))
-    random = FISH
-    wait(game, 10)
-    expect(game.flights).toHaveLength(0) // fish only come from the third truck
+  })
+
+  test("more comes at once on later trucks", () => {
+    const game = new CoffeeCatch(() => BAGS)
+    for (const [i, atOnce] of [1, 2, 2, 3, 4].entries()) {
+      while (game.level < i + 1) emptyTruck(game)
+      game.aim(TRUCK_EDGE) // out of the way, so that every bag falls
+      let most = 0
+      for (let frame = 0; frame < 10 / STEP; frame++) {
+        game.advance(STEP, NOTHING)
+        most = Math.max(most, game.flights.length)
+      }
+      expect(most, `truck ${i + 1}`).toBe(atOnce)
+    }
   })
 
   test.each([
@@ -94,7 +116,12 @@ describe("Coffee Catch", () => {
     (level, _, kind, to) => {
       let random = BAGS
       const game = new CoffeeCatch(() => random)
-      while (game.level < level) emptyTruck(game)
+      while (game.level < level - 1) emptyTruck(game)
+      random = kind
+      wait(game, 10)
+      expect(game.flights).toHaveLength(0) // not on the truck before
+      random = BAGS
+      emptyTruck(game)
       game.aim(to - 20)
       random = kind
       wait(game, 6)
@@ -113,19 +140,26 @@ describe("Coffee Catch", () => {
       }
       expect(game.lives).toBe(2)
       expect(game.carried).toBe(0)
-      expect(game.flights).toHaveLength(0) // a moment's rest
+      wait(game, 1)
+      expect(game.flights).toHaveLength(0) // the air is cleared, for a moment's rest
     },
   )
 
   test("on the third and fifth trucks, one extra life comes", () => {
     let random = BAGS
     const game = new CoffeeCatch(() => random)
-    for (const level of [3, 4, 5]) {
-      while (game.level < level) emptyTruck(game)
+    for (const [level, lives] of [
+      [1, 3],
+      [2, 3],
+      [3, 4],
+      [4, 4],
+      [5, 5],
+    ]) {
+      while (game.level < level!) emptyTruck(game)
       random = LIVES
       game.aim(LIVES_LAND)
       wait(game, 20)
-      expect(game.lives).toBe(level === 4 ? 4 : level === 3 ? 4 : 5)
+      expect(game.lives, `truck ${level}`).toBe(lives)
       random = BAGS
     }
   })
@@ -142,14 +176,13 @@ describe("Coffee Catch", () => {
 })
 
 describe("Fishing Hole", () => {
-  // As above. With FISH only fish come, at a depth of 31. BARRELS, BOOTS and WORMS sink from the right, and reach the
-  // line at a depth of about 85. JELLYFISH (after the fifth fish) swim at 85, and SHARKS (after fish 19) at about 91.
+  // As above. With FISH only fish come, at a depth of 31. BARRELS, BOOTS and WORMS bring only those, which sink.
+  // JELLYFISH (after the fifth fish) swim at 85, and SHARKS (after fish 19) at about 91.
   const FISH = 0
   const FISH_DEPTH = 31
   const BARRELS = 0.6
   const BOOTS = 0.75
   const WORMS = 0.9
-  const SINKERS_MEET = 85
   const JELLYFISH = 0.857
   const SHARKS = 0.95
   const BIG_FISH = 0.999
@@ -193,21 +226,19 @@ describe("Fishing Hole", () => {
   test.each([
     ["barrel", BARRELS],
     ["boot", BOOTS],
-  ])("a %s knocks the fish off the hook, but leaves the worm", (_, kind) => {
+  ] satisfies [Swimmer, number][])("a %s knocks the fish off the hook, but leaves the worm", (name, kind) => {
     let random = FISH
     const game = new FishingHole(() => random)
     game.aim(FISH_DEPTH)
     waitUntil(game, () => game.hasFish)
     random = kind
-    game.aim(SINKERS_MEET)
-    waitUntil(game, () => !game.hasFish)
+    follow(game, name, () => !game.hasFish)
     expect([game.worms, game.isBaited, game.caught]).toEqual([3, true, 0])
   })
 
   test("a tin of worms gives one worm", () => {
     const game = new FishingHole(() => WORMS)
-    game.aim(SINKERS_MEET)
-    waitUntil(game, () => game.worms === 4)
+    follow(game, "worms", () => game.worms === 4)
     game.advance(STEP, NOTHING)
     expect(game.worms).toBe(4) // the tin is taken
   })
@@ -264,13 +295,18 @@ describe("Fishing Hole", () => {
     game.aim(91)
     waitUntil(game, () => game.worms === 2)
     expect(game.hasFish).toBe(false)
+    const kinds = game.visitors.map(({ kind }) => kind)
+    expect(kinds).toContain("shark")
+    expect(kinds).not.toContain("jellyfish") // which would take the worm too
   })
 
   test(`after ${FISH_FOR.crab} fish, the crab comes under the ice and cuts the line unless the hook is out`, () => {
     const game = new FishingHole(() => FISH)
     catchFish(game, FISH_FOR.crab)
     game.aim(FISH_DEPTH + 10)
-    waitUntil(game, () => game.crab !== undefined)
+    waitUntil(game, () => (game.crab?.waited ?? 0) > 0) // by the hole
+    wait(game, 1.5)
+    expect(game.worms).toBe(3) // it waits a moment first
     waitUntil(game, () => game.worms === 2)
     game.aim(SURFACE)
     waitUntil(game, () => game.crab === undefined)
