@@ -9,7 +9,7 @@ import { GRID_SIZE, isLand } from "./sim/grid"
 import type { Island } from "./sim/state"
 import { Walkers } from "./sim/walkers"
 
-const MAX_PENGUINS = 60
+const MAX_PENGUINS = 90
 /** How many penguins each building and outdoor place brings to the island. */
 const PENGUINS_PER_SIGHT = 3
 /** How much better than snow a path is to walk on. */

@@ -35,52 +35,52 @@ test.beforeEach(async ({ page }) => {
 
 test("builds, turns, moves and removes using only taps", async ({ page }) => {
   await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
-  await tapTile(page, 14.25, 12.25)
+  await tapTile(page, 21.25, 19.25)
   await page.screenshot({ path: "test-results/touch-placing.png" })
   await placing(page).getByRole("button", { name: "Rotate" }).tap()
   await placing(page).getByRole("button", { name: "Place" }).tap()
   await expect(placing(page)).toBeHidden() // there can only be one
   await expect(build(page)).toBeVisible()
 
-  await expectTile(page, 13, 13, undefined) // would be covered if it hadn't turned
-  await expectTile(page, 14, 13, "Pizza Parlor")
+  await expectTile(page, 20, 20, undefined) // would be covered if it hadn't turned
+  await expectTile(page, 21, 20, "Pizza Parlor")
   await page.screenshot({ path: "test-results/touch-selected.png" })
   await selected(page).getByRole("button", { name: "Move", exact: true }).tap()
-  await tapTile(page, 18, 18)
+  await tapTile(page, 25, 25)
   await placing(page).getByRole("button", { name: "Place" }).tap()
   await expect(selected(page)).toContainText("Pizza Parlor")
-  await expectTile(page, 14, 12, undefined)
-  await expectTile(page, 18, 18, "Pizza Parlor")
+  await expectTile(page, 21, 19, undefined)
+  await expectTile(page, 25, 25, "Pizza Parlor")
   await selected(page).getByRole("button", { name: "Remove" }).tap()
-  await expectTile(page, 18, 18, undefined)
+  await expectTile(page, 25, 25, undefined)
 })
 
 test("a tap alone builds nothing until it is confirmed", async ({ page }) => {
   const igloo = build(page).getByRole("button", { name: "Igloo" })
   await igloo.tap()
-  await tapTile(page, 14, 12)
+  await tapTile(page, 21, 19)
   await placing(page).getByRole("button", { name: "Done" }).tap()
-  await expectTile(page, 14, 12, undefined)
+  await expectTile(page, 21, 19, undefined)
   await igloo.tap()
-  await tapTile(page, 14, 12)
+  await tapTile(page, 21, 19)
   await placing(page).getByRole("button", { name: "Place" }).tap()
   await expect(placing(page).getByRole("button", { name: "Place" })).toBeDisabled() // until the next tap
   await placing(page).getByRole("button", { name: "Done" }).tap()
-  await expectTile(page, 14, 12, "Igloo")
+  await expectTile(page, 21, 19, "Igloo")
 })
 
 test("one finger draws a path and a tap adds one tile", async ({ page }) => {
   await build(page).getByRole("button", { name: "Path" }).tap()
-  await drag(page, [onScreen(page, 13, 10), onScreen(page, 14, 12), onScreen(page, 18, 18)])
-  await tapTile(page, 18, 10)
+  await drag(page, [onScreen(page, 20, 17), onScreen(page, 21, 19), onScreen(page, 25, 25)])
+  await tapTile(page, 25, 17)
   await placing(page).getByRole("button", { name: "Done" }).tap()
   await page.screenshot({ path: "test-results/touch-path.png" })
   for (const [x, z] of [
-    [13, 10],
-    [14, 12],
-    [16, 15],
-    [18, 18],
-    [18, 10],
+    [20, 17],
+    [21, 19],
+    [23, 22],
+    [25, 25],
+    [25, 17],
   ] as const)
     await expectTile(page, x, z, "Path")
 })
@@ -178,9 +178,9 @@ for (const [width, height] of [
   })
   test(`doors, panel and table stay apart inside at ${width}x${height}`, async ({ page }) => {
     await storeIsland(page, [
-      { type: "hotel", x: 10, z: 14, rotation: 0 },
-      { type: "nightClub", x: 15, z: 14, rotation: 0 },
-      { type: "skiLodge", x: 12, z: 18, rotation: 0 },
+      { type: "hotel", x: 17, z: 21, rotation: 0 },
+      { type: "nightClub", x: 22, z: 21, rotation: 0 },
+      { type: "skiLodge", x: 19, z: 25, rotation: 0 },
     ])
     await page.reload()
     await page.setViewportSize({ width, height })
@@ -194,11 +194,11 @@ for (const [width, height] of [
       }
       await page.getByRole("button", { name: "Back to the island" }).tap()
     }
-    await visit(10, 15, ["Go inside", "Hotel"])
-    await visit(13, 19, ["Go inside", "Ski Lodge"])
+    await visit(17, 22, ["Go inside", "Hotel"])
+    await visit(20, 26, ["Go inside", "Ski Lodge"])
     await visit(
-      16,
-      15,
+      23,
+      22,
       ["Go inside", "Night Club"],
       ["A hollow speaker?", "Boiler Room"],
       ["To the pool", "Underground Pool"],

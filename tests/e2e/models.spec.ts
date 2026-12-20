@@ -32,5 +32,5 @@ test("a full island with one of everything stays cheap to draw", async ({ page }
   const [, calls, triangles] = (await stats.innerText()).match(/\| (\d+) draw calls \| (\d+) triangles/)!.map(Number)
   console.log(`full island: ${calls} draw calls, ${triangles} triangles`)
   expect(calls).toBeLessThan(130)
-  expect(triangles).toBeLessThan(600_000)
+  expect(triangles).toBeLessThan(900_000)
 })

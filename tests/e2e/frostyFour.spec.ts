@@ -7,9 +7,9 @@ const board = (page: Page) => room(page, "Frosty Four")
 const column = (page: Page, number: number) => board(page).getByRole("button", { name: `Column ${number},` })
 
 async function openBoard(page: Page) {
-  await storeIsland(page, [{ type: "skiLodge", x: 14, z: 14, rotation: 0 }])
+  await storeIsland(page, [{ type: "skiLodge", x: 21, z: 21, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 15, 15, 0.4))
+  await page.mouse.click(...onScreen(page, 22, 22, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()
   await page.getByRole("button", { name: "Play Frosty Four" }).click()
 }

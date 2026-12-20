@@ -1,8 +1,8 @@
 import * as THREE from "three"
 
-const FLAKES = 1000
+const FLAKES = 1500
 /** Flakes fill a box this wide and high over the island. */
-const WIDTH = 80
+const WIDTH = 100
 const HEIGHT = 26
 const FALL_SPEED = 1.8
 

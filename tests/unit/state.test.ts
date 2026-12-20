@@ -77,13 +77,13 @@ test("moving frees the old tiles and may overlap where it stood", () => {
 
 test("a blocked move changes nothing", () => {
   const island = new Island()
-  island.place("igloo", at(8, 8))
-  island.place("igloo", at(12, 8))
-  const { id } = island.objectAt(8, 8)!
+  island.place("igloo", at(15, 15))
+  island.place("igloo", at(19, 15))
+  const { id } = island.objectAt(15, 15)!
   const changed = vi.fn<() => void>()
   island.onChange(changed)
-  expect(island.move(id, at(11, 8))).toBe(false)
-  expect(island.objectAt(8, 8)?.id).toBe(id)
+  expect(island.move(id, at(18, 15))).toBe(false)
+  expect(island.objectAt(15, 15)?.id).toBe(id)
   expect(changed).not.toHaveBeenCalled()
 })
 

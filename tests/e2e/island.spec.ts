@@ -20,7 +20,7 @@ test("zooms and pans", async ({ page }) => {
 })
 
 test("the camera tilts, but stops above the ground", async ({ page }) => {
-  await storeIsland(page, [{ type: "igloo", x: 20, z: 20, rotation: 0 }])
+  await storeIsland(page, [{ type: "igloo", x: 27, z: 27, rotation: 0 }])
   await page.goto("")
   const start = await settledView(page, "tilt-start")
   await page.mouse.move(640, 600)
@@ -30,10 +30,11 @@ test("the camera tilts, but stops above the ground", async ({ page }) => {
   await settledView(page, "lowest", start)
   // The igloo is only here on the screen if the camera stopped 76 degrees from straight up.
   const [, up, back] = START_VIEW.position
-  const distance = Math.hypot(up, back)
+  const [, , middle] = START_VIEW.target
+  const distance = Math.hypot(up, back - middle)
   const limit = (76 * Math.PI) / 180
-  const lowest = [0, distance * Math.cos(limit), distance * Math.sin(limit)] as const
-  await page.mouse.click(...onScreen(page, 20.5, 20.5, 0.5, lowest))
+  const lowest = [0, distance * Math.cos(limit), middle + distance * Math.sin(limit)] as const
+  await page.mouse.click(...onScreen(page, 27.5, 27.5, 0.5, lowest))
   await expect(selected(page)).toContainText("Igloo")
 })
 

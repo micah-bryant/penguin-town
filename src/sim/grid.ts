@@ -1,15 +1,15 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 
 /** The map is GRID_SIZE x GRID_SIZE tiles with the island in the middle; one tile is one world unit. */
-export const GRID_SIZE = 32
+export const GRID_SIZE = 46
 
 /** Distance from the middle of the island to the edge of the snow, in a direction. */
 export function coastRadius(angle: number): number {
-  // A wide oval with bays and headlands.
-  const oval = 1 / Math.hypot(Math.cos(angle) / 14, Math.sin(angle) / 11.8)
+  // A wide oval with bays and headlands, about where the island of the original game has them.
+  const oval = 1 / Math.hypot(Math.cos(angle) / 20, Math.sin(angle) / 17)
   const bays =
     0.055 * Math.sin(2 * angle + 0.9) +
-    0.075 * Math.sin(3 * angle + 0.4) +
+    0.07 * Math.sin(3 * angle - 2.6) +
     0.05 * Math.sin(5 * angle + 2.1) +
     0.018 * Math.sin(11 * angle)
   return oval * (1 + bays)

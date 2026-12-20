@@ -5,7 +5,7 @@ import { readSave, SaveError, writeSave } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
 
 const igloo = { type: "igloo", x: 12, z: 12, rotation: 0 }
-const save = (changes: object = {}) => JSON.stringify({ version: 2, objects: [igloo], ...changes })
+const save = (changes: object = {}) => JSON.stringify({ version: 3, objects: [igloo], ...changes })
 
 test("an island survives being saved and loaded", () => {
   const island = new Island()
@@ -44,15 +44,15 @@ test.each([
   ["null", "null"],
   ["a list", "[]"],
   ["no version", save({ version: undefined })],
-  ["an older version", save({ version: 1 })],
-  ["a later version", save({ version: 3 })],
+  ["an older version", save({ version: 2 })],
+  ["a later version", save({ version: 4 })],
   ["no objects", save({ objects: undefined })],
   ["objects that aren't a list", save({ objects: { length: 1 } })],
   ["an empty object", save({ objects: [null] })],
   ["an unknown building", save({ objects: [{ ...igloo, type: "castle" }] })],
   ["a built-in property name as a building", save({ objects: [{ ...igloo, type: "constructor" }] })],
   ["a fraction of a tile", save({ objects: [{ ...igloo, x: 1.5 }] })],
-  ["a building off the edge", save({ objects: [{ ...igloo, x: 31 }] })],
+  ["a building off the edge", save({ objects: [{ ...igloo, x: 45 }] })],
   [
     "a bench so far away that adding one tile changes nothing",
     save({ objects: [{ ...igloo, type: "bench", x: 2 ** 53 }] }),
@@ -86,5 +86,20 @@ test("ignores extra fields, such as the coins and levels of old saves, instead o
 test("the classic layout is a valid island with every building and place on it", () => {
   expect(readSave(writeSave(CLASSIC_LAYOUT))).toEqual(CLASSIC_LAYOUT)
   const sights = OBJECT_TYPES.filter((type) => catalogEntry(type).kind !== "decoration")
-  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type))).toEqual(new Set(sights))
+  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type).filter((type) => type !== "pineTree"))).toEqual(new Set(sights))
+})
+
+test("the classic layout leaves room to walk around every building", () => {
+  const island = new Island()
+  island.load(CLASSIC_LAYOUT)
+  for (const { type, x, z } of CLASSIC_LAYOUT.filter((each) => each.type !== "pineTree")) {
+    const { width, depth } = catalogEntry(type)
+    const near = new Set<string>()
+    for (let dz = -1; dz <= depth; dz++)
+      for (let dx = -1; dx <= width; dx++) {
+        const other = island.objectAt(x + dx, z + dz)
+        if (other && other.type !== "pineTree") near.add(`${other.type} ${other.id}`)
+      }
+    expect([...near], type).toHaveLength(1) // only itself
+  }
 })

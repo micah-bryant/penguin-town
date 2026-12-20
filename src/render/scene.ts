@@ -6,8 +6,8 @@ export const START_VIEW = {
   fov: 35,
   near: 1,
   far: 500,
-  position: [0, 31, 38],
-  target: [0, 0, 0],
+  position: [0, 38, 49.5],
+  target: [0, 0, 3], // a little south of the middle, so that the build menu doesn't cover the coast
 } as const
 
 /** Longer frames, as after a hidden tab, count as this many seconds, so nothing leaps away. */
@@ -93,6 +93,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
   const controls = createControls(camera, canvas, options)
+  controls.target.set(...START_VIEW.target)
 
   new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas

@@ -1,11 +1,8 @@
 import { catalogEntry, OBJECT_TYPES, type ObjectType } from "./catalog"
 import { GRID_SIZE, type Rotation, type Spot, suits, tilesUnder } from "./grid"
 
-/**
- * Raise this when older saves stop being valid. Version 2 brought a new coastline and buildings there can only be one of.
- * Its first saves also held coins and levels, which are ignored.
- */
-const VERSION = 2
+/** Raise this when older saves stop being valid, as when the island changes shape. */
+const VERSION = 3
 /** Far above any real save: a completely full island is under 100 KB. */
 export const MAX_SAVE_BYTES = 500_000
 

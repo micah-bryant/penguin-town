@@ -17,7 +17,7 @@ test("snow falls over the island", async ({ page }) => {
 
 test("nothing moves by itself when the player prefers less motion", async ({ page }) => {
   await page.clock.install()
-  await storeIsland(page, [{ type: "coffeeShop", x: 15, z: 15, rotation: 0 }]) // brings penguins
+  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }]) // brings penguins
   await page.goto("")
   await page.clock.fastForward(100) // enough to draw the first picture
   const before = await page.screenshot()
@@ -34,6 +34,6 @@ test("the classic layout places everything there can be one of", async ({ page }
   const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
   await expect(built).toHaveCount(OBJECT_TYPES.filter((type) => catalogEntry(type).unique).length)
   await page.screenshot({ path: "test-results/classic-layout.png" })
-  await page.mouse.click(...onScreen(page, 12, 16, 0.4))
+  await page.mouse.click(...onScreen(page, 18, 24, 0.4))
   await expect(selected(page)).toContainText("Night Club")
 })

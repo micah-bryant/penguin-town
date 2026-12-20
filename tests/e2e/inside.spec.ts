@@ -7,7 +7,7 @@ import { onScreen } from "./tiles"
 
 /** An island with one thing on it. The Lighthouse has to be near the sea. */
 const village = (type: ObjectType): [SavedObject] => [
-  { type, ...(type === "lighthouse" ? { x: 3, z: 16 } : { x: 14, z: 14 }), rotation: 0 },
+  { type, ...(type === "lighthouse" ? { x: 3, z: 21 } : { x: 21, z: 21 }), rotation: 0 },
 ]
 /** The middle of the room, without the panel. */
 const picture = (page: Page) => page.screenshot({ clip: { x: 340, y: 120, width: 600, height: 560 } })
@@ -71,7 +71,7 @@ test("keys pressed inside don't reach the island, and Escape leaves", async ({ p
 
 test("each building shows its own room", async ({ page }) => {
   const [igloo] = village("igloo")
-  const theater = { type: "theater", x: 18, z: 14, rotation: 0 } as const
+  const theater = { type: "theater", x: 25, z: 21, rotation: 0 } as const
   await storeIsland(page, [igloo, theater])
   await page.goto("")
   await select(page, igloo)

@@ -87,7 +87,7 @@ async function start() {
   let problem = "It needs a browser with WebGL 2 turned on."
   try {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
-    const view = createView(canvas, { reach: GRID_SIZE / 2, distances: [8, 75], keys: window })
+    const view = createView(canvas, { reach: GRID_SIZE / 2, distances: [8, 95], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
     const [models, penguin, pet] = await Promise.all([loadObjectModels(), loadPenguin(), loadModel("pet")])
     problem = "Something went wrong. Reloading the page may help."

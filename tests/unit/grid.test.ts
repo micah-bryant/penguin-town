@@ -36,7 +36,7 @@ test("the island is one piece, with sea all around", () => {
     for (const next of land) if (Math.abs(next.x - x) + Math.abs(next.z - z) === 1) reached.add(next)
   }
   expect(reached.size).toBe(land.length)
-  expect(land.length).toBeGreaterThan(400)
+  expect(land.length).toBeGreaterThan(800)
   for (const { x, z } of land) {
     expect(Math.min(x, z)).toBeGreaterThan(0)
     expect(Math.max(x, z)).toBeLessThan(GRID_SIZE - 1)
@@ -44,17 +44,17 @@ test("the island is one piece, with sea all around", () => {
 })
 
 test("only what needs the coast or the sea can't stand in the middle", () => {
-  const middle = { x: 15, z: 15, rotation: 0 } as const
+  const middle = { x: 21, z: 21, rotation: 0 } as const
   for (const type of OBJECT_TYPES) {
     expect(suits(type, middle), type).toBe(catalogEntry(type).at === undefined)
   }
 })
 
 test("a lighthouse needs the shore", () => {
-  const shore = Math.min(...everyTile.filter(({ x, z }) => z === 15 && isLand(x, z)).map(({ x }) => x))
+  const shore = Math.min(...everyTile.filter(({ x, z }) => z === 20 && isLand(x, z)).map(({ x }) => x))
   // Two tiles in from the sea is near enough; three isn't.
-  expect(suits("lighthouse", { x: shore + 1, z: 14, rotation: 0 })).toBe(true)
-  expect(suits("lighthouse", { x: shore + 2, z: 14, rotation: 0 })).toBe(false)
+  expect(suits("lighthouse", { x: shore + 1, z: 19, rotation: 0 })).toBe(true)
+  expect(suits("lighthouse", { x: shore + 2, z: 19, rotation: 0 })).toBe(false)
 })
 
 test("the iceberg only floats in open sea, on the map", () => {

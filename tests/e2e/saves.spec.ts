@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { expect, test, waitForGame } from "./fixtures"
 import { keptObjects, menuItem, selected } from "./parts"
-import { MAX_SAVE_BYTES } from "../../src/sim/save"
+import { MAX_SAVE_BYTES, writeSave } from "../../src/sim/save"
 import { onScreen } from "./tiles"
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Your island" })
@@ -11,7 +11,7 @@ const press = (page: Page, name: string) => dialog(page).getByRole("button", { n
 
 async function buildShop(page: Page) {
   await page.getByRole("button", { name: "Coffee Shop" }).click()
-  await page.mouse.click(...onScreen(page, 16, 16))
+  await page.mouse.click(...onScreen(page, 23, 23))
   await page.keyboard.press("Escape")
   await expect(menuItem(page, "Coffee Shop")).toContainText("built")
 }
@@ -24,7 +24,7 @@ async function upload(page: Page, name: string, text: string) {
 
 async function expectShop(page: Page) {
   await expect(menuItem(page, "Coffee Shop")).toContainText("built")
-  await page.mouse.click(...onScreen(page, 16, 16))
+  await page.mouse.click(...onScreen(page, 23, 23))
   await expect(selected(page)).toContainText("Coffee Shop")
 }
 
@@ -62,10 +62,10 @@ test("a broken upload is explained and changes nothing", async ({ page }) => {
   await openMenu(page)
   await upload(page, "photo.json", "not a save")
   await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Town save file")
-  const object = { type: "igloo", x: 12, z: 12, rotation: 0 }
-  await upload(page, "overlap.json", JSON.stringify({ version: 2, objects: [object, object] }))
+  const object = { type: "igloo", x: 19, z: 19, rotation: 0 } as const
+  await upload(page, "overlap.json", writeSave([object, object]))
   await expect(dialog(page).getByRole("alert")).toContainText("damaged")
-  const valid = JSON.stringify({ version: 2, objects: [object] })
+  const valid = writeSave([object])
   await upload(page, "big.json", valid.padEnd(MAX_SAVE_BYTES + 1))
   await expect(dialog(page).getByRole("alert")).toContainText("isn't a Penguin Town save file")
   await page.screenshot({ path: "test-results/saves-problem.png" })
@@ -102,7 +102,7 @@ test("only the newest tab saves, until another one is told to start over", async
   await expect(menuItem(newer, "Coffee Shop")).toContainText("built") // built moments ago in the older tab
   await expect(page.getByRole("status")).toContainText("open in another tab")
 
-  await page.mouse.click(...onScreen(page, 16, 16))
+  await page.mouse.click(...onScreen(page, 23, 23))
   await selected(page).getByRole("button", { name: "Remove" }).click()
   await expect(selected(page)).toBeHidden()
   expect(await page.evaluate(() => localStorage["penguin-town:island"])).toContain("coffeeShop")
