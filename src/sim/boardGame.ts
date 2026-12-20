@@ -61,6 +61,10 @@ export class BoardGame<Kind extends string, P extends Position<Kind>> implements
     return this.#position
   }
 
+  get turn(): Player {
+    return this.#position.turn
+  }
+
   get isOver(): boolean {
     return this.#moves.every((targets) => targets.length === 0)
   }

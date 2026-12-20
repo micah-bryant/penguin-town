@@ -13,7 +13,7 @@ const SHAPES: Record<ChessKind, string> = {
   king: "M18.5 3h3v3h3v3h-3v3c4-2 11-1 11 5 0 4-3 7-5 9v3l2 2v4H10.5v-4l2-2v-3c-2-2-5-5-5-9 0-6 7-7 11-5v-3h-3V6h3zM13 26h14",
 }
 
-/** Returns a function that opens a game of chess. */
+/** A game of chess. */
 export const createChess = () =>
   createBoardGame({
     game: "chess",

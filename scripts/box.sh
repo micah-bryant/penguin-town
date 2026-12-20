@@ -9,7 +9,12 @@ cd "$(dirname "$0")/.."
 IMAGE=mcr.microsoft.com/playwright:v1.66.1 # keep in step with @playwright/test
 VOLUME=penguin-town-node-modules
 
-net=(--network none)
+# Offline means a network of its own with no way out, and none to this computer either. Unlike no network at all,
+# it gives the container an address, so that two pages in a test can connect directly, as two phones do on Wi-Fi.
+OFFLINE=penguin-town-offline
+docker network inspect "$OFFLINE" >/dev/null 2>&1 ||
+  docker network create --internal --opt com.docker.network.bridge.inhibit_ipv4=true "$OFFLINE" >/dev/null
+net=(--network "$OFFLINE")
 case "${1:-}" in
   --net) net=(--network bridge); shift ;;
   --port) net=(-p "127.0.0.1:$2:$2"); shift 2 ;;

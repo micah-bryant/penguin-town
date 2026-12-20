@@ -5,8 +5,8 @@
 const KEY = "penguin-town:reply"
 const PATIENCE_MS = 3000
 
-/** Calls `onReply` once, when another tab hands over a reply. */
-export function waitForReply(onReply: (reply: string) => void) {
+/** Calls `onReply` once, when another tab hands over a reply. Returns a function that stops waiting. */
+export function waitForReply(onReply: (reply: string) => void): () => void {
   localStorage.removeItem(KEY) // left over from another time
   const stop = new AbortController()
   const look = () => {
@@ -20,6 +20,7 @@ export function waitForReply(onReply: (reply: string) => void) {
   // A tab that was paused in the background finds it on coming back.
   document.addEventListener("visibilitychange", look, { signal: stop.signal })
   window.addEventListener("focus", look, { signal: stop.signal })
+  return () => stop.abort()
 }
 
 /** Hands a reply to the waiting tab. Resolves to whether it was taken right away. */

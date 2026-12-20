@@ -1,5 +1,5 @@
 import { BoardGame, columnOf, type Move, type Position, rowOf, type Rules, SIDE } from "../sim/boardGame"
-import { type GameName, GAMES } from "../sim/rooms"
+import type { GameName } from "../sim/rooms"
 import { createButton } from "./button"
 import { createTableGame, isStill, NAMES } from "./tableGame"
 
@@ -28,8 +28,11 @@ function createPiece(outline: string, className: string): SVGElement {
   return svg
 }
 
-/** A game on a board with 64 squares: tap a piece, then where it goes. Returns a function that opens it. */
-export function createBoardGame<Kind extends string, P extends Position<Kind>>(parts: Parts<Kind, P>): () => void {
+const isSquare = (value: unknown) =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < SIDE * SIDE
+
+/** A game on a board with 64 squares: tap a piece, then where it goes. */
+export function createBoardGame<Kind extends string, P extends Position<Kind>>(parts: Parts<Kind, P>) {
   const board = document.createElement("div")
   board.className = "squares"
   const buttons = Array.from({ length: SIDE * SIDE }, (_, square) => {
@@ -45,14 +48,16 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   /** The move that was just made, until it is shown. */
   let made: Move | undefined
 
-  const press = (square: number) =>
-    play((game) => {
-      if (picked !== undefined && game.movesFrom(picked).includes(square)) {
-        made = { from: picked, to: square }
-        game.move(made)
-        picked = square // in checkers, the same piece may have to go on
-      } else picked = picked === square ? undefined : square
-    })
+  const press = (square: number) => {
+    const from = picked
+    if (from !== undefined && shown?.movesFrom(from).includes(square)) {
+      picked = square // in checkers, the same piece may have to go on
+      table.play({ from, to: square })
+    } else {
+      picked = picked === square ? undefined : square
+      table.show()
+    }
+  }
 
   const draw = (game: BoardGame<Kind, P>) => {
     const isNew = game !== shown
@@ -80,20 +85,28 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   /** Lets a piece that was just moved come from where it was. */
   const slide = ({ from, to }: Move) => {
     const [right, up] = [columnOf(from) - columnOf(to), rowOf(from) - rowOf(to)]
-    const start = `translate(${right * 100}%, ${-up * 100}%)`
+    const turned = board.classList.contains("flipped") ? -1 : 1 // the board is upside down, and so is the way
+    const start = `translate(${turned * right * 100}%, ${-turned * up * 100}%)`
     buttons[to]!.firstElementChild!.animate(
       { transform: [start, "none"], zIndex: [1, 1] }, // above the pieces it passes
       { duration: SLIDE, easing: "ease-in-out" },
     )
   }
 
-  const { open, play } = createTableGame({
-    name: GAMES[parts.game],
+  const table = createTableGame({
+    game: parts.game,
     className: parts.game,
     rules: parts.help,
     begin: (first) => new BoardGame<Kind, P>(parts.rules, first),
     board,
     draw,
+    apply(game, move: Move) {
+      if (!game.movesFrom(move.from).includes(move.to)) return
+      made = move
+      game.move(move)
+    },
+    isMove: (value): value is Move =>
+      typeof value === "object" && value !== null && isSquare((value as Move).from) && isSquare((value as Move).to),
   })
-  return open
+  return table
 }

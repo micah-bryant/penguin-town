@@ -43,15 +43,16 @@ test("closing the board leads back to the lodge and keeps the game", async ({ pa
   await expect(column(page, 4)).toHaveAccessibleName("Column 4, from the bottom: Star")
 })
 
-test("the Wi-Fi test opens in its own tab, and the game stays as it was", async ({ page }) => {
+test("playing on two phones shows how to invite the other one, and Cancel brings the game back", async ({ page }) => {
+  await page.context().grantPermissions(["microphone"]) // for its own address, without the internet: see twoPhones
   await openBoard(page)
   await column(page, 4).click()
-  const opened = page.waitForEvent("popup")
-  await board(page).getByRole("button", { name: "Connect two phones" }).click()
-  const wifiTest = await opened
-  await expect(wifiTest.getByRole("button", { name: "Invite a friend" })).toBeVisible()
-  await wifiTest.close()
+  await board(page).getByRole("button", { name: "Play on two phones" }).click()
+  await expect(board(page).getByRole("img", { name: "QR code" })).toBeVisible()
+  await expect(column(page, 4)).toBeHidden() // the steps take the board's place
+  await board(page).getByRole("button", { name: "Cancel" }).click()
   await expect(column(page, 4)).toHaveAccessibleName("Column 4, from the bottom: Star")
+  await expect(board(page).getByRole("img", { name: "QR code" })).toHaveCount(0)
 })
 
 test("a game played with the keyboard ends at New game, and Escape only closes the board", async ({ page }) => {
@@ -79,6 +80,16 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: `test-results/frosty-four-${width}.png` })
     await expect(board(page).getByRole("button")).toHaveCount(11) // seven columns, and four below the rules
+    await expectInReach(board(page), width, height)
+  })
+
+  test(`the steps to play on two phones fit at ${width}x${height}`, async ({ page }) => {
+    await page.context().grantPermissions(["microphone"]) // for its own address, without the internet: see twoPhones
+    await openBoard(page)
+    await page.setViewportSize({ width, height })
+    await board(page).getByRole("button", { name: "Play on two phones" }).click()
+    await expect(board(page).getByRole("img", { name: "QR code" })).toBeVisible()
+    await page.screenshot({ path: `test-results/frosty-four-pairing-${width}.png` })
     await expectInReach(board(page), width, height)
   })
 }

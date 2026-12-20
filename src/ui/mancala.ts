@@ -1,5 +1,4 @@
 import { across, cupsOf, Mancala, storeOf, type Turn } from "../sim/mancala"
-import { GAMES } from "../sim/rooms"
 import { createButton } from "./button"
 import { createTableGame, isStill, NAMES } from "./tableGame"
 
@@ -24,8 +23,8 @@ function fill(hole: HTMLElement, count: number) {
   }
 }
 
-/** The game with cups and beans. Returns a function that opens it. */
-export function createMancala(): () => void {
+/** The game with cups and beans. */
+export function createMancala() {
   const board = document.createElement("div")
   board.className = "beans"
   const holes: { element: HTMLElement; beans: HTMLElement; number: HTMLElement; label: string }[] = []
@@ -47,12 +46,7 @@ export function createMancala(): () => void {
     const cups = cupsOf(player).map((cup, i) =>
       add(
         cup,
-        createButton("", () =>
-          play((game) => {
-            game.sow(cup)
-            sownFrom = cup
-          }),
-        ),
+        createButton("", () => table.play(cup)),
         `${NAMES[player]}'s cup ${i + 1}`,
       ),
     )
@@ -123,13 +117,19 @@ export function createMancala(): () => void {
     return news + (last?.player === turn ? `${NAMES[turn]} goes again.` : `${NAMES[turn]}'s turn.`)
   }
 
-  const { open, play } = createTableGame({
-    name: GAMES.mancala,
+  const table = createTableGame({
+    game: "mancala",
     className: "mancala",
     rules: "End in your store to go again. End in your own empty cup to capture the beans across.",
     begin: (first) => new Mancala(first),
     board,
     draw,
+    apply(game, cup: number) {
+      if (!game.canSow(cup)) return
+      game.sow(cup)
+      sownFrom = cup
+    },
+    isMove: (value): value is number => Number.isInteger(value),
   })
-  return open
+  return table
 }

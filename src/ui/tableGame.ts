@@ -1,3 +1,6 @@
+import { type Message, readMessage, writeMessage } from "../pair/messages"
+import { type Pairing, startInvite, startJoin } from "../pair/pairing"
+import { type GameName, GAMES } from "../sim/rooms"
 import { other, type Player, type TableGame } from "../sim/tableGame"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
@@ -8,61 +11,150 @@ export const NAMES = ["Star", "Moon"] as const
 /** Whether the player asked their device for less movement. */
 export const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-interface Parts<Game> {
-  name: string
+interface Parts<Game, Move> {
+  game: GameName
   className: string
   /** A short reminder, below the status. */
   rules: string
   begin(first: Player): Game
-  /** Holds the buttons to play with. */
+  /**
+   * Holds the buttons to play with. It has the class `flipped` while this phone plays Moon with another phone, so that
+   * a board can turn its own side toward its player.
+   */
   board: HTMLElement
   /** Brings the board up to date. Returns what to tell the players. */
   draw(game: Game): string
+  /** Makes a move, which the game ignores if it isn't allowed. Moves are plain data, to send to another phone. */
+  apply(game: Game, move: Move): void
+  /** Whether something from another phone is a move, which `apply` can be given safely. */
+  isMove(value: unknown): value is Move
 }
 
-/** A dialog with a table game for two players who share one device. `play` makes a move and shows it. */
-export function createTableGame<Game extends TableGame>({ name, className, rules, begin, board, draw }: Parts<Game>) {
+/**
+ * A dialog with a table game for two players, who share one device or play on two phones on the same Wi-Fi.
+ * `play` makes a move and shows it, and `show` draws the board again. `join` takes an invitation from another phone.
+ */
+export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game, Move>) {
+  const { board, draw, apply, isMove } = parts
   let first: Player = 0
-  let game = begin(first)
+  let game = parts.begin(first)
+  /** Getting two phones to find each other, or playing on two phones once `channel` is open. */
+  let pairing: Pairing | undefined
+  let channel: RTCDataChannel | undefined
+  /** Which player this phone is, while two phones play together. */
+  let me: Player | undefined
+  /** How many games the two phones have started together. */
+  let round = 0
+  /** About the other phone, before the status. */
+  let news = ""
 
-  const { dialog, title } = createDialog(`panel table-game ${className}`, `${className}-title`)
-  title.textContent = name
+  const { dialog, title } = createDialog(`panel table-game ${parts.className}`, `${parts.className}-title`)
+  title.textContent = GAMES[parts.game]
   const status = document.createElement("p")
   status.setAttribute("role", "status")
   const help = document.createElement("p")
   help.className = "rules"
-  help.textContent = rules
+  help.textContent = parts.rules
+  board.tabIndex = -1 // where the keyboard waits while the other phone has its turn
 
-  const play = (move: (game: Game) => void) => {
-    move(game)
+  const begin = (starter: Player) => {
+    first = starter
+    game = parts.begin(first)
     show()
   }
-  const undo = createButton("Undo", () => play(() => game.undo()))
-  const again = createButton("New game", () => {
-    first = other(first) // the other player starts this time
-    game = begin(first)
+  const send = (message: Message<Move>) => channel?.send(writeMessage(message))
+
+  /** Makes a move on this phone, unless it is the other phone's turn. */
+  const play = (move: Move) => {
+    if (me !== undefined && game.turn !== me) return
+    apply(game, move)
+    send({ kind: "move", round, move })
+    show()
+  }
+  const undo = createButton("Undo", () => {
+    game.undo()
     show()
   })
+  const again = createButton("New game", () => {
+    begin(other(first)) // the other player starts this time
+    if (channel) send({ kind: "new", round: ++round, first })
+  })
+  const phones = createButton("", () => (pairing ? leave() : pair(startInvite(parts.game), 0)))
   const actions = document.createElement("div")
   actions.className = "actions"
   actions.append(
     undo,
     again,
-    createButton("Connect two phones (test)", () => window.open("pair.html")), // a new tab, so this game stays
+    phones,
     createButton("Close", () => dialog.close()),
   )
   const side = document.createElement("div")
   side.append(title, status, help, actions)
   dialog.append(board, side)
 
+  /** Pairs with another phone, which plays the other player: the phone that invited plays Star. */
+  function pair(started: Pairing, player: Player) {
+    pairing = started
+    news = ""
+    side.append(started.element)
+    show()
+    started.connected.then(
+      ({ connection, channel: opened }) => {
+        if (pairing !== started) return // given up on
+        started.element.remove()
+        channel = opened
+        me = player
+        opened.addEventListener("message", ({ data }) => receive(data))
+        const gone = () => pairing === started && leave("The other phone has left.")
+        opened.addEventListener("close", gone)
+        connection.addEventListener("connectionstatechange", () => {
+          if (connection.connectionState === "failed") gone()
+        })
+        if (player === 0) {
+          begin(0) // the phone that invited starts
+          send({ kind: "new", round: ++round, first })
+        } else show()
+      },
+      () => {}, // the steps say what went wrong
+    )
+  }
+
+  function leave(why = "") {
+    pairing?.stop()
+    pairing?.element.remove()
+    pairing = channel = me = undefined
+    news = why
+    show()
+  }
+
+  function receive(data: unknown) {
+    const message = readMessage(data, isMove)
+    if (!message || me === undefined) return
+    if (message.kind === "new" && message.round > round) {
+      round = message.round
+      begin(message.first)
+    } else if (message.kind === "move" && message.round === round && game.turn !== me) {
+      apply(game, message.move)
+      show()
+    }
+  }
+
   function show() {
-    status.textContent = draw(game)
+    const isPairing = pairing !== undefined && channel === undefined
+    board.hidden = help.hidden = status.hidden = isPairing // the steps take their place
+    board.classList.toggle("flipped", me === 1)
+    const you = me === undefined ? "" : ` You play ${NAMES[me]}.`
+    status.textContent = `${news && `${news} `}${draw(game)}${you}`
+    if (me !== undefined && game.turn !== me)
+      for (const button of board.querySelectorAll("button")) button.disabled = true
+    undo.hidden = me !== undefined // a move can't be taken back on two phones
     undo.disabled = !game.canUndo
     again.classList.toggle("primary", game.isOver)
+    phones.textContent = channel ? "Stop playing on two phones" : isPairing ? "Cancel" : "Play on two phones"
     // The button that was pressed may just have been turned off, and then the keyboard would go to the island.
     const pressed = document.activeElement
     if (pressed instanceof HTMLButtonElement && pressed.disabled)
-      (board.querySelector<HTMLButtonElement>("button:enabled") ?? again).focus()
+      (board.querySelector<HTMLButtonElement>("button:enabled") ?? (game.isOver ? again : board)).focus()
   }
 
   // Holding Enter presses a button again and again, which could go on to clear a game that was just won.
@@ -71,5 +163,15 @@ export function createTableGame<Game extends TableGame>({ name, className, rules
   })
 
   show()
-  return { open: () => dialog.showModal(), play }
+  return {
+    open: () => dialog.showModal(),
+    play,
+    show,
+    /** Opens the game to play with the phone that sent an invitation. */
+    join(code: string) {
+      dialog.showModal()
+      if (pairing) leave()
+      pair(startJoin(code), 1)
+    },
+  }
 }

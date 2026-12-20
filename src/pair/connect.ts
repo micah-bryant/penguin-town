@@ -12,7 +12,7 @@ export interface Side {
 function open() {
   // No servers: the devices only look for each other on their own network.
   const connection = new RTCPeerConnection({ iceServers: [] })
-  return { connection, channel: connection.createDataChannel("frosty-four", { negotiated: true, id: 0 }) }
+  return { connection, channel: connection.createDataChannel("game", { negotiated: true, id: 0 }) }
 }
 
 /** Waits until the browser knows its own addresses, which have to be in the code. */

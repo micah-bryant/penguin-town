@@ -8,6 +8,7 @@ import { ObjectLayer } from "./render/objects"
 import { Picker, PlacementGuide } from "./render/placement"
 import { createView, type View } from "./render/scene"
 import type { ObjectType } from "./sim/catalog"
+import type { GameName } from "./sim/rooms"
 import { GRID_SIZE } from "./sim/grid"
 import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
@@ -28,6 +29,18 @@ import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
 import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
+
+/**
+ * Opens the game that another phone invited this one to, when the page was opened from the invitation's link. The link
+ * is then taken off the address, so that reloading the page doesn't answer the same invitation again.
+ */
+function joinFromLink(tableGames: Record<string, { join(code: string): void }>) {
+  const invitation = new URLSearchParams(location.hash.slice(1))
+  const [game, code] = [invitation.get("game") ?? "", invitation.get("join")]
+  if (code === null) return
+  history.replaceState(null, "", location.pathname + location.search)
+  if (Object.hasOwn(tableGames, game)) tableGames[game]!.join(code)
+}
 
 interface Downloads {
   models: Record<ObjectType, Model>
@@ -51,11 +64,13 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     },
   })
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
-  const games = {
+  const tableGames = {
     chess: createChess(),
     checkers: createCheckers(),
     frostyFour: createFrostyFour(),
     mancala: createMancala(),
+  }
+  const arcade = {
     snowInvaders: createSnowInvaders(),
     starRun: createStarRun(),
     coldFeet: createColdFeet(),
@@ -63,10 +78,12 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     coffeeCatch: createCoffeeCatch(),
     fishingHole: createFishingHole(),
   }
+  const isTableGame = (game: GameName): game is keyof typeof tableGames => Object.hasOwn(tableGames, game)
+  joinFromLink(tableGames)
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),
-    onPlay: (game) => games[game](),
+    onPlay: (game) => (isTableGame(game) ? tableGames[game].open() : arcade[game]()),
   })
   const showSelected = createInspector({
     onGoInside: goInside,

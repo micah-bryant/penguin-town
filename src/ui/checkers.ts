@@ -9,7 +9,7 @@ const SHAPES: Record<CheckersKind, string> = {
   king: `${DISC}M11 14l5 5 4-8 4 8 5-5-2 13H13z`,
 }
 
-/** Returns a function that opens a game of checkers. */
+/** A game of checkers. */
 export const createCheckers = () =>
   createBoardGame({
     game: "checkers",

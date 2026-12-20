@@ -155,6 +155,54 @@ body {
   gap: 0.4rem;
 }
 
+.pairing {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.pairing .qr {
+  width: min(12rem, 60vw, 32dvh);
+  border-radius: 0.4rem;
+  image-rendering: pixelated;
+}
+
+/* On a phone held sideways, the code goes beside the steps. */
+@media (orientation: landscape) {
+  .pairing {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+
+  .pairing > * {
+    grid-column: 2;
+  }
+
+  .pairing .qr {
+    grid-row: 1 / span 6;
+    grid-column: 1;
+    width: min(12rem, 45dvh);
+  }
+}
+
+.pairing summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.pairing details {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pairing textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 3.5rem;
+  font-size: 1rem;
+}
+
 .place-bar {
   right: 0;
   bottom: calc(6.4rem + env(safe-area-inset-bottom));
@@ -384,6 +432,15 @@ dialog::backdrop {
   grid-template-columns: repeat(6, var(--cell));
 }
 
+/* Moon's side toward Moon, on Moon's phone: the board as seen from across the table. */
+.beans.flipped {
+  grid-template: "star-store star-cups moon-store" "star-store moon-cups moon-store" / auto auto auto;
+}
+
+.beans.flipped .cups {
+  direction: rtl;
+}
+
 .cups.star {
   grid-area: star-cups;
 }
@@ -494,6 +551,14 @@ dialog::backdrop {
   flex: none;
   grid-template-columns: repeat(8, var(--cell));
   background: #dff1f8;
+}
+
+/* Moon's side toward Moon, on Moon's phone: the squares in the opposite order. */
+.squares.flipped {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap-reverse;
+  width: calc(8 * var(--cell));
 }
 
 .squares + div {
