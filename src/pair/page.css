@@ -1,0 +1,56 @@
+body {
+  margin: 0 auto;
+  max-width: 28rem;
+  padding: 1rem;
+  background: #1c6fb5;
+  color: #fff;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}
+
+main,
+#report {
+  display: grid;
+  gap: 0.6rem;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #17497a;
+  font: inherit;
+  font-weight: bold;
+}
+
+canvas {
+  width: 100%;
+  border-radius: 0.6rem;
+  image-rendering: pixelated;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 4rem;
+  font-size: 1rem;
+}
+
+[role="status"] {
+  padding: 0.6rem;
+  border-radius: 0.6rem;
+  background: #fff3d6;
+  color: #17375e;
+  font-weight: bold;
+}
+
+pre {
+  overflow: auto;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}
