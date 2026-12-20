@@ -9,6 +9,8 @@ from models import pineTree
 BARK, BARK_DARK, BARK_LIGHT = "#8a5a34", "#5e3a22", "#b98350"
 ROPE, GOLD, GRASS, TEAL = "#d8c06a", "#d9a83a", "#8cc24a", "#3f9c94"
 ROCK, ROCK_LIGHT, BRICK = "#4c4e58", "#70737f", "#a0524a"
+WIDE = 0.31
+"""Half the width of the boardwalk."""
 COURT, COURT_LINE, EDGE = "#7f7cc0", "#5f5aa4", "#3f3a44"
 
 
@@ -121,6 +123,8 @@ def slide(m):
     for x, y, h in ((-0.26, 0.5, 0.9), (0.26, 0.5, 0.9), (-0.16, -0.5, 0.28), (0.42, -0.56, 0.28)):
         with m.at(x, y):
             post(m, h)
+    with m.at(0.26, 0.5, 0.9):
+        small_pet(m, "#8a5ae0")
     path = curve([(0, 0.56, 0.78), (0, 0.3, 0.52), (0.02, 0, 0.24), (0.08, -0.35, 0.09), (0.16, -0.68, 0.1)], 7)
 
     def trough(r, down=0.0):
@@ -151,13 +155,13 @@ def court(m):
 
 
 def boardwalk(m):
-    """Planks from the rocks to the trunk, and on around the pool to the boulder."""
-    line = curve([(-0.2, 0.62, 0.36), (0.3, 0.6, 0.36), (0.62, 0.28, 0.33), (0.92, 0.12, 0.26), (1.14, -0.18, 0.2)], 12)
+    """Planks from the rocks to the trunk, and on around the pool to the boulder, with ropes along both sides."""
+    line = curve([(-0.24, 0.68, 0.36), (0.22, 0.7, 0.36), (0.6, 0.42, 0.33), (0.9, 0.12, 0.26), (1.16, -0.2, 0.2)], 12)
     sides = []
     for k, (x, y, z) in enumerate(line):
         (x1, y1, _), (x2, y2, _) = line[max(k - 1, 0)], line[min(k + 1, len(line) - 1)]
         length = math.hypot(x2 - x1, y2 - y1)
-        across = (-(y2 - y1) / length * 0.21, (x2 - x1) / length * 0.21)
+        across = (-(y2 - y1) / length * WIDE, (x2 - x1) / length * WIDE)
         sides.append(((x - across[0], y - across[1], z), (x + across[0], y + across[1], z)))
     for k in range(len(line) - 1):
         (a, b), (c, d) = sides[k], sides[k + 1]
@@ -169,6 +173,12 @@ def boardwalk(m):
             post(m, z + 0.2)
     tops = [(x, y, z + 0.17) for x, y, z in (sides[k][0] for k in (0, 2, 5))]
     m.tube([tops[0], (tops[1][0], tops[1][1], tops[1][2] - 0.07), tops[2]], 0.016, ROPE, sides=4)
+    for k in (0, 3):
+        x, y, z = sides[k][1]
+        with m.at(x, y):
+            post(m, z + 0.2)
+    (x1, y1, z1), (x2, y2, z2) = sides[0][1], sides[3][1]
+    m.tube([(x1, y1, z1 + 0.17), ((x1 + x2) / 2, (y1 + y2) / 2, z1 + 0.1), (x2, y2, z2 + 0.17)], 0.016, ROPE, sides=4)
     x, y, z = sides[11][0]
     with m.at(x, y, z + 0.2):
         small_pet(m, "#d070d8")
@@ -231,7 +241,7 @@ def build(m):
         gate(m)
     with m.at(0.1, 0.05):
         court(m)
-    for x, y, r in ((-0.68, 0.32, 0.3), (-0.38, 0.4, 0.28), (-0.1, 0.38, 0.22), (1.5, -0.4, 0.27), (1.3, -0.5, 0.18)):
+    for x, y, r in ((-0.68, 0.32, 0.3), (-0.38, 0.4, 0.28), (-0.1, 0.38, 0.22), (-0.2, 0.68, 0.3), (1.5, -0.4, 0.27), (1.3, -0.5, 0.18)):
         with m.at(x, y):
             rock(m, r)
     boardwalk(m)
@@ -241,10 +251,10 @@ def build(m):
     with m.at(-1.6, -0.5, turn=6):
         slide(m)
     for k in range(3):  # stone steps
-        with m.at(-1.06, 0.12 - k * 0.15):
-            m.box(0.34, 0.16, 0.24 - k * 0.08, ("#a5a7ac", "#b4b6ba")[k % 2])
+        with m.at(-1.05, 0.12 - k * 0.15):
+            m.box(0.46, 0.16, 0.24 - k * 0.08, ("#a5a7ac", "#b4b6ba")[k % 2])
 
-    with m.at(0.02, 1.2):  # a hydrant
+    with m.at(-0.42, 1.28):  # a hydrant
         m.lathe([(0.1, 0), (0.1, 0.04), (0.075, 0.05), (0.075, 0.24), (0.1, 0.26), (0.06, 0.34), (0, 0.37)], "#d0323a", sides=7)
         with m.at(-0.13, 0, 0.17, lean=90):
             m.cyl(0.035, 0.26, "#a8242c", sides=6)
@@ -257,6 +267,12 @@ def build(m):
     for x, y, size in ((-1.72, 1.3, 0.55), (-1.7, -1.6, 0.5)):
         with m.at(x, y, scale=size):
             pineTree.build(m)
+    with m.at(1.62, 1.6):  # an old tree behind the trunk
+        m.tube([(0, 0, 0), (0.02, 0, 0.7), (-0.06, 0, 1.25)], 0.13, "#6b4a32", sides=7)
+        m.tube([(0, 0, 0.75), (0.16, -0.1, 1.15)], 0.06, "#6b4a32", sides=5)
+        for x, y, z, r in ((-0.2, -0.02, 1.4, 0.3), (0.12, -0.04, 1.5, 0.26), (-0.02, 0.1, 1.62, 0.26)):
+            with m.at(x, y, z):
+                m.ball(r, lambda f: "#3a7a4e" if f.normal.z > 0.4 else "#25583a", scale=(1, 0.9, 0.75), sides=8)
     for x, seed in ((-0.75, 1), (0.35, 4)):
         with m.at(x, -1.72):
             m.bush(0.6, 0.26, 0.26, "#4f8a6a", "#eaf6f0", seed=seed)

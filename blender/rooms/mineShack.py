@@ -36,25 +36,6 @@ def log_post(m, h, r=0.11):
         m.cyl(r * 1.08, 0.03, LOG_END, sides=9)
 
 
-def snow_edge(m, length, seed=0):
-    """Thick snow along the top of a wall, with drips and icicles below it. Along X, centered on the origin."""
-    count = round(length / 0.32)
-    points = [
-        (-length / 2 + length * k / count, -0.06 + 0.04 * math.sin(k * 1.9 + seed), 0.03 * math.sin(k * 2.6 + seed))
-        for k in range(count + 1)
-    ]
-    m.tube(points, 0.11, SNOW, sides=6)
-    for k in range(count * 2):
-        x = -length / 2 + length * (k + 0.5) / count / 2
-        with m.at(x, -0.1, -0.04), m.at(tilt=180):
-            m.lathe(
-                [(0.035 + 0.02 * (k % 2), 0), (0, 0.12 + 0.11 * abs(math.sin(k * 1.7 + seed)))],
-                (SNOW, "#cfe4fa")[k % 2],
-                sides=5,
-                smooth=False,
-            )
-
-
 def cart(m):
     """A riveted tub on four wheels. Runs along X."""
     with m.at(z=0.2):
@@ -78,6 +59,8 @@ def shed(m):
     for s in (-1, 1):
         with m.at(s * 0.64, 1.86):
             m.box(0.16, 0.68, 1.2, SHED)
+        with m.at(s * 0.54, 2.02):  # red inside, too
+            m.box(0.05, 0.4, 1.3, SHED_DARK)
         with m.at(s * 0.42, 1.8, 1.36, lean=s * 27):
             m.box(1.12, 0.9, 0.07, SHED_ROOF)
             for k in range(3):
@@ -87,10 +70,13 @@ def shed(m):
         m.box(0.2, 0.92, 0.08, SHED)
     with m.at(0, 2.1, 1.2):
         m.slab([(-0.6, 0), (0.6, 0), (0, 0.32)], 0.04, SHED_DARK)
-    for k in range(5):
-        with m.at(-0.33, 2.28 + k * 0.13, DECK + 0.1 + k * 0.17):
-            m.box(0.36, 0.17, 0.04, PLANK[k % 3])
-    m.tube([(-0.14, 2.22, DECK), (-0.14, 2.22, 0.55), (-0.14, 2.8, 1.25)], 0.025, "#c98a4a", sides=5)
+    for k in range(4):  # wide steps on the left, and then up to the right
+        with m.at(-0.27, 1.98 + k * 0.13):
+            m.box(0.48, 0.14, DECK + 0.1 + k * 0.1, PLANK[k % 3])
+    for k in range(3):
+        with m.at(0.06 + k * 0.15, 2.42, DECK + 0.46 + k * 0.12):
+            m.box(0.16, 0.26, 0.05, PLANK[k % 3])
+    m.tube([(0.0, 1.95, DECK), (0.0, 1.95, 0.62), (0.0, 2.3, 0.95), (0.45, 2.3, 1.3)], 0.025, "#c98a4a", sides=5)
     with m.at(0.43, 1.86, DECK, lean=10):
         d.pickaxe(m)
     with m.at(0.3, 1.66, DECK, lean=-14):  # a shovel
@@ -110,11 +96,11 @@ def build(m):
                 "#87a6cc",
             )
     with m.at(0, D / 2, H):
-        snow_edge(m, W)
+        d.snow_edge(m, W)
     for s in (-1, 1):
         with m.at(s * W / 2, 0, H, turn=-s * 90):
-            snow_edge(m, D, 2 + s)
-    for x, w, color in ((-2.75, 0.9, ICE), (-1.0, 0.5, "#6c6f79"), (1.15, 0.6, "#4c4f59"), (1.9, 0.5, "#6c6f79"), (2.85, 0.7, "#4c4f59")):
+            d.snow_edge(m, D, 2 + s)
+    for x, w, color in ((-2.8, 1.16, ICE), (-1.0, 0.5, "#6c6f79"), (1.15, 0.6, "#4c4f59"), (1.9, 0.5, "#6c6f79"), (2.85, 0.7, "#4c4f59")):
         with m.at(x, D / 2 - 0.015):  # folds in the rock
             m.slab([(-w / 2, 0), (w / 2, 0), (w * 0.36, H), (-w * 0.42, H)], 0.015, color)
 
@@ -166,8 +152,10 @@ def build(m):
     with m.at(-1.8, 1.95, H - 0.14):
         f.sign(m, "DIG TEAM", 1.0, 0.32, "#8d99a6", "#f4f9ff", border="#3a3a40")
         for s in (-1, 1):
+            with m.at(s * 0.57, 0, -0.16):
+                m.box(0.15, 0.04, 0.32, "#3a3a40")
             for k in range(3):
-                with m.at(s * 0.56, -0.04, -0.1 + k * 0.1, lean=30):
+                with m.at(s * 0.57, -0.026, -0.1 + k * 0.1, lean=30):
                     m.box(0.1, 0.02, 0.04, "#f2cf2e")
     with m.at(-1.05, 2.0, H - 0.12):  # a helmet with a lamp on it
         m.ball(0.17, "#d9402a", scale=(0.95, 0.5, 1.1), sides=10)
@@ -175,7 +163,7 @@ def build(m):
             m.ball(0.06, "#ffe27a", scale=(1, 0.5, 1), sides=8, material="glow")
 
     # The ice cave on the left, the way to the pool.
-    with m.at(-W / 2 + 0.02, -0.5, turn=90):
+    with m.at(-W / 2 + 0.02, -0.5, turn=90, scale=1.2):
         arch = [(0.52 * math.cos(a), 0.92 + 0.46 * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
         m.slab([(-0.52, 0), (0.52, 0), *arch], 0.02, "#16286a")
         with m.at(0, -0.012):
@@ -188,7 +176,7 @@ def build(m):
             (-0.58, -0.04, 0.5),
             *((x * 1.13, -0.03 - 0.02 * (k % 2), z + 0.03) for k, (x, z) in enumerate(arch[::-1])),
         ]
-        m.tube([*edge, (0.57, -0.04, 0.5), (0.63, 0, 0)], 0.08, SNOW, sides=6)
+        m.tube([*edge, (0.57, -0.04, 0.5), (0.63, 0, 0)], 0.11, SNOW, sides=6)
         with m.at(0, -0.07, 1.34):
             d.icicles(m, 0.9)
         m.spot("door", 0, -0.1, 0.62)
@@ -229,7 +217,10 @@ def build(m):
             log_post(m, H - 0.3, 0.07)
     with m.at(2.1, 1.42, H - 0.28, lean=3):
         f.sign(m, "CART RIDES", 1.5, 0.34, "#8a5f3c", "#fff2d0", border=f.WOOD_DARK)
-    with m.at(2.75, 1.55, H - 0.04), m.at(scale=2.4):
+    for k in range(4):
+        with m.at(2.98, 1.1, 1.62 + k * 0.08, turn=90 * (k % 2)):
+            m.box(0.06, 0.02, 0.08, "#4a4f6a")
+    with m.at(2.98, 1.1, 1.1), m.at(scale=1.9):
         d.lantern(m)
     with m.at(1.75, 1.45, H - 0.06, turn=-14), m.at(scale=0.45):
         cart(m)
@@ -291,7 +282,7 @@ def build(m):
     for x, y, r in ((-1.25, -1.3, 0.1), (-1.5, -1.1, 0.07), (-2.2, 0.55, 0.08), (0.5, 0.35, 0.05), (1.1, 0.2, 0.06), (-0.3, -1.9, 0.07)):
         with m.at(x, y):
             boulder(m, r, 1)
-    with m.at(-2.05, -0.95, lean=-25):
+    with m.at(-1.95, -1.2, lean=-25):
         d.pickaxe(m)
     for x, y in ((0.75, 0.3), (-0.4, -1.5)):
         with m.at(x, y):

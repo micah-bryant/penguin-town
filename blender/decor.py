@@ -349,6 +349,25 @@ def icicles(m, length, color="#d4ecfa", seed=0):
             m.lathe([(0.055, 0), (0.03, 0.12), (0, 0.2 + 0.13 * ((i * 5 + seed) % 4))], color, sides=5, smooth=False)
 
 
+def snow_edge(m, length, seed=0):
+    """Thick snow along the top of a wall, with drips and icicles below it. Along X, centered on the origin."""
+    count = round(length / 0.32)
+    points = [
+        (-length / 2 + length * k / count, -0.06 + 0.04 * math.sin(k * 1.9 + seed), 0.03 * math.sin(k * 2.6 + seed))
+        for k in range(count + 1)
+    ]
+    m.tube(points, 0.11, "#f2f7ff", sides=6)
+    for k in range(count * 2):
+        x = -length / 2 + length * (k + 0.5) / count / 2
+        with m.at(x, -0.1, -0.04), m.at(tilt=180):
+            m.lathe(
+                [(0.035 + 0.02 * (k % 2), 0), (0, 0.12 + 0.11 * abs(math.sin(k * 1.7 + seed)))],
+                ("#f2f7ff", "#cfe4fa")[k % 2],
+                sides=5,
+                smooth=False,
+            )
+
+
 def golden_lift(m):
     """Stands against a wall and faces -Y: golden doors with a flower on them, and a dial above. Penguins appear at it."""
     with m.at(0, -0.06):

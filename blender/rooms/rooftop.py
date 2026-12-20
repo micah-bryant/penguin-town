@@ -16,7 +16,7 @@ POOL = (0.85, 0.5)
 
 
 def pool_edge(grow=0.0, count=96):
-    """An egg lying on its side, with the pet's pointed tufts of hair at the back and the right."""
+    """An egg lying on its side, with the pet's tufts of hair at the back and the right."""
     points = []
     first, last, tufts = math.radians(-62), math.radians(108), 7
     for k in range(count):
@@ -26,7 +26,7 @@ def pool_edge(grow=0.0, count=96):
         tuft = 0.0
         if 0 < along < 1:
             share = along * tufts % 1
-            tuft = 0.23 * (share / 0.62 if share < 0.62 else (1 - share) / 0.38)
+            tuft = 0.21 * math.sin(math.pi * share**1.3) ** 0.7
         points.append(((1.0 + grow + tuft) * math.cos(a), (0.6 + grow + tuft * 0.8) * math.sin(a)))
     return points
 
@@ -73,9 +73,9 @@ def stones(m, w, h, seed=0):
 def lounger(m):
     """A purple sofa for dozing, with a headboard that says so."""
     with m.at(0, 0.24, 0.1):
-        arch = [(0.42 * math.cos(a), 0.36 + 0.22 * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
+        arch = [(0.42 * math.cos(a), 0.5 + 0.22 * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
         m.slab([(-0.42, 0), (0.42, 0), *arch], 0.06, "#7fc0a8", back_face=True)
-        for x, z, size in ((-0.1, 0.46, 0.13), (0.06, 0.4, 0.1), (0.18, 0.36, 0.075)):
+        for x, z, size in ((-0.1, 0.58, 0.14), (0.07, 0.52, 0.11), (0.2, 0.47, 0.085)):
             with m.at(x, -0.008, z):
                 m.text("Z", size, "#2f5f58", depth=0.008)
     f.sofa(m, 2, PURPLE, "sleep", dark=PURPLE_DARK, wood=PURPLE_DARK)
@@ -122,11 +122,15 @@ def booth(m):
     with m.at(z=0.92):
         m.lathe(
             [(0.42, 0), (0.34, 0.08), (0.17, 0.15), (0, 0.17)],
-            "#1fb8b4",
+            "#0fa8a6",
             sides=14,
             smooth=False,
             material="glass",
         )
+        m.ring(0.42, 0.014, "#1f8f90")
+        for k in range(7):
+            with m.at(turn=k * 360 / 7), m.at(0.27, 0, 0.1, lean=28):
+                m.box(0.15, 0.028, 0.012, "#0d7f80")
 
 
 def decks(m):
@@ -208,9 +212,9 @@ def build(m):
     for x, y in ((-3.15, 0.75), (-0.85, 2.1)):
         with m.at(x, y):
             m.box(0.18, 0.18, 1.6, STONE)
-    with m.at(-1.45, 0.78, 1.0):  # to the food
+    with m.at(-1.6, 0.98, 1.02):  # to the food
         for x in (-0.07, 0.07):
-            m.tube([(x, 0.03, 0.28), (x, 0.03, 0.5)], 0.02, "#5a4c58", sides=5)
+            m.tube([(x, 0.03, 0.28), (x, 0.03, 0.56)], 0.024, "#5a4c58", sides=5)
         m.slab(
             [(0, -0.18), (0.24, 0.06), (0.16, 0.06), (0.16, 0.3), (-0.16, 0.3), (-0.16, 0.06), (-0.24, 0.06)],
             0.05,
@@ -240,9 +244,11 @@ def build(m):
         m.box(1.9, 0.03, 0.14, GLASS)
     for k in range(4):
         with m.at(-2.5 + k * 0.43, 1.92, 0.23):
-            m.box(0.3, 0.05, 0.34 if k % 2 else 0.46, "#dca850", bevel=0.015)
-    with m.at(0.0, 2.1, 0.0):
-        m.bush(6.2, 0.24, 0.6, "#5fa884", "#bfe6c4")
+            m.box(0.34, 0.05, 0.42 if k % 2 else 0.56, "#dca850", bevel=0.015)
+            with m.at(0, -0.03, 0.24):
+                m.box(0.16, 0.02, 0.1 if k % 2 else 0.2, "#8a5f2a")
+    with m.at(0.0, 2.36, -0.05):
+        m.bush(6.2, 0.26, 0.55, "#5fa884", "#bfe6c4")
 
     # The pool, with sofas behind it.
     with m.at(*POOL):
@@ -317,9 +323,13 @@ def build(m):
             for s in (-1, 1):
                 with m.at(s * 0.34, 0, 0):
                     m.box(0.09, 0.14, 0.26, "#5a565e", top=(0.6, 0.8))
+            with m.at(z=0.42):
+                for k, color in enumerate(("#e0382c", "#f0c22e", "#4fae4a")):
+                    with m.at(z=k * 0.025):
+                        m.lathe([(0.14, 0), (0.185, 0), (0.185, 0.025), (0.14, 0.025)], color, sides=16)
             for z, color in ((0.1, "#4fae4a"), (0.15, "#f0c22e"), (0.2, "#e0622e")):
                 with m.at(z=z):
-                    m.lathe([(0.28, 0), (0.318 - (z - 0.1) * 0.12, 0), (0.318 - (z - 0.1) * 0.12, 0.045), (0.28, 0.045)], color, sides=16)
+                    m.lathe([(0.28, 0), (0.345, 0), (0.345, 0.045), (0.28, 0.045)], color, sides=16)
 
     # The bar on the left, facing the pool.
     with m.at(-2.42, -1.15, turn=90):

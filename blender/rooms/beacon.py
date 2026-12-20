@@ -53,7 +53,7 @@ def light(m):
         after = (k + 1) % 8
         a, b = (tuple(base[j][axis] * 0.55 + top[j][axis] * 0.45 for axis in (0, 1)) for j in (k, after))
         m.tube([(*a, 0.64), (*b, 0.64)], 0.04, CURB, sides=5)
-        m.sheet([[(*base[k], 0.12), (*base[after], 0.12)], [(*top[k], high), (*top[after], high)]], "#f4f2a0", material="glass")
+        m.sheet([[(*base[k], 0.12), (*base[after], 0.12)], [(*top[k], high), (*top[after], high)]], "#fffbd0", material="glass")
     ring = [math.tau * k / 24 for k in range(25)]
 
     def roof(levels):
@@ -83,7 +83,7 @@ def light(m):
             rows.append(row)
         m.sheet(rows, lambda face: "#dfe8f6" if face.normal.z < 0.25 else "#ffffff", smooth=True)
     # The lens: a drum with many rings of glass above and below.
-    with m.at(z=0.04, scale=1.25):
+    with m.at(z=0.04, scale=1.6):
         m.lathe([(0.42, 0), (0.42, 0.14), (0.34, 0.16), (0.34, 0.24), (0, 0.24)], LENS_DARK, sides=16)
         for k in range(14):
             a = math.tau * k / 14
@@ -95,12 +95,12 @@ def light(m):
             r = 0.36 + 0.04 * min(k, 2) - 0.026 * max(0, k - 5)
             steps += [(r, z), (r, z + 0.048), (r - 0.035, z + 0.052), (r - 0.035, z + 0.066)]
         m.lathe(
-            [*steps, (0, 1.06)], lambda face: "#fffdf0" if abs(face.normal.z) < 0.5 else "#e9dc96", sides=14, material="glow", smooth=False
+            [*steps, (0, 1.06)], lambda face: "#fffef2" if abs(face.normal.z) < 0.5 else "#ffee9c", sides=14, material="glow", smooth=False
         )
     for a in (200, 250, 290, 340):
         x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
-        m.tube([(0.5 * x, 0.5 * y, 0.16), (0.75 * x, 0.75 * y, 0.17), (1.0 * x, 1.0 * y, 0.05)], 0.025, "#7fa892", sides=5)
-    with m.at(-0.85, -0.3, 0.04, turn=-35):
+        m.tube([(0.66 * x, 0.66 * y, 0.16), (0.84 * x, 0.84 * y, 0.17), (1.0 * x, 1.0 * y, 0.05)], 0.025, "#7fa892", sides=5)
+    with m.at(-0.98, -0.3, 0.04, turn=-35):
         m.box(0.26, 0.06, 0.4, "#b9c4a8")
         m.box(0.06, 0.14, 0.24, f.METAL_DARK)
 
@@ -134,6 +134,9 @@ def launch_pad(m):
                         m.sheet([[(-0.05, -0.06, 0), (0.03, -0.06, 0)], [(-0.01, 0.06, 0), (0.07, 0.06, 0)]], "#3a3a40")
         with m.at(z=0.004):
             f.flat(m, 0.68, 0.68, "#a7abb3")
+            for k in range(16):  # a pattern against slipping
+                with m.at(-0.24 + (k % 4) * 0.16, -0.24 + (k // 4) * 0.16, 0.002, turn=45 * (-1) ** (k + k // 4)):
+                    f.flat(m, 0.07, 0.02, "#6f747e")
     for y in (-0.54, 0.54):
         for k in range(5):
             with m.at(-0.42 + k * 0.21, y, 0.09):
@@ -141,11 +144,12 @@ def launch_pad(m):
 
 
 def build(m):
-    # The tower below, getting narrower.
+    # Thick rings around the deck, and the red tower below them.
     for low, high, wide, narrow, color in (
-        (-0.14, 0, 0.02, 0.1, SLATE),
-        (-0.34, -0.14, -0.12, -0.02, STEEL),
-        (-0.8, -0.34, -0.75, -0.5, "#c0392f"),
+        (-0.16, 0, 0.1, 0.12, "#77757a"),
+        (-0.3, -0.16, 0.03, 0.06, "#5c5a60"),
+        (-0.44, -0.3, -0.05, -0.02, "#77757a"),
+        (-1.3, -0.44, -0.4, -0.16, "#c0392f"),
     ):
         m.loft([[(x, y, z) for x, y in corners(grow)] for z, grow in ((low, wide), (high - 0.001, narrow))], color)
     m.loft([[(x, y, z) for x, y in corners()] for z in (-0.02, 0)], DECK)
@@ -169,7 +173,7 @@ def build(m):
     with m.at(-1.95, 1.62, turn=35):
         telescope(m)
     m.spot("lookout", -1.6, 1.22, turn=215)
-    for x, y, turn in ((-1.32, 1.78, 8), (1.2, 1.8, -6)):
+    for x, y, turn in ((-2.2, 1.05, 48), (1.2, 1.8, -6)):
         with m.at(x, y, turn=turn):
             m.box(0.6, 0.24, 0.24, "#c99a62")
             for side in (-0.28, 0.28):

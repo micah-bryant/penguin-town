@@ -104,19 +104,12 @@ def clock_tower(m):
                     m.text("4:57", 0.19, "#e8fbff", depth=0.01, width=0.42, material="glow")
         with m.at(0, -0.29, 0.18):
             m.box(0.4, 0.04, 0.12, "#3f8fa8")
+            with m.at(0, -0.022, 0.06):
+                m.text("BRR!", 0.09, "#ffffff", depth=0.01)
     with m.at(0, -0.52, 1.2):
         m.box(0.7, 0.06, 0.2, "#c98a44")
         with m.at(0, -0.035, 0.1):
             m.text("SNOW O'CLOCK", 0.085, "#3a2a5a", depth=0.01, width=0.58)
-    with m.at(0, -0.31, 0.48):
-        m.text("BRR!", 0.08, "#ffffff", depth=0.01)
-    for x, z, r, color in ((-0.4, 0.95, 0.19, "#565b66"), (0.4, 1.0, 0.19, "#565b66"), (0.42, 0.55, 0.14, "#d9c79a")):
-        with m.at(x, -0.1, z, tilt=90):
-            for k in range(4):
-                with m.at(turn=k * 45):
-                    m.box(r * 2.3, r * 0.34, 0.06, color)
-            m.cyl(r * 0.85, 0.07, color, sides=10)
-            m.cyl(r * 0.3, 0.08, "#2f333c", sides=6)
     m.tube([(0.36, -0.2, 0.72), (0.55, -0.3, 0.72)], 0.02, STEEL)
     with m.at(0.55, -0.3, 0.8, tilt=90):
         for k, (r, color) in enumerate(((0.12, "#d9323a"), (0.085, "#ffffff"), (0.05, "#d9323a"))):
@@ -156,7 +149,7 @@ def snow_pets(m):
     for lean in (-78, -48, -20, 8, 36, 64, 88):
         with m.at(z=0.64, lean=lean), m.at(z=0.1):
             m.cyl(0.042, 0.11, SNOW, top=0.02, sides=6)
-    with m.at(-0.02, -0.15, 0.6, turn=-35, tilt=90):
+    with m.at(-0.02, -0.15, 0.62, turn=-35, tilt=78):
         m.cyl(0.03, 0.2, "#ee8d12", top=0.005, sides=6)
     with m.at(z=0.47):
         m.lathe([(0.13, 0), (0.16, 0.025), (0.13, 0.06), (0, 0.06)], "#6a3f78", sides=9)
@@ -197,13 +190,13 @@ def build(m):
             m.ball(0.06, SNOW, sides=6)
     with m.at(1.1, -1.45):
         snow_pets(m)
-    for x, y, size in ((-1.1, 1.5, 0.78), (-0.5, 1.68, 0.5), (1.2, 0.85, 0.48)):
+    for x, y, size in ((-1.1, 1.5, 0.78), (-0.5, 1.68, 0.5), (1.28, 1.72, 0.48)):
         with m.at(x, y, scale=size):
             pineTree.build(m)
     for x, y, r in ((-0.85, 1.12, 0.14), (-0.72, 1.2, 0.1), (1.34, 0.5, 0.12)):
         with m.at(x, y):
             rock(m, r)
-    for x, y, way in ((-1.15, 0.95, -1), (1.3, 1.15, 1)):
+    for x, y, way in ((-1.15, 0.95, -1), (1.3, 0.92, 1)):
         with m.at(x, y):
             sign(m, way)
     with m.at(-0.55, 1.15):

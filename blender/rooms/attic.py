@@ -344,7 +344,7 @@ def build(m):
     for k in range(3):
         with m.at(-1.55, -1.92, k * 0.06, turn=k * 11 - 8):
             pizza_box(m)
-    with m.at(0.0, -1.62, turn=148):
+    with m.at(-0.02, -1.6, turn=148, scale=1.25):
         f.sofa(m, 2, ORANGE, "read", dark=ORANGE_DARK, wood=ORANGE)
         with m.at(-0.1, 0.17, 0.36):  # a lace blanket over its back
             m.box(0.42, 0.2, 0.14, "#d9d6d0", bevel=0.03)

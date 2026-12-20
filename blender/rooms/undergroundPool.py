@@ -58,23 +58,28 @@ def sea_window(m):
                 m.ball(0.013, "#5a584c", scale=(1, 0.5, 1), sides=4)
 
 
-def fish(m, color, size=0.1):
-    m.ball(size, color, scale=(1.3, 0.1, 0.7), sides=9, material="glow")
-    m.slab([(size, 0), (size * 1.9, -size * 0.6), (size * 1.9, size * 0.6)], 0.005, color, material="glow")
+def mound(m, r, h):
+    """A smooth lump of blue ice, with thick snow that drips down it."""
+    m.lathe([(r * 1.1, 0), (r, h * 0.25), (r * 0.7, h * 0.6), (r * 0.36, h * 0.85), (0, h * 0.92)], ICE, sides=9)
+    m.lathe([(r * 0.6, h * 0.7), (r * 0.62, h * 0.76), (r * 0.42, h * 0.92), (r * 0.2, h), (0, h * 1.02)], "#f2f7ff", sides=9)
+    for k in range(4):
+        a = math.tau * k / 4 + r * 9
+        x, y = r * math.cos(a), r * math.sin(a)
+        m.tube(
+            [(x * 0.5, y * 0.5, h * 0.78), (x * 0.74, y * 0.74, h * 0.64), (x * 0.9, y * 0.9, h * (0.44 + 0.06 * (k % 3)))],
+            r * 0.15,
+            "#f2f7ff",
+            sides=5,
+        )
 
 
 def ice_wall(m, length, seed):
-    """Lumps of blue ice with snow on top along a wall that faces -Y."""
-    count = round(length / 0.42)
+    """Mounds of ice along a wall that faces -Y."""
+    count = round(length / 0.46)
     for i in range(count):
-        r = 0.2 + 0.1 * math.sin(i * 2.7 + seed)
-        with m.at(-length / 2 + (i + 0.5) * length / count, -0.04, 0, turn=i * 50):
-            m.lathe(
-                [(r * 1.1, 0), (r, r * 1.2), (r * 0.6, r * 2.4), (0, r * 3.2)],
-                lambda face: ICE_LIGHT if face.normal.z > 0.35 else ICE if face.normal.x > 0 else ICE_DARK,
-                sides=6,
-                smooth=False,
-            )
+        r = 0.23 + 0.07 * math.sin(i * 2.7 + seed)
+        with m.at(-length / 2 + (i + 0.5) * length / count, -0.04):
+            mound(m, r, r * (2.6 + 0.9 * math.sin(i * 1.9 + seed)))
 
 
 def tall_chair(m):
@@ -111,15 +116,13 @@ def build(m):
         pool(m)
 
     # Windows into the sea, with drops below them.
-    for k, x in enumerate((-1.25, -0.1, 1.05)):
+    for x in (-1.25, -0.1, 1.05):
         with m.at(x, D / 2, 1.12), m.at(scale=1.18):
             sea_window(m)
-            with m.at((-0.1, 0.14, -0.06)[k], -0.095, (0.1, -0.08, 0.06)[k]):
-                fish(m, ("#f0922e", "#f2d83f", "#e85a8a")[k])
         with m.at(x + 0.15, D / 2 - 0.1, 0.62), m.at(tilt=180):
             m.lathe([(0.06, 0), (0.03, 0.14), (0, 0.3)], ICE_LIGHT, sides=5)
         m.spot("browse", x, 1.4, turn=180)
-    with m.at(-2.0, D / 2, 1.2):
+    with m.at(-2.18, D / 2, 1.2):
         d.life_ring(m)
         m.tube(
             [(-0.05, -0.11, 0.14), (-0.08, -0.12, -0.1), (0.04, -0.12, -0.16), (0.06, -0.11, 0.1), (0, -0.11, 0.18)],
@@ -179,28 +182,22 @@ def build(m):
         with m.at(s * W / 2, y, turn=-s * 90):
             ice_wall(m, length, seed)
     with m.at(-0.1, D / 2 - 0.02, H):
-        d.icicles(m, 6.3)
+        d.snow_edge(m, 6.4)
     for s in (-1, 1):
         with m.at(s * (W / 2 - 0.03), 0, H, turn=-s * 90):
-            d.icicles(m, 4.2, seed=s + 2)
+            d.snow_edge(m, 4.4, s + 2)
         with m.at(s * 3.0, 1.95):  # a column in the corner
             m.lathe([(0.3, 0), (0.14, 0.35), (0.1, 0.94), (0.2, 1.7)], ICE, sides=7, smooth=False)
         for x, y, r, h in ((2.98, -1.95, 0.34, 0.95), (2.6, -2.05, 0.24, 0.55), (3.02, -1.5, 0.22, 0.62), (2.3, -2.1, 0.14, 0.26)):
-            with m.at(s * x, y, lean=-s * 6):  # jagged ice in front, with snow on the points
-                m.lathe(
-                    [(r, 0), (r * 0.8, h * 0.35), (r * 0.34, h * 0.75), (0, h)],
-                    lambda face, h=h: ICE_LIGHT if face.calc_center_median().z > h * 0.6 else (ICE, "#6a94e0")[face.normal.x > 0],
-                    sides=6,
-                    smooth=False,
-                )
+            with m.at(s * x, y, lean=-s * 6):
+                mound(m, r, h)
     for x, y, r in ((-2.75, -2.12, 0.16), (2.78, -2.12, 0.17), (2.85, 0.2, 0.16)):
         with m.at(x, y):
             m.ball(r, "#f4f9ff", scale=(1.2, 0.9, 0.7), sides=9)
-    for x, y, colors in ((2.7, -0.35, ("#d9323a", "#f4f4f4")), (2.35, 0.35, ("#3f9a5a", "#e8f4e8"))):  # towels and flip-flops
-        with m.at(x, y, 0.004, turn=12):
-            for k in range(4):
-                with m.at(0, -0.21 + k * 0.14):
-                    f.flat(m, 0.36, 0.14, colors[k % 2])
+    with m.at(2.7, -0.35, 0.004, turn=12):  # a towel
+        for k in range(4):
+            with m.at(0, -0.21 + k * 0.14):
+                f.flat(m, 0.36, 0.14, ("#d9323a", "#f4f4f4")[k % 2])
     with m.at(-2.65, -1.35, 0.03), m.at(scale=1.1):
         m.ring(0.2, 0.06, "#f0922e")
     with m.at(1.35, 1.0):

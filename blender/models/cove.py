@@ -83,6 +83,9 @@ def hut(m):
         m.box(0.24, 0.2, 0.1, WOOD_DARK)
         with m.at(z=0.1):
             m.box(0.22, 0.14, 0.14, "#5f5a44")
+            for x, w, color in ((-0.05, 0.08, "#5fe06a"), (0.03, 0.03, "#f0922e"), (0.08, 0.03, "#d9323a")):
+                with m.at(x, -0.072, 0.07):
+                    m.box(w, 0.01, 0.035, color)
     m.loft(
         [
             [(sx * x, 0.14 + sy * x * 0.66, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -96,10 +99,12 @@ def hut(m):
     for k in range(2):  # steps
         with m.at(0.12, -0.46 - k * 0.1, 0.1 - k * 0.07):
             m.box(0.36, 0.1, 0.03, TEAL)
-    with m.at(0.66, -0.3, 0.62, tilt=80):
-        m.cyl(0.15, 0.05, "#f2ead0", sides=14)
-        for w, h in ((0.17, 0.05), (0.05, 0.17)):
-            with m.at(z=0.05):
+    for s in (-1, 1):
+        m.tube([(0.12 + s * 0.2, -0.42, 0.2), (0.12 + s * 0.2, -0.64, 0.02)], 0.03, TEAL_DARK, sides=4)
+    with m.at(0.49, -0.36, 0.66, tilt=84):  # the sign on its front post
+        m.cyl(0.13, 0.04, "#f2ead0", sides=14)
+        for w, h in ((0.15, 0.045), (0.045, 0.15)):
+            with m.at(z=0.04):
                 m.box(w, h, 0.006, "#d9323a")
 
 
@@ -128,28 +133,66 @@ def chair(m):
 
 
 def stairs(m):
-    """Lead up and away between the rocks, with a lamp beside them."""
-    for x, y, size in ((-0.28, 0.34, 0.26), (0.3, 0.34, 0.24), (0, 0.38, 0.23)):
+    """Wide ones, up a bank of snow between rocks, with lamps beside them."""
+    m.loft(
+        [[(x, y, z) for x, y in ((-w, 0.16 + z * 1.2), (w, 0.16 + z * 1.2), (w, 0.8), (-w, 0.8))] for w, z in ((0.5, 0), (0.38, 0.46))],
+        "#f4f7fc",
+    )
+    for x, y, size in ((-0.45, 0.34, 0.26), (0.46, 0.4, 0.28)):
         with m.at(x, y):
             rock(m, size)
     for k in range(7):
-        with m.at(0, k * 0.085, 0.05 + k * 0.075):
-            m.box(0.34, 0.1, 0.03, ("#b98350", "#a5703c")[k % 2])
+        with m.at(0, k * 0.1, 0.04 + k * 0.072):
+            m.box(0.5, 0.115, 0.035, ("#b98350", "#a5703c")[k % 2])
     for s in (-1, 1):
-        m.tube([(s * 0.19, -0.04, 0.02), (s * 0.19, 0.55, 0.54)], 0.03, WOOD_DARK, sides=4)
-        m.tube([(s * 0.19, -0.04, 0.2), (s * 0.19, 0.55, 0.72)], 0.026, WOOD, sides=4)
-        for y in (-0.03, 0.26, 0.54):
-            with m.at(s * 0.19, y, 0.02 + (y + 0.04) * 0.88):
-                m.box(0.04, 0.04, 0.2, WOOD)
-    m.tube([(0.3, 0.05, 0), (0.3, 0.05, 0.72), (0.27, 0.02, 0.8), (0.2, -0.02, 0.8), (0.18, -0.03, 0.74)], 0.018, "#5c606a", sides=5)
-    with m.at(0.18, -0.03, 0.66):
-        m.ball(0.06, "#ffe89a", sides=7, material="glow")
-        with m.at(z=0.04):
-            m.cyl(0.07, 0.035, "#5c606a", top=0.02, sides=7)
+        m.tube([(s * 0.28, -0.05, 0.02), (s * 0.28, 0.66, 0.53)], 0.05, WOOD_DARK, sides=4)
+        m.tube([(s * 0.28, -0.05, 0.16), (s * 0.28, 0.66, 0.67)], 0.04, WOOD, sides=4)
+        with m.at(s * 0.28, -0.04):
+            m.box(0.08, 0.08, 0.22, WOOD)
+    for y in (0.06, 0.5):
+        with m.at(0.34, y, 0.05 + y * 0.6):
+            m.tube([(0, 0, 0), (0, 0, 0.62), (-0.04, -0.02, 0.69), (-0.12, -0.04, 0.69), (-0.14, -0.04, 0.63)], 0.016, "#5c606a", sides=4)
+            with m.at(-0.14, -0.04, 0.56):
+                m.ball(0.055, "#ffe89a", sides=6, material="glow")
+                with m.at(z=0.035):
+                    m.cyl(0.065, 0.03, "#5c606a", top=0.02, sides=6)
+
+
+def shack(m):
+    """A bar under a roof of straw on four bamboo posts."""
+    for x in (-0.32, 0.32):
+        for y in (-0.2, 0.2):
+            with m.at(x, y):
+                m.cyl(0.028, 0.82, "#c9b060", sides=5)
+                for z in (0.36, 0.62):
+                    with m.at(z=z):
+                        m.cyl(0.036, 0.025, "#8f7a34", sides=5)
+    with m.at(0, -0.2):
+        m.box(0.68, 0.14, 0.26, "#7a7d86")
+        with m.at(z=0.26):
+            m.box(0.76, 0.2, 0.04, "#e0cc8a")
+            with m.at(0.16, -0.02, 0.04):
+                m.ball(0.05, "#5fa83a", sides=6)
+    with m.at(0, 0.2):
+        m.box(0.6, 0.03, 0.5, "#5a4428")
+    roof = [(0.46, 0.36, 0.74), (0.45, 0.35, 0.82), (0.28, 0.05, 1.18)]
+    m.loft([[(sx * x, sy * y, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, y, z in roof], "#c9a43c")
+    for k in range(7):  # its ragged edge
+        with m.at(-0.39 + k * 0.13, -0.37, 0.66):
+            m.box(0.1, 0.03, 0.12, ("#dcb850", "#a8842c")[k % 2], top=(1.25, 1))
+    with m.at(0, -0.41, 0.8, tilt=90):
+        m.lathe(
+            [(0.21, 0), (0.21, 0.03), (0.17, 0.035), (0, 0.035)],
+            lambda f: "#4f3a1c" if f.calc_center_median().length < 0.15 else "#d9b878",
+            sides=12,
+            squash=0.62,
+        )
+        with m.at(z=0.045), m.at(tilt=-90):
+            m.text("WAVES", 0.1, "#f2c23a", depth=0.01, width=0.28)
 
 
 def umbrella(m):
-    with m.at(tilt=-6, lean=-14):
+    with m.at(tilt=-6, lean=-5):
         m.cyl(0.018, 1.0, "#c4c8d0", sides=5)
         with m.at(z=0.82):
             for k in range(8):
@@ -234,13 +277,13 @@ def build(m):
         for x, y, turn, length in ((-0.46, 0.24, 50, 0.56), (0.36, 0.42, -32, 0.6), (-0.2, -0.5, -22, 0.6)):
             with m.at(x, y, turn=turn):
                 log(m, length)
-    with m.at(0.62, 0.92):
+    with m.at(0.36, 0.92):
         hut(m)
-    with m.at(-0.2, 0.75, turn=10):
+    with m.at(-0.42, 0.72, turn=10):
         chair(m)
-    with m.at(-1.2, 0.5):
+    with m.at(-1.43, 0.3):
         umbrella(m)
-        with m.at(-0.35, 0.12, turn=15):
+        with m.at(-0.1, 0.16, turn=15):
             chest(m)
     for x, y, turn, colors in ((-0.35, -0.2, 18, ("#9a4ab0", "#d88ad8")), (0.08, -0.22, 14, ("#2fa85a", "#8fe8c0"))):  # towels
         with m.at(x, y, 0.028, turn=turn):
@@ -249,25 +292,24 @@ def build(m):
                 with m.at(-0.05 + 0.08 * (k % 2), -0.18 + k * 0.18, 0.004):
                     m.cyl(0.055, 0.002, colors[1], sides=8)
     # Boards standing in the snow, a boardwalk, and lights on a string.
-    for x, color, stripe in ((1.42, "#e0301e", "#f9a01b"), (1.7, "#ee6f8e", "#ffffff")):
-        with m.at(x, 0.84, 0.43, tilt=80), m.at(turn=90):
-            surfboard(m, color, stripe, 0.85)
+    for x, color, stripe in ((1.03, "#e0301e", "#f9a01b"), (1.22, "#ee6f8e", "#ffffff")):
+        with m.at(x, 0.74, 0.38, tilt=80), m.at(turn=90):
+            surfboard(m, color, stripe, 0.75)
     for k in range(5):
         with m.at(0.44 + k * 0.12, 0.08 + 0.02 * (-1) ** k, 0.022, turn=3 * (-1) ** k):
             m.box(0.105, 0.34, 0.035, (WOOD, "#8f6030")[k % 2])
-    with m.at(1.42, 0.14):
+    with m.at(1.42, 0.1):
         deck(m)
-    for x in (1.15, 1.85):
-        with m.at(x, 0.42 if x > 1.5 else 1.35):
-            m.cyl(0.025, 1.05, WOOD, sides=5)
-    wire = [(1.15 + 0.7 * t, 1.35 - 0.93 * t, 1.04 - 0.7 * t * (1 - t)) for t in (k / 6 for k in range(7))]
+    with m.at(1.52, 1.0):
+        shack(m)
+    wire = [(0.9 + 0.5 * t, 0.62, 1.0 - 0.06 * t - 0.5 * t * (1 - t)) for t in (k / 5 for k in range(6))]
     m.tube(wire, 0.01, "#2c2c34", sides=3)
     for k, (x, y, z) in enumerate(wire[1:-1]):
         with m.at(x, y, z - 0.05):
             m.ball(0.045, ("#f04ab0", "#c8f03a", "#3fe0d0", "#a04af0")[k % 4], sides=7, material="glow")
-    with m.at(-0.82, 0.86):
+    with m.at(-0.98, 0.66):
         stairs(m)
-    for x, y, size in ((-1.6, 1.18, 0.68), (-1.66, -0.95, 0.45)):
+    for x, y, size in ((-1.68, 1.2, 0.55), (-1.66, -0.95, 0.45)):
         with m.at(x, y, scale=size):
             pineTree.build(m)
     with m.at(-0.62, -0.36, 0.03):  # a starfish

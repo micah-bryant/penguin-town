@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import type { ObjectType } from "../sim/catalog"
+import { catalogEntry, type ObjectType } from "../sim/catalog"
 import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, type Point } from "../sim/grid"
 import type { Model } from "./assets"
 import { centerOf, facing } from "./objects"
@@ -8,6 +8,8 @@ const ALLOWED = 0x3ecf5b
 const BLOCKED = 0xe8483f
 /** Markers also have to show on top of path tiles. */
 const MARKER_HEIGHT = 0.09
+/** Just above the sea, for what floats in it. */
+const AFLOAT_MARKER_HEIGHT = -1.6
 const SELECTION_BORDER = 0.15
 
 /** Works out what the pointer is over. */
@@ -88,8 +90,6 @@ export class PlacementGuide {
       new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false }),
     )
     this.#lines.position.y = MARKER_HEIGHT - 0.01
-    this.#pad.position.y = MARKER_HEIGHT
-    this.#selection.position.y = MARKER_HEIGHT
     this.#lines.visible = false
     this.group.add(this.#ghost, this.#pad, this.#lines, this.#selection)
     this.hideGhost()
@@ -124,8 +124,7 @@ export class PlacementGuide {
 
   #frame(marker: THREE.Object3D, type: ObjectType, spot: Spot) {
     const { width, depth } = footprint(type, spot.rotation)
-    const { y } = marker.position
-    centerOf(type, spot, marker.position).y = y
+    centerOf(type, spot, marker.position).y = catalogEntry(type).afloat ? AFLOAT_MARKER_HEIGHT : MARKER_HEIGHT
     marker.scale.set(width, 1, depth)
   }
 }

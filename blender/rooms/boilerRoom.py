@@ -15,29 +15,28 @@ GREEN, GREEN_DARK, GREEN_LIGHT = "#5f9a6a", "#3f7a50", "#8fb8a0"
 
 def boiler(m):
     """Riveted, with a fire burning behind its door."""
-    for k in range(6):
-        a = math.tau * (k + 0.5) / 6
+    for k in range(4):
+        a = math.tau * (k + 0.5) / 4
         with m.at(0.38 * math.cos(a), 0.38 * math.sin(a), turn=math.degrees(a)):
-            m.box(0.12, 0.16, 0.16, RED_DARK)
+            m.box(0.14, 0.26, 0.12, RED_DARK)
     with m.at(z=0.1):
         m.lathe(
-            [(0.5, 0), (0.5, 0.08), (0.45, 0.1), (0.45, 0.72), (0.5, 0.74), (0.5, 0.82), (0.4, 1.0), (0.22, 1.12), (0, 1.12)], RED, sides=20
+            [(0.49, 0), (0.43, 0.14), (0.4, 0.15), (0.4, 0.8), (0.44, 0.82), (0.44, 0.9), (0.36, 1.04), (0.22, 1.14), (0, 1.14)],
+            RED,
+            sides=20,
         )
-    for z, r in ((0.3, 0.452), (0.72, 0.452)):
+    for z in (0.3, 0.84):
         for k in range(14):
             a = math.tau * k / 14
-            with m.at(r * math.cos(a), r * math.sin(a), z):
+            with m.at(0.402 * math.cos(a), 0.402 * math.sin(a), z):
                 m.ball(0.016, RED_DARK, sides=5)
-    for z in (0.34, 0.68):  # bands
-        with m.at(z=z):
-            m.lathe([(0.44, 0), (0.468, 0), (0.468, 0.035), (0.44, 0.035)], RED_LIGHT, sides=20)
-    # The chimney leans back and leaves through the wall on the left.
-    m.tube([(0, 0, 1.15), (-0.02, 0.05, 1.36), (-0.18, 0.22, 1.6), (-0.42, 0.34, 1.66), (-0.8, 0.4, 1.66)], 0.19, RED_LIGHT, sides=12)
-    for x, y, z, lean, r in ((0, 0, 1.17, 0, 0.25), (-0.03, 0.06, 1.38, -20, 0.225), (-0.72, 0.39, 1.66, -90, 0.27)):
+    # The chimney leans to the left, and goes straight up through the ceiling.
+    m.tube([(0, 0, 1.2), (0, 0, 1.34), (-0.17, 0.06, 1.8), (-0.2, 0.08, 1.96), (-0.2, 0.08, 2.6)], 0.17, RED_LIGHT, sides=12)
+    for x, y, z, lean, r in ((0, 0, 1.22, 0, 0.23), (0, 0, 1.34, -12, 0.205), (-0.17, 0.06, 1.78, -20, 0.21), (-0.2, 0.08, 1.97, 0, 0.21)):
         with m.at(x, y, z, lean=lean):
-            m.cyl(r, 0.09, RED_DARK, sides=14)
+            m.cyl(r, 0.06, RED_DARK, sides=14)
     # The door, half open.
-    with m.at(0.12, -0.44, 0.36, turn=14):
+    with m.at(0.12, -0.39, 0.36, turn=14):
         m.box(0.34, 0.06, 0.4, "#6f7488", bevel=0.02)
         with m.at(0, -0.035, 0.06):
             m.box(0.2, 0.01, 0.28, "#ffc93f", material="glow")
@@ -76,11 +75,11 @@ def boiler(m):
             for turn in (0, 90):
                 with m.at(turn=turn):
                     m.box(0.17, 0.018, 0.018, "#8f9a5a")
-    for x, z, r in ((0.3, 1.78, 0.05), (0.34, 1.88, 0.065), (0.3, 2.0, 0.05)):
+    for x, z, r in ((0.3, 1.72, 0.04), (0.34, 1.79, 0.055), (0.31, 1.88, 0.065), (0.35, 1.97, 0.05), (0.32, 2.06, 0.035)):
         with m.at(x, -0.2, z):
-            m.ball(r, "#ffffff", sides=7)
+            m.ball(r, "#ffffff", sides=7, material="glass")
     # Water pipes to the wall on the left, and a puddle.
-    with m.at(-0.1, -0.46, 0.38):
+    with m.at(-0.1, -0.41, 0.38):
         for lean in (45, -45):
             with m.at(lean=lean), m.at(z=-0.11):
                 m.box(0.06, 0.05, 0.22, GREEN)
@@ -151,7 +150,7 @@ def build(m):
             m.box(0.1, 0.1, 1.24, GREEN_LIGHT)
     with m.at(-1.0, D / 2 - 0.05, 1.22):
         m.box(0.9, 0.12, 0.12, GREEN_LIGHT)
-    with m.at(-1.31, D / 2 - 0.06, turn=-72), m.at(0.3):
+    with m.at(-1.31, D / 2 - 0.06, turn=-24), m.at(0.3):
         m.box(0.58, 0.04, 1.18, GREEN)
         for k in range(4):
             with m.at(-0.2 + k * 0.135, 0.024, 0.16):

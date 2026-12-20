@@ -322,9 +322,8 @@ def build(m):
                         m.box(0.1, 0.07, 0.015, "#d8f0c8" if (i + j) % 5 else "#f2c42e")
     m.spot("tinker", 2.42, -0.7, turn=90)
 
-    # Cables across the floor, files and a box of spare parts.
-    for points in (((-1.5, -0.7), (-1.2, -0.85), (-1.15, -0.45), (-1.3, 0.05)), ((0.95, -1.5), (0.6, -1.75), (0.45, -1.2), (0.5, -0.5))):
-        m.tube(curve([(x, y, 0.03) for x, y in points], 12), 0.028, "#b8323a", sides=5)
+    # A cable across the floor, files and a box of spare parts.
+    m.tube(curve([(-1.5, -0.7, 0.03), (-1.2, -0.85, 0.03), (-1.15, -0.45, 0.03), (-1.3, 0.05, 0.03)], 12), 0.022, "#b8323a", sides=5)
     with m.at(2.85, -1.95):
         d.boxes(m, (STEEL, STEEL_LIGHT, "#8fa3ae"), size=0.26)
     for x, y, high in ((-1.42, 1.55, 0.3), (1.42, 1.55, 0.3)):

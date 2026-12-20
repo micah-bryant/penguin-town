@@ -236,9 +236,12 @@ def build(m):
     # The bench under the window, between two green walls.
     for x in (-0.58, 0.48):
         with m.at(x, 1.85):
-            m.box(0.09, 0.7, H + 0.08, GREEN)
-            with m.at(0, -0.36, 0):
-                m.box(0.13, 0.05, H + 0.12, "#8a4e30")
+            m.box(0.11, 0.7, H + 0.08, "#a5c850")
+            with m.at(z=H + 0.08):
+                m.box(0.15, 0.74, 0.05, "#8a4e30")
+    for x, z, w, h in ((-0.44, 0, 0.18, H), (0.34, 0, 0.18, H), (-0.05, 0, 0.62, 0.66), (-0.05, 1.66, 0.62, H - 1.66)):  # around the window
+        with m.at(x, D / 2 - 0.02, z):
+            m.box(w, 0.03, h, "#b5d860")
     with m.at(-0.05, 1.92):
         m.box(0.94, 0.4, 0.1, GREEN_DARK)
         with m.at(z=0.09):

@@ -8,7 +8,7 @@ from models import pineTree
 CONCRETE, CONCRETE_DARK, STONE = "#b4b1ac", "#8f8c8a", "#5c5c66"
 STEEL, WOOD, BLACK = "#8a90a0", "#b98350", "#3a3a44"
 ORANGE, YELLOW, RED, PURPLE, LIME, TEAL = "#f0922e", "#ffc83a", "#d9323a", "#7a2f8a", "#b5d83a", "#2f9fb4"
-WATER = ("#2fa8c8", "#8a4ad0", "#4fd0e0", "#c040c0")
+WATER = ("#2fa8c8", "#3f7fd0", "#4fd0e0", "#c040c0")
 HIGH, HALF = 0.82, 1.2
 FRONT, BACK = -0.35, 1.45
 STEPS = 16
@@ -105,9 +105,10 @@ def big_murals(m):
     mural(m, PIPE, oval(3.9, 0.5, 0.55, 0.78, 0.0, 12), "#4f9a2a", 2)  # the board, with its wheels
     for y in (0.02, 0.98):
         mural(m, PIPE, oval(4.65, y, 0.32, 0.09, count=7), "#8fd8cc", 3)
+    mural(m, PIPE, oval(1.7, 0.5, 1.4, 0.5, count=12), "#2f6a2a", 2)  # headphones: the band, and then both ears
     mural(m, PIPE, oval(2.2, 0.5, 1.55, 0.5, count=12), "#4c4b6e", 3)
     for y in (-0.02, 1.02):
-        mural(m, PIPE, oval(2.5, y, 0.8, 0.1, count=7), "#2f6a2a", 4)  # headphones
+        mural(m, PIPE, oval(2.5, y, 0.8, 0.1, count=7), "#2f6a2a", 4)
     eyes(m, PIPE, 2.6, 0.5, 0.75, 0.15, 0.17)
     for s in (-1, 1):
         mural(m, PIPE, [(1.7, 0.5 + s * 0.36), (2.2, 0.5 + s * 0.36), (2.75, 0.5 + s * 0.03), (2.2, 0.5 + s * 0.03)], "#3a3958", 6)
@@ -171,11 +172,16 @@ def small_pipe(m):
     for k in range(6):
         y = near + 0.04 + k * 0.19
         mural(m, SMALL, [(11.05, y), (12.0 + 0.5 * (k % 2), y + 0.06), (11.05, y + 0.17)], (PURPLE, RED)[k % 2])
-    mural(m, SMALL, oval(13.7, -1.35, 1.2, 0.36, count=12), "#c81e2a", 2)
-    for y in (-1.66, -1.48, -1.3, -1.12):
-        mural(m, SMALL, [(12.1, y - 0.02), (12.95, y - 0.05), (12.95, y + 0.1)], "#c81e2a", 2)
-    eyes(m, SMALL, 13.2, -1.35, 0.5, 0.11, 0.13)
-    mural(m, SMALL, [(14.0, -1.53), (14.3, -1.35), (14.0, -1.17), (14.5, -1.22), (14.65, -1.35), (14.5, -1.48)], "#f8f0d8", 4)
+    for k in range(5):
+        u = 12.5 + k * 0.6
+        mural(m, SMALL, [(u - 0.4, -1.2), (u + 0.05, -0.8 - 0.08 * abs(k - 2)), (u + 0.4, -1.2)], "#c81e2a", 2)
+    mural(m, SMALL, oval(13.7, -1.35, 1.35, 0.34, count=12), "#c81e2a", 2)
+    for s in (-1, 1):
+        mural(m, SMALL, oval(13.7 + s * 0.52, -1.22, 0.44, 0.12, count=8), "#f4f1f8", 4)
+        mural(m, SMALL, oval(13.7 + s * 0.38, -1.24, 0.15, 0.05, count=6), "#1c1c26", 5)
+        brow = [(13.7 + s * 0.1, -1.18), (13.7 + s * 1.0, -1.04), (13.7 + s * 1.0, -1.1), (13.7 + s * 0.1, -1.25)]
+        mural(m, SMALL, brow[::s], "#8a1420", 5)
+    mural(m, SMALL, [(12.9, -1.42), (14.5, -1.42), (14.2, -1.57), (13.7, -1.61), (13.2, -1.57)], "#f8f0d8", 4)
 
 
 def flight(m, x1, x2, y, top, bottom, count):
@@ -203,8 +209,10 @@ def stairs(m):
             with m.at(x, -0.03, half + 0.018):
                 m.cyl(0.028, 0.005, "#1c1c26", sides=6)
     flight(m, 0.72, 1.93, FRONT - 0.91, half, 0.04, 3)
-    for x, y, r, color in ((0.48, -1.05, 0.16, 0), (0.52, -1.42, 0.14, 1), (0.42, -1.7, 0.1, 2)):
-        with m.at(x, y, 0.036):
+    with m.at(0.47, -1.22, 0.036):  # the same water, spilling over the floor
+        m.box(0.5, 1.1, 0.004, "#5a6ad0")
+    for x, y, r, color in ((0.46, -0.9, 0.2, 0), (0.5, -1.24, 0.21, 2), (0.42, -1.58, 0.19, 0)):
+        with m.at(x, y, 0.041):
             for k in range(3):
                 with m.at(z=0.005 * k):
                     m.cyl(r * (1 - 0.32 * k), 0.006, WATER[(color + k) % 4], sides=10)
@@ -221,6 +229,8 @@ def bench(m):
             m.box(0.05, 0.24, 0.15, BLACK)
             with m.at(z=0.15):
                 m.box(0.06, 0.24, 0.1, BLACK)
+    with m.at(0, 0.12, 0.19, tilt=-10):
+        m.box(0.5, 0.01, 0.18, BLACK)
     for k in range(5):
         with m.at(-0.2 + k * 0.1):
             with m.at(0, -0.01, 0.15):
@@ -287,9 +297,9 @@ def build(m):
                 m.box(0.28, 0.28, 0.04, "#d8d4c4")
                 with m.at(z=0.04):
                     statue(m)
-    with m.at(1.62, 1.12, top, turn=-12):
+    with m.at(1.71, 1.1, top, scale=0.84):
         bench(m)
-    with m.at(1.84, 0.72, top):
+    with m.at(1.9, 1.34, top):
         lamp(m)
     for x, y, size in ((-0.75, 1.72, 0.55), (0.3, 1.72, 0.62), (0.85, 1.7, 0.45)):
         with m.at(x, y, scale=size):

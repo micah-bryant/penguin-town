@@ -304,7 +304,7 @@ def build(m):
     with m.at(W / 2, 0.75, 1.3, turn=-90):
         f.frame(m, 0.75, 0.8, "#b59a78", "#e3d3ae")
         with m.at(0, -0.05, 0.22):
-            m.text("BEAN GAME", 0.085, "#5a3a24", depth=0.008, bold=0.01, width=0.6)
+            m.text("BEAN GAME", 0.12, "#5a3a24", depth=0.008, bold=0.012, width=0.69)
         for k in range(4):
             with m.at(-0.05 * (k % 2), -0.046, 0.05 - k * 0.1):
                 m.box(0.5 - 0.08 * (k % 2), 0.005, 0.025, "#7a5a3c")
@@ -314,7 +314,7 @@ def build(m):
             for s in sides:
                 with m.at(s * 0.38):
                     m.spot("game", turn=-s * 90)
-    for x in (-2.55, 1.8):  # fans, hanging from a beam each
+    for x in (-2.55, 2.75):  # fans, hanging from a beam each
         m.tube([(x, D / 2, H), (x, 1.35, H)], 0.04, DARK, sides=4)
         with m.at(x, 1.35, H):
             fan(m)

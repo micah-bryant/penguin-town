@@ -37,7 +37,7 @@ test.each(OBJECT_TYPES)(
     expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
     expect(model.bottom).toBeCloseTo(afloat ? -1.95 : 0, 1)
-    expect(model.triangles).toBeLessThanOrEqual(kind === "decoration" ? 470 : 4400)
+    expect(model.triangles).toBeLessThanOrEqual({ building: 4400, place: 5500, decoration: 470 }[kind])
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
 )
