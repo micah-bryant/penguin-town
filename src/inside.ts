@@ -182,13 +182,13 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   async function show(name: RoomName) {
     const thisVisit = ++visit
     dialog.showStatus("Opening the door…")
-    const { visits, order, game, doors = [] } = ROOMS[name]!
+    const { visits, order, games, doors = [] } = ROOMS[name]!
     try {
       const [{ model, plan, doors: doorways }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
       if (visit !== thisVisit) return
       const { view } = ready
       clearStage()
-      dialog.describe(roomTitle(name), game, doors)
+      dialog.describe(roomTitle(name), games, doors)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)

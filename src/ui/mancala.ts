@@ -1,10 +1,11 @@
-import { cupsOf, Mancala, storeOf, type Turn } from "../sim/mancala"
+import { across, cupsOf, Mancala, storeOf, type Turn } from "../sim/mancala"
 import { GAMES } from "../sim/rooms"
 import { createButton } from "./button"
-import { createTableGame, NAMES } from "./tableGame"
+import { createTableGame, isStill, NAMES } from "./tableGame"
 
-/** How long the next bean waits before it shows where it went, in milliseconds. */
-const SOWING_PACE = 90
+/** Milliseconds from one bean to the next when a cup is sown, and how long each is on its way. */
+const SOWING_PACE = 260
+const FLIGHT = 520
 
 /** How many beans lie side by side before more go on top. */
 const SIDE_BY_SIDE = 14
@@ -25,7 +26,6 @@ function fill(hole: HTMLElement, count: number) {
 
 /** The game with cups and beans. Returns a function that opens it. */
 export function createMancala(): () => void {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   const board = document.createElement("div")
   board.className = "beans"
   const holes: { element: HTMLElement; beans: HTMLElement; number: HTMLElement; label: string }[] = []
@@ -50,7 +50,7 @@ export function createMancala(): () => void {
         createButton("", () =>
           play((game) => {
             game.sow(cup)
-            if (game.last) pulse(game.last)
+            sownFrom = cup
           }),
         ),
         `${NAMES[player]}'s cup ${i + 1}`,
@@ -60,19 +60,57 @@ export function createMancala(): () => void {
     board.append(add(storeOf(player), store, `${NAMES[player]}'s store`), row)
   }
 
-  /** Makes the holes that got a bean stand out, one after the other. */
-  const pulse = ({ sown }: Turn) => {
-    if (still) return
-    for (const [i, hole] of sown.entries())
-      holes[hole]!.element.animate([{ scale: 1.15 }, { scale: 1 }], { duration: 250, delay: i * SOWING_PACE })
+  /** The cup that was just sown, until its beans are on their way. */
+  let sownFrom: number | undefined
+  /** How many beans each hole has in the game. While beans are on their way, the board still shows others. */
+  let counts: number[] = []
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const show = (hole: number, count: number) => {
+    fill(holes[hole]!.beans, count)
+    holes[hole]!.number.textContent = String(count)
+  }
+
+  /** Moves beans from one hole to another, where they arrive a little later. */
+  const carry = (from: number, to: number, count: number) => {
+    const [start, end] = [holes[from]!.beans, holes[to]!.beans]
+    show(from, start.childElementCount - count)
+    show(to, end.childElementCount + count)
+    const [a, b] = [start.getBoundingClientRect(), end.getBoundingClientRect()]
+    const [x, y] = [a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2]
+    const way = [`translate(${x}px, ${y}px)`, `translate(${x / 2}px, ${y / 2}px) scale(1.5)`, "none"] // lifted halfway
+    for (const bean of Array.from(end.children).slice(-count))
+      bean.animate({ transform: way }, { duration: FLIGHT, easing: "ease-in-out" })
+  }
+
+  /** Shows the last turn bean by bean: first the sowing, then what was captured or left over goes to a store. */
+  const replay = ({ player, sown, captured }: Turn, cup: number) => {
+    const steps = sown.map((hole) => () => carry(cup, hole, 1))
+    steps.push(() => {
+      const end = sown.at(-1)!
+      for (const owner of [0, 1] as const)
+        for (const each of cupsOf(owner)) {
+          const extra = holes[each]!.beans.childElementCount - counts[each]!
+          const isCaptured = captured > 0 && (each === end || each === across(end))
+          if (extra > 0) carry(each, storeOf(isCaptured ? player : owner), extra)
+        }
+    })
+    const next = () => {
+      steps.shift()!()
+      if (steps.length > 0) timer = setTimeout(next, steps.length > 1 ? SOWING_PACE : FLIGHT)
+    }
+    next()
   }
 
   const draw = (game: Mancala) => {
-    for (const [hole, { element, beans, number, label }] of holes.entries()) {
-      const count = game.beansIn(hole)
-      fill(beans, count)
-      number.textContent = String(count)
-      element.setAttribute("aria-label", `${label}: ${beanCount(count)}`)
+    clearTimeout(timer)
+    for (const [hole, count] of counts.entries()) show(hole, count) // in case beans were still on their way
+    counts = holes.map((_, hole) => game.beansIn(hole))
+    if (game.last && sownFrom !== undefined && !isStill()) replay(game.last, sownFrom)
+    else for (const [hole, count] of counts.entries()) show(hole, count)
+    sownFrom = undefined
+    for (const [hole, { element, label }] of holes.entries()) {
+      element.setAttribute("aria-label", `${label}: ${beanCount(counts[hole]!)}`)
       if (element instanceof HTMLButtonElement) element.disabled = !game.canSow(hole)
     }
     const { last, turn } = game

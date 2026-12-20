@@ -360,7 +360,6 @@ dialog::backdrop {
 .cups span {
   display: grid;
   grid-area: 1 / 1;
-  overflow: hidden;
   margin: 2px;
   border-radius: 1rem;
   background: #a8621a;
@@ -419,6 +418,86 @@ dialog::backdrop {
   font-size: 0.8rem;
   line-height: 1.2;
   text-align: center;
+}
+
+/* Chess and checkers: the board reaches the edges of the window, so that its squares are wide enough to tap on a phone. */
+.table-game:has(.squares) {
+  --cell: clamp(30px, min((100vw - 6px) / 8, (100dvh - 17rem) / 8), 72px);
+
+  width: min-content;
+  max-width: 100vw;
+  max-height: 100dvh;
+  padding: 0;
+}
+
+.squares {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(8, var(--cell));
+  background: #dff1f8;
+}
+
+.squares + div {
+  padding: 0.2rem 0.8rem 0.8rem;
+}
+
+.panel .squares button {
+  display: grid;
+  width: var(--cell);
+  min-width: 0;
+  height: var(--cell);
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  opacity: 1;
+}
+
+.panel .squares .dark {
+  background: #7fb0cb;
+}
+
+.panel .squares [aria-pressed="true"] {
+  background: #ffd65c;
+}
+
+/* A dot where the piece can go, or a frame around what it can capture. */
+.panel .squares .target {
+  box-shadow: inset 0 0 0 4px #17497a;
+}
+
+.panel .squares .target:empty {
+  box-shadow: none;
+}
+
+.squares .target:empty::after {
+  place-self: center;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: #17497a;
+  content: "";
+}
+
+.panel .squares button:focus-visible {
+  z-index: 1;
+  outline: 4px solid #0b2a4d;
+  outline-offset: -4px;
+}
+
+.squares svg {
+  position: relative;
+  width: var(--cell);
+  height: var(--cell);
+  fill: #ff8552;
+  stroke: #26143f;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.squares .moon {
+  fill: #7d5fd0;
 }
 
 /* A block of ice in a wooden frame, with a round hole for each token. */
@@ -526,6 +605,17 @@ dialog::backdrop {
   .frosty-four[open] {
     display: flex;
     gap: 0.8rem;
+  }
+
+  .table-game:has(.squares) {
+    --cell: clamp(30px, (100dvh - 6px) / 8, 72px);
+
+    width: fit-content;
+  }
+
+  .table-game[open]:has(.squares) {
+    display: flex;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); /* clear of a notch */
   }
 
   .mancala {

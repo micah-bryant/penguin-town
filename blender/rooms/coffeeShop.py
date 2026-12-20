@@ -22,6 +22,33 @@ def machine(m):
         m.lathe([(0.09, 0), (0.07, 0.1), (0.11, 0.16), (0.11, 0.3), (0.05, 0.38), (0, 0.4)], "#8c3a30", sides=14)
 
 
+def game_table(m, pieces):
+    """A small table with a checkered board, and a stool on each side."""
+    f.round_table(m, 0.2, "#e2a63a", leg="#7a4a22", rim="#a8662a")
+    with m.at(z=f.TABLE):
+        m.box(0.26, 0.26, 0.015, "#e9f4f8")
+        for i in range(16):
+            column, row = i % 4, i // 4
+            x, y = -0.09 + column * 0.06, -0.09 + row * 0.06
+            if (column + row) % 2 == 0:
+                with m.at(x, y, 0.015):
+                    m.box(0.06, 0.06, 0.002, "#5f9abb")
+            if row != 1 and (column * 3 + row) % 4 != 1:
+                with m.at(x, y, 0.016):
+                    pieces(m, "#ff8552" if column < 2 else "#5a3fa8", i)
+    for s in (-1, 1):
+        with m.at(s * 0.36, 0):
+            f.stool(m, "#e29a2c", "game", turn=-s * 90)
+
+
+def chess_piece(m, color, i):
+    m.lathe([(0.022, 0), (0.01, 0.02), (0.008, 0.045 + 0.02 * (i % 3)), (0, 0.06 + 0.02 * (i % 3))], color, sides=7)
+
+
+def checkers_piece(m, color, i):
+    m.cyl(0.024, 0.012 + 0.012 * (i % 5 == 0), color, sides=9)
+
+
 def build(m):
     f.floor(m, (FLOOR,), tile=W)
     f.walls(
@@ -135,6 +162,9 @@ def build(m):
             f.sofa(m, 1, RED, "read", dark=RED_DARK)
         with m.at(0.95, 0.0, turn=-90):
             f.sofa(m, 3, RED, "drink", dark=RED_DARK)
+    for x, pieces in ((-0.1, chess_piece), (0.95, checkers_piece)):
+        with m.at(x, -1.82):
+            game_table(m, pieces)
     for x, y in ((2.85, -0.55), (2.8, -1.9), (2.9, -1.1)):
         with m.at(x, y):
             f.sack(m, 0.24)
@@ -193,5 +223,5 @@ def build(m):
         d.boxes(m)
     with m.at(2.35, -1.95):
         d.barrel(m)
-    with m.at(-0.3, -1.95):
+    with m.at(-1.5, -1.95):
         d.chat(m)

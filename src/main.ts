@@ -13,6 +13,8 @@ import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
+import { createCheckers } from "./ui/checkers"
+import { createChess } from "./ui/chess"
 import { createFrostyFour } from "./ui/frostyFour"
 import { createMancala } from "./ui/mancala"
 import { createInspector } from "./ui/inspector"
@@ -43,7 +45,12 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     },
   })
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
-  const tables = { frostyFour: createFrostyFour(), mancala: createMancala() }
+  const tables = {
+    chess: createChess(),
+    checkers: createCheckers(),
+    frostyFour: createFrostyFour(),
+    mancala: createMancala(),
+  }
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),

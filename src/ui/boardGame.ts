@@ -1,0 +1,99 @@
+import { BoardGame, columnOf, type Move, type Position, rowOf, type Rules, SIDE } from "../sim/boardGame"
+import { type GameName, GAMES } from "../sim/rooms"
+import { createButton } from "./button"
+import { createTableGame, isStill, NAMES } from "./tableGame"
+
+/** How long a piece takes to its new square, in milliseconds. */
+const SLIDE = 350
+
+interface Parts<Kind extends string, P extends Position<Kind>> {
+  game: GameName
+  help: string
+  rules: Rules<P>
+  /** The outline of each piece, as an SVG path within 40 by 40. */
+  shapes: Record<Kind, string>
+  /** What to tell the players. */
+  describe(game: BoardGame<Kind, P>): string
+}
+
+const SVG = "http://www.w3.org/2000/svg"
+
+function createPiece(outline: string, className: string): SVGElement {
+  const svg = document.createElementNS(SVG, "svg")
+  const path = document.createElementNS(SVG, "path")
+  svg.setAttribute("viewBox", "0 0 40 40")
+  svg.setAttribute("class", className)
+  path.setAttribute("d", outline)
+  svg.append(path)
+  return svg
+}
+
+/** A game on a board with 64 squares: tap a piece, then where it goes. Returns a function that opens it. */
+export function createBoardGame<Kind extends string, P extends Position<Kind>>(parts: Parts<Kind, P>): () => void {
+  const board = document.createElement("div")
+  board.className = "squares"
+  const buttons = Array.from({ length: SIDE * SIDE }, (_, square) => {
+    const button = createButton("", () => press(square))
+    button.classList.toggle("dark", (columnOf(square) + rowOf(square)) % 2 === 0)
+    return button
+  })
+  for (let row = SIDE - 1; row >= 0; row--) board.append(...buttons.slice(row * SIDE, (row + 1) * SIDE))
+
+  let shown: BoardGame<Kind, P> | undefined
+  /** The square of the piece that the player wants to move. */
+  let picked: number | undefined
+  /** The move that was just made, until it is shown. */
+  let made: Move | undefined
+
+  const press = (square: number) =>
+    play((game) => {
+      if (picked !== undefined && game.movesFrom(picked).includes(square)) {
+        made = { from: picked, to: square }
+        game.move(made)
+        picked = square // in checkers, the same piece may have to go on
+      } else picked = picked === square ? undefined : square
+    })
+
+  const draw = (game: BoardGame<Kind, P>) => {
+    const isNew = game !== shown
+    shown = game
+    if (picked !== undefined && (isNew || game.movesFrom(picked).length === 0)) picked = undefined
+    const targets = picked === undefined ? [] : game.movesFrom(picked)
+    for (const [square, button] of buttons.entries()) {
+      const piece = game.position.squares[square]
+      const isTarget = targets.includes(square)
+      button.replaceChildren(
+        ...(piece ? [createPiece(parts.shapes[piece.kind], NAMES[piece.player].toLowerCase())] : []),
+      )
+      button.disabled = !isTarget && game.movesFrom(square).length === 0
+      button.classList.toggle("target", isTarget)
+      button.setAttribute("aria-pressed", String(square === picked))
+      const name = "abcdefgh"[columnOf(square)]! + (rowOf(square) + 1)
+      const content = piece ? `${NAMES[piece.player]}'s ${piece.kind}` : "empty"
+      button.setAttribute("aria-label", `${name}: ${content}${isTarget ? ", go here" : ""}`)
+    }
+    if (made && !isStill()) slide(made)
+    made = undefined
+    return parts.describe(game)
+  }
+
+  /** Lets a piece that was just moved come from where it was. */
+  const slide = ({ from, to }: Move) => {
+    const [right, up] = [columnOf(from) - columnOf(to), rowOf(from) - rowOf(to)]
+    const start = `translate(${right * 100}%, ${-up * 100}%)`
+    buttons[to]!.firstElementChild!.animate(
+      { transform: [start, "none"], zIndex: [1, 1] }, // above the pieces it passes
+      { duration: SLIDE, easing: "ease-in-out" },
+    )
+  }
+
+  const { open, play } = createTableGame({
+    name: GAMES[parts.game],
+    className: parts.game,
+    rules: parts.help,
+    begin: (first) => new BoardGame<Kind, P>(parts.rules, first),
+    board,
+    draw,
+  })
+  return open
+}

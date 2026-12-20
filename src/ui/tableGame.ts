@@ -5,6 +5,9 @@ import { createDialog } from "./dialog"
 /** What the two players of every table game are called. */
 export const NAMES = ["Star", "Moon"] as const
 
+/** Whether the player asked their device for less movement. */
+export const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+
 interface Parts<Game> {
   name: string
   className: string

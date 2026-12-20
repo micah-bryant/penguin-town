@@ -51,6 +51,36 @@ test("a whole game ends with the score, and then the other player starts", async
   await expect(status).toHaveText("Moon's turn.")
 })
 
+test.describe("with movement", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("beans travel one by one, and a quick next turn doesn't lose any", async ({ page }) => {
+    await openBoard(page)
+    const numbers = board(page).locator(".beans b")
+    const atOnce = await cup(page, "Star", 1).evaluate(
+      (first: HTMLButtonElement, second) => {
+        first.click()
+        const left = first.textContent
+        ;(second as HTMLButtonElement).click() // before the other beans have arrived
+        return left
+      },
+      await cup(page, "Moon", 1).elementHandle(),
+    )
+    expect(atOnce).toBe("3") // the first of its four beans has left
+    // Moon's store and cups from 6 to 1, then Star's store and cups from 1 to 6
+    await expect(numbers).toHaveText(["0", "4", "5", "5", "5", "5", "0", "0", "0", "5", "5", "5", "5", "4"])
+  })
+
+  test("captured beans travel to the store as well", async ({ page }) => {
+    await openBoard(page)
+    await cup(page, "Star", 6).click()
+    await cup(page, "Moon", 6).click()
+    await cup(page, "Star", 1).click()
+    const numbers = ["1", "0", "4", "4", "5", "5", "0", "7", "0", "6", "6", "5", "5", "0"]
+    await expect(board(page).locator(".beans b")).toHaveText(numbers)
+  })
+})
+
 for (const [width, height] of [
   [360, 640],
   [740, 360],

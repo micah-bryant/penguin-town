@@ -20,17 +20,14 @@ export function createRoomDialog(
   panel.className = "panel"
   const status = document.createElement("p")
   status.setAttribute("role", "status")
-  let game: GameName | undefined
-  const play = createButton("", () => game && onPlay(game))
-  play.className = "primary"
   panel.append(
     createButton("Back to the island", () => dialog.close()),
     title,
-    play,
     status,
   )
   dialog.append(canvas, panel)
 
+  let tables: HTMLButtonElement[] = []
   let doors: HTMLButtonElement[] = []
   /** The middle of each door's button, for the next ones to stay clear of. */
   const middles: { x: number; y: number }[] = []
@@ -39,10 +36,14 @@ export function createRoomDialog(
     canvas,
     keys: dialog,
     open: () => dialog.showModal(),
-    describe(name: string, table?: GameName, ways: readonly Door[] = []) {
-      game = table
-      play.hidden = !table
-      if (table) play.textContent = `Play ${GAMES[table]}`
+    describe(name: string, games: readonly GameName[] = [], ways: readonly Door[] = []) {
+      for (const table of tables) table.remove()
+      tables = games.map((game) => {
+        const table = createButton(`Play ${GAMES[game]}`, () => onPlay(game))
+        table.className = "primary"
+        return table
+      })
+      status.before(...tables)
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
       doors = ways.map(({ to, label }) => {
