@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { hud, selected, settledPicture, storeIsland } from "./parts"
+import { keptObjects, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("")
 })
 
-test("builds, turns, moves and sells using only taps", async ({ page }) => {
+test("builds, turns, moves and removes using only taps", async ({ page }) => {
   await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
   await tapTile(page, 14.25, 12.25)
   await page.screenshot({ path: "test-results/touch-placing.png" })
@@ -45,13 +45,13 @@ test("builds, turns, moves and sells using only taps", async ({ page }) => {
   await expectTile(page, 13, 13, undefined) // would be covered if it hadn't turned
   await expectTile(page, 14, 13, "Pizza Parlor")
   await page.screenshot({ path: "test-results/touch-selected.png" })
-  await selected(page).getByRole("button", { name: "Move" }).tap()
+  await selected(page).getByRole("button", { name: "Move", exact: true }).tap()
   await tapTile(page, 18, 18)
   await placing(page).getByRole("button", { name: "Place" }).tap()
   await expect(selected(page)).toContainText("Pizza Parlor")
   await expectTile(page, 14, 12, undefined)
   await expectTile(page, 18, 18, "Pizza Parlor")
-  await selected(page).getByRole("button", { name: "Sell" }).tap()
+  await selected(page).getByRole("button", { name: "Remove" }).tap()
   await expectTile(page, 18, 18, undefined)
 })
 
@@ -104,7 +104,7 @@ test("two fingers move the camera without drawing", async ({ page }) => {
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
   await drag(page, left.slice(1), right.slice(1))
   await placing(page).getByRole("button", { name: "Done" }).tap()
-  await expect(hud(page)).toContainText("500 coins")
+  expect(await keptObjects(page)).toEqual([])
 })
 
 /** Every button on show is on the page, large enough for a finger and not covered by something else. */
@@ -150,9 +150,6 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     const check = (name: string) => expectUsableControls(page, name)
     await check("menu")
-    await page.getByText("Happiness 50%").tap()
-    await check("happiness")
-    await page.getByText("Happiness 50%").tap()
     await page.getByRole("button", { name: "Island menu" }).tap()
     await check("dialog")
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap()
@@ -182,10 +179,10 @@ for (const [width, height] of [
   })
   test(`rooms with two doors have room for both buttons at ${width}x${height}`, async ({ page }) => {
     const objects = [
-      { type: "hotel", x: 10, z: 14, rotation: 0, level: 1 },
-      { type: "nightClub", x: 15, z: 14, rotation: 0, level: 1 },
+      { type: "hotel", x: 10, z: 14, rotation: 0 },
+      { type: "nightClub", x: 15, z: 14, rotation: 0 },
     ]
-    await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects }))
+    await storeIsland(page, JSON.stringify({ version: 2, objects }))
     await page.reload()
     await page.setViewportSize({ width, height })
     const visit = async (x: number, ...labels: string[]) => {

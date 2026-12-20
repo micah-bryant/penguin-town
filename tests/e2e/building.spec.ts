@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { hud, menuItem, selected, settledPicture, storeIsland } from "./parts"
+import { keptObjects, menuItem, selected, settledPicture } from "./parts"
 import { onScreen } from "./tiles"
 
 const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
@@ -15,28 +15,28 @@ test.beforeEach(async ({ page }) => {
   await page.goto("")
 })
 
-test("builds, selects, moves and sells", async ({ page }) => {
+test("builds, selects, moves and removes", async ({ page }) => {
   await menuItem(page, "Igloo").click()
   await expect(menuItem(page, "Igloo")).toHaveAttribute("aria-pressed", "true")
   await clickTile(page, 10, 10)
   await page.mouse.move(...onScreen(page, 11, 10))
   await page.screenshot({ path: "test-results/building-blocked.png" })
-  await clickTile(page, 11, 10) // overlaps, so nothing is bought
-  await expect(hud(page)).toContainText("400 coins")
+  await clickTile(page, 11, 10) // overlaps, so nothing is built
+  expect(await keptObjects(page)).toHaveLength(1)
   await page.mouse.move(...onScreen(page, 16, 12))
   await page.screenshot({ path: "test-results/building-allowed.png" })
   await page.keyboard.press("Escape")
   await expect(menuItem(page, "Igloo")).toHaveAttribute("aria-pressed", "false")
 
   await expectTile(page, 10, 10, "Igloo")
-  await selected(page).getByRole("button", { name: "Move" }).click()
+  await selected(page).getByRole("button", { name: "Move", exact: true }).click()
   await clickTile(page, 20, 14)
   await expect(selected(page)).toContainText("Igloo")
   await page.screenshot({ path: "test-results/building-moved.png" })
   await expectTile(page, 10, 10, undefined)
   await expectTile(page, 20, 14, "Igloo")
 
-  await selected(page).getByRole("button", { name: "Sell" }).click()
+  await selected(page).getByRole("button", { name: "Remove" }).click()
   await expect(selected(page)).toBeHidden()
   await expectTile(page, 20, 14, undefined)
 })
@@ -67,6 +67,13 @@ test("dragging paints an unbroken path and leaves the camera alone", async ({ pa
     await expectTile(page, x, z, "Path")
 })
 
+test("pressing the chosen building again puts it away", async ({ page }) => {
+  await menuItem(page, "Igloo").click()
+  await menuItem(page, "Igloo").click()
+  await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
+  await expectTile(page, 14, 18, undefined)
+})
+
 test("dragging with a building in hand moves the camera instead of building", async ({ page }) => {
   await menuItem(page, "Igloo").click()
   await page.mouse.move(640, 300)
@@ -75,7 +82,7 @@ test("dragging with a building in hand moves the camera instead of building", as
   await page.mouse.move(640, 300, { steps: 4 }) // back where it started, so it looks like a click
   await page.mouse.up()
   await page.keyboard.press("Escape")
-  await expect(hud(page)).toContainText("500 coins")
+  expect(await keptObjects(page)).toEqual([])
 })
 
 test("Escape cancels a move and puts the building back", async ({ page }) => {
@@ -83,7 +90,7 @@ test("Escape cancels a move and puts the building back", async ({ page }) => {
   await clickTile(page, 10, 10)
   await page.keyboard.press("Escape")
   await expectTile(page, 10, 10, "Igloo")
-  await selected(page).getByRole("button", { name: "Move" }).click()
+  await selected(page).getByRole("button", { name: "Move", exact: true }).click()
   await page.mouse.move(...onScreen(page, 20, 10))
   await page.keyboard.press("Escape")
   await expectTile(page, 20, 10, undefined)
@@ -134,20 +141,18 @@ test("the selection marker shows on a path surrounded by path", async ({ page })
   await expect.poll(async () => (await middle()).equals(plain)).toBe(false)
 })
 
-test("a landmark can only be built once, until it is sold", async ({ page }) => {
+test("a landmark can only be built once, until it is removed", async ({ page }) => {
   await menuItem(page, "Coffee Shop").click()
   await clickTile(page, 12, 12)
   await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
   await expect(menuItem(page, "Coffee Shop")).toContainText("built")
   await expect(menuItem(page, "Coffee Shop")).toBeDisabled()
   await clickTile(page, 12, 12)
-  await selected(page).getByRole("button", { name: "Sell" }).click()
+  await selected(page).getByRole("button", { name: "Remove" }).click()
   await expect(menuItem(page, "Coffee Shop")).toBeEnabled()
 })
 
 test("a lighthouse only goes by the sea", async ({ page }) => {
-  await storeIsland(page, JSON.stringify({ version: 2, coins: 20_000, objects: [] }))
-  await page.reload()
   await menuItem(page, "Lighthouse").click()
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("by the sea")
   await clickTile(page, 15, 15)
@@ -158,8 +163,6 @@ test("a lighthouse only goes by the sea", async ({ page }) => {
 })
 
 test("the iceberg only goes in the sea", async ({ page }) => {
-  await storeIsland(page, JSON.stringify({ version: 2, coins: 20_000, objects: [] }))
-  await page.reload()
   await menuItem(page, "Iceberg").click()
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("in the sea")
   await clickTile(page, 15, 15)

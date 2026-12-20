@@ -6,12 +6,12 @@ A small browser game: build a snowy penguin island however you like.
 
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
-- Place shops, igloos, paths and trees anywhere on the island. Shops earn coins, and fun places keep the penguins happy, which raises all income.
+- Place shops, igloos, paths and trees anywhere on the island. Everything is free and there from the start: no coins, no goals.
 - Every landmark can be built once. The Surf Shop, the Lighthouse and the Cove have to be near the sea, and the Iceberg floats in it.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
-- Only want to build and watch? **Island menu > Free build** gives a million coins, and **Classic layout** places everything where it stood in the original game.
+- **Island menu > Classic layout** places everything where it stood in the original game.
 - Play **Frosty Four** at a table in the Ski Lodge: two players on one device, four tokens in a line win.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
@@ -33,16 +33,16 @@ scripts/python.sh --fix                            # lint and format the Blender
 
 Add `?stats` to the address to see frame rate and draw calls.
 
-| Folder                      | What is in it                                                         |
-| --------------------------- | --------------------------------------------------------------------- |
-| `src/sim/`                  | The rules: catalog, map, economy, saves. No drawing and no page code. |
-| `src/render/`               | Everything drawn with Three.js.                                       |
-| `src/ui/`                   | Panels and buttons, in plain DOM.                                     |
-| `src/models/`               | The finished models, made by the scripts below.                       |
-| `blender/`                  | Python scripts that build the models.                                 |
-| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                      |
+| Folder                      | What is in it                                                       |
+| --------------------------- | ------------------------------------------------------------------- |
+| `src/sim/`                  | The rules: catalog, map, rooms, saves. No drawing and no page code. |
+| `src/render/`               | Everything drawn with Three.js.                                     |
+| `src/ui/`                   | Panels and buttons, in plain DOM.                                   |
+| `src/models/`               | The finished models, made by the scripts below.                     |
+| `blender/`                  | Python scripts that build the models.                               |
+| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                    |
 
-`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins, snow and coin labels, `src/inside.ts` shows the rooms, and `src/autosave.ts` keeps the island in the browser.
+`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins and the snow, `src/inside.ts` shows the rooms, and `src/autosave.ts` keeps the island in the browser.
 
 The models are small (under 0.7 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
 

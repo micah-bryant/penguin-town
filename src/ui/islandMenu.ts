@@ -1,16 +1,13 @@
-import { FREE_BUILD_COINS } from "../sim/economy"
-import { MAX_SAVE_BYTES, readSave, type SavedIsland, SaveError } from "../sim/save"
+import { MAX_SAVE_BYTES, readSave, type SavedObject, SaveError } from "../sim/save"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
-import { formatCoins } from "./format"
 
 interface Actions {
   /** The text of a save file for the island as it is now. */
   getSave(): string
-  onUpload(saved: SavedIsland): void
+  onUpload(objects: SavedObject[]): void
   onNewIsland(): void
   onClassicLayout(): void
-  onFreeBuild(): void
 }
 
 function download(text: string) {
@@ -21,13 +18,13 @@ function download(text: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000) // some browsers start reading late
 }
 
-async function readFile(file: File): Promise<SavedIsland> {
+async function readFile(file: File): Promise<SavedObject[]> {
   if (file.size > MAX_SAVE_BYTES) throw new SaveError("This isn't a Penguin Tycoon save file.")
   return readSave(await file.text())
 }
 
-/** Save files, starting over, a ready-made island and free coins. Returns a function that opens the menu. */
-export function createIslandMenu(actions: Actions): () => void {
+/** Save files, starting over and a ready-made island, behind a button in the corner. */
+export function createIslandMenu(actions: Actions) {
   const { dialog, title } = createDialog("panel island-menu", "island-menu-title")
   title.textContent = "Your island"
   const text = document.createElement("p")
@@ -60,10 +57,6 @@ export function createIslandMenu(actions: Actions): () => void {
     createButton("Classic layout: place every building", () =>
       ask("Put every building where it stood in the original game?", "Replace my island", actions.onClassicLayout),
     ),
-    createButton(`Free build: get ${formatCoins(FREE_BUILD_COINS)} coins`, () => {
-      actions.onFreeBuild()
-      dialog.close()
-    }),
     createButton("Close", () => dialog.close()),
   )
   const confirm = document.createElement("div")
@@ -92,9 +85,16 @@ export function createIslandMenu(actions: Actions): () => void {
   }
 
   dialog.append(title, text, problem, choices, confirm, file)
-  return () => {
-    problem.textContent = ""
-    showChoices()
-    dialog.showModal()
-  }
+
+  const corner = document.createElement("section")
+  corner.className = "panel corner"
+  corner.setAttribute("aria-label", "Island")
+  corner.append(
+    createButton("Island menu", () => {
+      problem.textContent = ""
+      showChoices()
+      dialog.showModal()
+    }),
+  )
+  document.body.append(corner)
 }

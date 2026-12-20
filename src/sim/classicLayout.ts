@@ -1,7 +1,7 @@
 import type { ObjectType } from "./catalog"
 import type { SavedObject } from "./save"
 
-const at = (type: ObjectType, x: number, z: number): SavedObject => ({ type, x, z, rotation: 0, level: 1 })
+const at = (type: ObjectType, x: number, z: number): SavedObject => ({ type, x, z, rotation: 0 })
 
 /** Every building and outdoor place, about where it stood on the map of the original game. */
 export const CLASSIC_LAYOUT: readonly SavedObject[] = [

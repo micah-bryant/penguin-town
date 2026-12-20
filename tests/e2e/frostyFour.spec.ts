@@ -7,8 +7,8 @@ const board = (page: Page) => page.getByRole("dialog", { name: "Frosty Four" })
 const column = (page: Page, number: number) => board(page).getByRole("button", { name: `Column ${number},` })
 
 async function openBoard(page: Page) {
-  const objects = [{ type: "skiLodge", x: 14, z: 14, rotation: 0, level: 1 }]
-  await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects }))
+  const objects = [{ type: "skiLodge", x: 14, z: 14, rotation: 0 }]
+  await storeIsland(page, JSON.stringify({ version: 2, objects }))
   await page.goto("")
   await page.mouse.click(...onScreen(page, 15, 15, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()

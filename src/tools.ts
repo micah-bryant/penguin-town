@@ -26,7 +26,6 @@ export interface ToolStatus {
     /** Fingers have no hover, so they choose a spot first and then confirm it. */
     touch: boolean
     canPlace: boolean
-    affordable: boolean
   }
 }
 
@@ -149,14 +148,8 @@ export class Tools {
     const mode = this.#mode
     if (mode.kind === "select" || !this.#aim || !this.#aimedAtIsland(this.#aim)) return undefined
     const spot = snapToGrid(mode.type, this.#rotation, this.#aim)
-    const fits = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
-    return { spot, allowed: fits && this.#affordable() }
-  }
-
-  /** Moving is free; building has to be paid for. */
-  #affordable(): boolean {
-    const mode = this.#mode
-    return mode.kind !== "build" || this.#parts.island.canBuy(mode.type)
+    const allowed = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
+    return { spot, allowed }
   }
 
   #aimedAtIsland({ x, z }: Point): boolean {
@@ -185,7 +178,6 @@ export class Tools {
         moving: mode.kind === "move",
         touch: this.#touch,
         canPlace: target?.allowed ?? false,
-        affordable: this.#affordable(),
       },
     })
   }
@@ -292,10 +284,6 @@ export class Tools {
       return
     }
     for (const tile of tilesBetween(this.#lastPainted ?? target.spot, target.spot)) {
-      if (!this.#affordable()) {
-        this.#press = undefined // end the stroke, or it would go on with gaps as coins trickle in
-        return
-      }
       this.#parts.island.place(this.#mode.type, { ...tile, rotation: 0 })
     }
     this.#lastPainted = target.spot

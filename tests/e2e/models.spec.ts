@@ -8,7 +8,6 @@ import { storeIsland } from "./parts"
 /** Every landmark, spread out, and then something on each tile that is left. */
 function fullIsland(): string {
   const island = new Island()
-  island.load({ coins: 1e9, objects: [] })
   const spots = Array.from(
     { length: GRID_SIZE ** 2 },
     (_, i) => ({ x: i % GRID_SIZE, z: Math.floor(i / GRID_SIZE), rotation: 0 }) as const,
@@ -17,7 +16,7 @@ function fullIsland(): string {
     spots.some((spot) => island.place(type, spot))
   const rest = OBJECT_TYPES.filter((type) => !catalogEntry(type).unique)
   for (const [i, spot] of spots.entries()) rest.some((_, k) => island.place(rest[(i + k) % rest.length]!, spot))
-  return writeSave(island)
+  return writeSave(island.objects)
 }
 
 test("a full island with one of everything stays cheap to draw", async ({ page }) => {

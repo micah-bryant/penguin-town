@@ -1,6 +1,6 @@
 import type { Pose } from "./pose"
 
-/** A penguin strolling from tile to tile. Decoration only: nothing here touches coins or happiness. */
+/** A penguin strolling from tile to tile. Decoration only: nothing here changes the island. */
 export interface Walker {
   /** The tile it is leaving. */
   fromX: number

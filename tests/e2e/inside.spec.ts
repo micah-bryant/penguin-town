@@ -1,11 +1,10 @@
 import type { Page } from "@playwright/test"
 import { catalogEntry, type ObjectType } from "../../src/sim/catalog"
 import { expect, test, waitForGame } from "./fixtures"
-import { hud, selected, settledPicture, storeIsland } from "./parts"
+import { selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
-const village = (type: ObjectType) =>
-  JSON.stringify({ version: 2, coins: 0, objects: [{ type, x: 14, z: 14, rotation: 0, level: 1 }] })
+const village = (type: ObjectType) => JSON.stringify({ version: 2, objects: [{ type, x: 14, z: 14, rotation: 0 }] })
 
 const room = (page: Page, name: string) => page.getByRole("dialog", { name })
 /** The middle of the room, without the panel. */
@@ -17,9 +16,8 @@ async function select(page: Page, type: ObjectType) {
   await expect(selected(page)).toContainText(catalogEntry(type).name)
 }
 
-test("penguins order inside the Pizza Parlor, and the island goes on earning meanwhile", async ({ page }) => {
+test("penguins order inside the Pizza Parlor", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await page.clock.install()
   await storeIsland(page, village("pizzaParlor"))
   await page.goto("")
   await select(page, "pizzaParlor")
@@ -32,10 +30,8 @@ test("penguins order inside the Pizza Parlor, and the island goes on earning mea
   const before = await picture(page)
   await expect.poll(async () => (await picture(page)).equals(before)).toBe(false)
 
-  await page.clock.fastForward(600_000)
   await inside.getByRole("button", { name: "Back to the island" }).click()
   await expect(inside).toBeHidden()
-  await expect(hud(page)).toContainText(/\b[5-9]\d\d coins/)
 })
 
 test("with less motion, rooms are a still picture that can be looked around in", async ({ page }) => {
@@ -66,10 +62,10 @@ test("keys pressed inside don't reach the island, and Escape leaves", async ({ p
 
 test("each building shows its own room", async ({ page }) => {
   const objects = [
-    { type: "igloo", x: 14, z: 14, rotation: 0, level: 1 },
-    { type: "theater", x: 18, z: 14, rotation: 0, level: 1 },
+    { type: "igloo", x: 14, z: 14, rotation: 0 },
+    { type: "theater", x: 18, z: 14, rotation: 0 },
   ]
-  await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects }))
+  await storeIsland(page, JSON.stringify({ version: 2, objects }))
   await page.goto("")
   await select(page, "igloo")
   const enter = selected(page).getByRole("button", { name: "Go inside" })
@@ -104,7 +100,7 @@ test("a room that doesn't download says so, and opens on the next try", async ({
 async function goInside(page: Page, type: ObjectType) {
   const { name, width, depth } = catalogEntry(type)
   const [x, z] = type === "lighthouse" ? [3, 16] : [14, 14] // the Lighthouse has to be near the sea
-  await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects: [{ type, x, z, rotation: 0, level: 1 }] }))
+  await storeIsland(page, JSON.stringify({ version: 2, objects: [{ type, x, z, rotation: 0 }] }))
   await page.goto("")
   await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()
@@ -169,11 +165,10 @@ test("the room on show stays when the next one doesn't download", async ({ conte
 })
 
 for (const type of ["pineTree", "petPark"] as const) {
-  test(`the ${catalogEntry(type).name} can't be entered or upgraded`, async ({ page }) => {
+  test(`the ${catalogEntry(type).name} can't be entered`, async ({ page }) => {
     await storeIsland(page, village(type))
     await page.goto("")
     await select(page, type)
     await expect(selected(page).getByRole("button", { name: "Go inside" })).toBeHidden()
-    await expect(selected(page).getByRole("button", { name: /Upgrade/ })).toBeHidden()
   })
 }

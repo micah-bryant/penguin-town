@@ -1,6 +1,4 @@
 import { expect, test, vi } from "vitest"
-import { OBJECT_TYPES } from "../../src/sim/catalog"
-import { refund } from "../../src/sim/economy"
 import { GRID_SIZE, isLand, type Rotation } from "../../src/sim/grid"
 import { Island } from "../../src/sim/state"
 
@@ -40,15 +38,15 @@ test("builds right up to the shore", () => {
   expect(new Island().place("bench", at(shore, 15))).toBe(true)
 })
 
-test("there can only be one of a landmark, until it is sold", () => {
+test("there can only be one of a landmark, until it is removed", () => {
   const island = new Island()
-  expect(island.canBuy("coffeeShop")).toBe(true)
+  expect(island.isTaken("coffeeShop")).toBe(false)
   island.place("coffeeShop", at(10, 12))
-  expect(island.canBuy("coffeeShop")).toBe(false)
+  expect(island.isTaken("coffeeShop")).toBe(true)
   expect(island.place("coffeeShop", at(14, 12))).toBe(false)
   const { id } = island.objectAt(10, 12)!
   expect(island.move(id, at(14, 12))).toBe(true)
-  island.sell(id)
+  island.remove(id)
   expect(island.place("coffeeShop", at(10, 12))).toBe(true)
 })
 
@@ -89,24 +87,18 @@ test("a blocked move changes nothing", () => {
   expect(changed).not.toHaveBeenCalled()
 })
 
-test("selling frees every tile", () => {
+test("removing frees every tile", () => {
   const island = new Island()
   island.place("pizzaParlor", at(10, 10))
-  island.sell(island.objectAt(10, 10)!.id)
+  island.remove(island.objectAt(10, 10)!.id)
   expect([...island.objects]).toEqual([])
   expect(island.place("pizzaParlor", at(10, 10))).toBe(true)
 })
 
 test("a lighthouse can't be moved away from the sea", () => {
   const island = new Island()
-  island.load({ coins: 0, objects: [{ type: "lighthouse", x: 4, z: 15, rotation: 0, level: 1 }] })
+  island.load([{ type: "lighthouse", x: 4, z: 15, rotation: 0 }])
   const { id } = island.objectAt(4, 15)!
   expect(island.move(id, at(15, 15))).toBe(false)
   expect(island.move(id, at(4, 16))).toBe(true)
-})
-
-test("free build pays for one of everything, fully upgraded", () => {
-  const island = new Island()
-  island.giveFreeBuildCoins()
-  expect(island.canAfford(OBJECT_TYPES.reduce((sum, type) => sum + refund({ type, level: 3 }), 0))).toBe(true)
 })

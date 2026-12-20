@@ -15,15 +15,11 @@ import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createFrostyFour } from "./ui/frostyFour"
-import { createHud } from "./ui/hud"
 import { createInspector } from "./ui/inspector"
 import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
 import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
-
-/** On a rich island the coins change every frame, which is more often than anyone can read. */
-const COIN_DISPLAY_SECONDS = 0.1
 
 interface Downloads {
   models: Record<ObjectType, Model>
@@ -38,47 +34,32 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
   view.scene.add(createIsland(), layer.group, guide.group)
   island.onChange(() => layer.update(island))
 
-  // Hidden tabs draw no frames but still earn, so this also runs before every save.
-  let earnedUntil = performance.now()
-  const earn = () => {
-    const now = performance.now()
-    island.advance((now - earnedUntil) / 1000)
-    earnedUntil = now
-  }
-  const getSave = () => {
-    earn()
-    return writeSave(island)
-  }
-
-  const { takeOver } = startAutosave(island, getSave, createNotice())
-  const openIslandMenu = createIslandMenu({
-    getSave,
-    onUpload(saved) {
+  const { takeOver } = startAutosave(island, createNotice())
+  createIslandMenu({
+    getSave: () => writeSave(island.objects),
+    onUpload(objects) {
       takeOver()
-      island.load(saved)
+      island.load(objects)
     },
     onNewIsland() {
       takeOver()
-      island.reset()
+      island.load([])
     },
     onClassicLayout() {
       takeOver()
-      island.load({ coins: island.coins, objects: CLASSIC_LAYOUT })
+      island.load(CLASSIC_LAYOUT)
     },
-    onFreeBuild: () => island.giveFreeBuildCoins(),
   })
-  const hud = createHud(openIslandMenu)
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),
     onPlay: createFrostyFour(),
   })
-  const showSelected = createInspector(island, {
+  const showSelected = createInspector({
     onGoInside: goInside,
-    onUpgrade: (id) => island.upgrade(id),
     onMove: (id) => tools.startMoving(id),
-    onSell: (id) => island.sell(id),
+    onRemove: (id) => island.remove(id),
     onClose: () => tools.deselect(),
   })
   const showHolding = createPlaceBar({
@@ -101,33 +82,12 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
   })
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
-  let shownCoins: number | undefined
-  const showCoins = () => {
-    const coins = Math.floor(island.coins)
-    if (coins === shownCoins) return
-    shownCoins = coins
-    hud.showCoins(coins)
-    tools.refresh() // something may have become affordable
-  }
-  const showIsland = () => {
-    hud.showSummary(island.summary)
-    showCoins()
-  }
-  island.onChange(showIsland)
-  showIsland()
-
   const live = bringToLife(island, view, penguin, pet)
-  let sinceShown = 0
   const drawFrame = (seconds: number) => {
-    earn()
-    sinceShown += seconds
-    if (sinceShown > COIN_DISPLAY_SECONDS) {
-      sinceShown = 0
-      showCoins()
-    }
     live(seconds)
     showStats?.(seconds)
   }
+  tools.refresh() // shows what is already built
   view.start(drawFrame)
 }
 

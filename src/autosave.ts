@@ -1,29 +1,23 @@
-import { readSave } from "./sim/save"
+import { readSave, writeSave } from "./sim/save"
 import type { Island } from "./sim/state"
 
 // Every project on micah-bryant.github.io shares one storage area, hence the prefix.
 const KEY = "penguin-tycoon:island"
 const UNREADABLE_KEY = "penguin-tycoon:unreadable"
-/** Building saves at once; this keeps the coins up to date in between. */
-const EVERY_MS = 10_000
 
 /**
- * Restores the last island kept in this browser, then keeps saving this one.
+ * Restores the last island kept in this browser, then saves this one at every change.
  * With several tabs open only the newest one saves, so they don't overwrite each other.
  * `takeOver` makes this tab the one that saves.
  */
-export function startAutosave(
-  island: Island,
-  getSave: () => string,
-  notify: (message: string) => void,
-): { takeOver(): void } {
+export function startAutosave(island: Island, notify: (message: string) => void): { takeOver(): void } {
   let replaced = false
   let warned = false
 
   const save = () => {
     if (replaced) return
     try {
-      localStorage.setItem(KEY, getSave())
+      localStorage.setItem(KEY, writeSave(island.objects))
     } catch {
       if (!warned) notify("This browser won't keep your island. Use the Island menu to download it before you leave.")
       warned = true
@@ -45,12 +39,6 @@ export function startAutosave(
   takeOver()
   save()
   island.onChange(save)
-  setInterval(save, EVERY_MS)
-  // Phones close background tabs without warning, so this may be the last chance.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") save()
-  })
-  window.addEventListener("pagehide", save)
   return { takeOver }
 }
 
