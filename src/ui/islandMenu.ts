@@ -1,6 +1,7 @@
 import { FREE_BUILD_COINS } from "../sim/economy"
 import { MAX_SAVE_BYTES, readSave, type SavedIsland, SaveError } from "../sim/save"
 import { createButton } from "./button"
+import { createDialog } from "./dialog"
 import { formatCoins } from "./format"
 
 interface Actions {
@@ -8,6 +9,7 @@ interface Actions {
   getSave(): string
   onUpload(saved: SavedIsland): void
   onNewIsland(): void
+  onClassicLayout(): void
   onFreeBuild(): void
 }
 
@@ -24,17 +26,10 @@ async function readFile(file: File): Promise<SavedIsland> {
   return readSave(await file.text())
 }
 
-/** Save files, starting over and free coins. Returns a function that opens the menu. */
-export function createIslandMenu({ getSave, onUpload, onNewIsland, onFreeBuild }: Actions): () => void {
-  const dialog = document.createElement("dialog")
-  dialog.className = "panel island-menu"
-  // The game listens for keys on the window, and must not react to the ones pressed in here.
-  dialog.tabIndex = -1
-  dialog.addEventListener("keydown", (event) => event.stopPropagation())
-  const title = document.createElement("h2")
-  title.id = "island-menu-title"
+/** Save files, starting over, a ready-made island and free coins. Returns a function that opens the menu. */
+export function createIslandMenu(actions: Actions): () => void {
+  const { dialog, title } = createDialog("panel island-menu", "island-menu-title")
   title.textContent = "Your island"
-  dialog.setAttribute("aria-labelledby", title.id)
   const text = document.createElement("p")
   const problem = document.createElement("p")
   problem.className = "problem"
@@ -49,7 +44,7 @@ export function createIslandMenu({ getSave, onUpload, onNewIsland, onFreeBuild }
     file.value = "" // so choosing the same file again still counts as a change
     if (!chosen) return
     try {
-      onUpload(await readFile(chosen))
+      actions.onUpload(await readFile(chosen))
       dialog.close()
     } catch (error) {
       problem.textContent = error instanceof SaveError ? error.message : "That file couldn't be read."
@@ -59,39 +54,47 @@ export function createIslandMenu({ getSave, onUpload, onNewIsland, onFreeBuild }
   const choices = document.createElement("div")
   choices.className = "actions"
   choices.append(
-    createButton("Download save", () => download(getSave())),
+    createButton("Download save", () => download(actions.getSave())),
     createButton("Upload save", () => file.click()),
-    createButton("New island", () => show("confirm")),
+    createButton("New island", () => ask("Start a new island?", "Erase and start over", actions.onNewIsland)),
+    createButton("Classic layout: place every building", () =>
+      ask("Put every building where it stood in the original game?", "Replace my island", actions.onClassicLayout),
+    ),
     createButton(`Free build: get ${formatCoins(FREE_BUILD_COINS)} coins`, () => {
-      onFreeBuild()
+      actions.onFreeBuild()
       dialog.close()
     }),
     createButton("Close", () => dialog.close()),
   )
   const confirm = document.createElement("div")
   confirm.className = "actions"
-  confirm.append(
-    createButton("Erase and start over", () => {
-      onNewIsland()
-      dialog.close()
-    }),
-    createButton("Keep my island", () => show("choices")),
-  )
 
-  function show(step: "choices" | "confirm") {
-    choices.hidden = step !== "choices"
-    confirm.hidden = step !== "confirm"
-    problem.textContent = ""
+  function showChoices() {
+    choices.hidden = false
+    confirm.hidden = true
     text.textContent =
-      step === "choices"
-        ? "It saves itself in this browser. Download a copy as a backup or to play on another device. Uploading one replaces the island you have now."
-        : "Start a new island? Everything on this one is lost unless you downloaded it."
+      "It saves itself in this browser. Download a copy as a backup or to play on another device. Uploading one replaces the island you have now."
+  }
+
+  /** Checks with the player before something that erases the island. */
+  function ask(question: string, answer: string, action: () => void) {
+    choices.hidden = true
+    confirm.hidden = false
+    problem.textContent = ""
+    text.textContent = `${question} Everything on this island is lost unless you downloaded it.`
+    confirm.replaceChildren(
+      createButton(answer, () => {
+        action()
+        dialog.close()
+      }),
+      createButton("Keep my island", showChoices),
+    )
   }
 
   dialog.append(title, text, problem, choices, confirm, file)
-  document.body.append(dialog)
   return () => {
-    show("choices")
+    problem.textContent = ""
+    showChoices()
     dialog.showModal()
   }
 }

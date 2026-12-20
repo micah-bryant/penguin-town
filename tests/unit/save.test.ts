@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest"
+import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
+import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
 import { readSave, SaveError, writeSave } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
 
@@ -94,4 +96,11 @@ test("the richest island can still be saved and loaded", () => {
 test("ignores extra fields instead of keeping them", () => {
   const { objects } = readSave(save({ objects: [{ ...igloo, html: "<img>" }], ["__proto__"]: { a: 1 } }))
   expect(objects).toEqual([igloo])
+})
+
+test("the classic layout is a valid island with every building on it", () => {
+  const island = { coins: 0, objects: CLASSIC_LAYOUT }
+  expect(readSave(writeSave(island))).toEqual(island)
+  const buildings = OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "building")
+  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type))).toEqual(new Set(buildings))
 })

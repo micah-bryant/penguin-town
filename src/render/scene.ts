@@ -1,8 +1,7 @@
 import * as THREE from "three"
 import { MapControls } from "three/addons/controls/MapControls.js"
-import { GRID_SIZE } from "../sim/grid"
 
-/** Starting view. Browser tests use the same numbers to work out where tiles are on screen. */
+/** The island's starting view. Browser tests use the same numbers to work out where tiles are on screen. */
 export const START_VIEW = {
   fov: 35,
   near: 1,
@@ -11,8 +10,22 @@ export const START_VIEW = {
   target: [0, 0, 0],
 } as const
 
+/** Longer frames, as after a hidden tab, count as this many seconds, so nothing leaps away. */
+export const LONGEST_STEP = 0.5
+
 const SKY = 0xbfe6f8
 const MAX_PIXEL_RATIO = 2
+
+interface ViewOptions {
+  /** How far from the middle the point being looked at can move. Shadows reach half as far again. */
+  reach: number
+  /** The closest and farthest the camera can get. */
+  distances: readonly [min: number, max: number]
+  /** How far the camera can go around to either side, in degrees. All the way if left out. */
+  sideways?: number
+  /** Where arrow keys are listened for. */
+  keys: Window | HTMLElement
+}
 
 export interface View {
   scene: THREE.Scene
@@ -21,65 +34,65 @@ export interface View {
   renderer: THREE.WebGLRenderer
   /** Calls `update` before drawing each frame, with the seconds since the last one. */
   start(update: (seconds: number) => void): void
+  stop(): void
 }
 
-function addLights(scene: THREE.Scene) {
+function addLights(scene: THREE.Scene, reach: number) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6))
 
   const sun = new THREE.DirectionalLight(0xfffaf2, 1.75)
   sun.position.set(-22, 36, 18)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.normalBias = 0.04
-  const reach = GRID_SIZE * 0.75
+  sun.shadow.normalBias = reach / 600 // in step with how much each dot of the shadow map covers
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 })
   scene.add(sun)
 }
 
-function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement) {
+function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
+  const { reach, distances, sideways = Infinity, keys } = options
   const controls = new MapControls(camera, canvas)
-  controls.target.set(...START_VIEW.target)
   controls.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches
   controls.dampingFactor = 0.12
-  controls.minDistance = 8
-  controls.maxDistance = 75
+  ;[controls.minDistance, controls.maxDistance] = distances
+  controls.minAzimuthAngle = THREE.MathUtils.degToRad(-sideways)
+  controls.maxAzimuthAngle = THREE.MathUtils.degToRad(sideways)
   controls.maxPolarAngle = THREE.MathUtils.degToRad(76) // never reaches the ground
   controls.keyPanSpeed = 20
   // Leave browser shortcuts such as Alt+Left alone; the controls would treat them as panning.
-  window.addEventListener(
+  keys.addEventListener(
     "keydown",
     (event) => {
-      if (event.altKey || event.metaKey) event.stopImmediatePropagation()
+      if (event instanceof KeyboardEvent && (event.altKey || event.metaKey)) event.stopImmediatePropagation()
     },
     { capture: true },
   )
-  controls.listenToKeyEvents(window)
+  controls.listenToKeyEvents(keys)
 
-  // Keep the point being looked at on the island, moving the camera by the same amount.
-  const limit = GRID_SIZE / 2
+  // Keep the point being looked at within reach, moving the camera by the same amount.
   const before = new THREE.Vector3()
   controls.addEventListener("change", () => {
     before.copy(controls.target)
-    controls.target.x = THREE.MathUtils.clamp(before.x, -limit, limit)
-    controls.target.z = THREE.MathUtils.clamp(before.z, -limit, limit)
+    controls.target.x = THREE.MathUtils.clamp(before.x, -reach, reach)
+    controls.target.z = THREE.MathUtils.clamp(before.z, -reach, reach)
     camera.position.add(controls.target).sub(before)
   })
   return controls
 }
 
 /** Throws if the browser can't provide WebGL. */
-export function createView(canvas: HTMLCanvasElement): View {
+export function createView(canvas: HTMLCanvasElement, options: ViewOptions): View {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
   renderer.shadowMap.enabled = true
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
   scene.fog = new THREE.Fog(SKY, 90, 260)
-  addLights(scene)
+  addLights(scene, options.reach * 1.5)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
-  const controls = createControls(camera, canvas)
+  const controls = createControls(camera, canvas, options)
 
   new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas
@@ -106,5 +119,6 @@ export function createView(canvas: HTMLCanvasElement): View {
         renderer.render(scene, camera)
       })
     },
+    stop: () => void renderer.setAnimationLoop(null),
   }
 }

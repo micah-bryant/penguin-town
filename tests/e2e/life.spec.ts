@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { hud, menuItem, storeIsland } from "./parts"
+import { hud, menuItem, selected, storeIsland } from "./parts"
+import { onScreen } from "./tiles"
 
 const shop = { type: "coffeeShop", x: 15, z: 15, rotation: 0, level: 1 }
 const village = JSON.stringify({ version: 2, coins: 0, objects: [shop, { ...shop, type: "theater", x: 8 }] })
@@ -37,4 +38,17 @@ test("free build gives enough coins to build anything", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden()
   await expect(hud(page)).toContainText("1,000,500 coins")
   await expect(menuItem(page, "Theater")).toBeEnabled()
+})
+
+test("the classic layout places every building and leaves the coins alone", async ({ page }) => {
+  await storeIsland(page, JSON.stringify({ version: 2, coins: 40_000, objects: [] }))
+  await page.goto("")
+  await hud(page).getByRole("button", { name: "Island menu" }).click()
+  await page.getByRole("button", { name: "Classic layout: place every building" }).click()
+  await page.getByRole("button", { name: "Replace my island" }).click()
+  await expect(page.getByRole("dialog")).toBeHidden()
+  await expect(hud(page)).toContainText(/\b4\d,\d{3} coins/)
+  await expect(menuItem(page, "Lighthouse")).toBeDisabled() // there can only be one
+  await page.mouse.click(...onScreen(page, 12, 16, 0.4))
+  await expect(selected(page)).toContainText("Night Club")
 })

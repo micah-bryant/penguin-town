@@ -1,8 +1,9 @@
 import * as THREE from "three"
-import type { Part } from "./render/assets"
+import type { Limb, Model } from "./render/assets"
 import { centerOf } from "./render/objects"
 import { PenguinLayer } from "./render/penguins"
-import type { View } from "./render/scene"
+import { addSnowball, createSnowballs, PropLayer } from "./render/props"
+import { LONGEST_STEP, type View } from "./render/scene"
 import { createSnowfall } from "./render/snowfall"
 import { catalogEntry } from "./sim/catalog"
 import { effects } from "./sim/economy"
@@ -16,17 +17,17 @@ const PENGUINS_PER_BUILDING = 3
 /** How much better than snow a path is to walk on. */
 const PATH_APPEAL = 4
 const PATH_HEIGHT = 0.055
-const WADDLES_PER_TILE = 2.5
+/** How high pets hop, and how often per tile. */
+const HOP_HEIGHT = 0.07
+const HOPS_PER_TILE = 3
 /** Coin labels start about this high above the ground. */
 const LABEL_HEIGHT = 2.2
-/** Longer frames, as after a hidden tab, count as this many seconds, so nothing leaps away. */
-const LONGEST_STEP = 0.5
 
 /**
- * Everything that only makes the island feel alive: strolling penguins, snow and coin labels.
+ * Everything that only makes the island feel alive: strolling penguins and their pets, snow and coin labels.
  * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
  */
-export function bringToLife(island: Island, { scene, camera }: View, penguin: Part[]) {
+export function bringToLife(island: Island, { scene, camera }: View, penguin: Limb[], pet: Model) {
   const isPath = (x: number, z: number) => island.objectAt(x, z)?.type === "path"
   const walkers = new Walkers(GRID_SIZE, (x, z) => {
     if (isPath(x, z)) return PATH_APPEAL
@@ -34,19 +35,29 @@ export function bringToLife(island: Island, { scene, camera }: View, penguin: Pa
   })
   const penguins = new PenguinLayer(penguin, MAX_PENGUINS)
   penguins.group.position.set(0.5 - GRID_SIZE / 2, 0, 0.5 - GRID_SIZE / 2) // so penguins can be placed by tile number
+  const snowballs = createSnowballs(MAX_PENGUINS)
+  const pets = new PropLayer(pet, MAX_PENGUINS)
+  penguins.group.add(snowballs.mesh, pets.mesh)
   scene.add(penguins.group)
 
   const drawPenguins = (seconds: number) => {
-    for (const [i, { fromX, fromZ, toX, toZ, progress }] of walkers.all.entries()) {
+    snowballs.clear()
+    pets.clear()
+    for (const [i, walker] of walkers.all.entries()) {
+      const { fromX, fromZ, toX, toZ, progress, heading, rest } = walker
       const dx = toX - fromX
       const dz = toZ - fromZ
-      const walking = dx !== 0 || dz !== 0
-      if (walking) penguins.turn(i, Math.atan2(dx, dz), seconds)
       const height = THREE.MathUtils.lerp(Number(isPath(fromX, fromZ)), Number(isPath(toX, toZ)), progress)
-      const waddle = walking ? Math.sin(progress * Math.PI * 2 * WADDLES_PER_TILE) : 0
-      penguins.place(i, fromX + dx * progress, height * PATH_HEIGHT, fromZ + dz * progress, waddle)
+      const place = { x: fromX + dx * progress, y: height * PATH_HEIGHT, z: fromZ + dz * progress, heading }
+      const walking = dx !== 0 || dz !== 0
+      penguins.place(i, place, rest?.pose ?? (walking ? "walk" : "stand"), rest?.time ?? progress, seconds)
+      if (rest?.pose === "throw") addSnowball(snowballs, place, rest.time, rest.distance)
+      const hop = Math.abs(Math.sin(progress * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
+      if (walker.pet) pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: walking ? hop : 0 })
     }
     penguins.show(walkers.all.length)
+    snowballs.show()
+    pets.show()
   }
 
   let earners: Earner[] = []

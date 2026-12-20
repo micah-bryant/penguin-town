@@ -1,4 +1,7 @@
-"""A small round penguin. The body uses the "tint" material, so the game can color each one."""
+"""A small round penguin.
+
+The body uses the "tint" material, so the game can color each one. Flippers and feet are limbs, so it can move them.
+"""
 
 import itertools
 import math
@@ -40,8 +43,10 @@ def build(m):
         belly(m)
 
         for side in (-1, 1):
-            flipper(m, side)
-            with m.at(side * 0.17, -0.13, 0.072, turn=side * 14):
+            name = "right" if side < 0 else "left"
+            with m.limb(f"{name}Flipper", side * 0.15, 0, 0.74):
+                flipper(m, side)
+            with m.limb(f"{name}Foot", side * 0.15, 0.02, 0.06), m.at(side * 0.17, -0.13, 0.072, turn=side * 14):
                 m.ball(0.17, ORANGE, scale=(0.85, 1.25, 0.42), sides=m.q(28, 8))
 
         # Wide, low eyes that meet in the middle, resting on a big beak.

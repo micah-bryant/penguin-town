@@ -1,0 +1,340 @@
+"""Small things that make a room look lived in: pictures, boxes, bottles, plants and lamps."""
+
+import math
+
+import furniture as f
+
+CARTON = ("#c99a62", "#b88a54", "#d6ac78")
+
+
+# --- on walls, facing -Y and centered on the origin unless it says otherwise ---
+
+
+def poster(m, w, h, sky, kind="hills", border=f.GOLD, color="#3f78c4"):
+    """A framed picture: "hills", "fish", "boat" or the portrait of a "penguin"."""
+    f.frame(m, w, h, border, sky)
+    size = min(w, h) * 0.5
+    with m.at(0, -0.05):
+        if kind == "hills":
+            for x, tall, shade in ((-0.2, 0.7, "#7f9cc4"), (0.18, 1.0, "#a9c0de")):
+                with m.at(x * w, 0.004, -h * 0.4):
+                    m.slab([(-w * 0.26, 0), (w * 0.26, 0), (0, h * 0.6 * tall)], 0.012, shade)
+            with m.at(w * 0.28, 0, h * 0.22):
+                m.ball(size * 0.18, "#ffe27a", scale=(1, 0.2, 1), sides=10)
+        elif kind == "fish":
+            m.ball(size * 0.5, color, scale=(1.1, 0.12, 0.6), sides=12)
+            m.slab([(size * 0.4, 0), (size * 0.8, -size * 0.3), (size * 0.8, size * 0.3)], 0.012, color)
+        elif kind == "boat":
+            with m.at(0, 0, -h * 0.28):
+                m.slab([(-size * 0.5, 0), (size * 0.5, 0), (size * 0.75, size * 0.3), (-size * 0.7, size * 0.3)], 0.012, f.WOOD)
+                m.slab([(-size * 0.45, size * 0.36), (size * 0.5, size * 0.36), (0, size * 1.1)], 0.012, f.PAPER)
+        else:
+            with m.at(0, 0, -h * 0.16):
+                m.ball(size * 0.55, color, scale=(1, 0.14, 1.05), sides=14)
+                with m.at(0, -size * 0.05, -size * 0.12):
+                    m.ball(size * 0.36, "#ffffff", scale=(1, 0.14, 1), sides=12)
+                with m.at(0, -size * 0.1, size * 0.16):
+                    m.ball(size * 0.18, "#ee8d12", scale=(1.2, 0.3, 0.7), sides=8)
+
+
+def clock(m, r=0.16, rim=f.WOOD_DARK):
+    with m.at(tilt=90):
+        m.cyl(r, 0.04, rim, sides=18)
+        m.cyl(r * 0.84, 0.046, f.PAPER, sides=18)
+    with m.at(0, -0.052):
+        m.box(0.016, 0.008, r * 0.62, "#2c2c34")
+        with m.at(lean=115):
+            m.box(0.016, 0.008, r * 0.45, "#2c2c34")
+
+
+def wall_lamp(m):
+    with m.at(0, -0.06, -0.03):
+        m.box(0.05, 0.12, 0.04, f.GOLD)
+    with m.at(0, -0.12, 0.06):
+        m.ball(0.075, "#ffe9a0", sides=10, material="glow")
+        with m.at(z=-0.09):
+            m.lathe([(0.03, 0), (0.08, 0.05), (0, 0.04)], f.GOLD, sides=10)
+
+
+def wall_shelf(m, w, colors):
+    """One board with jars, boxes and balls on it."""
+    with m.at(0, -0.08):
+        m.box(w, 0.16, 0.03, f.WOOD)
+        count = round(w / 0.15)
+        for i in range(count):
+            with m.at(-w / 2 + (i + 0.5) * w / count, 0, 0.03):
+                color = colors[i % len(colors)]
+                if i % 3 == 0:
+                    jar(m, color)
+                elif i % 3 == 1:
+                    m.box(0.09, 0.09, 0.1 + 0.04 * (i % 2), color, bevel=0.008)
+                else:
+                    with m.at(z=0.05):
+                        m.ball(0.05, color, sides=8)
+
+
+def bunting(m, start, end, colors):
+    """Little flags on a line that sags from one point to the other."""
+    (x1, y1, z1), (x2, y2, z2) = start, end
+    length = math.hypot(x2 - x1, y2 - y1)
+    count = round(length / 0.2)
+
+    def on_line(t):
+        return x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t - 0.5 * t * (1 - t)
+
+    m.tube([on_line(i / 8) for i in range(9)], 0.007, f.PAPER, sides=3)
+    for i in range(count):
+        with m.at(*on_line((i + 0.5) / count), turn=math.degrees(math.atan2(y2 - y1, x2 - x1))):
+            m.slab([(-0.07, 0), (0, -0.16), (0.07, 0)], 0.01, colors[i % len(colors)], back_face=True)
+
+
+def life_ring(m):
+    with m.at(0, -0.04, tilt=90):
+        m.ring(0.2, 0.06, "#f4f4f4")
+        for k in range(4):
+            with m.at(0.2 * math.cos(k * math.pi / 2), 0.2 * math.sin(k * math.pi / 2), 0.02, turn=k * 90):
+                m.box(0.14, 0.12, 0.1, "#d9382c")
+
+
+# --- standing on the origin ---
+
+
+def microphone(m):
+    """On a stand as high as a penguin's beak."""
+    m.cyl(0.07, 0.02, f.METAL_DARK, sides=10)
+    m.cyl(0.012, 0.28, f.METAL, sides=5)
+    with m.at(z=0.3):
+        m.ball(0.04, "#2c2c34", sides=8)
+
+
+def boot(m, color):
+    """Its toe points toward -Y."""
+    m.box(0.08, 0.2, 0.02, f.WOOD_DARK)
+    with m.at(0, -0.035, 0.045):
+        m.ball(0.045, color, scale=(0.85, 1.4, 0.8), sides=8)
+    with m.at(0, 0.045, 0.02):
+        m.lathe([(0.042, 0), (0.038, 0.11), (0.05, 0.13), (0.05, 0.17), (0, 0.16)], color, sides=8)
+
+
+def hat(m, color):
+    m.lathe([(0.12, 0), (0.12, 0.012), (0.065, 0.02), (0.06, 0.1), (0, 0.11)], color, sides=12)
+
+
+def jar(m, color):
+    m.cyl(0.043, 0.1, color, sides=9)
+    with m.at(z=0.1):
+        m.cyl(0.036, 0.02, "#e8dcc0", sides=9)
+
+
+def bottles(m, count, colors, h=0.18, gap=0.09):
+    """A row along X."""
+    for i in range(count):
+        with m.at((i - (count - 1) / 2) * gap, 0.015 * (-1) ** i):
+            m.lathe(
+                [(h * 0.19, 0), (h * 0.19, h * 0.55), (h * 0.07, h * 0.75), (h * 0.07, h), (0, h)],
+                colors[i % len(colors)],
+                sides=8,
+            )
+
+
+def boxes(m, colors=CARTON, size=0.28):
+    """Three cartons in a careless pile."""
+    for x, y, z, turn, scale in ((0, 0, 0, 8, 1), (size * 1.05, 0.03, 0, -14, 0.8), (size * 0.25, 0.01, size * 0.8, -20, 0.75)):
+        with m.at(x, y, z, turn=turn):
+            side = size * scale
+            m.box(side, side * 0.85, side * 0.8, colors[int(z > 0) + (x > size)])
+            with m.at(z=side * 0.8):
+                m.box(side * 0.16, side * 0.86, 0.006, f.PAPER)
+
+
+def barrel(m, color=f.WOOD):
+    m.lathe([(0.13, 0), (0.16, 0.17), (0.13, 0.34), (0, 0.34)], color, sides=12)
+    for z in (0.055, 0.25):
+        with m.at(z=z):
+            m.lathe([(0.149, 0), (0.152, 0.03)], f.METAL_DARK, sides=12)
+
+
+def bucket(m, color="#8d99a6", r=0.1):
+    m.lathe([(r * 0.8, 0), (r, r * 1.7), (r * 0.86, r * 1.7), (0, r * 1.4)], color, sides=12)
+    m.tube([(-r, 0, r * 1.6), (-r * 0.6, 0, r * 2.4), (r * 0.6, 0, r * 2.4), (r, 0, r * 1.6)], 0.008, "#4a525c", sides=4)
+
+
+def rope(m):
+    """A coil lying on the floor."""
+    for i, r in enumerate((0.16, 0.147, 0.157)):
+        with m.at(0.01 * i, 0, 0.025 + i * 0.045):
+            m.ring(r, 0.026, "#c9a868")
+
+
+def fern(m, size=0.3, leaf="#3f8a4a", pot=None, count=8):
+    """Arching leaves from one point, in a pot if it has a color."""
+    if pot:
+        m.lathe([(size * 0.3, 0), (size * 0.42, size * 0.55), (size * 0.34, size * 0.55), (0, size * 0.48)], pot, sides=12)
+    with m.at(z=size * 0.45 if pot else 0):
+        for k in range(count):
+            up = 1.15 if k % 2 else 0.75
+            with m.at(turn=k * 360 / count + 11):
+                m.loft(
+                    [
+                        [(x * size, w * size, z * size * up), (x * size, -w * size, z * size * up), (x * size, 0, (z - 0.06) * size * up)]
+                        for x, w, z in ((0, 0.04, 0.05), (0.4, 0.14, 0.75), (0.8, 0.11, 0.8), (1.1, 0.01, 0.45))
+                    ],
+                    leaf,
+                )
+
+
+def flowers(m, colors, pot="#b8603f", h=0.22):
+    m.lathe([(0.05, 0), (0.075, 0.1), (0.06, 0.1), (0, 0.09)], pot, sides=10)
+    for i in range(5):
+        a = i * 1.26
+        x, y, z = 0.07 * math.cos(a), 0.07 * math.sin(a), h + 0.03 * (i % 2)
+        m.tube([(0, 0, 0.08), (x, y, z)], 0.007, "#3f8a4a", sides=4)
+        with m.at(x, y, z):
+            m.ball(0.035, colors[i % len(colors)], scale=(1, 1, 0.7), sides=7)
+
+
+def papers(m, seed=0):
+    """Three loose sheets lying about."""
+    for i in range(3):
+        a = i * 2.2 + seed
+        with m.at(0.09 * math.cos(a), 0.07 * math.sin(a), 0.002 * i, turn=a * 50):
+            m.box(0.12, 0.16, 0.004, (f.PAPER, "#dfe9f4", "#f4e6b0")[(i + seed) % 3])
+
+
+def book_pile(m, colors, count=4):
+    for i in range(count):
+        with m.at(0, 0, i * 0.035, turn=(i * 37) % 40 - 20):
+            m.box(0.18 - 0.012 * i, 0.13, 0.033, colors[i % len(colors)])
+
+
+def cushion(m, color, r=0.17):
+    with m.at(z=r * 0.4):
+        m.ball(r, color, scale=(1, 1, 0.42), sides=12)
+
+
+def lantern(m):
+    m.cyl(0.07, 0.03, f.METAL_DARK, sides=8)
+    with m.at(z=0.03):
+        m.cyl(0.055, 0.12, "#ffdf7a", sides=8, material="glow")
+    with m.at(z=0.15):
+        m.lathe([(0.08, 0), (0.03, 0.05), (0, 0.05)], f.METAL_DARK, sides=8)
+
+
+def trophy(m, size=0.3):
+    m.box(size * 0.5, size * 0.5, size * 0.22, f.WOOD_DARK)
+    with m.at(z=size * 0.22):
+        m.lathe(
+            [(size * 0.2, 0), (size * 0.07, size * 0.2), (size * 0.36, size * 0.5), (size * 0.38, size * 0.8), (0, size * 0.55)],
+            f.GOLD,
+            sides=12,
+        )
+
+
+def chat(m):
+    """Two penguins having a chat."""
+    for s in (-1, 1):
+        m.spot("chat", s * 0.22, 0, turn=s * 90 + 180 + s * 25)
+
+
+def staff(m, x, y, z=0.0, turn=0):
+    """Someone who works here, on a low box so that they can look over the counter."""
+    with m.at(x, y, z, turn=turn):
+        m.box(0.42, 0.3, 0.1, f.WOOD)
+        m.spot("staff", z=0.1)
+
+
+# --- bigger things ---
+
+
+def balloon(m, color, h=1.0):
+    m.tube([(0, 0, 0), (0.03, 0, h * 0.5), (0, 0, h)], 0.005, f.PAPER, sides=3)
+    with m.at(z=h + 0.13):
+        m.ball(0.13, color, scale=(1, 1, 1.2), sides=10)
+
+
+def umbrella(m, colors, h=0.95, r=0.5):
+    m.cyl(0.02, h, f.WOOD_LIGHT, sides=6)
+    with m.at(z=h - 0.2):
+        for k in range(8):
+            a, b = math.radians(k * 45), math.radians(k * 45 + 45)
+            rim = [(r * math.cos(t), r * math.sin(t), 0) for t in (a, b)]
+            m.loft([[*rim, (0, 0, 0.2)], [(0, 0, 0.25)]], colors[k % len(colors)])
+
+
+def snowman(m, h=0.55):
+    for z, r in ((0.2, 0.24), (0.55, 0.17), (0.82, 0.12)):
+        with m.at(z=z * h):
+            m.ball(r * h, "#f4f9ff", sides=12)
+    with m.at(0, -0.11 * h, 0.82 * h), m.at(tilt=90):
+        m.cyl(0.025 * h, 0.14 * h, "#ee8d12", top=0.002, sides=6)
+    for x in (-0.04, 0.04):
+        with m.at(x * h, -0.11 * h, 0.87 * h):
+            m.ball(0.015 * h, "#22222a", sides=5)
+    with m.at(z=0.92 * h):
+        m.cyl(0.14 * h, 0.015, "#2c2c34", sides=12)
+        m.cyl(0.09 * h, 0.14 * h, "#2c2c34", sides=12)
+
+
+def skis(m, color):
+    """A pair leaning on a wall behind the origin."""
+    for x in (-0.05, 0.05):
+        with m.at(x, tilt=-6):
+            m.slab([(-0.03, 0), (0.03, 0), (0.03, 1.15), (0, 1.25), (-0.03, 1.15)], 0.02, color)
+
+
+def pickaxe(m):
+    """Standing on its handle, its head along X."""
+    m.cyl(0.018, 0.6, f.WOOD, sides=6)
+    with m.at(z=0.54):
+        m.loft(
+            [
+                [(x, -w, z), (x, w, z), (x, 0, z + 0.05)]
+                for x, w, z in ((-0.24, 0.004, -0.09), (-0.1, 0.02, 0), (0.1, 0.02, 0), (0.24, 0.004, -0.09))
+            ],
+            f.METAL,
+        )
+
+
+def backpack(m, color, pocket):
+    m.box(0.2, 0.14, 0.25, color, bevel=0.04)
+    with m.at(0, -0.08, 0.03):
+        m.box(0.14, 0.05, 0.11, pocket, bevel=0.02)
+
+
+def suitcase(m, color, w=0.34, h=0.24):
+    m.box(w, 0.13, h, color, bevel=0.015)
+    for x in (-w * 0.3, w * 0.3):
+        with m.at(x):
+            m.box(0.03, 0.138, h + 0.004, "#5f3a20")
+    with m.at(z=h):
+        m.box(0.1, 0.03, 0.03, "#5f3a20")
+
+
+def pineapple(m, size=0.2):
+    with m.at(z=size * 0.5):
+        m.ball(size * 0.36, "#dd9a2c", scale=(1, 1, 1.4), sides=9)
+    with m.at(z=size * 0.9):
+        fern(m, size * 0.4, "#4f9a45", count=6)
+
+
+def lamp_table(m, wood=f.WOOD):
+    f.round_table(m, 0.15, wood)
+    with m.at(z=f.TABLE):
+        m.cyl(0.02, 0.1, f.GOLD, sides=6)
+        with m.at(z=0.1):
+            m.lathe([(0.13, 0), (0.08, 0.14), (0, 0.14)], "#fbe9b0", sides=12, material="glow")
+
+
+def music_note(m, color, size=0.3):
+    """Lies flat on the floor, or on a wall with `tilt`."""
+    for x in (0, 0.55):
+        with m.at(x * size, 0):
+            m.cyl(size * 0.17, 0.01, color, sides=10, material="glow")
+            with m.at(size * 0.14, size * 0.42):
+                m.box(size * 0.07, size * 0.84, 0.01, color, material="glow")
+    with m.at(size * 0.41, size * 0.8):
+        m.box(size * 0.6, size * 0.14, 0.01, color, material="glow")
+
+
+def speaker_cable(m, points, color="#22222a"):
+    m.tube([(x, y, 0.012) for x, y in points], 0.012, color, sides=4)

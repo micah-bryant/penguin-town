@@ -1,0 +1,184 @@
+import * as THREE from "three"
+import { type Limb, loadModel, loadRoom } from "./render/assets"
+import { PenguinLayer } from "./render/penguins"
+import { maracasAt, rocking } from "./render/poses"
+import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
+import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
+import { catalogEntry, type ObjectType } from "./sim/catalog"
+import { activityEntry, type Item, ROOMS } from "./sim/rooms"
+import { type Visitor, Visitors } from "./sim/visitors"
+import { createRoomDialog } from "./ui/roomDialog"
+
+const MOST_PENGUINS = 40
+/** This share of a room's spots is taken by visitors. */
+const CROWD = 0.85
+const BUBBLE_SECONDS = 3
+const BUBBLE_HEIGHT = 0.62
+/** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
+const TO_TABLE = { ahead: 0.36, up: 0.17 }
+/** Where a penguin has its food, tube or instrument, seen from the penguin. */
+const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
+const UNDERNEATH = { ahead: 0, up: -0.02 }
+const AT_BELLY = { ahead: 0.22, up: 0.18 }
+/** How far apart the two penguins of a snowball fight stand. */
+const THROW_DISTANCE = 2.6
+/** How far the player can look around, which is as far as the largest room goes. */
+const REACH = 6.5
+
+interface Stage {
+  view: View
+  penguins: PenguinLayer
+  props: Record<Item | "snowball", PropLayer>
+}
+
+const DRAW_ITEM: Record<Item, (layer: PropLayer, visitor: Visitor) => void> = {
+  pizza(layer, visitor) {
+    const { activity, busyFor, spot } = visitor
+    if (!activity) return addPizza(layer, visitor, IN_FLIPPER, 0)
+    const table = { ahead: TO_TABLE.ahead * spot!.scale, up: TO_TABLE.up * spot!.scale }
+    addPizza(layer, visitor, table, busyFor / activityEntry(activity).seconds)
+  },
+  mug: (layer, visitor) => layer.add(visitor, IN_FLIPPER),
+  tube(layer, visitor) {
+    if (visitor.pose === "sit") layer.add(visitor, UNDERNEATH)
+  },
+  guitar(layer, visitor) {
+    const { turn, tip } = rocking(playedFor(visitor))
+    layer.add({ ...visitor, heading: visitor.heading + turn }, { ...AT_BELLY, tip: 0.35 + tip })
+  },
+  tuba: (layer, visitor) => layer.add(visitor, { ahead: 0, up: 0, turn: rocking(playedFor(visitor)).turn }),
+  maracas(layer, visitor) {
+    for (const each of maracasAt(playedFor(visitor))) layer.add(visitor, each)
+  },
+}
+
+/** Seconds it has been playing. 0 while it carries its instrument to or from the stage, so that doesn't sway yet. */
+const playedFor = ({ activity, busyFor }: Visitor) => (activity ? busyFor : 0)
+
+/**
+ * Far enough back to see the whole room. The first distance suits wide screens, the second fits the room's width on
+ * narrow ones. Both were chosen by eye.
+ */
+function lookAtRoom({ camera, controls }: View, room: THREE.Mesh, { clientWidth, clientHeight }: HTMLElement) {
+  room.geometry.computeBoundingBox()
+  const { x: halfWidth, z: front } = room.geometry.boundingBox!.max
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(START_VIEW.fov / 2))
+  const distance = Math.max(halfWidth * 2.55, (halfWidth * clientHeight) / (halfHeight * clientWidth) + front * 0.6)
+  controls.target.set(0, halfWidth * 0.14, 0)
+  camera.position.set(0, 0.62, 0.79).multiplyScalar(distance).add(controls.target)
+  controls.update()
+}
+
+/**
+ * Lets the player look inside buildings, where penguins come and go.
+ * Returns a function that opens one. Each room is downloaded the first time it is opened.
+ */
+export function createVisits(penguin: Limb[], { onEnter, onLeave }: { onEnter(): void; onLeave(): void }) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  let stage: Stage | undefined
+  /** Counts visits, so a room that arrives after the player has left is not shown. */
+  let visit = 0
+  let room: THREE.Mesh | undefined
+
+  const dialog = createRoomDialog(() => {
+    visit++
+    stage?.view.stop()
+    clearStage()
+    onLeave()
+  })
+
+  /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
+  async function setStage(): Promise<Stage> {
+    const names = ["pizzaSlice", "mug", "tube", "guitar", "tuba", "maraca"]
+    const [pizza, mug, tube, guitar, tuba, maraca] = await Promise.all(names.map(loadModel))
+    if (stage) return stage // made by an earlier visit that ended before this arrived
+    const view = createView(dialog.canvas, { reach: REACH, distances: [4, 50], sideways: 50, keys: dialog.keys })
+    const penguins = new PenguinLayer(penguin, MOST_PENGUINS)
+    const props = {
+      pizza: new PropLayer(pizza!, MOST_PENGUINS * SLICES),
+      mug: new PropLayer(mug!, MOST_PENGUINS),
+      tube: new PropLayer(tube!, MOST_PENGUINS),
+      guitar: new PropLayer(guitar!, MOST_PENGUINS),
+      tuba: new PropLayer(tuba!, MOST_PENGUINS),
+      maracas: new PropLayer(maraca!, MOST_PENGUINS * 2),
+      snowball: createSnowballs(MOST_PENGUINS),
+    }
+    view.scene.add(penguins.group, ...Object.values(props).map(({ mesh }) => mesh))
+    return (stage = { view, penguins, props })
+  }
+
+  function drawProps({ props }: Stage, visitor: Visitor) {
+    const { activity, busyFor, item } = visitor
+    if (item) DRAW_ITEM[item](props[item], visitor)
+    if (activity === "throw") addSnowball(props.snowball, visitor, busyFor, THROW_DISTANCE)
+  }
+
+  const point = new THREE.Vector3()
+  function drawBubble({ view: { camera } }: Stage, i: number, visitor: Visitor, order: string | undefined) {
+    const { activity, busyFor, x, y, z } = visitor
+    const text = activity && (activity === "order" ? order : activityEntry(activity).bubble)
+    if (!text || busyFor > BUBBLE_SECONDS) return dialog.showBubble(i, undefined)
+    point.set(x, y + BUBBLE_HEIGHT, z).project(camera)
+    const { clientWidth, clientHeight } = dialog.canvas
+    dialog.showBubble(i, text, ((1 + point.x) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight)
+  }
+
+  function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
+    const { penguins, props } = on
+    for (const prop of Object.values(props)) prop.clear()
+    for (const [i, visitor] of visitors.all.entries()) {
+      const { pose, walked, busyFor } = visitor
+      if (visitor.isOutside) penguins.hide(i)
+      else {
+        penguins.place(i, visitor, pose, pose === "walk" ? walked : busyFor, seconds)
+        drawProps(on, visitor)
+      }
+      drawBubble(on, i, visitor, order)
+    }
+    penguins.show(visitors.all.length)
+    for (const prop of Object.values(props)) prop.show()
+  }
+
+  /** Takes away the room and everybody in it. */
+  function clearStage() {
+    for (let i = 0; i < MOST_PENGUINS; i++) dialog.showBubble(i, undefined)
+    if (!stage || !room) return
+    stage.view.scene.remove(room)
+    room.geometry.dispose()
+    room = undefined
+    stage.penguins.clear()
+    for (const prop of Object.values(stage.props)) prop.clear()
+  }
+
+  // A phone that is turned needs another distance.
+  matchMedia("(orientation: portrait)").addEventListener("change", () => {
+    if (stage && room) lookAtRoom(stage.view, room, dialog.canvas)
+  })
+
+  return async (type: ObjectType) => {
+    const thisVisit = ++visit
+    onEnter()
+    dialog.showStatus("Opening the door…")
+    dialog.open(catalogEntry(type).name)
+    try {
+      const [{ model, plan }, ready] = await Promise.all([loadRoom(type), stage ?? setStage()])
+      if (visit !== thisVisit) return
+      const { view } = ready
+      room = new THREE.Mesh(model.geometry, model.materials)
+      room.castShadow = room.receiveShadow = true
+      view.scene.add(room)
+      const { visits, order } = ROOMS[type]!
+      const visitors = new Visitors(plan, visits, Math.ceil(plan.spots.length * CROWD))
+      lookAtRoom(view, room, dialog.canvas)
+      dialog.showStatus("")
+      view.start((seconds) => {
+        const step = Math.min(seconds, LONGEST_STEP)
+        if (!still) visitors.advance(step)
+        draw(ready, visitors, order, step)
+      })
+    } catch (error) {
+      console.error(error)
+      if (visit === thisVisit) dialog.showStatus("The door is stuck. Check your connection and try again.")
+    }
+  }
+}

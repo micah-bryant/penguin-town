@@ -1,26 +1,64 @@
 import * as THREE from "three"
-import type { Part } from "./assets"
+import type { Pose } from "../sim/pose"
+import type { Limb, LimbName } from "./assets"
+import { POSES, STANDING, type Stance } from "./poses"
 
 const COLORS = [0x2f55c8, 0xd23b36, 0x2f9a48, 0xf08a28, 0x7d45b5, 0xe870ad, 0x2aa6b8, 0x3b3f4a, 0xe9c22f, 0x8a5a34]
-/** How quickly a penguin turns to face a new way, per second. */
+/** How quickly a penguin turns to face a new way, and moves its limbs to a new pose, per second. */
 const TURN_SPEED = 9
+const LIMB_SPEED = 16
 
+export interface Place {
+  x: number
+  y: number
+  z: number
+  /** The direction to face. 0 is toward the front of the map, a quarter turn is to the right. */
+  heading: number
+}
+
+const NAMES = Object.keys(STANDING) as (keyof Stance)[]
+const NO_SIZE = new THREE.Matrix4().makeScale(0, 0, 0)
+const goal: Stance = { ...STANDING }
+const whole = new THREE.Matrix4()
+const body = new THREE.Matrix4()
 const matrix = new THREE.Matrix4()
 const position = new THREE.Vector3()
 const rotation = new THREE.Quaternion()
 const angles = new THREE.Euler(0, 0, 0, "YXZ")
-const scale = new THREE.Vector3(1, 1, 1)
+const scale = new THREE.Vector3()
 
-/** Draws a crowd of penguins in a couple of draw calls. Each keeps its color as long as it keeps its number. */
+function compose(target: THREE.Matrix4, at: [number, number, number], turn: [number, number, number], height = 1) {
+  return target.compose(position.set(...at), rotation.setFromEuler(angles.set(...turn)), scale.set(1, height, 1))
+}
+
+/** Each limb's own movement around its joint. Flippers hang from the body; feet stay on the ground when it bows. */
+const LIMBS: Record<LimbName, (stance: Stance, joint: THREE.Vector3) => void> = {
+  penguin: () => matrix.copy(body),
+  leftFlipper(stance, { x, y, z }) {
+    compose(matrix, [x, y, z], [-stance.leftForward, 0, stance.leftOut]).premultiply(body)
+  },
+  rightFlipper(stance, { x, y, z }) {
+    compose(matrix, [x, y, z], [-stance.rightForward, 0, -stance.rightOut]).premultiply(body)
+  },
+  leftFoot(stance, { x, y, z }) {
+    const lift = stance.leftToes * 0.025
+    compose(matrix, [x, y + lift, z + stance.leftStep], [-stance.leftToes, 0, 0]).premultiply(whole)
+  },
+  rightFoot(stance, { x, y, z }) {
+    const lift = stance.rightToes * 0.025
+    compose(matrix, [x, y + lift, z + stance.rightStep], [-stance.rightToes, 0, 0]).premultiply(whole)
+  },
+}
+
+/** Draws a crowd of penguins in a few draw calls. Each keeps its color as long as it keeps its number. */
 export class PenguinLayer {
   readonly group = new THREE.Group()
-  readonly #meshes: THREE.InstancedMesh[]
-  /** Which way each one faces right now. */
-  readonly #facing: Float32Array
+  readonly #limbs: { name: LimbName; joint: THREE.Vector3; mesh: THREE.InstancedMesh }[]
+  /** Where each one faces and how it holds itself right now, which follows its pose with a slight delay. */
+  #now: (Stance & { facing: number })[] = []
 
-  constructor(parts: readonly Part[], most: number) {
-    this.#facing = Float32Array.from({ length: most }, () => Math.random() * Math.PI * 2)
-    this.#meshes = parts.map(({ geometry, material }) => {
+  constructor(limbs: readonly Limb[], most: number) {
+    this.#limbs = limbs.map(({ name, joint, geometry, material }) => {
       const mesh = new THREE.InstancedMesh(geometry, material, most)
       if (!material.vertexColors) {
         // The feathers. The model leaves them uncolored, so each penguin gets its own color.
@@ -30,28 +68,42 @@ export class PenguinLayer {
       mesh.castShadow = true
       mesh.frustumCulled = false // they roam, so a fixed outline would be wrong
       mesh.count = 0
-      return mesh
+      return { name, joint, mesh }
     })
-    this.group.add(...this.#meshes)
+    this.group.add(...this.#limbs.map(({ mesh }) => mesh))
   }
 
-  /** Turns one penguin a little further toward a direction. */
-  turn(i: number, heading: number, seconds: number) {
-    const gap = heading - this.#facing[i]!
-    this.#facing[i]! += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
+  /** Takes everyone away, and forgets how they were standing. */
+  clear() {
+    this.#now = []
+    this.show(0)
   }
 
-  /** Puts one penguin somewhere. `waddle` runs from -1 to 1 as it rocks from foot to foot. */
-  place(i: number, x: number, y: number, z: number, waddle: number) {
-    position.set(x, y + Math.abs(waddle) * 0.03, z)
-    angles.set(0, this.#facing[i]!, waddle * 0.1)
-    matrix.compose(position, rotation.setFromEuler(angles), scale)
-    for (const mesh of this.#meshes) mesh.setMatrixAt(i, matrix)
+  /** Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame. */
+  place(i: number, { x, y, z, heading }: Place, pose: Pose, time: number, seconds: number) {
+    Object.assign(goal, STANDING)
+    POSES[pose](time, goal)
+    const now = (this.#now[i] ??= { ...goal, facing: heading + goal.turn })
+    const share = Math.min(1, LIMB_SPEED * seconds)
+    for (const name of NAMES) now[name] += (goal[name] - now[name]) * share
+    const gap = heading + goal.turn - now.facing
+    now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
+
+    compose(whole, [x, y, z], [0, now.facing, 0])
+    compose(body, [0, now.lift, 0], [now.bow, 0, -now.lean], 1 + now.stretch).premultiply(whole)
+    for (const { name, joint, mesh } of this.#limbs) {
+      LIMBS[name](now, joint)
+      mesh.setMatrixAt(i, matrix)
+    }
+  }
+
+  hide(i: number) {
+    for (const { mesh } of this.#limbs) mesh.setMatrixAt(i, NO_SIZE)
   }
 
   /** Call after placing them: draws the first `count`. */
   show(count: number) {
-    for (const mesh of this.#meshes) {
+    for (const { mesh } of this.#limbs) {
       mesh.count = count
       mesh.instanceMatrix.needsUpdate = true
     }

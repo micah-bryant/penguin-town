@@ -8,12 +8,14 @@ A small browser game: build a snowy penguin island however you like.
 
 - Place shops, igloos, paths and trees anywhere on the island. Shops earn coins, and fun places keep the penguins happy, which raises all income.
 - Every landmark can be built once. The Surf Shop and the Lighthouse have to be near the sea.
-- Only want to build and watch? **Island menu > Free build** gives a million coins.
+- Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
+- Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
+- Only want to build and watch? **Island menu > Free build** gives a million coins, and **Classic layout** places every building where it stood in the original game.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.
 
-This is a fan project, not for profit and not connected to Disney or Club Penguin. All models are made from scratch, and no original files are included.
+I built this purely for my own entertainment. It is a fan project, not for profit and not connected to Disney or Club Penguin. All models are made from scratch, and no original files are included.
 
 ## Development
 
@@ -38,9 +40,9 @@ Add `?stats` to the address to see frame rate and draw calls.
 | `blender/`                  | Python scripts that build the models.                                 |
 | `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                      |
 
-`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins, snow and coin labels, and `src/autosave.ts` keeps the island in the browser.
+`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins, snow and coin labels, `src/inside.ts` shows the rooms, and `src/autosave.ts` keeps the island in the browser.
 
-The models are small (under 0.3 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
+The models are small (under 0.7 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
 
 ### Adding or changing a building
 
@@ -48,3 +50,4 @@ The models are small (under 0.3 MB each), so they are stored in plain git. Git L
 2. Build just that model with Blender 5.2, since rebuilding others changes their files without changing how they look:
    `blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>`
 3. Add its entry to `src/sim/catalog.ts`. The unit tests check its size, position and triangle count.
+4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `m.spot("eat")` marks a place where a penguin can eat, and `m.aisle(...)` is the line penguins walk along, starting outside the door. Skating and sliding also need `m.spot("start")`, where the glide begins. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.

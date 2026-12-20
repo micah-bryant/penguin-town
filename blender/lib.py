@@ -1,7 +1,8 @@
 """Building blocks for the game's models.
 
 Units: 1 = one tile. Z is up and the front faces -Y, which becomes +Z in the game.
-Every model is one mesh whose colors are stored on its faces, with up to three materials:
+Most models are one mesh; the penguin also has limbs, and rooms have marked places.
+Colors are stored on the faces, with up to three materials:
 "body" (plain), "glow" (lit windows and lamps) and "tint" (recolored by the game).
 A model is built at one of two qualities from the same script: "full" to judge its
 likeness, and "web" for the game.
@@ -28,7 +29,7 @@ def rgba(color):
 
 
 class Model:
-    """A model being built. Each method adds a shape at the place set by at(), and finish() joins them into one object."""
+    """A model being built. Each method adds a shape at the place set by at(), and finish() puts the result in the scene."""
 
     def __init__(self, quality):
         assert quality in ("full", "web")
@@ -36,6 +37,10 @@ class Model:
         self.bm = bmesh.new()
         self.bm.loops.layers.color.new("Color")
         self._matrix = Matrix()
+        self.limbs = []
+        """Parts the game moves by themselves, as (name, shape, joint)."""
+        self.places = []
+        """Marked places, as (kind, matrix): where penguins walk and what they do there."""
         self.flare = 0
         """How much wider everything gets per unit of height, for a cartoon look."""
         self.stretch = 1
@@ -65,6 +70,17 @@ class Model:
         finally:
             self._matrix = before
 
+    @contextmanager
+    def limb(self, name, x, y, z):
+        """Keeps everything made inside as a part of its own, which the game turns around the given joint."""
+        body, self.bm = self.bm, bmesh.new()
+        self.bm.loops.layers.color.new("Color")
+        try:
+            yield
+        finally:
+            self.limbs.append((name, self.bm, self._matrix @ Vector((x, y, z))))
+            self.bm = body
+
     def _commit(self, part, color, material="body", smooth=False):
         """Colors a finished part and adds it. `color` is a hex string or a function of a face."""
         part.normal_update()
@@ -81,6 +97,16 @@ class Model:
         part.free()
         self.bm.from_mesh(mesh)
         bpy.data.meshes.remove(mesh)
+
+    def spot(self, kind, x=0, y=0, z=0, turn=0):
+        """Marks a place in a room where a penguin can do something, facing -Y unless turned."""
+        with self.at(x, y, z, turn=turn):
+            self.places.append((kind, self._matrix.copy()))
+
+    def aisle(self, *points):
+        """The line penguins walk along between spots. It starts where they come in."""
+        for point in points:
+            self.spot("aisle", *point)
 
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 
@@ -99,8 +125,7 @@ class Model:
     def loft(self, rings, color, **kw):
         """Joins rings of points into a solid, like skin over ribs.
 
-        List each ring counter-clockwise as seen from the last ring's end, or the faces point inward.
-        A ring of one point makes a tip.
+        List each ring counter-clockwise as seen from the last ring's end. A ring of one point makes a tip.
         """
         part = bmesh.new()
         rings = [[part.verts.new(p) for p in ring] for ring in rings]
@@ -114,6 +139,8 @@ class Model:
             part.faces.new(rings[0][::-1])
         if len(rings[-1]) > 1:
             part.faces.new(rings[-1])
+        if part.calc_volume(signed=True) < -1e-9:
+            raise ValueError("this loft is inside out: list its rings the other way around")
         self._commit(part, color, **kw)
 
     def sheet(self, rows, color, **kw):
@@ -335,8 +362,7 @@ class Model:
                 self.ball(size, lambda f: light if f.normal.z > 0.6 else color, scale=(1.05, min(1.1, d / h), 1), sides=self.q(20, 6))
 
     def finish(self, name):
-        """Turns the parts into one object in the scene."""
-        mesh = bpy.data.meshes.new(name)
+        """Turns everything made so far into an object in the scene, with its limbs and places beside it."""
         if not self.full:  # nobody looks up from below the ground
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
@@ -344,18 +370,31 @@ class Model:
             v.co.x *= 1 + self.flare * v.co.z
             v.co.y *= 1 + self.flare * v.co.z
             v.co.z *= self.stretch
-        self.bm.to_mesh(mesh)
-        self.bm.free()
-        used = sorted({p.material_index for p in mesh.polygons})
-        for index in used:
-            mesh.materials.append(_material(MATERIALS[index]))
-        for polygon in mesh.polygons:
-            polygon.material_index = used.index(polygon.material_index)
-        mesh.color_attributes.active_color_index = 0
-        mesh.color_attributes.render_color_index = 0
-        obj = bpy.data.objects.new(name, mesh)
-        bpy.context.scene.collection.objects.link(obj)
-        return obj
+        for limb, shape, joint in self.limbs:
+            shape.transform(Matrix.Translation(-joint))
+            _add_object(limb, shape).location = joint
+        for i, (kind, matrix) in enumerate(self.places):
+            place = bpy.data.objects.new(f"{kind}-{i}", None)
+            place.matrix_world = matrix
+            bpy.context.scene.collection.objects.link(place)
+        return _add_object(name, self.bm)
+
+
+def _add_object(name, shape):
+    """Puts a finished shape in the scene, with only the materials it uses."""
+    mesh = bpy.data.meshes.new(name)
+    shape.to_mesh(mesh)
+    shape.free()
+    used = sorted({p.material_index for p in mesh.polygons})
+    for index in used:
+        mesh.materials.append(_material(MATERIALS[index]))
+    for polygon in mesh.polygons:
+        polygon.material_index = used.index(polygon.material_index)
+    mesh.color_attributes.active_color_index = 0
+    mesh.color_attributes.render_color_index = 0
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
 
 
 # Height of a capital in Blender's built-in font, at size 1.
@@ -402,6 +441,9 @@ def _rounded(half_w, half_d, radius, count):
 
 
 def _material(name):
+    """The scene's material with that name, made the first time it is needed."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     nodes, links = material.node_tree.nodes, material.node_tree.links

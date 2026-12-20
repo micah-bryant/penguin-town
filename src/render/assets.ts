@@ -2,9 +2,15 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { OBJECT_TYPES, type ObjectType } from "../sim/catalog"
+import type { Activity } from "../sim/rooms"
+import type { RoomPlan } from "../sim/visitors"
 
-/** The share of a model that has one material. */
-export interface Part {
+export type LimbName = "penguin" | "leftFlipper" | "rightFlipper" | "leftFoot" | "rightFoot"
+
+/** The share of the penguin that moves around one joint and has one material. "penguin" is the body. */
+export interface Limb {
+  name: LimbName
+  joint: THREE.Vector3
   geometry: THREE.BufferGeometry
   material: THREE.Material
 }
@@ -16,7 +22,7 @@ export interface Model {
 }
 
 // Bundled like code, so addresses change with the content and browsers never mix old and new files.
-const FILES = import.meta.glob<string>("../models/*.glb", { query: "?url", import: "default", eager: true })
+const FILES = import.meta.glob<string>("../models/**/*.glb", { query: "?url", import: "default", eager: true })
 
 /** The material names written by blender/lib.py, shared by every model. */
 const MATERIALS: Record<string, THREE.Material> = {
@@ -29,25 +35,68 @@ const MATERIALS: Record<string, THREE.Material> = {
 
 const loader = new GLTFLoader()
 
-async function loadParts(name: string): Promise<Part[]> {
+async function loadScene(name: string): Promise<THREE.Group> {
   const { scene } = await loader.loadAsync(FILES[`../models/${name}.glb`]!)
-  const parts: Part[] = []
-  scene.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return
-    const { geometry, material } = node as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+  return scene
+}
+
+/** Every shape inside a node, with the material that belongs to it. */
+function partsOf(node: THREE.Object3D): { geometry: THREE.BufferGeometry; material: THREE.Material }[] {
+  const parts: ReturnType<typeof partsOf> = []
+  node.traverse((each) => {
+    if (!(each instanceof THREE.Mesh)) return
+    const { geometry, material } = each as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
     parts.push({ geometry, material: MATERIALS[material.name]! })
   })
   return parts
 }
 
-async function loadModel(name: string): Promise<Model> {
-  const parts = await loadParts(name)
+function toModel(scene: THREE.Group): Model {
+  const parts = partsOf(scene)
   const shapes = parts.map(({ geometry }) => geometry)
   return { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
 }
 
-/** In parts, because only the feathers take each penguin's own color. */
-export const loadPenguin = () => loadParts("penguin")
+export const loadModel = async (name: string) => toModel(await loadScene(name))
+
+/** The penguin, in separate limbs so that poses can move them. */
+export async function loadPenguin(): Promise<Limb[]> {
+  const { children } = await loadScene("penguin")
+  return children.flatMap((node) =>
+    partsOf(node).map(({ geometry, material }) => ({
+      name: node.name as LimbName,
+      joint: node.position,
+      geometry,
+      material,
+    })),
+  )
+}
+
+/** The inside of a building, and the places its model marks for penguins. */
+export async function loadRoom(type: ObjectType): Promise<{ model: Model; plan: RoomPlan }> {
+  const scene = await loadScene(`rooms/${type}`)
+  const plan: RoomPlan = { spots: [], starts: [], aisle: [] }
+  const forward = new THREE.Vector3()
+  for (const { name, position, quaternion, scale } of scene.children) {
+    const [, kind] = name.match(/^([a-z]+)-\d+$/) ?? []
+    if (!kind) continue
+    const { x, y, z } = position
+    if (kind === "aisle") plan.aisle.push({ x, y, z })
+    else if (kind === "start") plan.starts.push({ x, y, z })
+    else {
+      forward.set(0, 0, 1).applyQuaternion(quaternion)
+      plan.spots.push({
+        x,
+        y,
+        z,
+        heading: Math.atan2(forward.x, forward.z),
+        scale: scale.x,
+        activity: kind as Activity,
+      })
+    }
+  }
+  return { model: toModel(scene), plan }
+}
 
 /** Everything that can be placed on the island. Rejects if any file can't be fetched. */
 export async function loadObjectModels(): Promise<Record<ObjectType, Model>> {

@@ -159,5 +159,11 @@ for (const [width, height] of [
       height / 2 > panel.y &&
       height / 2 < panel.y + panel.height
     expect(covered).toBe(false)
+    await selected(page).getByRole("button", { name: "Go inside" }).tap()
+    await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
+    await check("inside")
+    await page.getByRole("button", { name: "Back to the island" }).tap()
+    await expect(page.getByRole("dialog")).toBeHidden()
+    await expect(selected(page)).toContainText("Pizza Parlor")
   })
 }
