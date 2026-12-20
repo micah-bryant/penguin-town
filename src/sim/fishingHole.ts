@@ -1,20 +1,25 @@
 import { type ArcadeGame, type Box, type Key, touches } from "./arcade"
 
-// Like the original's Ice Fishing: lower a worm through a hole in the ice, catch fish and dodge everything else.
+// The game loop of the original's Ice Fishing: a worm goes down through a hole in the ice, fish bite it and are pulled
+// out one at a time, and more and more dangers come as more fish are caught. After 60 fish, the big fish comes.
 
 export const WIDTH = 75
 export const HEIGHT = 100
 /** The top of the water, where caught fish are taken off the hook and new worms put on. */
 export const SURFACE = 22
-/** Below this, the crab cuts the line. */
-export const CRAB_DEPTH = 90
-/** Fish that swim past before the big fish comes. */
-export const SCHOOL = 40
+/** Caught fish that bring each danger, and the big fish at the end. */
+export const FISH_FOR = { jellyfish: 5, shark: 19, crab: 37, bigFish: 60 }
 const START_WORMS = 3
-const FISH_POINTS = 10
-const BIG_FISH_POINTS = 200
+/** What the original paid for a fish, and for the big fish. */
+const FISH_POINTS = 4
+const BIG_FISH_POINTS = 100
 /** Units per second. */
-const HOOK_SPEED = 40
+const HOOK_SPEED = 45
+const CRAB_SPEED = 10
+/** Seconds the crab waits by the hole before it cuts the line. */
+const CRAB_WAIT = 2
+/** The deepest and shallowest anything swims. */
+const DEPTHS = { top: SURFACE + 9, bottom: HEIGHT - 6 }
 
 export type Swimmer = "fish" | "jellyfish" | "barrel" | "boot" | "shark" | "worms" | "bigFish"
 
@@ -23,6 +28,14 @@ export interface Visitor extends Box {
   /** Units per second, sideways and down. */
   speed: number
   sinking: number
+}
+
+/** The crab walks along the underside of the ice to the hole, waits there and walks back. */
+export interface Crab extends Box {
+  /** 1 or -1: which way it walks. */
+  way: number
+  /** Seconds it has waited by the hole. */
+  waited: number
 }
 
 const SIZES: Record<Swimmer, { width: number; height: number }> = {
@@ -34,38 +47,29 @@ const SIZES: Record<Swimmer, { width: number; height: number }> = {
   worms: { width: 5, height: 5 },
   bigFish: { width: 20, height: 9 },
 }
-/** How often each comes, out of all that come. Sharks only come from the second level on. */
-const CHANCES: [Swimmer, number][] = [
-  ["fish", 0.6],
-  ["jellyfish", 0.13],
-  ["barrel", 0.08],
-  ["boot", 0.07],
-  ["shark", 0.07],
-  ["worms", 0.05],
-]
 
 /** Gone past the side of the screen, or sunk below it. */
-const isAway = ({ x, y, width }: Visitor) => Math.abs(x - WIDTH / 2) > (WIDTH + width) / 2 + 1 || y > HEIGHT + 5
+const isAway = ({ x, y, width }: Box) => Math.abs(x - WIDTH / 2) > (WIDTH + width) / 2 + 1 || y > HEIGHT + 5
 
 /**
- * The hook goes up and down through a hole in the ice. A fish bites the worm, and counts once it is pulled out.
- * Jellyfish, sharks, barrels, boots and the crab at the bottom each take the worm, and any fish on the hook.
- * Swimming worm tins give another worm. After a school of fish, a big fish comes: a fish on the hook is bait for it.
+ * The hook goes up and down. A fish bites the worm and counts once it is out of the water. Barrels and boots knock a
+ * fish off the hook. Jellyfish shock the line wherever they touch it, sharks bite the hook, and the crab cuts the line
+ * unless the hook is out of the water when it gets to the hole: each of these takes the worm, and any fish. A tin of
+ * worms gives one more. Without worms the game is over; the big fish, which only bites a fish on the hook, wins it.
  */
 export class FishingHole implements ArcadeGame {
   readonly hook: Box = { x: WIDTH / 2, y: SURFACE, width: 3, height: 4 }
   readonly #random: () => number
-  #aim: number | undefined
+  #goal: number | undefined
   #visitors: Visitor[] = []
+  #crab: Crab | undefined
   #untilNext = 1
-  #fishSent = 0
+  #untilCrab = 0
   #worms = START_WORMS
   #isBaited = true
   #hasFish = false
   #caught = 0
-  #score = 0
   #hasWon = false
-  #isDone = false
 
   constructor(random: () => number = Math.random) {
     this.#random = random
@@ -73,6 +77,9 @@ export class FishingHole implements ArcadeGame {
 
   get visitors(): readonly Visitor[] {
     return this.#visitors
+  }
+  get crab(): Readonly<Crab> | undefined {
+    return this.#crab
   }
   /** Worms left, with the one on the hook. */
   get worms() {
@@ -87,27 +94,27 @@ export class FishingHole implements ArcadeGame {
   get caught() {
     return this.#caught
   }
-  /** Goes up with every ten fish that swam past, and everything comes faster. */
+  /** Goes up with each new danger, and last with the big fish. */
   get level() {
-    return 1 + Math.floor(this.#fishSent / 10)
+    return 1 + Object.values(FISH_FOR).filter((fish) => this.#caught >= fish).length
   }
   get score() {
-    return this.#score
+    return this.#caught * FISH_POINTS + (this.#hasWon ? BIG_FISH_POINTS : 0)
   }
   get hasWon() {
     return this.#hasWon
   }
   get isOver() {
-    return this.#worms === 0 || this.#isDone
+    return this.#worms === 0 || this.#hasWon
   }
 
   press(_key: Key) {
-    this.#aim = undefined // the keys take over
+    this.#goal = undefined // the keys take over from pointing
   }
 
   /** The hook goes to a depth by itself, until a key is pressed. */
   aim(depth: number) {
-    this.#aim = Math.max(SURFACE, Math.min(HEIGHT - 2, depth))
+    this.#goal = depth
   }
 
   advance(seconds: number, held: ReadonlySet<Key>) {
@@ -115,77 +122,94 @@ export class FishingHole implements ArcadeGame {
     this.#moveHook(seconds, held)
     this.#untilNext -= seconds
     if (this.#untilNext <= 0) this.#send()
-    const pace = 1 + 0.12 * (this.level - 1)
     for (const visitor of this.#visitors) {
-      visitor.x += visitor.speed * pace * seconds
-      visitor.y += visitor.sinking * pace * seconds
+      visitor.x += visitor.speed * seconds
+      visitor.y += visitor.sinking * seconds
+      const isLeaving = Math.sign(visitor.speed) === Math.sign(visitor.x - WIDTH / 2)
+      if (visitor.kind === "bigFish" && isLeaving && isAway(visitor)) visitor.speed *= -1 // it comes back until caught
     }
-    this.#meet()
-    for (const { kind } of this.#visitors.filter(isAway)) if (kind === "bigFish") this.#isDone = true
-    this.#visitors = this.#visitors.filter((visitor) => !isAway(visitor))
+    this.#moveCrab(seconds)
+    for (const visitor of this.#visitors.filter((each) => this.#meets(each))) this.#meet(visitor)
+    this.#visitors = this.#visitors.filter((visitor) => visitor.kind === "bigFish" || !isAway(visitor))
   }
 
   #moveHook(seconds: number, held: ReadonlySet<Key>) {
     const way = Number(held.has("down")) - Number(held.has("up"))
     const step = HOOK_SPEED * seconds
-    const goal = way !== 0 || this.#aim === undefined ? this.hook.y + way * step : this.#aim
-    this.hook.y = Math.max(
-      SURFACE,
-      Math.min(HEIGHT - 2, this.hook.y + Math.max(-step, Math.min(step, goal - this.hook.y))),
-    )
+    const goal = way !== 0 || this.#goal === undefined ? this.hook.y + way * step : this.#goal
+    const y = this.hook.y + Math.max(-step, Math.min(step, goal - this.hook.y))
+    this.hook.y = Math.max(SURFACE, Math.min(DEPTHS.bottom, y))
     if (this.hook.y > SURFACE + 1) return
-    if (this.#hasFish) {
-      this.#caught++
-      this.#score += FISH_POINTS
-      this.#hasFish = false
-    }
+    if (this.#hasFish) this.#caught++
+    this.#hasFish = false
     this.#isBaited = true
   }
 
+  /** Sends a fish, or something else that has come by now. */
   #send() {
-    const kind = this.#fishSent === SCHOOL ? "bigFish" : this.#pick()
-    if (kind === "bigFish" && this.#visitors.some((each) => each.kind === "bigFish")) return
-    if (kind === "fish") this.#fishSent++
-    if (kind === "bigFish") this.#fishSent++ // only one comes
+    this.#untilNext = 0.9 + 0.8 * this.#random()
+    const kinds: Swimmer[] = ["fish", "fish", "fish", "fish", "barrel", "boot", "worms"]
+    if (this.#caught >= FISH_FOR.jellyfish) kinds.push("jellyfish", "jellyfish")
+    if (this.#caught >= FISH_FOR.shark) kinds.push("shark")
+    if (this.#caught >= FISH_FOR.bigFish && !this.#visitors.some(({ kind }) => kind === "bigFish"))
+      kinds.push("bigFish")
+    const kind = kinds[Math.floor(this.#random() * kinds.length)]!
     const fromLeft = this.#random() < 0.5
     const { width, height } = SIZES[kind]
-    const sinks = kind === "barrel" || kind === "boot"
-    const speed =
-      (kind === "shark" ? 22 : kind === "bigFish" ? 8 : sinks ? 6 : 10 + 6 * this.#random()) * (fromLeft ? 1 : -1)
-    const y = sinks ? SURFACE - 2 : SURFACE + 8 + this.#random() * (CRAB_DEPTH - SURFACE - 14)
-    this.#visitors.push({
-      kind,
-      x: fromLeft ? -width / 2 : WIDTH + width / 2,
-      y,
-      width,
-      height,
-      speed,
-      sinking: sinks ? 9 : 0,
-    })
-    this.#untilNext = 1.6 - 0.1 * Math.min(this.level, 8) + 0.6 * this.#random()
+    const sinks = kind === "barrel" || kind === "boot" || kind === "worms"
+    const speed = { shark: 24, bigFish: 9 }[kind as string] ?? (sinks ? 5 : 9 + 6 * this.#random())
+    const y = sinks ? SURFACE - 2 : DEPTHS.top + this.#random() * (DEPTHS.bottom - DEPTHS.top)
+    const x = fromLeft ? -width / 2 : WIDTH + width / 2
+    this.#visitors.push({ kind, x, y, width, height, speed: fromLeft ? speed : -speed, sinking: sinks ? 8 : 0 })
   }
 
-  #pick(): Swimmer {
-    const chances = CHANCES.filter(([kind]) => kind !== "shark" || this.level > 1)
-    let roll = this.#random() * chances.reduce((sum, [, chance]) => sum + chance, 0)
-    for (const [kind, chance] of chances) if ((roll -= chance) < 0) return kind
-    return "fish"
+  #moveCrab(seconds: number) {
+    this.#untilCrab -= seconds
+    if (!this.#crab) {
+      if (this.#caught < FISH_FOR.crab || this.#untilCrab > 0) return
+      const way = this.#random() < 0.5 ? 1 : -1
+      this.#crab = { x: WIDTH / 2 - way * (WIDTH / 2 + 5), y: SURFACE + 3, width: 9, height: 5, way, waited: 0 }
+    }
+    const crab = this.#crab
+    const byHole = WIDTH / 2 - crab.way * 5
+    if (crab.waited === 0 && crab.way * (byHole - crab.x) > 0) crab.x += crab.way * CRAB_SPEED * seconds
+    else if (crab.waited < CRAB_WAIT) {
+      crab.waited += seconds
+      if (crab.waited >= CRAB_WAIT && this.hook.y > SURFACE + 1) this.#loseWorm()
+    } else crab.x -= crab.way * CRAB_SPEED * seconds
+    if (crab.waited >= CRAB_WAIT && isAway(crab)) {
+      this.#crab = undefined
+      this.#untilCrab = 8 + 8 * this.#random()
+    }
   }
 
-  #meet() {
-    if (this.hook.y > CRAB_DEPTH) return this.#loseWorm()
-    const met = this.#visitors.find((each) => touches(each, this.hook))
-    if (!met) return
-    if (met.kind === "worms") this.#worms++
-    else if (met.kind === "bigFish") {
-      if (!this.#hasFish) return // it only bites a fish
-      this.#score += BIG_FISH_POINTS
-      this.#hasWon = this.#isDone = true
-    } else if (met.kind === "fish") {
-      if (!this.#isBaited || this.#hasFish) return // it swims on
-      this.#hasFish = true
-    } else return this.#loseWorm()
-    this.#visitors = this.#visitors.filter((each) => each !== met)
+  /** Jellyfish touch the whole line; everything else only the hook. */
+  #meets(visitor: Visitor) {
+    if (visitor.kind !== "jellyfish") return touches(visitor, this.hook)
+    const line = { x: this.hook.x, y: (SURFACE + this.hook.y) / 2, width: 1, height: this.hook.y - SURFACE + 2 }
+    return touches(visitor, line)
+  }
+
+  #meet(visitor: Visitor) {
+    const take = () => (this.#visitors = this.#visitors.filter((each) => each !== visitor))
+    switch (visitor.kind) {
+      case "fish":
+        if (!this.#isBaited || this.#hasFish) return // it swims on
+        this.#hasFish = true
+        return take()
+      case "bigFish":
+        if (this.#hasFish) this.#hasWon = true // it only bites a fish
+        return
+      case "worms":
+        this.#worms++
+        return take()
+      case "barrel":
+      case "boot":
+        this.#hasFish = false
+        return
+      default:
+        return this.#loseWorm()
+    }
   }
 
   /** Something took the worm, and any fish with it. A new worm goes on at the surface. */

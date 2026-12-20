@@ -1,4 +1,4 @@
-import { CRAB_DEPTH, FishingHole, HEIGHT, SURFACE, type Swimmer, WIDTH } from "../sim/fishingHole"
+import { FishingHole, HEIGHT, SURFACE, type Swimmer, WIDTH } from "../sim/fishingHole"
 import { createArcadeMachine } from "./arcade"
 import { drawBox, drawDisc, drawSprite, type Sprite } from "./pixels"
 
@@ -52,9 +52,12 @@ const LOOKS: Record<Swimmer, { sprite: Sprite; colors: Record<string, string> }>
       "..ggggggggggg....g",
       "....ggggg.........",
     ],
-    colors: { g: "#8d97a5", k: "#111" },
+    colors: { g: "#d8433a", k: "#111" },
   },
 }
+
+/** It walks upside down, under the ice. */
+const CRAB: Sprite = [".r.r.r.", "rkrrrkr", ".rrrrr.", "rr...rr", "r.....r"]
 
 /** Pictures face left: those that swim right are turned around. */
 function drawSwimmer(
@@ -77,25 +80,20 @@ function drawSwimmer(
 export const createFishingHole = () =>
   createArcadeMachine({
     game: "fishingHole",
-    help: "Arrow keys, or pointing at the water, move the hook. Pull fish up through the hole, and dodge everything else. A crab lives at the bottom!",
+    help: "Move the mouse, or a finger, up and down the water to move the hook. Pull fish up through the hole. Barrels and boots knock fish off; jellyfish, sharks and the crab under the ice take your worm. After 60 fish, catch the big one with a fish!",
     width: WIDTH,
     height: HEIGHT,
-    touchKeys: { up: "Up", down: "Down" },
+    touchKeys: {}, // played with the mouse or a finger, as in the original
     begin: () => new FishingHole(),
     describe: ({ worms, caught }) => `Worms ${worms} · Fish ${caught}`,
     praise: ({ hasWon }) => (hasWon ? "You caught the big fish!" : undefined),
     onPoint: (game, _, y) => game.aim(y),
     draw(context, game) {
-      const { hook, visitors, hasFish, isBaited } = game
+      const { hook, visitors, hasFish, isBaited, crab } = game
       drawBox(context, "#bfe4f7", { x: WIDTH / 2, y: SURFACE / 4, width: WIDTH, height: SURFACE / 2 })
       drawBox(context, "#eef8fd", { x: WIDTH / 2, y: (SURFACE * 3) / 4, width: WIDTH, height: SURFACE / 2 })
       drawBox(context, "#1f5d93", { x: WIDTH / 2, y: (SURFACE + HEIGHT) / 2, width: WIDTH, height: HEIGHT - SURFACE })
-      drawBox(context, "#16466f", {
-        x: WIDTH / 2,
-        y: (CRAB_DEPTH + HEIGHT) / 2 + 2,
-        width: WIDTH,
-        height: HEIGHT - CRAB_DEPTH - 4,
-      })
+      drawBox(context, "#16466f", { x: WIDTH / 2, y: HEIGHT - 2, width: WIDTH, height: 4 }) // the lake's floor
       drawBox(context, "#1f5d93", { x: WIDTH / 2, y: SURFACE - 1.5, width: 10, height: 3 }) // the hole
       drawSprite(
         context,
@@ -116,13 +114,7 @@ export const createFishingHole = () =>
       context.moveTo(WIDTH / 2, SURFACE - 14)
       context.lineTo(hook.x, hook.y)
       context.stroke()
-      // A crab, which is out of the way unless the hook goes too low.
-      drawSprite(
-        context,
-        ["r.....r", "rr...rr", ".rrrrr.", "rkrrrkr", ".r.r.r."],
-        { r: "#e0553f", k: "#111" },
-        { x: WIDTH / 2 + 3, y: HEIGHT - 4, width: 9, height: 6 },
-      )
+      if (crab) drawSprite(context, CRAB, { r: "#e0553f", k: "#111" }, crab)
       for (const { kind, speed, ...box } of visitors) drawSwimmer(context, kind, box, speed > 0)
       if (hasFish) drawSwimmer(context, "fish", { x: hook.x, y: hook.y + 3, width: 4, height: 8 }, false)
       drawBox(context, "#c9d1d9", { x: hook.x, y: hook.y, width: 0.8, height: hook.height })

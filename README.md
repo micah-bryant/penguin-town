@@ -10,10 +10,11 @@ A small browser game: build a snowy penguin island however you like.
 - Every landmark can be built once. The Surf Shop, the Lighthouse and the Cove have to be near the sea, and the Iceberg floats in it.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
-- Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
+- Inside, tap a door, stairs or ladder to go through it. Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
 - **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
 - Two players can share a device for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
 - The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
+- Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.

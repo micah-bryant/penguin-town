@@ -1,20 +1,29 @@
-import { type Door, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
 
-/** Pixels between the button of a door and the edge of the page, the panel or another door, at least. */
+/** Pixels between a door's name and the edge of the page, the panel or another door, at least. */
 const DOOR_MARGIN = 6
-/** The smallest a doorway may be on the page, so that a finger can still tap it. */
-const SMALLEST_DOORWAY = 48
+/**
+ * The smallest and largest a doorway may be on the page: large enough for a finger, and small enough to leave room
+ * for dragging the room around, which the doorway doesn't pass on.
+ */
+const DOORWAY_SIZES = { smallest: 48, largest: 120 }
+/** Pixels a door's name may need on each side of its doorway, and above it. */
+const NAME_ROOM = { side: 120, above: 50 }
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 
+/** Something in a room that the player can tap: a door, stairs, a table or an arcade machine. */
+export interface Way {
+  /** What it does, which shows when it is pointed at. */
+  label: string
+  go(): void
+  /** Another of the same, such as a second table for the same game: screen readers and keys skip it. */
+  isRepeat?: boolean
+}
+
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(
-  onClose: () => void,
-  onPlay: (game: GameName) => void,
-  onDoor: (to: RoomName) => void,
-) {
+export function createRoomDialog(onClose: () => void) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -31,8 +40,9 @@ export function createRoomDialog(
   )
   dialog.append(canvas, panel)
 
-  let tables: HTMLButtonElement[] = []
   let doors: HTMLButtonElement[] = []
+  /** Where the panel ends on the page, measured once for each picture. */
+  let panelEdge = { right: 0, bottom: 0 }
   /** Where each door's button is, for the next ones to stay clear of. */
   const placed: { x: number; y: number; halfWidth: number; halfHeight: number }[] = []
   const bubbles: HTMLElement[] = []
@@ -45,8 +55,8 @@ export function createRoomDialog(
     const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
     const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
     const left = clamp(x, halfWidth, canvas.clientWidth - halfWidth)
-    const besidePanel = left - halfWidth > panel.offsetLeft + panel.offsetWidth
-    const highest = halfHeight + (besidePanel ? 0 : panel.offsetTop + panel.offsetHeight)
+    const besidePanel = left - halfWidth > panelEdge.right
+    const highest = halfHeight + (besidePanel ? 0 : panelEdge.bottom)
     let top = clamp(y, highest, canvas.clientHeight - halfHeight)
     for (const other of placed.slice(0, i))
       if (
@@ -61,20 +71,18 @@ export function createRoomDialog(
     canvas,
     keys: dialog,
     open: () => dialog.showModal(),
-    describe(name: string, games: readonly GameName[] = [], ways: readonly Door[] = []) {
-      for (const table of tables) table.remove()
-      tables = games.map((game) => {
-        const table = createButton(`Play ${GAMES[game]}`, () => onPlay(game))
-        table.className = "primary"
-        return table
-      })
-      status.before(...tables)
+    /** Names the room and puts its ways on the page, until each is placed by `placeDoor`. */
+    describe(name: string, ways: readonly Way[] = []) {
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
-      doors = ways.map(({ to, label }) => {
-        const door = createButton("", () => onDoor(to))
+      doors = ways.map(({ label, go, isRepeat }) => {
+        const door = createButton("", go)
         door.className = "door"
-        const words = document.createElement("span") // shown when the doorway is pointed at, or away from it
+        if (isRepeat) {
+          door.tabIndex = -1
+          door.setAttribute("aria-hidden", "true")
+        }
+        const words = document.createElement("span") // shown when pointed at, or when the doorway is out of reach
         words.textContent = label
         door.append(words)
         return door
@@ -91,12 +99,12 @@ export function createRoomDialog(
      */
     placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
-      const half = Math.max(size, SMALLEST_DOORWAY) / 2
+      const half = clamp(size, DOORWAY_SIZES.smallest, DOORWAY_SIZES.largest) / 2
       const left = clamp(x, half, canvas.clientWidth - half)
       const top = clamp(y, half, canvas.clientHeight - half)
-      const panelRight = panel.offsetLeft + panel.offsetWidth + DOOR_MARGIN
-      const panelBottom = panel.offsetTop + panel.offsetHeight + DOOR_MARGIN
-      const isBehindPanel = left - half < panelRight && top - half < panelBottom
+      if (i === 0)
+        panelEdge = { right: panel.offsetLeft + panel.offsetWidth, bottom: panel.offsetTop + panel.offsetHeight }
+      const isBehindPanel = left - half < panelEdge.right + DOOR_MARGIN && top - half < panelEdge.bottom + DOOR_MARGIN
       const isCrowded = placed
         .slice(0, i)
         .some(
@@ -104,7 +112,17 @@ export function createRoomDialog(
             Math.abs(left - other.x) < half + other.halfWidth && Math.abs(top - other.y) < half + other.halfHeight,
         )
       const isOnDoorway = Math.hypot(left - x, top - y) < half / 2 && !isBehindPanel && !isCrowded
+      // Another table for the same game isn't needed when it can't be on its table.
+      door.hidden = !isOnDoorway && door.tabIndex === -1
+      if (door.hidden) {
+        placed[i] = { x: -Infinity, y: -Infinity, halfWidth: 0, halfHeight: 0 } // in nobody's way
+        return
+      }
       door.classList.toggle("away", !isOnDoorway)
+      // The name shows beside the edge of the page it is near, rather than past it.
+      door.classList.toggle("name-start", left < NAME_ROOM.side)
+      door.classList.toggle("name-end", left > canvas.clientWidth - NAME_ROOM.side)
+      door.classList.toggle("name-below", top - half < NAME_ROOM.above)
       door.style.width = door.style.height = isOnDoorway ? `${2 * half}px` : ""
       if (isOnDoorway) placed[i] = { x: left, y: top, halfWidth: half, halfHeight: half }
       else placed[i] = placeName(i, x, y)

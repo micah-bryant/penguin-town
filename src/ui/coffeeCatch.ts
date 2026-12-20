@@ -1,4 +1,5 @@
 import {
+  bagsFor,
   CATCH_HEIGHT,
   CoffeeCatch,
   HEIGHT,
@@ -24,6 +25,7 @@ const PENGUIN: Sprite = [
   "..wwwww..",
   ".oo...oo.",
 ]
+const LIFE: Sprite = ["..kkk..", ".kkkkk.", ".kwkwk.", "yykoky.", "ykwwwky", "yywwwyy", "..o.o.."]
 const BAG: Sprite = ["..bb..", ".bbbb.", "bbcbbb", "bbbbcb", "bbbbbb", ".bbbb."]
 const THINGS: Record<Thrown, { sprite: Sprite; colors: Record<string, string>; width: number; height: number }> = {
   bag: { sprite: BAG, colors: { b: "#b9824a", c: "#6b3f1d" }, width: 7, height: 6 },
@@ -40,6 +42,7 @@ const THINGS: Record<Thrown, { sprite: Sprite; colors: Record<string, string>; w
     width: 5,
     height: 6,
   },
+  life: { sprite: LIFE, colors: { k: "#2b5fc7", w: "#ffffff", o: "#ff9a2e", y: "#ffe14d" }, width: 7, height: 7 },
 }
 const BAG_HEIGHT = 3.6
 
@@ -47,19 +50,21 @@ const BAG_HEIGHT = 3.6
 export const createCoffeeCatch = () =>
   createArcadeMachine({
     game: "coffeeCatch",
-    help: "Arrow keys walk. Catch the bags of coffee and carry them to the platform on the left: five at most! Dodge everything else.",
+    help: "Move the mouse, or a finger, to walk. Catch the bags of coffee, five at most, and at the platform on the left click or tap to drop each one off. Dodge everything else!",
     width: WIDTH,
     height: HEIGHT,
-    touchKeys: { left: "Left", right: "Right" },
+    touchKeys: {}, // played with the mouse or a finger, as in the original
     begin: () => new CoffeeCatch(),
-    describe: ({ lives, bagsLeft }) => `Lives ${lives} · Bags ${bagsLeft}`,
+    describe: ({ lives, delivered, level }) => `Lives ${lives} · Bags ${delivered} of ${bagsFor(level)}`,
     praise: ({ hasWon }) => (hasWon ? "Every truck is empty. Well done!" : undefined),
+    onTap: (game) => game.dropOff(),
+    onPoint: (game, x) => game.aim(x),
     draw(context, game) {
       drawBox(context, "#f1d9b5", { x: WIDTH / 2, y: HEIGHT / 2, width: WIDTH, height: HEIGHT })
       drawBox(context, "#8a5a33", { x: WIDTH / 2, y: (FLOOR + HEIGHT) / 2, width: WIDTH, height: HEIGHT - FLOOR })
       // The platform, with the bags delivered so far as a pile.
       drawBox(context, "#5f7a8c", { x: PLATFORM_EDGE / 2 - 1, y: FLOOR - 6, width: PLATFORM_EDGE - 2, height: 12 })
-      const pile = Math.min(8, Math.floor(game.score / 50))
+      const pile = Math.ceil((8 * game.delivered) / bagsFor(game.level))
       for (let i = 0; i < pile; i++)
         drawSprite(context, BAG, THINGS.bag.colors, {
           x: 3 + (i % 3) * 3.5,
@@ -80,11 +85,11 @@ export const createCoffeeCatch = () =>
         width: WIDTH - TRUCK_EDGE - 8,
         height: 14,
       })
-      const load = Math.ceil((game.bagsLeft / 40) * 4)
+      const load = Math.ceil(8 - (8 * game.delivered) / bagsFor(game.level))
       for (let i = 0; i < load; i++)
         drawSprite(context, BAG, THINGS.bag.colors, {
           x: TRUCK_EDGE + 6 + (i % 2) * 4,
-          y: FLOOR - 15 - Math.floor(i / 2) * 4,
+          y: FLOOR - 13 - Math.floor(i / 2) * 3,
           width: 4.5,
           height: 3.8,
         })

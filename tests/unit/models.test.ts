@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
-import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
+import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 
 interface Gltf {
   accessors: { count: number; min?: number[]; max?: number[] }[]
@@ -57,6 +57,15 @@ test("every building has a room, and every other room can be reached from one", 
   expect([...reached].toSorted()).toEqual(Object.keys(ROOMS).toSorted())
 })
 
+/** What a room's model marks, such as "aisle", "door" or "chess". */
+const markedIn = (room: RoomName) =>
+  describeModel(`rooms/${room}`).nodes.flatMap((node) => node.match(/^([a-zA-Z]+)-\d+$/)?.[1] ?? [])
+
+test("every game can be played somewhere, by tapping what is marked for it", () => {
+  const games = new Set((Object.keys(ROOMS) as RoomName[]).flatMap(markedIn).filter((place) => place in GAMES))
+  expect(games).toEqual(new Set(Object.keys(GAMES)))
+})
+
 test("every door has a way back", () => {
   for (const room of Object.keys(ROOMS) as RoomName[])
     for (const next of beyond(room)) expect(beyond(next), `${next} from ${room}`).toContain(room)
@@ -65,12 +74,12 @@ test("every door has a way back", () => {
 test.each(Object.keys(ROOMS) as RoomName[])(
   "the %s room is light and has a place for everything that happens there",
   (room) => {
-    const { triangles, materials, nodes, reachX } = describeModel(`rooms/${room}`)
+    const { triangles, materials, reachX } = describeModel(`rooms/${room}`)
     expect(reachX).toBeGreaterThan(3.9) // rooms are enlarged, so that penguins look small in them
     expect(triangles).toBeLessThanOrEqual(15_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
-    const places = nodes.flatMap((node) => node.match(/^([a-z]+)-\d+$/)?.[1] ?? [])
+    const places = markedIn(room).filter((place) => !(place in GAMES)) // games are tested below
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))

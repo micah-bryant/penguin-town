@@ -78,8 +78,11 @@ def build(m):
                 m.ball(0.035, "#ffffff", sides=8)
             with m.at(-0.245, -0.1, 0.05):
                 m.ball(0.016, "#111111", sides=6)
-    with m.at(1.65, D / 2):
+    with m.at(1.65, D / 2):  # the way to the fishing hole, as in the original
         m.door(0.52, 1.1, LOG_DARK, "#4f8a5a", pane="#b8d8c0", glass=(0.5, 0.25), handle=f.GOLD)
+        with m.at(0, -0.01, 1.36):
+            f.sign(m, "GONE FISHING", 0.62, 0.16, "#4f8a5a", "#ffffff", border=LOG_DARK)
+        m.spot("fishingHole", 0, -0.1, 0.6)
     with m.at(-W / 2, 1.0, turn=90):
         m.door(0.52, 1.1, LOG_DARK, "#4f8a5a", pane="#b8d8c0", glass=(0.5, 0.25), handle=f.GOLD)
     # A ladder to the attic.
@@ -109,6 +112,7 @@ def build(m):
         for x, y in ((-0.5, 0.35), (0.58, 0.3), (0.05, -0.4)):
             with m.at(x, y):
                 f.four_table(m, leg=LOG_DARK)
+                m.spot("frostyFour", 0, 0, 0.4)
                 for s in (-1, 1):
                     with m.at(s * 0.36):
                         f.stool(m, "#c8622e", "game", turn=-s * 90, leg=LOG_DARK)

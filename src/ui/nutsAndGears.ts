@@ -47,7 +47,7 @@ const PLACES: readonly (readonly (readonly [number, number])[])[] = [
 export const createNutsAndGears = () =>
   createArcadeMachine({
     game: "nutsAndGears",
-    help: "Tap parts whose nuts add up to the number at the top. Too many or too slow, and more parts come.",
+    help: "Tap parts whose nuts add up to the number at the top, and clear the board. Too many or too slow, and more parts come.",
     width: COLUMNS,
     height: HEIGHT,
     touchKeys: {},

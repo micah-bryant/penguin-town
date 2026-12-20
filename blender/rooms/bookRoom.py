@@ -313,6 +313,7 @@ def build(m):
     for x, y, sides in ((1.3, -0.3, (-1, 1)), (0.85, -1.05, (-1, 1)), (1.8, -1.0, (1,)), (1.35, -1.75, ())):
         with m.at(x, y):
             mancala(m)
+            m.spot("mancala", 0, 0, 0.27)
             for s in sides:
                 with m.at(s * 0.38):
                     m.spot("game", turn=-s * 90)

@@ -5,7 +5,7 @@ import { maracasAt, rocking } from "./render/poses"
 import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
 import type { ObjectType } from "./sim/catalog"
-import { activityEntry, type GameName, type Item, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
+import { activityEntry, type GameName, GAMES, type Item, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
 import { type Point, type Visitor, Visitors } from "./sim/visitors"
 import { createRoomDialog } from "./ui/roomDialog"
 
@@ -89,16 +89,12 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   let visit = 0
   let room: THREE.Mesh | undefined
 
-  const dialog = createRoomDialog(
-    () => {
-      visit++
-      stage?.view.stop()
-      clearStage()
-      onLeave()
-    },
-    onPlay,
-    (to) => void show(to),
-  )
+  const dialog = createRoomDialog(() => {
+    visit++
+    stage?.view.stop()
+    clearStage()
+    onLeave()
+  })
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
@@ -187,13 +183,22 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   async function show(name: RoomName) {
     const thisVisit = ++visit
     dialog.showStatus("Opening the door…")
-    const { visits, order, games, doors = [] } = ROOMS[name]!
+    const { visits, order, doors = [] } = ROOMS[name]!
     try {
-      const [{ model, plan, doors: doorways }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
+      const [{ model, plan, doors: doorways, games }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
       if (visit !== thisVisit) return
       const { view } = ready
       clearStage()
-      dialog.describe(roomTitle(name), games, doors)
+      const ways = [
+        ...doors.map(({ to, label }) => ({ label, go: () => void show(to) })),
+        ...games.map(({ game }, i) => ({
+          label: `Play ${GAMES[game]}`,
+          go: () => onPlay(game),
+          isRepeat: games.slice(0, i).some((other) => other.game === game),
+        })),
+      ]
+      const places = [...doorways, ...games]
+      dialog.describe(roomTitle(name), ways)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
@@ -204,7 +209,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
         draw(ready, visitors, order, step)
-        for (const [i, doorway] of doorways.entries()) drawDoor(ready, i, doorway)
+        for (const [i, place] of places.entries()) drawDoor(ready, i, place)
       })
     } catch (error) {
       console.error(error)

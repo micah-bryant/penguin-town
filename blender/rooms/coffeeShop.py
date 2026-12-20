@@ -22,9 +22,10 @@ def machine(m):
         m.lathe([(0.09, 0), (0.07, 0.1), (0.11, 0.16), (0.11, 0.3), (0.05, 0.38), (0, 0.4)], "#8c3a30", sides=14)
 
 
-def game_table(m, pieces):
-    """A small table with a checkered board, and a stool on each side."""
+def game_table(m, pieces, game):
+    """A small table with a checkered board, and a stool on each side. The player opens the game by tapping it."""
     f.round_table(m, 0.2, "#e2a63a", leg="#7a4a22", rim="#a8662a")
+    m.spot(game, 0, 0, f.TABLE)
     with m.at(z=f.TABLE):
         m.box(0.26, 0.26, 0.015, "#e9f4f8")
         for i in range(16):
@@ -162,12 +163,13 @@ def build(m):
             f.sofa(m, 1, RED, "read", dark=RED_DARK)
         with m.at(0.95, 0.0, turn=-90):
             f.sofa(m, 3, RED, "drink", dark=RED_DARK)
-    for x, pieces in ((-0.1, chess_piece), (0.95, checkers_piece)):
+    for x, pieces, game in ((-0.1, chess_piece, "chess"), (0.95, checkers_piece, "checkers")):
         with m.at(x, -1.82):
-            game_table(m, pieces)
+            game_table(m, pieces, game)
     for x, y in ((2.85, -0.55), (2.8, -1.9), (2.9, -1.1)):
         with m.at(x, y):
             f.sack(m, 0.24)
+    m.spot("coffeeCatch", 2.85, -1.1, 0.3)  # tapping the sacks of beans opens the game, as in the original
     with m.at(W / 2, -0.5, 0.9, turn=-90):
         f.sign(m, "BEANS", 0.7, 0.3, "#ffa514", "#7a3f1c")
         with m.at(0, -0.05, -0.15):

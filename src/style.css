@@ -285,13 +285,30 @@ dialog::backdrop {
   position: absolute;
   bottom: 100%;
   left: 50%;
+  margin: 0.3rem 0;
   padding: 0.3rem 0.8rem;
   border: 3px solid #fff;
   border-radius: 1.5rem;
   background: #17497a;
   opacity: 0;
   pointer-events: none;
-  translate: -50% -0.3rem;
+  translate: -50%;
+}
+
+.door.name-start span {
+  left: 0;
+  translate: none;
+}
+
+.door.name-end span {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+.door.name-below span {
+  top: 100%;
+  bottom: auto;
 }
 
 .door:focus-visible,
@@ -314,6 +331,7 @@ dialog::backdrop {
 
 .door.away span {
   position: static;
+  margin: 0;
   padding: 0;
   border: 0;
   opacity: 1;

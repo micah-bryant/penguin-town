@@ -216,7 +216,7 @@ for (const [width, height] of [
       await arrivedIn(page, building)
       await page.getByRole("button", { name: `Play ${name}` }).tap()
       await expectInReach(room(page, name), width, height)
-      await expect(room(page, name).locator(".pad button").first()).toBeVisible()
+      await expect(room(page, name).locator(".pad button")).toHaveCount(0) // a finger moves on the screen itself
       await page.screenshot({ path: `test-results/arcade-${width}-${name.split(" ")[0]}.png` })
       await room(page, name).getByRole("button", { name: "Close" }).tap()
       await page.getByRole("button", { name: "Back to the island" }).tap()

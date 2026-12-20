@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { arrivedIn, room, selected, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
@@ -21,26 +21,47 @@ async function openMachine(page: Page, name: string, building: "nightClub" | "co
   return room(page, name)
 }
 
-test("Coffee Catch is in the Coffee Shop, where a truck throws bags", async ({ page }) => {
+/** Starts a new game whose "random" numbers are always the same, from then on. */
+async function newGameWithRandom(machine: Locator, random: number) {
+  await machine.getByRole("button", { name: "New game" }).evaluate((button: HTMLButtonElement, value) => {
+    const { random: real } = Math
+    Math.random = () => value
+    button.click()
+    Math.random = real
+  }, random)
+}
+
+test("Coffee Catch is in the Coffee Shop: bags are caught, and dropped off at the platform", async ({ page }) => {
   const machine = await openMachine(page, "Coffee Catch", "coffeeShop")
-  await expect(machine).toContainText("Lives 3 · Bags 20")
+  await expect(machine).toContainText("Lives 3 · Bags 0 of 20")
   await machine.getByRole("button", { name: "Start" }).click()
-  await page.keyboard.down("ArrowLeft")
-  await expect(machine).toContainText("Bags 18")
+  await newGameWithRandom(machine, 0.48) // only bags, which land where the penguin starts
+  await expect(machine).toContainText(/Score [1-9]/)
   await page.screenshot({ path: "test-results/arcade-coffeeCatch.png" })
-  await page.keyboard.up("ArrowLeft")
+  const screen = machine.getByRole("application")
+  const { width, height } = (await screen.boundingBox())!
+  const platform = { x: width * 0.05, y: height / 2 }
+  await screen.hover({ position: platform }) // the penguin follows to the platform
+  await expect(async () => {
+    await screen.click({ position: platform })
+    await expect(machine).toContainText(/Bags [1-5] of 20/, { timeout: 1000 })
+  }).toPass()
 })
 
-test("in Fishing Hole, in the Ski Lodge, pointing at the bottom brings the hook to the crab", async ({ page }) => {
+test("in Fishing Hole, in the Ski Lodge, the hook goes where the water is pointed at", async ({ page }) => {
   const machine = await openMachine(page, "Fishing Hole", "skiLodge")
   await machine.getByRole("button", { name: "Start" }).click()
+  await newGameWithRandom(machine, 0) // only fish, at a depth of 31 out of 100
   await expect(machine).toContainText("Worms 3 · Fish 0")
   const screen = machine.getByRole("application")
   const { width, height } = (await screen.boundingBox())!
-  await screen.hover({ position: { x: width / 2, y: height - 2 } })
-  await expect(machine).toContainText("Worms 2")
-  await screen.hover({ position: { x: width / 2, y: height / 2 } })
+  await screen.hover({ position: { x: width / 2, y: height * 0.31 } })
   await page.screenshot({ path: "test-results/arcade-fishingHole.png" })
+  await expect(async () => {
+    await screen.hover({ position: { x: width / 2, y: height * 0.31 } })
+    await screen.hover({ position: { x: width / 2, y: 2 } }) // a fish that has bitten comes out
+    await expect(machine).toContainText("Fish 1", { timeout: 3000 })
+  }).toPass()
 })
 
 test("Cold Feet is played with the arrow keys, and closing the machine keeps the game", async ({ page }) => {

@@ -160,12 +160,24 @@ test("the stairs themselves lead upstairs, and show where they go when pointed a
   const stairs = page.getByRole("button", { name: "Go upstairs" })
   const name = stairs.getByText("Go upstairs")
   await expect(name).toHaveCSS("opacity", "0") // nothing covers the room
-  const { width, height } = (await stairs.boundingBox())!
-  expect(Math.min(width, height)).toBeGreaterThan(60) // about as large as the stairs
+  // About as large as the stairs, once the first picture has placed it.
+  await expect
+    .poll(async () => Math.min((await stairs.boundingBox())!.width, (await stairs.boundingBox())!.height))
+    .toBeGreaterThan(60)
   await stairs.hover()
   await expect(name).toHaveCSS("opacity", "1")
   await stairs.click()
   await arrivedIn(page, "Book Room")
+})
+
+test("games open from the tables and machines themselves, with one button for each game", async ({ page }) => {
+  await goInside(page, "skiLodge")
+  await expect(page.locator(".door")).toHaveCount(5) // the ladder, the fishing door and three tables
+  const table = page.getByRole("button", { name: "Play Frosty Four" })
+  await expect(table).toHaveCount(1)
+  await expect(table).not.toHaveClass(/away/) // it is on the table
+  await page.getByRole("button", { name: "Play Fishing Hole" }).click()
+  await expect(room(page, "Fishing Hole")).toBeVisible()
 })
 
 test("doors stay within reach when the camera moves away from them", async ({ page }) => {

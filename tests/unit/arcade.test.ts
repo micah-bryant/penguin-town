@@ -292,15 +292,17 @@ describe("Cold Feet", () => {
 })
 
 describe("Nuts & Gears", () => {
-  test("parts with the right number of nuts go away, and there is always a next number to make", () => {
+  test("parts with the right number of nuts go away, there is always a next number, and a clear board is a level", () => {
     let seed = 1
     const game = new NutsAndGears(() => (seed = (seed * 16807) % 2147483647) / 2147483647)
-    for (let i = 0; i < 40; i++) {
-      const { score, target } = game
-      for (const part of find(game)) game.pick(part)
-      expect(game.score).toBe(score + 10 * target)
+    for (let level = 1; level < 11; level++) {
+      expect(countParts(game)).toBe(4 * COLUMNS) // four rows to begin with
+      while (game.level === level) {
+        const { score, target } = game
+        for (const part of find(game)) game.pick(part)
+        expect(game.score).toBe(score + 10 * target)
+      }
     }
-    expect(game.level).toBe(11)
     expect(Math.max(...game.piles.flat().map(({ nuts }) => nuts))).toBeGreaterThan(3) // which is the most at first
     const before = countParts(game)
     wait(game, 5.1) // rows come faster than at first as well

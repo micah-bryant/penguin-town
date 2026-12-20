@@ -32,8 +32,9 @@ def window_in_floor(m):
             m.sheet([[(v * 0.25 - wide, v, 0), (v * 0.25 + wide, v, 0)] for v in (-0.2, 0.2)], "#eef4ff", material="glow")
 
 
-def machine(m, body, trim, screen, name, ink):
-    """An arcade machine facing -Y, with the box a penguin stands on to play."""
+def machine(m, game, body, trim, screen, name, ink):
+    """An arcade machine facing -Y, with the box a penguin stands on to play. The player plays it by tapping it."""
+    m.spot(game, 0, -0.1, 0.8)
     side = [(-0.02, 0), (-0.5, 0), (-0.5, 0.34), (-0.4, 0.42), (-0.3, 0.82), (-0.46, 0.9), (-0.46, 1.06), (-0.02, 1.12)]
     for s in (-1, 1):
         with m.at(s * 0.25, 0), m.at(turn=90):
@@ -223,10 +224,10 @@ def build(m):
         m.spot("throw", x, 0.5, turn=180)
 
     for x, y, turn, look in (
-        (-1.72, 2.0, 18, ("#8a1f28", "#b03038", "#4a4a52", "SNOW INVADERS", YELLOW)),
-        (-2.6, 1.55, 42, ("#2a6fa8", "#c07a1e", "#e8d8a8", "NUTS & GEARS", "#ffc23f")),
-        (1.72, 2.0, -18, ("#4a4a9c", "#3f78c4", "#bfe0f4", "COLD FEET", "#e8f4ff")),
-        (2.6, 1.55, -42, ("#8fa0b4", "#5f7f9c", "#7fa890", "STAR RUN", "#ffffff")),
+        (-1.72, 2.0, 18, ("snowInvaders", "#8a1f28", "#b03038", "#4a4a52", "SNOW INVADERS", YELLOW)),
+        (-2.6, 1.55, 42, ("nutsAndGears", "#2a6fa8", "#c07a1e", "#e8d8a8", "NUTS & GEARS", "#ffc23f")),
+        (1.72, 2.0, -18, ("coldFeet", "#4a4a9c", "#3f78c4", "#bfe0f4", "COLD FEET", "#e8f4ff")),
+        (2.6, 1.55, -42, ("starRun", "#8fa0b4", "#5f7f9c", "#7fa890", "STAR RUN", "#ffffff")),
     ):
         with m.at(x, y, turn=turn):
             machine(m, *look)

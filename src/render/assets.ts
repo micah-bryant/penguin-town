@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { OBJECT_TYPES, type ObjectType } from "../sim/catalog"
-import type { Activity, RoomName } from "../sim/rooms"
+import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import type { Point, RoomPlan } from "../sim/visitors"
 
 export type LimbName = "penguin" | "leftFlipper" | "rightFlipper" | "leftFoot" | "rightFoot"
@@ -86,18 +86,22 @@ interface Room {
   plan: RoomPlan
   /** Where the ways to other rooms are, for the player. */
   doors: Point[]
+  /** What the player can tap to play a game, such as a table or an arcade machine. */
+  games: (Point & { game: GameName })[]
 }
 
 export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
   const doors: Point[] = []
+  const games: Room["games"] = []
   const plan: RoomPlan = { spots: [], starts: [], aisle: [] }
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
-    const [, kind] = name.match(/^([a-z]+)-\d+$/) ?? []
+    const [, kind] = name.match(/^([a-zA-Z]+)-\d+$/) ?? []
     if (!kind) continue
     const { x, y, z } = position
     if (kind === "door") doors.push({ x, y, z })
+    else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "start") plan.starts.push({ x, y, z })
     else {
@@ -112,7 +116,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       })
     }
   }
-  return { model: toModel(scene), plan, doors }
+  return { model: toModel(scene), plan, doors, games }
 }
 
 /** Everything that can be placed on the island. Rejects if any file can't be fetched. */

@@ -96,8 +96,6 @@ interface RoomEntry {
   order?: string
   /** Each visit follows one of these lists. */
   visits: Activity[][]
-  /** What the player can play here. */
-  games?: GameName[]
   /** The ways to other rooms, and the words on their buttons. The room's model marks where each is, in the same order. */
   doors?: Door[]
 }
@@ -106,7 +104,6 @@ interface RoomEntry {
 export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
-    games: ["chess", "checkers", "coffeeCatch"],
     doors: [{ to: "bookRoom", label: "Go upstairs" }],
     visits: [
       ["order", "drink"],
@@ -194,7 +191,6 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   skiLodge: {
-    games: ["frostyFour", "fishingHole"],
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],
@@ -263,7 +259,6 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   bookRoom: {
-    games: ["mancala"],
     doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
       ["browse", "read"],
@@ -288,7 +283,6 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   danceLounge: {
-    games: ["snowInvaders", "starRun", "coldFeet", "nutsAndGears"],
     doors: [{ to: "nightClub", label: "Go downstairs" }],
     visits: [
       ["arcade", "drink"],
