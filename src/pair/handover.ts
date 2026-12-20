@@ -2,7 +2,7 @@
 // It goes through storage and not as a message, because a paused tab would miss a message.
 
 // Every project on micah-bryant.github.io shares one storage area, hence the prefix.
-const KEY = "penguin-tycoon:reply"
+const KEY = "penguin-town:reply"
 const PATIENCE_MS = 3000
 
 /** Calls `onReply` once, when another tab hands over a reply. */
