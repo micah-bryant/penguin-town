@@ -1,11 +1,10 @@
 import { catalogEntry, type ObjectType } from "./catalog"
 import { type Level, refund, START_COINS, type Summary, summarize, upgradeCost } from "./economy"
 import { fitsOnIsland, footprint, GRID_SIZE, type Spot, tileIndex, tilesUnder } from "./grid"
+import type { SavedIsland, SavedObject } from "./save"
 
-export interface PlacedObject extends Readonly<Spot> {
+export interface PlacedObject extends SavedObject {
   readonly id: number
-  readonly type: ObjectType
-  readonly level: Level
 }
 
 /** The whole game state: what is built, and the coins. The only place where either can change. */
@@ -101,6 +100,20 @@ export class Island {
     this.#objects.delete(id)
     this.#coins += refund(object)
     this.#changed()
+  }
+
+  /** Replaces everything with a save that has already been checked. */
+  load({ coins, objects }: SavedIsland) {
+    this.#objects.clear()
+    this.#tiles.fill(undefined)
+    this.#coins = coins
+    for (const object of objects) this.#put({ ...object, id: this.#nextId++ })
+    this.#changed()
+  }
+
+  /** Back to an empty island with the starting coins. */
+  reset() {
+    this.load({ coins: START_COINS, objects: [] })
   }
 
   #put(object: PlacedObject) {

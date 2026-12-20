@@ -1,17 +1,21 @@
 import "./style.css"
 import type { BufferGeometry } from "three"
+import { startAutosave } from "./autosave"
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
 import { placeholderGeometry } from "./render/placeholders"
 import { Picker, PlacementGuide } from "./render/placement"
 import { createView } from "./render/scene"
 import { OBJECT_TYPES, type ObjectType } from "./sim/catalog"
+import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createHud } from "./ui/hud"
 import { createInspector } from "./ui/inspector"
+import { createNotice } from "./ui/notice"
 import { createPlaceBar } from "./ui/placeBar"
+import { createSaveDialog } from "./ui/saveDialog"
 import { createStats } from "./ui/stats"
 
 function start() {
@@ -27,7 +31,20 @@ function start() {
   view.scene.add(createIsland(), layer.group, guide.group)
   island.onChange(() => layer.update(island))
 
-  const hud = createHud()
+  const notify = createNotice()
+  const { saveNow } = startAutosave(island, notify)
+  const openSaveDialog = createSaveDialog({
+    getSave: () => writeSave(island),
+    onUpload(saved) {
+      island.load(saved)
+      saveNow()
+    },
+    onNewIsland() {
+      island.reset()
+      saveNow()
+    },
+  })
+  const hud = createHud(openSaveDialog)
   const menu = createBuildMenu((type) => tools.build(type))
   const showSelected = createInspector(island, {
     onUpgrade: (id) => island.upgrade(id),

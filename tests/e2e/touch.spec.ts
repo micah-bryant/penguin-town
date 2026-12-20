@@ -108,6 +108,9 @@ for (const [width, height] of [[360, 640], [740, 360]] as const) {
       expect(bad).toEqual([])
     }
     await check("menu")
+    await page.getByRole("button", { name: "Island menu" }).tap()
+    await check("dialog")
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap()
     await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
     await check("placing")
     await placing(page).getByRole("button", { name: "Place" }).tap()

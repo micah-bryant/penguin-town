@@ -1,0 +1,72 @@
+import { expect, test, vi } from "vitest"
+import { readSave, SaveError, writeSave } from "../../src/sim/save"
+import { Island } from "../../src/sim/state"
+
+const igloo = { type: "igloo", x: 4, z: 4, rotation: 0, level: 1 }
+const save = (changes: object = {}) => JSON.stringify({ version: 1, coins: 10, objects: [igloo], ...changes })
+
+test("an island survives being saved and loaded", () => {
+  const island = new Island()
+  island.place("coffeeShop", { x: 0, z: 0, rotation: 3 })
+  island.upgrade(island.objectAt(0, 0)!.id)
+  island.place("path", { x: 31, z: 31, rotation: 0 })
+  island.advance(12.34)
+
+  const copy = new Island()
+  copy.place("igloo", { x: 0, z: 0, rotation: 0 }) // must be gone afterwards
+  copy.load(readSave(writeSave(island)))
+  expect(writeSave(copy)).toBe(writeSave(island))
+  expect(copy.summary).toEqual(island.summary)
+  expect(copy.objectAt(0, 0)).toMatchObject({ type: "coffeeShop", rotation: 3, level: 2 })
+  expect(copy.place("bench", { x: 1, z: 1, rotation: 0 })).toBe(false)
+})
+
+test("loading never reuses an id, so nothing stale stays selected", () => {
+  const island = new Island()
+  island.place("igloo", { x: 4, z: 4, rotation: 0 })
+  const { id } = island.objectAt(4, 4)!
+  island.load(readSave(save()))
+  expect(island.get(id)).toBeUndefined()
+})
+
+test("starting over clears the island and tells listeners once", () => {
+  const island = new Island()
+  island.place("igloo", { x: 4, z: 4, rotation: 0 })
+  const changed = vi.fn()
+  island.onChange(changed)
+  island.reset()
+  expect([...island.objects]).toEqual([])
+  expect(island.coins).toBe(500)
+  expect(changed).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ["nothing", ""],
+  ["not JSON", "hello"],
+  ["null", "null"],
+  ["a list", "[]"],
+  ["no version", save({ version: undefined })],
+  ["a later version", save({ version: 2 })],
+  ["no objects", save({ objects: undefined })],
+  ["objects that aren't a list", save({ objects: { length: 1 } })],
+  ["coins as text", save({ coins: "10" })],
+  ["negative coins", save({ coins: -1 })],
+  ["missing coins", save({ coins: null })],
+  ["endless coins", `{"version":1,"coins":1e999,"objects":[]}`],
+  ["an empty object", save({ objects: [null] })],
+  ["an unknown building", save({ objects: [{ ...igloo, type: "castle" }] })],
+  ["a built-in property name as a building", save({ objects: [{ ...igloo, type: "constructor" }] })],
+  ["a fraction of a tile", save({ objects: [{ ...igloo, x: 1.5 }] })],
+  ["a building off the edge", save({ objects: [{ ...igloo, x: 31 }] })],
+  ["a building before the edge", save({ objects: [{ ...igloo, z: -1 }] })],
+  ["a bad rotation", save({ objects: [{ ...igloo, rotation: 4 }] })],
+  ["a bad level", save({ objects: [{ ...igloo, level: 4 }] })],
+  ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 5 }] })],
+])("refuses %s", (_, text) => {
+  expect(() => readSave(text)).toThrow(SaveError)
+})
+
+test("ignores extra fields instead of keeping them", () => {
+  const { objects } = readSave(save({ objects: [{ ...igloo, html: "<img>" }], __proto__: { a: 1 } }))
+  expect(objects).toEqual([igloo])
+})

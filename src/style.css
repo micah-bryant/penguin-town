@@ -212,6 +212,49 @@ body {
   font-weight: bold;
 }
 
+.hud > button {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.notice {
+  top: calc(0.6rem + env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  z-index: 1;
+  width: fit-content;
+  max-width: min(26rem, calc(100vw - 3.5rem));
+  margin: 0 auto;
+}
+
+.save-dialog {
+  box-sizing: border-box;
+  width: min(26rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+}
+
+.save-dialog::backdrop {
+  background: rgb(0 30 60 / 45%);
+}
+
+.save-dialog h2 {
+  margin: 0;
+}
+
+.save-dialog p {
+  margin: 0.5rem 0 0.8rem;
+}
+
+.save-dialog .problem {
+  color: #ffe08a;
+  font-weight: bold;
+}
+
+.save-dialog .problem:empty {
+  display: none;
+}
+
 /* Small screens: the placing controls take the build menu's place, so the island stays visible. */
 @media (max-width: 600px), (max-height: 500px) {
   .place-bar {

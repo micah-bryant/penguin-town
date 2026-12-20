@@ -1,4 +1,5 @@
 import type { Summary } from "../sim/economy"
+import { createButton } from "./button"
 import { formatCoins, formatRate } from "./format"
 
 interface Hud {
@@ -7,7 +8,7 @@ interface Hud {
 }
 
 /** Coins, income and happiness. Opening the happiness line explains what drives it. */
-export function createHud(): Hud {
+export function createHud(onOpenMenu: () => void): Hud {
   const hud = document.createElement("section")
   hud.className = "panel hud"
   hud.setAttribute("aria-label", "Island")
@@ -30,7 +31,7 @@ export function createHud(): Hud {
   tip.textContent = "Shops make an island crowded. Igloos, rinks, the dojo, the lighthouse and decorations cheer it up."
   details.append(happiness, reasons, tip)
 
-  hud.append(money, details)
+  hud.append(money, details, createButton("Island menu", onOpenMenu))
   document.body.append(hud)
 
   return {
