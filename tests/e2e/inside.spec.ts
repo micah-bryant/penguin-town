@@ -170,15 +170,20 @@ test("the stairs themselves lead upstairs, and show where they go when pointed a
   await arrivedIn(page, "Book Room")
 })
 
-test("games open from the tables and machines themselves, with one button for each game", async ({ page }) => {
+test("games open from their buttons in the panel, and from the tables and machines themselves", async ({ page }) => {
   await goInside(page, "skiLodge")
   await expect(page.locator(".door")).toHaveCount(5) // the ladder, the fishing door and three tables
-  const table = page.getByRole("button", { name: "Play Frosty Four" })
-  await expect(table).toHaveCount(1)
-  await expect(table).toHaveAttribute("style", /translate/) // placed by the first picture
-  await expect(table).not.toHaveClass(/away/) // on the table, rather than its name somewhere near
-  await page.getByRole("button", { name: "Play Fishing Hole" }).click()
+  // One button for each game for screen readers and keys: the one in the panel.
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(2)
+  await expect(page.getByRole("button", { name: "Play Frosty Four" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Play Fishing Hole" })).toBeVisible()
+  const onItem = (game: string) => page.locator(".door:not(.away):not([hidden])", { hasText: `Play ${game}` })
+  await expect(onItem("Frosty Four")).not.toHaveCount(0) // on a table, once the first picture has placed it
+  await onItem("Fishing Hole").click()
   await expect(room(page, "Fishing Hole")).toBeVisible()
+  await room(page, "Fishing Hole").getByRole("button", { name: "Close" }).click()
+  await page.getByRole("button", { name: "Play Frosty Four" }).click()
+  await expect(room(page, "Frosty Four")).toBeVisible()
 })
 
 test("doors stay within reach when the camera moves away from them", async ({ page }) => {

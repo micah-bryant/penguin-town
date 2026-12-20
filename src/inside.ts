@@ -191,11 +191,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
       clearStage()
       const ways = [
         ...doors.map(({ to, label }) => ({ label, go: () => void show(to) })),
-        ...games.map(({ game }, i) => ({
-          label: `Play ${GAMES[game]}`,
-          go: () => onPlay(game),
-          isRepeat: games.slice(0, i).some((other) => other.game === game),
-        })),
+        ...games.map(({ game }) => ({ label: `Play ${GAMES[game]}`, go: () => onPlay(game), isInPanel: true })),
       ]
       const places = [...doorways, ...games]
       dialog.describe(roomTitle(name), ways)

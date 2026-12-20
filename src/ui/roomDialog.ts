@@ -18,8 +18,11 @@ export interface Way {
   /** What it does, which shows when it is pointed at. */
   label: string
   go(): void
-  /** Another of the same, such as a second table for the same game: screen readers and keys skip it. */
-  isRepeat?: boolean
+  /**
+   * Also a button in the panel, as each game is: screen readers and keys take that one and skip this. It hides when
+   * it can't be on the thing itself.
+   */
+  isInPanel?: boolean
 }
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
@@ -38,6 +41,8 @@ export function createRoomDialog(onClose: () => void) {
   dialog.append(canvas, panel)
 
   let doors: HTMLButtonElement[] = []
+  /** The panel's buttons that play each game in the room. */
+  let plays: HTMLButtonElement[] = []
   /**
    * The size of the page and where the panel ends on it, and the size of each door's name: measured when first needed
    * and again only after a change, because measuring right after moving things makes the browser lay out the page.
@@ -92,16 +97,24 @@ export function createRoomDialog(onClose: () => void) {
     },
     /** The size of the page the room is drawn on. */
     pageSize: () => measurePage(),
-    /** Names the room and puts its ways on the page, until each is placed by `placeDoor`. */
+    /** Names the room and puts its ways on the page, the games' ones in the panel too, until each is placed. */
     describe(name: string, ways: readonly Way[] = []) {
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
+      for (const play of plays) play.remove()
+      const games = new Map(ways.filter(({ isInPanel }) => isInPanel).map(({ label, go }) => [label, go]))
+      plays = Array.from(games, ([label, go]) => {
+        const play = createButton(label, go)
+        play.className = "primary"
+        return play
+      })
+      status.before(...plays)
       for (const door of doors) door.remove()
       nameSizes.clear()
       forget()
-      doors = ways.map(({ label, go, isRepeat }) => {
+      doors = ways.map(({ label, go, isInPanel }) => {
         const door = createButton("", go)
         door.className = "door"
-        if (isRepeat) {
+        if (isInPanel) {
           door.tabIndex = -1
           door.setAttribute("aria-hidden", "true")
         }
@@ -135,7 +148,7 @@ export function createRoomDialog(onClose: () => void) {
             Math.abs(left - other.x) < half + other.halfWidth && Math.abs(top - other.y) < half + other.halfHeight,
         )
       const isOnDoorway = Math.hypot(left - x, top - y) < half / 2 && !isBehindPanel && !isCrowded
-      // Another table for the same game isn't needed when it can't be on its table.
+      // A game's spot isn't needed when it can't be on its table or machine: the panel has the game's button.
       door.hidden = !isOnDoorway && door.tabIndex === -1
       if (door.hidden && door === document.activeElement) back.focus() // rather than nowhere
       if (door.hidden) {
