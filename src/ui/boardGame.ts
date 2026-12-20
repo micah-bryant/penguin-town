@@ -65,7 +65,9 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   const draw = (game: BoardGame<Kind, P>) => {
     if (isTurned !== board.classList.contains("flipped")) {
       isTurned = !isTurned
+      const focused = document.activeElement
       board.append(...(isTurned ? fromTop.toReversed() : fromTop)) // so that the keyboard goes the way the eye does
+      if (focused instanceof HTMLElement && board.contains(focused)) focused.focus() // moving it took the keyboard away
     }
     const isNew = game !== shown
     shown = game

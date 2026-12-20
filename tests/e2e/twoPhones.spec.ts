@@ -80,6 +80,7 @@ test("two phones play chess: each moves only its own pieces, sees the other's, a
     await pair(host, guest, "Chess", "camera")
 
     await expect(square(guest, "e7")).toBeDisabled() // Star starts
+    await expect(room(host, "Chess").getByRole("button", { name: "New game" })).toBeEnabled()
     await expect(room(guest, "Chess").getByRole("button", { name: "Undo" })).toBeHidden()
     // Turned toward Moon: Moon's pieces at the bottom, and the h column on the left.
     const [a1, h8] = [await square(guest, "a1").boundingBox(), await square(guest, "h8").boundingBox()]

@@ -112,8 +112,9 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
           if (connection.connectionState === "failed") gone()
         })
         if (player === 0) {
+          round++ // before drawing, so that New game is on
           begin(0) // the phone that invited starts
-          send({ kind: "new", round: ++round, first })
+          send({ kind: "new", round, first })
         } else show()
         if (hadKeyboard) (board.querySelector<HTMLButtonElement>("button:enabled") ?? board).focus() // not lost
       },

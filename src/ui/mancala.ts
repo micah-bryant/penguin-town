@@ -101,8 +101,10 @@ export function createMancala() {
     if (isTurned !== board.classList.contains("flipped")) {
       // Turned toward Moon, or back: the cups and rows come in the opposite order, as the eye and keyboard see them.
       isTurned = !isTurned
+      const focused = document.activeElement
       for (const row of board.querySelectorAll(".cups")) row.append(...Array.from(row.children).toReversed())
       board.append(...Array.from(board.children).toReversed())
+      if (focused instanceof HTMLElement && board.contains(focused)) focused.focus() // moving it took the keyboard away
     }
     clearTimeout(timer)
     for (const [hole, count] of counts.entries()) show(hole, count) // in case beans were still on their way
