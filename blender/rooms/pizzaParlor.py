@@ -54,18 +54,17 @@ def piano(m):
 
 def build(m):
     f.floor(m, (GREEN, GREEN_DARK), tile=0.55)
-    f.walls(m, WALL, WALL_DARK, door=(DOOR, 0.9, 1.15), step=0.08)
+    windows = [f.Window("back", DOOR + s * 1.0, 0.3, 0.42, 0.85, bars=(0, 1)) for s in (-1, 1)]
+    f.walls(m, WALL, WALL_DARK, door=(DOOR, 0.9, 1.15), step=0.08, windows=tuple(windows))
     m.aisle((-0.75, 1.1), (-0.95, 0.1), (-0.95, -0.85), (0.6, -0.85), (1.6, -0.85))
 
-    # Entrance: steel columns with red rings, windows, and two wooden steps.
+    # Entrance: steel columns with red rings, and two wooden steps.
     for s in (-1, 1):
         with m.at(DOOR + s * 0.62, 2.08):
             m.cyl(0.1, 1.3, f.METAL, sides=16)
             for z in (1.02, 1.12, 1.22):
                 with m.at(z=z):
                     m.cyl(0.115, 0.035, "#e03030", sides=16, material="glow")
-        with m.at(DOOR + s * 1.0, D / 2, 0.25):
-            m.window(0.42, 0.85, f.WOOD, pane="#a9cfe4", bars=(0, 0))
     with m.at(DOOR, 2.0):
         m.box(1.5, 0.4, 0.05, f.WOOD_LIGHT)
     with m.at(DOOR, 2.1):

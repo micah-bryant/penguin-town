@@ -40,7 +40,7 @@ def moose(m):
 
 def build(m):
     f.floor(m, (STONE,), tile=W)
-    f.walls(m, CREAM, LOG_DARK, door=(-1.2, 0.6, 1.2))
+    f.walls(m, CREAM, LOG_DARK, door=(-1.2, 0.6, 1.2), windows=(f.Window("left", -0.9, 0.85, 0.85, 0.75, curtains="#b8503c"),))
     m.aisle((-1.2, 1.15), (-1.15, 0.2), (-0.6, -0.2), (0.3, -0.95), (0.9, -1.6), (1.95, -1.5), (2.2, -0.8))
     # Clusters of flat stones.
     for x, y in ((-2.2, 1.2), (-1.3, 1.1), (-1.6, 0.3), (-1.2, -0.7), (-1.5, -1.7)):
@@ -108,12 +108,7 @@ def build(m):
             f.rug(m, 0.95, 0.78, "#6d2f63", "#7f3f74")
         for x, y in ((-0.5, 0.35), (0.58, 0.3), (0.05, -0.4)):
             with m.at(x, y):
-                f.round_table(m, 0.2, "#8a9a4a", leg=LOG_DARK)
-                with m.at(0, 0, f.TABLE):
-                    m.box(0.22, 0.04, 0.2, "#c9a24a")
-                    for k in range(12):
-                        with m.at(-0.075 + (k % 4) * 0.05, -0.021, 0.05 + (k // 4) * 0.055, tilt=90):
-                            m.cyl(0.018, 0.004, ("#d9382c", "#2c2c34", "#fff4d8")[k * 5 % 3], sides=7)
+                f.four_table(m, leg=LOG_DARK)
                 for s in (-1, 1):
                     with m.at(s * 0.36):
                         f.stool(m, "#c8622e", "game", turn=-s * 90, leg=LOG_DARK)
@@ -176,11 +171,9 @@ def build(m):
         m.box(0.62, 0.34, 0.012, "#8a3f48")
     with m.at(-2.75, 0.75):
         d.backpack(m, "#6a4a9a", "#d9a83a")
-    # A clock, a window, pictures and a lamp.
+    # A clock, pictures and a lamp.
     with m.at(2.06, D / 2, 1.45):
         d.clock(m, 0.13, LOG_DARK)
-    with m.at(-W / 2, -0.9, 0.95, turn=90):
-        m.window(0.85, 0.65, LOG_DARK, pane="#a9d4ee", bars=(1, 1))
     with m.at(-W / 2, 0.15, 1.2, turn=90):
         d.poster(m, 0.55, 0.45, "#cfe4c0", "fish", border=LOG_DARK, color="#4f8a9a")
     with m.at(W / 2, -1.65, 1.2, turn=-90):

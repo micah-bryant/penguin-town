@@ -60,7 +60,7 @@ export function activityEntry(activity: Activity): ActivityEntry {
 }
 
 /** Rooms that are reached from inside another one. */
-export type HiddenRoom = "lampRoom" | "readingLoft" | "bunkRoom" | "workshop"
+export type HiddenRoom = "beacon" | "bookRoom" | "attic" | "commandRoom"
 
 /** The room behind a building's front door has the building's own name. */
 export type RoomName = ObjectType | HiddenRoom
@@ -80,7 +80,7 @@ interface RoomEntry {
 export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
-    door: { to: "readingLoft", label: "Go upstairs" },
+    door: { to: "bookRoom", label: "Go upstairs" },
     visits: [
       ["order", "drink"],
       ["chat", "order", "drink", "read"],
@@ -134,7 +134,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
   },
   phoneOffice: {
     order: "❓",
-    door: { to: "workshop", label: "A loose panel?" },
+    door: { to: "commandRoom", label: "A loose panel?" },
     visits: [
       ["order", "work"],
       ["call", "drink"],
@@ -158,7 +158,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
   },
   skiLodge: {
     hasTable: true,
-    door: { to: "bunkRoom", label: "Climb the ladder" },
+    door: { to: "attic", label: "Climb to the attic" },
     visits: [
       ["sit", "game"],
       ["read", "chat", "game"],
@@ -203,7 +203,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   lighthouse: {
-    door: { to: "lampRoom", label: "Climb to the lamp" },
+    door: { to: "beacon", label: "Climb to the beacon" },
     visits: [
       ["watch"],
       ["chat", "watch"],
@@ -217,41 +217,45 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
       ["maracas"],
     ],
   },
-  lampRoom: {
+  beacon: {
     door: { to: "lighthouse", label: "Go back down" },
     visits: [
-      ["lookout", "drink"],
-      ["study", "lookout"],
-      ["chat", "read"],
+      ["lookout", "browse"],
+      ["browse", "sit", "lookout"],
+      ["chat", "lookout"],
     ],
   },
-  readingLoft: {
+  bookRoom: {
     door: { to: "coffeeShop", label: "Go downstairs" },
     visits: [
       ["browse", "read"],
-      ["drink", "chat"],
-      ["game", "browse", "read"],
+      ["study", "chat"],
+      ["game", "read"],
     ],
   },
-  bunkRoom: {
+  attic: {
     door: { to: "skiLodge", label: "Go back down" },
-    visits: [["sleep"], ["browse", "game"], ["chat", "read", "sleep"]],
+    visits: [
+      ["browse", "game"],
+      ["read", "chat"],
+      ["study", "browse"],
+    ],
   },
-  workshop: {
+  commandRoom: {
     door: { to: "phoneOffice", label: "Back to the phones" },
     visits: [
       ["tinker", "study", "tinker"],
-      ["browse", "tinker"],
-      ["chat", "drink"],
+      ["study", "chat"],
+      ["work", "tinker"],
     ],
   },
 }
 
 const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
-  lampRoom: "Lamp Room",
-  readingLoft: "Reading Loft",
-  bunkRoom: "Bunk Room",
-  workshop: "Secret Workshop",
+  beacon: "Beacon",
+  bookRoom: "Book Room",
+  attic: "Attic",
+  commandRoom: "Command Room",
 }
 
 export function roomTitle(room: RoomName): string {

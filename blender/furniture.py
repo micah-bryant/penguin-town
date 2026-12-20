@@ -8,6 +8,7 @@ tables. `spot` marks a place where a penguin does something, and the furniture c
 
 import itertools
 import math
+from typing import Literal, NamedTuple
 
 SEAT = 0.14
 TABLE = 0.3
@@ -51,43 +52,141 @@ def floor(m, colors, tile=0.5, planks=False):
                     flat(m, W / across, D / along, colors[1])
 
 
-def walls(m, color, trim, door, side=None, skirting=0.12, h=H, step: float = 0, hall=None):
+class Window(NamedTuple):
+    """An opening in a wall: how far along it, from X on the back wall and from Y on a side wall, and its size."""
+
+    wall: Literal["back", "left", "right"]
+    along: float
+    z: float
+    w: float
+    h: float
+    arch: float = 0
+    """The height of a round top."""
+    bars: tuple[int, int] = (1, 1)
+    curtains: str = ""
+
+
+def pierced(m, x1, x2, h, color, holes):
+    """A wall along X with its front at Y 0. `holes` are (x1, x2, z1, z2)."""
+
+    def part(a, b, low, high):
+        if b > a and high > low:
+            with m.at((a + b) / 2, WALL_THICK / 2, low):
+                m.box(b - a, WALL_THICK, high - low, color)
+
+    for a, b, low, high in sorted(holes):
+        part(x1, a, 0, h)
+        part(a, b, 0, low)
+        part(a, b, high, h)
+        x1 = b
+    part(x1, x2, 0, h)
+
+
+def glaze(m, window, wall, frame):
+    """Fills an opening, seen from its bottom middle: hills in the snow, glass with a shine, bars, a frame and a sill."""
+    w, h, arch = window.w, window.h, window.arch
+    with m.at(0, 0.105, -0.03):
+        m.box(w + 0.06, 0.02, h + 0.06, "#a5dcf5", material="glow")
+    with m.at(0, 0.085):
+        for x, tall, shade in ((-0.28, 0.62, "#8fbfe0"), (0.3, 0.75, "#b5d8ee")):
+            m.slab([((x - 0.42) * w, 0), ((x + 0.42) * w, 0), (x * w, tall * h)], 0.01, shade, material="glow")
+    with m.at(0, 0.08):
+        m.box(w + 0.04, 0.02, h * 0.2, "#ffffff", material="glow")
+    with m.at(0, 0.062):
+        for x, wide in ((-0.3, 0.07), (-0.17, 0.03)):
+            run = min(0.35 * w, 0.4 * h)
+            left = x * w
+            m.slab(
+                [(left, h * 0.3), (left + wide, h * 0.3), (left + wide + run, h * 0.8), (left + run, h * 0.8)],
+                0.004,
+                "#eefaff",
+                material="glow",
+            )
+    round_top = [(w / 2 * math.cos(t), h - arch + arch * math.sin(t)) for t in (math.pi * k / 10 for k in range(11))]
+    if arch:
+        for half, corner in ((round_top[:6], w / 2), (round_top[5:], -w / 2)):
+            m.slab([(corner, h + 0.001), *half[::-1]], WALL_THICK, wall)
+        m.tube([(x, 0, z) for x, z in round_top], 0.05, frame, sides=5)
+    sides = h - arch
+    for s in (-1, 1):
+        with m.at(s * (w / 2 - 0.02), 0.045):
+            m.box(0.04, 0.05, sides, PAPER)
+        with m.at(s * (w / 2 + 0.035), -0.015):
+            m.box(0.07, 0.04, sides, frame)
+    for k in range(1, window.bars[0] + 1):
+        with m.at(-w / 2 + k * w / (window.bars[0] + 1), 0.045):
+            m.box(0.035, 0.04, h - arch * 0.1, PAPER)
+    for k in range(0 if arch else -1, window.bars[1] + 1):
+        z = h - 0.04 if k < 0 else 0 if k == 0 else k * h / (window.bars[1] + 1) - 0.017
+        with m.at(0, 0.045, z):
+            m.box(w, 0.045, 0.035, PAPER)
+    if not arch:
+        with m.at(0, -0.015, h):
+            m.box(w + 0.14, 0.04, 0.07, frame)
+    with m.at(0, -0.05, -0.05):
+        m.box(w + 0.22, 0.17, 0.05, frame, bevel=0.01)
+    if window.curtains:
+        m.tube([(-w / 2 - 0.2, -0.09, h + 0.1), (w / 2 + 0.2, -0.09, h + 0.1)], 0.018, GOLD, sides=6)
+        for s in (-1, 1):
+            with m.at(s * (w / 2 + 0.03), -0.09, -0.12):
+                curtain(m, 0.24, h + 0.2, (window.curtains,), folds=4)
+
+
+def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = ()):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
     Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
-
-    def wall(x1, x2, z1, z2):
-        with m.at((x1 + x2) / 2, back, z1):
-            m.box(x2 - x1, WALL_THICK, z2 - z1, color)
-
-    x, width, height = door
-    m.aisle((x + width, D / 2 + 0.5, step), (x, D / 2 + 0.4, step), (x, D / 2 - 0.45, step))
-    wall(-W / 2, x - width / 2, 0, h)
-    wall(x + width / 2, W / 2, 0, h)
-    wall(x - width / 2, x + width / 2, height, h)
-    for s in (-1, 1):
-        with m.at(x + s * (width / 2 + 0.03), D / 2 - 0.02):
-            m.box(0.07, 0.06, height, trim)
-    with m.at(x, D / 2 - 0.02, height):
-        m.box(width + 0.13, 0.06, 0.07, trim)
-    with m.at(x, D / 2 + 1.0, -0.1):
-        m.box(width + 1.6, 0.05, height + 0.1, hall or OUTSIDE, material="body" if hall else "glow")
-    with m.at(x, D / 2 + 0.5, -0.1):
-        m.box(width + 1.6, 1, 0.098, hall or "#f6faff")
-    spans = ((-W / 2, x - width / 2 - 0.06), (x + width / 2 + 0.06, W / 2))
+    holes = {"back": [], "left": [], "right": []}
+    spans = [(-W / 2, W / 2)]
+    if door:
+        x, width, height = door
+        holes["back"].append((x - width / 2, x + width / 2, 0, height))
+        spans = [(-W / 2, x - width / 2 - 0.06), (x + width / 2 + 0.06, W / 2)]
+        m.aisle((x + width, D / 2 + 0.5, step), (x, D / 2 + 0.4, step), (x, D / 2 - 0.45, step))
+        for s in (-1, 1):
+            with m.at(x + s * (width / 2 + 0.03), D / 2 - 0.02):
+                m.box(0.07, 0.06, height, trim)
+        with m.at(x, D / 2 - 0.02, height):
+            m.box(width + 0.13, 0.06, 0.07, trim)
+        with m.at(x, D / 2 + 1.0, -0.1):
+            m.box(width + 1.6, 0.05, height + 0.1, hall or OUTSIDE, material="body" if hall else "glow")
+        with m.at(x, D / 2 + 0.5, -0.1):
+            m.box(width + 1.6, 1, 0.098, hall or "#f6faff")
+    for window in windows:
+        # A side wall is drawn as if it were the back wall, and then turned. On the right that reverses it.
+        along = -window.along if window.wall == "right" else window.along
+        holes[window.wall].append((along - window.w / 2, along + window.w / 2, window.z, window.z + window.h))
+    for name, place, turn, x1, x2, paint in (
+        ("back", (0, D / 2), 0, -W / 2, W / 2, color),
+        ("left", (-W / 2, 0), 90, -D / 2, D / 2 + WALL_THICK, side),
+        ("right", (W / 2, 0), -90, -D / 2 - WALL_THICK, D / 2, side),
+    ):
+        with m.at(*place, turn=turn):
+            pierced(m, x1, x2, h, paint, holes[name])
+            for window in windows:
+                if window.wall == name:
+                    with m.at(-window.along if name == "right" else window.along, 0, window.z):
+                        glaze(m, window, paint, trim)
     for x1, x2 in spans:
         with m.at((x1 + x2) / 2, D / 2 - 0.015):
             m.box(x2 - x1, 0.03, skirting, trim)
     for s in (-1, 1):
-        with m.at(s * (W / 2 + WALL_THICK / 2), WALL_THICK / 2):
-            m.box(WALL_THICK, D + WALL_THICK, h, side)
         with m.at(s * (W / 2 - 0.015)):
             m.box(0.03, D, skirting, trim)
         with m.at(s * (W / 2 + WALL_THICK / 2), -0.02, h):
             m.box(WALL_THICK + 0.04, D, 0.05, trim)
     with m.at(0, back, h):
         m.box(W + 2 * WALL_THICK, WALL_THICK + 0.04, 0.05, trim)
+
+
+def hatch(m, w, length, colors):
+    """Stairs down through the floor. They look deeper toward +Y, where penguins sink out of sight."""
+    with m.at(z=0.001):
+        flat(m, w + 0.1, length + 0.1, WOOD_DARK)
+    for i, color in enumerate(colors):
+        with m.at(0, -length / 2 + (i + 0.5) * length / len(colors), 0.004):
+            flat(m, w, length / len(colors) - 0.015, color)
 
 
 def bricks(m, w, h, color, count, seed=0.0):
@@ -200,6 +299,16 @@ def round_table(m, r, color, leg=METAL_DARK, rim=None):
         m.lathe(
             [(r * 0.93, 0), (r, 0.01), (r, 0.04), (0, 0.04)], lambda f: color if f.normal.z > 0.5 else rim or leg, sides=28, smooth=False
         )
+
+
+def four_table(m, leg=WOOD_DARK):
+    """A round table with a standing board for four in a row."""
+    round_table(m, 0.2, "#8a9a4a", leg=leg)
+    with m.at(z=TABLE):
+        m.box(0.22, 0.04, 0.2, "#c9a24a")
+        for k in range(12):
+            with m.at(-0.075 + (k % 4) * 0.05, -0.021, 0.05 + (k // 4) * 0.055, tilt=90):
+                m.cyl(0.018, 0.004, ("#d9382c", "#2c2c34", "#fff4d8")[k * 5 % 3], sides=7)
 
 
 def table(m, w, d, color, leg=WOOD_DARK, h=TABLE):

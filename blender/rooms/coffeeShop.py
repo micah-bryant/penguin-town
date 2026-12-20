@@ -24,7 +24,9 @@ def machine(m):
 
 def build(m):
     f.floor(m, (FLOOR,), tile=W)
-    f.walls(m, WALL_LIGHT, TRIM, door=(DOOR, 0.62, 1.2), side=WALL, step=DECK)
+    f.walls(
+        m, WALL_LIGHT, TRIM, door=(DOOR, 0.62, 1.2), side=WALL, step=DECK, windows=(f.Window("back", -1.55, 0.62, 1.5, 0.95, bars=(0, 0)),)
+    )
     m.aisle((DOOR, 0.5, DECK), (DOOR, -0.1), (-0.95, -0.55), (-0.95, -1.75))
 
     with m.at(-0.1, 1.25):
@@ -33,13 +35,11 @@ def build(m):
         m.box(3.2, 0.2, DECK / 2, PLANKS[1])
 
     # Back wall: the window with a cup on it, the chalk board and lamps.
-    with m.at(-1.55, D / 2, 0.62):
-        m.window(1.5, 0.95, f.WOOD_DARK, pane="#a9c3dc", bars=(0, 0))
-        with m.at(0, -0.07, 0.36):
-            m.lathe([(0.12, 0), (0.24, 0.12), (0.27, 0.34), (0, 0.34)], "#5c5f7c", sides=18, squash=0.12)
-            with m.at(z=-0.04):
-                m.lathe([(0.1, 0), (0.34, 0.04), (0, 0.05)], "#5c5f7c", sides=18, squash=0.12)
-            m.tube([(0.24, 0, 0.27), (0.36, 0, 0.26), (0.36, 0, 0.14), (0.22, 0, 0.1)], 0.025, "#5c5f7c", sides=6)
+    with m.at(-1.55, D / 2, 0.62), m.at(0, 0.02, 0.36):
+        m.lathe([(0.12, 0), (0.24, 0.12), (0.27, 0.34), (0, 0.34)], "#5c5f7c", sides=18, squash=0.12)
+        with m.at(z=-0.04):
+            m.lathe([(0.1, 0), (0.34, 0.04), (0, 0.05)], "#5c5f7c", sides=18, squash=0.12)
+        m.tube([(0.24, 0, 0.27), (0.36, 0, 0.26), (0.36, 0, 0.14), (0.22, 0, 0.1)], 0.025, "#5c5f7c", sides=6)
     with m.at(1.85, D / 2, 0.62):
         with m.at(0, -0.03):
             m.box(0.66, 0.06, 1.0, "#54683e", bevel=0.02)

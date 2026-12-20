@@ -13,7 +13,8 @@ CHAIR = "#6fa9b5"
 
 def build(m):
     f.floor(m, ("#a8693c", "#94592f", "#b5744a"), tile=0.32, planks=True)
-    f.walls(m, WALL, TRIM, door=(0.35, 0.6, 1.2))
+    windows = [f.Window("left", y, 0.5, 0.75, 1.0, arch=0.3) for y in (0.9, -0.3)]
+    f.walls(m, WALL, TRIM, door=(0.35, 0.6, 1.2), windows=tuple(windows))
     m.aisle((0.35, 0.9), (0.35, -0.2), (0.35, -1.75), (-1.1, -1.8), (-2.75, -1.8))
 
     # The two back walls have their own colors.
@@ -42,9 +43,6 @@ def build(m):
                         m.box(0.16, 0.12, 0.012, (f.PAPER, "#8fb8e0", "#f0d070")[(i + j) % 3])
                     with m.at(s * 0.24, -0.3, turn=180):
                         f.chair(m, "#2b6a66", "study" if (s + 1) // 2 == (i + j) % 2 or j == 0 else None)
-    for y in (0.9, -0.3):
-        with m.at(-W / 2, y, 0.55, turn=90):
-            m.window(0.75, 0.95, f.WOOD_DARK, pane="#a9cfe4", arch=0.3)
     with m.at(-2.75, D / 2):
         f.shelf(m, 0.7, 1.2, 3, f.WOOD_DARK, ("#d94b3a", "#3f78c4", "#5aa845", "#e9c22f"), per_row=4)
     # A fish skeleton hangs over the class.

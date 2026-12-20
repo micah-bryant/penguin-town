@@ -163,7 +163,7 @@ for (const [width, height] of [
     await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
     await check("inside")
     await page.getByRole("button", { name: "Go upstairs" }).tap()
-    await expect(page.getByRole("dialog", { name: "Reading Loft" }).getByRole("status")).toBeHidden()
+    await expect(page.getByRole("dialog", { name: "Book Room" }).getByRole("status")).toBeHidden()
     await check("upstairs")
     await page.getByRole("button", { name: "Back to the island" }).tap()
     await expect(page.getByRole("dialog")).toBeHidden()

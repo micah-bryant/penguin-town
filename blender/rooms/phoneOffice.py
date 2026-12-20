@@ -24,7 +24,7 @@ def desk(m):
 
 def build(m):
     f.floor(m, ("#5f7a87",), tile=W)
-    f.walls(m, WALL, WALL_DARK, door=(-2.5, 0.6, 1.2), side=WALL_SIDE)
+    f.walls(m, WALL, WALL_DARK, door=(-2.5, 0.6, 1.2), side=WALL_SIDE, windows=(f.Window("back", 0.15, 0.7, 2.5, 0.95, bars=(2, 0)),))
     m.aisle((-2.5, 1.0), (-1.75, 0.2), (-0.2, 0.05), (0.7, 0.05), (0.45, -0.8), (-0.36, -0.8), (-0.36, -2.0), (2.5, -2.02))
     with m.at(0.15, 1.05, 0.002):
         f.rug(m, 1.8, 1.0, "#3f7486", "#4f8ea0")
@@ -38,10 +38,9 @@ def build(m):
 
     # The window with a telephone sign, and bushes below it.
     with m.at(0.15, D / 2, 0.7):
-        m.window(2.5, 0.95, STEEL, pane="#9fe0f4", bars=(0, 0), border=0.06)
-        with m.at(0, -0.08, 0.5), m.at(tilt=90):
+        with m.at(0, -0.02, 0.5), m.at(tilt=90):
             m.cyl(0.32, 0.04, "#3d5c6c", sides=20)
-        with m.at(0, -0.13, 0.52):
+        with m.at(0, -0.07, 0.52):
             m.tube([(-0.16, 0, -0.06), (-0.15, 0, 0.08), (0, 0, 0.13), (0.15, 0, 0.08), (0.16, 0, -0.06)], 0.035, "#dfeaf0", sides=7)
             for x in (-0.16, 0.16):
                 with m.at(x, 0, -0.08):

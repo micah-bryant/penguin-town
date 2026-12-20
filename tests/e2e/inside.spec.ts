@@ -102,10 +102,10 @@ test("a room that doesn't download says so, and opens on the next try", async ({
 })
 
 for (const [type, beyond, enter, back] of [
-  ["lighthouse", "Lamp Room", "Climb to the lamp", "Go back down"],
-  ["coffeeShop", "Reading Loft", "Go upstairs", "Go downstairs"],
-  ["skiLodge", "Bunk Room", "Climb the ladder", "Go back down"],
-  ["phoneOffice", "Secret Workshop", "A loose panel?", "Back to the phones"],
+  ["lighthouse", "Beacon", "Climb to the beacon", "Go back down"],
+  ["coffeeShop", "Book Room", "Go upstairs", "Go downstairs"],
+  ["skiLodge", "Attic", "Climb to the attic", "Go back down"],
+  ["phoneOffice", "Command Room", "A loose panel?", "Back to the phones"],
 ] as const) {
   test(`the ${beyond} is reached from inside, and leads back`, async ({ page }) => {
     const { name, width, depth } = catalogEntry(type)
@@ -137,15 +137,15 @@ test("the room on show stays when the next one doesn't download", async ({ conte
   await storeIsland(page, village("coffeeShop"))
   await page.goto("")
   await waitForGame(page)
-  await page.route("**/readingLoft*.glb", (route) => route.abort())
+  await page.route("**/bookRoom*.glb", (route) => route.abort())
   await select(page, "coffeeShop")
   await selected(page).getByRole("button", { name: "Go inside" }).click()
   const upstairs = page.getByRole("button", { name: "Go upstairs" })
   await upstairs.click()
   await expect(room(page, "Coffee Shop").getByRole("status")).toHaveText(/The door is stuck/)
-  await page.unroute("**/readingLoft*.glb")
+  await page.unroute("**/bookRoom*.glb")
   await upstairs.click()
-  await expect(room(page, "Reading Loft").getByRole("status")).toBeHidden()
+  await expect(room(page, "Book Room").getByRole("status")).toBeHidden()
 })
 
 test("decorations can't be entered", async ({ page }) => {

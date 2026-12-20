@@ -25,7 +25,7 @@ def escalator(m):
 
 def build(m):
     f.floor(m, (WHITE, "#c4e6e6"), tile=0.55)
-    f.walls(m, "#dfe9f2", TEAL_DARK, door=(-2.45, 0.7, UP + 0.95), step=UP, h=H + 0.25)
+    f.walls(m, "#dfe9f2", TEAL_DARK, door=(-2.45, 0.7, UP + 0.95), step=UP, h=H + 0.25, windows=(f.Window("left", -0.3, 0.3, 1.1, 1.1),))
     m.aisle((-2.3, 1.05, UP), (0.75, 1.0, UP), (0.75, 0.85, UP), (0.75, -0.45), (0.6, -0.95), (-1.3, -0.95))
 
     # Upstairs, with a white railing.
@@ -128,8 +128,6 @@ def build(m):
             f.fruit(m, 0.26)
     with m.at(-2.2, -0.2):
         m.box(1.3, 0.9, 0.012, "#4f8a84")
-    with m.at(-W / 2, -0.3, turn=90):
-        m.window(1.1, 1.1, TEAL_DARK, pane="#a9dcf2", bars=(1, 0))
     for x in (-2.7, -1.35):
         with m.at(x, -1.6):
             f.clothes_rack(m, ("#8a5ac0", "#3f9a5a", "#e9c22f", "#d94b3a"), r=0.26)
