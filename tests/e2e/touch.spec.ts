@@ -200,6 +200,28 @@ for (const [width, height] of [
     await room(page, "Star Run").getByRole("button", { name: "Fire" }).tap()
     await expect(room(page, "Star Run")).toContainText(/Shots 3|Level 2/) // a hit clears the first level
   })
+  test(`the machines downstairs fit and have buttons to tap at ${width}x${height}`, async ({ page }) => {
+    await storeIsland(page, [
+      { type: "coffeeShop", x: 17, z: 21, rotation: 0 },
+      { type: "skiLodge", x: 22, z: 21, rotation: 0 },
+    ])
+    await page.reload()
+    await page.setViewportSize({ width, height })
+    for (const [x, building, name] of [
+      [17, "Coffee Shop", "Coffee Catch"],
+      [23, "Ski Lodge", "Fishing Hole"],
+    ] as const) {
+      await page.touchscreen.tap(...onScreen(page, x, 22, 0.4))
+      await selected(page).getByRole("button", { name: "Go inside" }).tap()
+      await arrivedIn(page, building)
+      await page.getByRole("button", { name: `Play ${name}` }).tap()
+      await expectInReach(room(page, name), width, height)
+      await expect(room(page, name).locator(".pad button").first()).toBeVisible()
+      await page.screenshot({ path: `test-results/arcade-${width}-${name.split(" ")[0]}.png` })
+      await room(page, name).getByRole("button", { name: "Close" }).tap()
+      await page.getByRole("button", { name: "Back to the island" }).tap()
+    }
+  })
   test(`doors, panel and table stay apart inside at ${width}x${height}`, async ({ page }) => {
     await storeIsland(page, [
       { type: "hotel", x: 17, z: 21, rotation: 0 },

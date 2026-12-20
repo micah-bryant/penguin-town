@@ -35,7 +35,10 @@ interface Parts<Game extends ArcadeGame> {
   describe?(game: Game): string
   /** What to say once the game is over, if it didn't end badly. */
   praise?(game: Game): string | undefined
+  /** A finger or the mouse picks a place on the screen. */
   onTap?(game: Game, x: number, y: number): void
+  /** The mouse points at a place on the screen, or a finger moves over it. */
+  onPoint?(game: Game, x: number, y: number): void
 }
 
 function setText(element: HTMLElement, text: string) {
@@ -113,10 +116,14 @@ export function createArcadeMachine<Game extends ArcadeGame>(parts: Parts<Game>)
   canvas.addEventListener("blur", () => {
     if (isRunning) pause() // the keys would no longer reach the game
   })
-  canvas.addEventListener("pointerdown", (event) => {
+  /** Calls a function with the place of a pointer, in the game's own units, while the game runs. */
+  const atPointer = (use?: (game: Game, x: number, y: number) => void) => (event: PointerEvent) => {
     const { width, height } = canvas.getBoundingClientRect()
-    if (isRunning) parts.onTap?.(game, (event.offsetX / width) * parts.width, (event.offsetY / height) * parts.height)
-  })
+    if (isRunning) use?.(game, (event.offsetX / width) * parts.width, (event.offsetY / height) * parts.height)
+  }
+  canvas.addEventListener("pointerdown", atPointer(parts.onTap))
+  canvas.addEventListener("pointerdown", atPointer(parts.onPoint))
+  canvas.addEventListener("pointermove", atPointer(parts.onPoint))
 
   const pad = document.createElement("div")
   pad.className = "pad"

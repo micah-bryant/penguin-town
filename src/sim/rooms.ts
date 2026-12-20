@@ -75,7 +75,7 @@ export interface Door {
   label: string
 }
 
-/** What the player can play, with the names. The last four are arcade machines, the others are for two players. */
+/** What the player can play, with the names. The first four are for two players, the others for one. */
 export const GAMES = {
   chess: "Chess",
   checkers: "Checkers",
@@ -85,6 +85,8 @@ export const GAMES = {
   starRun: "Star Run",
   coldFeet: "Cold Feet",
   nutsAndGears: "Nuts & Gears",
+  coffeeCatch: "Coffee Catch",
+  fishingHole: "Fishing Hole",
 }
 
 export type GameName = keyof typeof GAMES
@@ -104,7 +106,7 @@ interface RoomEntry {
 export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
-    games: ["chess", "checkers"],
+    games: ["chess", "checkers", "coffeeCatch"],
     doors: [{ to: "bookRoom", label: "Go upstairs" }],
     visits: [
       ["order", "drink"],
@@ -192,7 +194,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   skiLodge: {
-    games: ["frostyFour"],
+    games: ["frostyFour", "fishingHole"],
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],

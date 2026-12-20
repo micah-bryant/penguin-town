@@ -3,19 +3,45 @@ import { expect, test } from "./fixtures"
 import { arrivedIn, room, selected, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
-// The arcade machines in the Dance Lounge. Their rules have unit tests; these are about the machine around them.
+// The arcade machines in the Dance Lounge, the Coffee Shop and the Ski Lodge. Their rules have unit tests; these are
+// about the machine around them.
 
-async function openMachine(page: Page, name: string) {
-  await storeIsland(page, [{ type: "nightClub", x: 21, z: 21, rotation: 0 }])
+/** Goes to a machine in the Dance Lounge, or in the ground floor of another building, and opens it. */
+async function openMachine(page: Page, name: string, building: "nightClub" | "coffeeShop" | "skiLodge" = "nightClub") {
+  await storeIsland(page, [{ type: building, x: 21, z: 21, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 22, 22, 0.4))
+  await page.mouse.click(...onScreen(page, 21, 21, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()
-  await page.getByRole("button", { name: "Go upstairs" }).click()
-  await arrivedIn(page, "Dance Lounge")
-  await page.screenshot({ path: "test-results/arcade-room.png" })
+  if (building === "nightClub") {
+    await page.getByRole("button", { name: "Go upstairs" }).click()
+    await arrivedIn(page, "Dance Lounge")
+    await page.screenshot({ path: "test-results/arcade-room.png" })
+  }
   await page.getByRole("button", { name: `Play ${name}` }).click()
   return room(page, name)
 }
+
+test("Coffee Catch is in the Coffee Shop, where a truck throws bags", async ({ page }) => {
+  const machine = await openMachine(page, "Coffee Catch", "coffeeShop")
+  await expect(machine).toContainText("Lives 3 · Bags 20")
+  await machine.getByRole("button", { name: "Start" }).click()
+  await page.keyboard.down("ArrowLeft")
+  await expect(machine).toContainText("Bags 18")
+  await page.screenshot({ path: "test-results/arcade-coffeeCatch.png" })
+  await page.keyboard.up("ArrowLeft")
+})
+
+test("in Fishing Hole, in the Ski Lodge, pointing at the bottom brings the hook to the crab", async ({ page }) => {
+  const machine = await openMachine(page, "Fishing Hole", "skiLodge")
+  await machine.getByRole("button", { name: "Start" }).click()
+  await expect(machine).toContainText("Worms 3 · Fish 0")
+  const screen = machine.getByRole("application")
+  const { width, height } = (await screen.boundingBox())!
+  await screen.hover({ position: { x: width / 2, y: height - 2 } })
+  await expect(machine).toContainText("Worms 2")
+  await screen.hover({ position: { x: width / 2, y: height / 2 } })
+  await page.screenshot({ path: "test-results/arcade-fishingHole.png" })
+})
 
 test("Cold Feet is played with the arrow keys, and closing the machine keeps the game", async ({ page }) => {
   const machine = await openMachine(page, "Cold Feet")

@@ -15,7 +15,9 @@ import { Tools } from "./tools"
 import { createBuildMenu } from "./ui/buildMenu"
 import { createCheckers } from "./ui/checkers"
 import { createChess } from "./ui/chess"
+import { createCoffeeCatch } from "./ui/coffeeCatch"
 import { createColdFeet } from "./ui/coldFeet"
+import { createFishingHole } from "./ui/fishingHole"
 import { createFrostyFour } from "./ui/frostyFour"
 import { createMancala } from "./ui/mancala"
 import { createNutsAndGears } from "./ui/nutsAndGears"
@@ -58,6 +60,8 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
     starRun: createStarRun(),
     coldFeet: createColdFeet(),
     nutsAndGears: createNutsAndGears(),
+    coffeeCatch: createCoffeeCatch(),
+    fishingHole: createFishingHole(),
   }
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
