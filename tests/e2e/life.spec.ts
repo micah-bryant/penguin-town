@@ -49,6 +49,7 @@ test("the classic layout places every building and leaves the coins alone", asyn
   await expect(page.getByRole("dialog")).toBeHidden()
   await expect(hud(page)).toContainText(/\b4\d,\d{3} coins/)
   await expect(menuItem(page, "Lighthouse")).toBeDisabled() // there can only be one
+  await page.screenshot({ path: "test-results/classic-layout.png" })
   await page.mouse.click(...onScreen(page, 12, 16, 0.4))
   await expect(selected(page)).toContainText("Night Club")
 })

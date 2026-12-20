@@ -29,15 +29,18 @@ function describeModel(name: string) {
   }
 }
 
-test.each(OBJECT_TYPES)("the %s model fits its tiles, stands on the ground and stays light", (type) => {
-  const { kind, width, depth } = catalogEntry(type)
-  const model = describeModel(type)
-  expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
-  expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
-  expect(Math.abs(model.bottom)).toBeLessThan(0.05)
-  expect(model.triangles).toBeLessThanOrEqual(kind === "building" ? 4400 : 470)
-  for (const material of model.materials) expect(["body", "glow"]).toContain(material)
-})
+test.each(OBJECT_TYPES)(
+  "the %s model fits its tiles, stands on the ground or reaches into the sea, and stays light",
+  (type) => {
+    const { kind, width, depth, afloat } = catalogEntry(type)
+    const model = describeModel(type)
+    expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
+    expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
+    expect(model.bottom).toBeCloseTo(afloat ? -1.95 : 0, 1)
+    expect(model.triangles).toBeLessThanOrEqual(kind === "decoration" ? 470 : 4400)
+    for (const material of model.materials) expect(["body", "glow"]).toContain(material)
+  },
+)
 
 test("the penguin has feathers that take its color, and limbs that can move", () => {
   const { materials, nodes } = describeModel("penguin")
@@ -45,12 +48,18 @@ test("the penguin has feathers that take its color, and limbs that can move", ()
   expect(nodes.toSorted()).toEqual(["leftFlipper", "leftFoot", "penguin", "rightFlipper", "rightFoot"])
 })
 
-test("every building has a room, and every door leads to a room with a way back", () => {
+const beyond = (room: RoomName) => (ROOMS[room]!.doors ?? []).map(({ to }) => to)
+
+test("every building has a room, and every other room can be reached from one", () => {
   const buildings = OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "building")
-  const withDoors = buildings.filter((type) => ROOMS[type]!.door)
-  const behindDoors = withDoors.map((type) => ROOMS[type]!.door!.to)
-  expect(Object.keys(ROOMS).toSorted()).toEqual([...buildings, ...behindDoors].toSorted())
-  expect(behindDoors.map((room) => ROOMS[room]!.door!.to)).toEqual(withDoors)
+  const reached = new Set<RoomName>(buildings)
+  for (const room of reached) for (const next of beyond(room)) reached.add(next)
+  expect([...reached].toSorted()).toEqual(Object.keys(ROOMS).toSorted())
+})
+
+test("every door has a way back", () => {
+  for (const room of Object.keys(ROOMS) as RoomName[])
+    for (const next of beyond(room)) expect(beyond(next), `${next} from ${room}`).toContain(room)
 })
 
 test.each(Object.keys(ROOMS) as RoomName[])(
@@ -59,15 +68,22 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const { triangles, materials, nodes, reachX } = describeModel(`rooms/${room}`)
     expect(reachX).toBeGreaterThan(3.9) // rooms are enlarged, so that penguins look small in them
     expect(triangles).toBeLessThanOrEqual(15_000)
-    for (const material of materials) expect(["body", "glow"]).toContain(material)
+    for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
     const places = nodes.flatMap((node) => node.match(/^([a-z]+)-\d+$/)?.[1] ?? [])
-    const { order, visits, door } = ROOMS[room]!
+    const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))
     const glides = planned.some((activity) => activityEntry(activity).glide)
-    const needed = new Set(["aisle", ...(door ? ["door"] : []), ...(glides ? ["start"] : []), ...planned, ...residents])
+    const needed = new Set([
+      "aisle",
+      ...(doors.length > 0 ? ["door"] : []),
+      ...(glides ? ["start"] : []),
+      ...planned,
+      ...residents,
+    ])
     expect(new Set(places)).toEqual(needed) // nothing is missing, and nothing is marked in vain
+    expect(places.filter((place) => place === "door")).toHaveLength(doors.length)
     expect(order !== undefined).toBe(planned.includes("order"))
   },
 )

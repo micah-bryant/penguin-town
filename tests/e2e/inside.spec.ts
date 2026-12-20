@@ -101,27 +101,37 @@ test("a room that doesn't download says so, and opens on the next try", async ({
   await expect(room(page, "Igloo").getByRole("status")).toBeHidden()
 })
 
-for (const [type, beyond, enter, back] of [
-  ["lighthouse", "Beacon", "Climb to the beacon", "Go back down"],
-  ["coffeeShop", "Book Room", "Go upstairs", "Go downstairs"],
-  ["skiLodge", "Attic", "Climb to the attic", "Go back down"],
-  ["phoneOffice", "Command Room", "A loose panel?", "Back to the phones"],
+async function goInside(page: Page, type: ObjectType) {
+  const { name, width, depth } = catalogEntry(type)
+  const [x, z] = type === "lighthouse" ? [3, 16] : [14, 14] // the Lighthouse has to be near the sea
+  await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects: [{ type, x, z, rotation: 0, level: 1 }] }))
+  await page.goto("")
+  await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
+  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await expect(room(page, name).getByRole("status")).toBeHidden()
+}
+
+for (const [type, enter, beyond, back] of [
+  ["lighthouse", "Climb to the beacon", "Beacon", "Go back down"],
+  ["coffeeShop", "Go upstairs", "Book Room", "Go downstairs"],
+  ["skiLodge", "Climb to the attic", "Attic", "Go back down"],
+  ["phoneOffice", "A loose panel?", "Command Room", "Back to the phones"],
+  ["nightClub", "Go upstairs", "Dance Lounge", "Go downstairs"],
+  ["nightClub", "A hollow speaker?", "Boiler Room", "Climb back up"],
+  ["hotel", "Lift to the spa", "Spa", "Back to the lobby"],
+  ["hotel", "Lift to the roof", "Rooftop", "Back to the lobby"],
+  ["mineShack", "Into the cave", "Underground Pool", "To the mine"],
 ] as const) {
   test(`the ${beyond} is reached from inside, and leads back`, async ({ page }) => {
-    const { name, width, depth } = catalogEntry(type)
-    const [x, z] = type === "lighthouse" ? [3, 16] : [14, 14] // the Lighthouse has to be near the sea
-    await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects: [{ type, x, z, rotation: 0, level: 1 }] }))
-    await page.goto("")
-    await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
-    await selected(page).getByRole("button", { name: "Go inside" }).click()
-    await expect(room(page, name).getByRole("status")).toBeHidden()
+    const { name } = catalogEntry(type)
+    await goInside(page, type)
     const before = await settledPicture(() => picture(page))
     await page.screenshot({ path: `test-results/door-${type}.png` })
 
     await room(page, name).getByRole("button", { name: enter }).click()
     await expect(room(page, beyond).getByRole("status")).toBeHidden()
     await settledPicture(() => picture(page), before)
-    await page.screenshot({ path: `test-results/door-${type}-beyond.png` })
+    await page.screenshot({ path: `test-results/beyond-${beyond.replaceAll(" ", "")}.png` })
 
     await expect(room(page, beyond).getByRole("button", { name: back })).toBeFocused()
     await page.keyboard.press("Enter")
@@ -131,6 +141,16 @@ for (const [type, beyond, enter, back] of [
     await expect(selected(page)).toContainText(name)
   })
 }
+
+test("the mine and the Night Club are joined underground", async ({ page }) => {
+  await goInside(page, "mineShack")
+  await page.getByRole("button", { name: "Into the cave" }).click()
+  await page.getByRole("button", { name: "To the boiler room" }).click()
+  await page.getByRole("button", { name: "Climb back up" }).click()
+  await expect(room(page, "Night Club").getByRole("button", { name: "A hollow speaker?" })).toBeVisible()
+  await page.getByRole("button", { name: "Back to the island" }).click()
+  await expect(selected(page)).toContainText("Mine Shack") // where the player went in
+})
 
 test("the room on show stays when the next one doesn't download", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
@@ -148,9 +168,12 @@ test("the room on show stays when the next one doesn't download", async ({ conte
   await expect(room(page, "Book Room").getByRole("status")).toBeHidden()
 })
 
-test("decorations can't be entered", async ({ page }) => {
-  await storeIsland(page, village("pineTree"))
-  await page.goto("")
-  await select(page, "pineTree")
-  await expect(selected(page).getByRole("button", { name: "Go inside" })).toBeHidden()
-})
+for (const type of ["pineTree", "petPark"] as const) {
+  test(`the ${catalogEntry(type).name} can't be entered or upgraded`, async ({ page }) => {
+    await storeIsland(page, village(type))
+    await page.goto("")
+    await select(page, type)
+    await expect(selected(page).getByRole("button", { name: "Go inside" })).toBeHidden()
+    await expect(selected(page).getByRole("button", { name: /Upgrade/ })).toBeHidden()
+  })
+}

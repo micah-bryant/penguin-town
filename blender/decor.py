@@ -338,3 +338,53 @@ def music_note(m, color, size=0.3):
 
 def speaker_cable(m, points, color="#22222a"):
     m.tube([(x, y, 0.012) for x, y in points], 0.012, color, sides=4)
+
+
+def icicles(m, length, color="#d4ecfa", seed=0):
+    """Ice and snow hanging down from the origin along X."""
+    m.tube([(-length / 2 + k * length / 6, 0, 0.05 * math.sin(k * 2 + seed)) for k in range(7)], 0.1, "#eef6ff", sides=6)
+    count = round(length / 0.3)
+    for i in range(count):
+        with m.at(-length / 2 + (i + 0.5) * length / count, -0.02, 0.0), m.at(tilt=180):
+            m.lathe([(0.055, 0), (0.03, 0.12), (0, 0.2 + 0.13 * ((i * 5 + seed) % 4))], color, sides=5, smooth=False)
+
+
+def golden_lift(m):
+    """Stands against a wall and faces -Y: golden doors with a flower on them, and a dial above. Penguins appear at it."""
+    with m.at(0, -0.06):
+        m.box(0.9, 0.12, 1.3, "#8a6a22")
+        for s in (-1, 1):
+            with m.at(s * 0.185, -0.065, 0.02):
+                m.box(0.35, 0.02, 1.12, "#d9b148")
+                with m.at(0, -0.015, 0.3):  # half of a flower, with curls at its stem
+                    m.slab(
+                        [(-s * 0.17, 0.18), (s * 0.06, 0.22), (s * 0.13, 0.5), (s * 0.02, 0.4), (-s * 0.04, 0.54), (-s * 0.17, 0.42)][::s],
+                        0.015,
+                        "#a8832e",
+                    )
+                    m.tube(
+                        [(-s * 0.16, 0, -0.2), (-s * 0.1, 0, 0.05), (s * 0.05, 0, 0.1), (s * 0.08, 0, -0.02), (0, 0, -0.04)],
+                        0.016,
+                        "#a8832e",
+                        sides=4,
+                    )
+    for s in (-1, 1):
+        with m.at(s * 0.47, -0.13):
+            m.box(0.16, 0.26, 1.3, f.GOLD)
+    with m.at(0, -0.13, 1.18):
+        m.box(1.12, 0.28, 0.16, f.GOLD, bevel=0.02)
+        with m.at(0, -0.1, 0.16):  # the dial that shows the floor, with leaves around it
+            for k in range(7):
+                with m.at(lean=-78 + k * 26), m.at(z=0.28):
+                    m.cyl(0.07, 0.16, "#c9a23a", top=0.01, sides=5)
+            m.slab([(0.34 * math.cos(a), 0.32 * math.sin(a)) for a in (math.pi * k / 10 for k in range(11))], 0.1, "#e8c65c")
+            for k in range(1, 6):
+                a = math.pi * k / 6
+                with m.at(0.25 * math.cos(a), -0.01, 0.23 * math.sin(a)):
+                    m.ball(0.032, "#fff6c8", sides=6, material="glow")
+            m.tube([(0, -0.015, 0.02), (0.05, -0.015, 0.2)], 0.018, "#5e4714", sides=4)
+    with m.at(0.47, -0.27, 0.5):
+        m.box(0.08, 0.02, 0.16, "#5e4714")
+    with m.at(0, -0.42, 0.004):
+        m.box(0.72, 0.34, 0.015, "#7a9a35")
+    m.spot("door", 0, -0.2, 0.95)

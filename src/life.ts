@@ -13,7 +13,8 @@ import { Walkers } from "./sim/walkers"
 import { createCoinPops, type Earner } from "./ui/coinPops"
 
 const MAX_PENGUINS = 60
-const PENGUINS_PER_BUILDING = 3
+/** How many penguins each building and outdoor place draws. */
+const PENGUINS_PER_SIGHT = 3
 /** How much better than snow a path is to walk on. */
 const PATH_APPEAL = 4
 const PATH_HEIGHT = 0.055
@@ -62,10 +63,10 @@ export function bringToLife(island: Island, { scene, camera }: View, penguin: Li
 
   let earners: Earner[] = []
   const onIslandChange = () => {
-    const buildings = [...island.objects].filter(({ type }) => catalogEntry(type).kind === "building")
-    walkers.settle(Math.min(MAX_PENGUINS, buildings.length * PENGUINS_PER_BUILDING))
+    const sights = [...island.objects].filter(({ type }) => catalogEntry(type).kind !== "decoration")
+    walkers.settle(Math.min(MAX_PENGUINS, sights.length * PENGUINS_PER_SIGHT))
     drawPenguins(0)
-    earners = buildings
+    earners = sights
       .filter((object) => effects(object).income > 0)
       .map((object) => ({
         id: object.id,

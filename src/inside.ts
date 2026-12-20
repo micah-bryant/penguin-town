@@ -86,8 +86,8 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   /** Counts visits, so a room that arrives after the player has left is not shown. */
   let visit = 0
   let room: THREE.Mesh | undefined
-  /** Where the door in the room on show leads. */
-  let nextRoom: RoomName | undefined
+  /** Where the doors in the room on show lead. */
+  let nextRooms: RoomName[] = []
 
   const dialog = createRoomDialog(
     () => {
@@ -97,7 +97,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
       onLeave()
     },
     onPlay,
-    () => void show(nextRoom!),
+    (i) => void show(nextRooms[i]!),
   )
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
@@ -142,19 +142,19 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     dialog.showBubble(i, text, place.x, place.y)
   }
 
-  function drawDoor(on: Stage, { x, y, z }: Point) {
+  function drawDoor(on: Stage, i: number, { x, y, z }: Point) {
     const place = onPage(on, x, y, z)
-    dialog.placeDoor(place.x, place.y)
+    dialog.placeDoor(i, place.x, place.y)
   }
 
   function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
     const { penguins, props } = on
     for (const prop of Object.values(props)) prop.clear()
     for (const [i, visitor] of visitors.all.entries()) {
-      const { pose, walked, busyFor } = visitor
+      const { pose, walked, busyFor, activity } = visitor
       if (visitor.isOutside) penguins.hide(i)
       else {
-        penguins.place(i, visitor, pose, pose === "walk" ? walked : busyFor, seconds)
+        penguins.place(i, visitor, pose, activity || pose !== "walk" ? busyFor : walked, seconds)
         drawProps(on, visitor)
       }
       drawBubble(on, i, visitor, order)
@@ -183,14 +183,18 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   async function show(name: RoomName) {
     const thisVisit = ++visit
     dialog.showStatus("Opening the door…")
-    const { visits, order, hasTable = false, door } = ROOMS[name]!
+    const { visits, order, hasTable = false, doors = [] } = ROOMS[name]!
     try {
-      const [{ model, plan, door: doorway }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
+      const [{ model, plan, doors: doorways }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
       if (visit !== thisVisit) return
       const { view } = ready
       clearStage()
-      nextRoom = door?.to
-      dialog.describe(roomTitle(name), hasTable, door?.label)
+      nextRooms = doors.map(({ to }) => to)
+      dialog.describe(
+        roomTitle(name),
+        hasTable,
+        doors.map(({ label }) => label),
+      )
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
@@ -201,7 +205,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
         draw(ready, visitors, order, step)
-        if (doorway) drawDoor(ready, doorway)
+        for (const [i, doorway] of doorways.entries()) drawDoor(ready, i, doorway)
       })
     } catch (error) {
       console.error(error)

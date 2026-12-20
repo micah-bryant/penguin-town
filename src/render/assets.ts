@@ -29,6 +29,14 @@ const MATERIALS: Record<string, THREE.Material> = {
   body: new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide }),
   /** Windows and lamps: always bright, whatever the sun does. */
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  /** Panes one can see through, from both sides. */
+  glass: new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  }),
   /** Feathers: each penguin brings its own color. */
   tint: new THREE.MeshLambertMaterial(),
 }
@@ -76,20 +84,20 @@ interface Room {
   model: Model
   /** The places the model marks for penguins. */
   plan: RoomPlan
-  /** The way to another room, for the player. */
-  door: Point | undefined
+  /** Where the ways to other rooms are, for the player. */
+  doors: Point[]
 }
 
 export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
-  let door: Point | undefined
+  const doors: Point[] = []
   const plan: RoomPlan = { spots: [], starts: [], aisle: [] }
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
     const [, kind] = name.match(/^([a-z]+)-\d+$/) ?? []
     if (!kind) continue
     const { x, y, z } = position
-    if (kind === "door") door = { x, y, z }
+    if (kind === "door") doors.push({ x, y, z })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "start") plan.starts.push({ x, y, z })
     else {
@@ -104,7 +112,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       })
     }
   }
-  return { model: toModel(scene), plan, door }
+  return { model: toModel(scene), plan, doors }
 }
 
 /** Everything that can be placed on the island. Rejects if any file can't be fetched. */

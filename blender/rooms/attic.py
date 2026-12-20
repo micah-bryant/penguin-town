@@ -5,6 +5,7 @@ import math
 import decor as d
 import furniture as f
 from furniture import D, H, W
+from models.pet import fluffball
 
 WALL, BEAM, BEAM_DARK = "#8d7f72", "#7a5a38", "#4d3525"
 PLANKS, PALE = ("#7f6a4c", "#8a7454", "#756145"), ("#cdb67c", "#c2aa70", "#d6c088")
@@ -160,51 +161,111 @@ def pin_board(m, w, h, seed):
             m.box(w * 0.25, 0.006, h * 0.32, color)
 
 
+def flower_frame(m):
+    """A thick frame with lobes around a round window, and panes in the shape of a fir tree."""
+    n = 56
+
+    def around(r, lobes=0.0, y=0.0):
+        points = []
+        for k in range(n + 1):
+            a = math.tau * k / n
+            out = r + lobes * abs(math.sin(a * 4 + 0.4)) * (1 if math.sin(a) > -0.35 else 0.15)
+            points.append((out * math.cos(a), y, out * math.sin(a)))
+        return points
+
+    for inner, outer, color in (
+        (around(0.47, y=-0.05), around(0.68, 0.13, -0.03), BEAM_DARK),
+        (around(0.45, y=-0.07), around(0.54, 0.05, -0.06), BEAM),
+    ):
+        m.sheet([outer, inner], color)
+    tree = [(0, 0.46), (0.14, 0.2), (0.07, 0.2), (0.22, -0.04), (0.1, -0.04), (0.28, -0.26), (0.05, -0.26), (0.05, -0.45)]
+    for s in (-1, 1):
+        m.tube([(s * x, -0.03, z) for x, z in tree], 0.014, BEAM_DARK, sides=4)
+        m.tube([(s * 0.28, -0.03, -0.26), (s * 0.44, -0.03, -0.1)], 0.014, BEAM_DARK, sides=4)
+
+
+def bean_board(m):
+    """A round table with a big upright board full of holes, for four in a row."""
+    f.round_table(m, 0.22, "#8a9a4a", leg=BEAM_DARK)
+    with m.at(z=f.TABLE):
+        m.box(0.4, 0.04, 0.32, "#dca83a")
+        for s in (-1, 1):
+            with m.at(s * 0.19):
+                m.slab([(-0.03, 0), (0.03, 0), (0.0, 0.3)], 0.14, "#b98a2a", back_face=True)
+        for k in range(12):
+            with m.at(-0.135 + (k % 4) * 0.09, -0.021, 0.08 + (k // 4) * 0.085, tilt=90):
+                m.cyl(0.028, 0.004, ("#d9382c", "#4a3418", "#fff4d8", "#4a3418")[k * 5 % 4], sides=7)
+
+
 def build(m):
     f.floor(m, PLANKS, tile=0.34, planks=True)
-    f.walls(
-        m,
-        WALL,
-        BEAM_DARK,
-        windows=(f.Window("back", -0.15, 1.02, 0.86, 0.72, arch=0.4), f.Window("back", 1.72, 0.9, 0.5, 0.6, arch=0.25, bars=(0, 0))),
-    )
-    for k in range(7):  # the large window has a frame like a flower
-        a = math.pi * (k + 0.5) / 7
-        with m.at(-0.15 + 0.5 * math.cos(a), D / 2, 1.36 + 0.46 * math.sin(a), tilt=90):
-            m.cyl(0.1, 0.045, BEAM, sides=10)
-    # The gable, with beams along the roof.
+    f.walls(m, WALL, BEAM_DARK, windows=(f.Window("back", -0.15, 0.78, 1.0, 1.0, bars=(0, 0)),))
+    with m.at(-0.15, D / 2 - 0.05, 1.28):
+        flower_frame(m)
+    with m.at(2.35, D / 2 - 0.02):  # a light alcove behind the tree, with a round window
+        m.box(1.5, 0.03, H, "#c9ae78")
+        with m.at(-0.42, -0.02, 1.15, tilt=90):
+            m.cyl(0.27, 0.03, "#8a5a34", sides=18)
+            with m.at(z=0.03):
+                m.cyl(0.2, 0.006, "#8fd0f4", sides=18, material="glow")
+    # The gable, under heavy beams that follow the roof.
     with m.at(0, D / 2, H + 0.05):
-        m.slab([(-W / 2, 0), (W / 2, 0), (0, 0.55)], 0.1, WALL)
+        m.slab([(-W / 2, 0), (W / 2, 0), (0, 0.62)], 0.1, WALL)
+    for y, size in ((D / 2 - 0.1, 0.18), (1.72, 0.22)):
         for s in (-1, 1):
-            m.tube([(s * 3.25, -0.06, -0.02), (0, -0.06, 0.58)], 0.09, BEAM, sides=5)
-            m.tube([(s * 1.4, -0.04, -0.15), (s * 1.4, -0.04, 0.3)], 0.06, BEAM, sides=5)
-    for x in (-1.75, 1.2):
+            with m.at(s * 1.62, y, H + 0.36, lean=s * 11):
+                m.box(3.36, size * 0.8, size, BEAM_DARK)
+                with m.at(0, -size * 0.4, 0):
+                    m.box(3.36, 0.03, size * 0.45, BEAM)
+    with m.at(0, 1.74, H + 0.5):
+        m.box(0.2, 0.26, 0.42, "#a5804a", top=(1.35, 1))
+    for x in (-1.75, 1.5):
         with m.at(x, D / 2 - 0.06):
-            m.box(0.14, 0.14, H, BEAM)
+            m.box(0.16, 0.14, H + 0.2, BEAM)
 
-    # The way down is through the floor.
-    with m.at(1.35, 0.35):
+    # A higher floor of pale boards: by the window, and on past the tree to the map table.
+    for x1, x2, y1, y2 in ((-1.6, 1.0, 0.72, D / 2), (1.0, W / 2, -1.28, D / 2)):
+        with m.at((x1 + x2) / 2, (y1 + y2) / 2):
+            m.box(x2 - x1, y2 - y1, LIFT - 0.01, "#8f7a4c")
+            count = round((y2 - y1) / 0.21)
+            for k in range(count):
+                with m.at(0, (y1 - y2) / 2 + (k + 0.5) * (y2 - y1) / count, LIFT - 0.01):
+                    m.box(x2 - x1, (y2 - y1) / count - 0.012, 0.01, PALE[k * 5 % 3])
+    with m.at(-0.38, 0.64):
+        m.box(2.44, 0.16, LIFT / 2, PALE[1])
+    with m.at(0.92, -0.32):
+        m.box(0.16, 1.92, LIFT / 2, PALE[1])
+    for x, y, turn in ((0.86, 0.78, 90), (0.98, -0.02, 0), (-1.5, 0.82, 35)):  # short wooden rails at the steps
+        with m.at(x, y, turn=turn):
+            for k in (-0.17, 0.17):
+                with m.at(k):
+                    m.box(0.06, 0.06, 0.36, BEAM_DARK)
+            with m.at(z=0.34):
+                m.box(0.52, 0.09, 0.07, BEAM)
+
+    # The way down is through the floor, beside the tree.
+    with m.at(1.5, 0.35, LIFT):
         f.hatch(m, 0.5, 0.75, ("#6b553c", "#57442f", "#403222", "#2a2118"))
         for x in (-0.16, 0.16):
             m.tube([(x, -0.22, 0), (x, -0.16, 0.38)], 0.022, "#c9a24a", sides=6)
         m.tube([(-0.16, -0.18, 0.26), (0.16, -0.18, 0.26)], 0.016, "#c9a24a", sides=5)
-    m.aisle((1.35, 0.62, -0.6), (1.35, -0.2), (0.5, 0.42), (-1.75, 0.5))
-    m.spot("door", 1.35, 0.3, 0.35)
-
-    # A step up to the window, with a bench full of finds around it.
-    with m.at(-0.2, 1.45):
-        f.platform(m, 2.75, 1.45, LIFT, PALE[0], "#8f7a4c", planks=PALE)
-    with m.at(-0.2, 0.68):
-        m.box(2.0, 0.16, LIFT / 2, PALE[1])
+        f.rail(m, [(0.32, -0.38, 0), (0.36, 0, 0), (0.3, 0.36, 0), (0, 0.48, 0), (-0.28, 0.42, 0)], BEAM, h=0.28, r=0.03)
+    m.aisle((1.5, 0.62, -0.5), (1.5, -0.15, LIFT), (1.2, -0.35, LIFT), (0.62, -0.2), (0.4, 0.42), (-1.75, 0.5))
+    m.spot("door", 1.5, 0.3, 0.5)
     with m.at(-0.2, 1.98, LIFT):
+        for s in (-1, 1):  # its ends come forward
+            with m.at(s * 1.18, -0.34):
+                m.box(0.3, 0.36, 0.3, "#6b4f34")
+                with m.at(z=0.3):
+                    m.box(0.36, 0.4, 0.04, "#c99a5c")
         m.box(2.6, 0.36, 0.3, "#6b4f34")
         with m.at(z=0.3):
             m.box(2.66, 0.42, 0.04, "#c99a5c")
             with m.at(z=0.04):
                 finds(m)
-    for x in (-1.2, 0.8):
+    for x in (-1.28, 0.98):
         with m.at(x, D / 2 - 0.1, 1.22):
-            m.box(0.5, 0.22, 0.035, BEAM)
+            m.box(0.48, 0.22, 0.035, BEAM)
             with m.at(z=0.035):
                 if x < 0:  # a tusk, a duck and a helmet
                     with m.at(-0.16):
@@ -225,16 +286,17 @@ def build(m):
         f.round_table(m, 0.16, GREEN, leg=BEAM_DARK)
         with m.at(z=f.TABLE):
             d.flowers(m, ("#d94b6a", "#4f78c4"), pot="#8a4a94", h=0.3)
-    with m.at(0.95, 1.15, LIFT), m.at(z=0.0):
+    with m.at(1.1, 1.3, LIFT):
         m.lathe([(0.17, 0), (0.15, 0.4), (0.07, 0.62), (0, 0.66)], STONE, sides=9)  # something under a sheet
-    with m.at(2.45, 1.62):
+    for k in range(2):  # pizza boxes, and one left open
+        with m.at(0.72, 1.02, LIFT + k * 0.06, turn=k * 9 - 4):
+            pizza_box(m)
+    with m.at(0.28, 0.95, LIFT, turn=14):
+        pizza_box(m)
+        with m.at(0, 0.18, 0.06, tilt=-62):
+            m.box(0.36, 0.02, 0.36, "#a5a2a0")
+    with m.at(2.45, 1.62, LIFT):
         tree(m)
-    with m.at(2.05, 0.95, turn=-20):
-        m.box(0.55, 0.2, 0.04, BEAM)
-        for x in (-0.2, 0, 0.2):
-            with m.at(x):
-                m.box(0.05, 0.14, 0.14, BEAM_DARK)
-
     # The left side: notes, a lamp on a desk and an armchair.
     for x, y, turn, w, seed in ((-2.45, D / 2, 0, 0.95, 3), (-W / 2, 1.2, 90, 0.75, 11)):
         with m.at(x, y, 1.25, turn=turn):
@@ -264,15 +326,16 @@ def build(m):
     with m.at(-1.35, -0.6):
         f.rug(m, 1.5, 1.02, "#6fae3a", "#1f7a5f")
         for (x, y), colors in (
-            ((-0.62, 0.35), (ORANGE, TEAL_DARK)),
-            ((0.62, 0.35), (ORANGE, "#8a5a4a")),
-            ((0, -0.4), (TEAL_DARK, "#8a5a4a")),
+            ((-0.75, 0.4), (ORANGE, TEAL_DARK)),
+            ((0.55, 0.42), (ORANGE, "#8a5a4a")),
+            ((-0.45, -0.38), (TEAL_DARK, "#8a5a4a")),
+            ((0.75, -0.34), ("#8a5a4a", ORANGE)),
         ):
             with m.at(x, y):
-                f.four_table(m)
+                bean_board(m)
                 for s, color in zip((-1, 1), colors, strict=True):
-                    with m.at(s * 0.42):
-                        d.cushion(m, color, 0.16)
+                    with m.at(s * 0.4):
+                        d.cushion(m, color, 0.15)
                         m.spot("game", z=0.1, turn=-s * 90)
     with m.at(-2.78, -0.98, turn=62):
         carpet_roll(m)
@@ -281,15 +344,20 @@ def build(m):
     for k in range(3):
         with m.at(-1.55, -1.92, k * 0.06, turn=k * 11 - 8):
             pizza_box(m)
-    with m.at(-0.3, -1.72, turn=170):
-        f.sofa(m, 2, ORANGE, "read", dark=ORANGE_DARK, wood=ORANGE_DARK)
-        with m.at(0.2, 0.2, 0.28):
-            m.box(0.34, 0.2, 0.09, "#b9b6b2", bevel=0.02)
-    with m.at(0.42, -1.85):
-        f.sack(m, 0.24, GREEN, "#f4efe0")
+    with m.at(0.0, -1.62, turn=148):
+        f.sofa(m, 2, ORANGE, "read", dark=ORANGE_DARK, wood=ORANGE)
+        with m.at(-0.1, 0.17, 0.36):  # a lace blanket over its back
+            m.box(0.42, 0.2, 0.14, "#d9d6d0", bevel=0.03)
+            for k in range(7):
+                with m.at(-0.18 + k * 0.06, 0.1, 0.02):
+                    m.ball(0.025, "#eeece8", sides=5)
+    with m.at(0.62, -1.9):
+        f.sack(m, 0.26, GREEN, "#f4efe0")
+        with m.at(-0.02, -0.25, 0.2, tilt=-8):
+            m.text("10", 0.15, "#f4efe0", depth=0.012)
 
     # A map of the sea on the table, and more finds along the right.
-    with m.at(2.0, -0.85, turn=12):
+    with m.at(z=LIFT), m.at(2.0, -0.85, turn=12):
         f.table(m, 0.95, 0.75, "#a98450", leg=BEAM_DARK)
         with m.at(0.06, 0, f.TABLE):
             m.box(0.72, 0.62, 0.008, "#3f78a8")
@@ -307,13 +375,22 @@ def build(m):
         for y in (-0.2, 0.22):
             with m.at(-0.68, y):
                 f.stool(m, PURPLE, "study", turn=90, leg=f.GOLD)
-    with m.at(0.85, -0.75, turn=20):
+
+    with m.at(0.55, -0.85, turn=20):
         for s in (-1, 1):
             with m.at(s * 0.1, 0, 0.01, lean=s * 6):
                 m.box(0.2, 0.28, 0.02, "#e9e4d4")
         m.box(0.44, 0.32, 0.012, GREEN)
-    with m.at(2.82, 0.05, turn=-35):
+    with m.at(2.75, 0.02, LIFT, turn=-35):
         rocking_horse(m)
+    with m.at(2.35, 0.62, LIFT), m.at(scale=1.5):  # a stone pet
+        fluffball(m, "#d9c8cc")
+    with m.at(2.85, -0.95, turn=-8):  # an anvil
+        m.box(0.4, 0.3, 0.14, STONE_DARK, top=(0.6, 0.7))
+        with m.at(z=0.14):
+            m.box(0.2, 0.18, 0.12, STONE_DARK)
+            with m.at(z=0.12):
+                m.box(0.52, 0.26, 0.14, STONE, bevel=0.02)
     for y, z, kind, sky, lean in ((0.75, 0.4, "boat", "#5a4a7a", -14), (0.5, 0.32, "hills", "#c9a0a0", -20)):
         with m.at(W / 2 - 0.12, y, z, turn=-90), m.at(tilt=lean):
             d.poster(m, 0.6, 0.62, sky, kind, color="#8a5aa0")
@@ -327,8 +404,8 @@ def build(m):
                     m.cyl(0.117, 0.035, "#2c2c34", sides=10)
     with m.at(2.9, -1.95):
         d.barrel(m, "#8a2a2e")
-    for x, y, size in ((0.98, -1.9, 0.3), (1.65, -1.92, 0.26)):
+    for x, y, size in ((1.15, -1.88, 0.3), (1.75, -1.92, 0.26)):
         with m.at(x, y):
             d.boxes(m, ("#7d6a45", "#8a7650", "#6b5a3a"), size=size)
-    with m.at(1.9, 0.12):
+    with m.at(1.95, 0.0, LIFT):
         d.chat(m)

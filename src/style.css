@@ -336,10 +336,6 @@ body {
   cursor: pointer;
 }
 
-.room .door[hidden] {
-  display: none;
-}
-
 .frosty-four {
   /* As large as fits, but wide enough to tap. */
   --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 14rem) / 6), 76px);

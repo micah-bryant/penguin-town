@@ -42,36 +42,67 @@ def railing(m):
 
 
 def light(m):
-    """The lens in a cage of beams. The roof is left out, so that it can be seen from above."""
-    base, top, high = octagon(0.98), octagon(0.72), 1.3
-    m.loft([[(x * grow, y * grow, z) for x, y in base] for z, grow in ((0, 1.06), (0.12, 1.06), (0.12, 0.96), (0.02, 0.96))], CURB_LIGHT)
+    """The lens in a room of glass. Its roof is open in the middle, so that the light can be seen from above."""
+    base, top, high = octagon(1.36), octagon(1.06), 1.3
+    m.loft([[(x * grow, y * grow, z) for x, y in base] for z, grow in ((0, 1.05), (0.12, 1.05), (0.12, 0.96), (0.02, 0.96))], CURB_LIGHT)
     with m.at(z=0.02):
-        m.cyl(0.78, 0.02, "#efeadb", sides=20)
+        m.cyl(1.1, 0.02, "#efeadb", sides=20)
     for (x1, y1), (x2, y2) in zip(base, top, strict=True):
-        m.tube([(x1, y1, 0.1), (x2, y2, high)], 0.045, CURB, sides=5)
+        m.tube([(x1, y1, 0.1), (x2, y2, high)], 0.05, CURB, sides=5)
     for k in range(8):
-        a, b = (tuple(base[j][axis] * 0.55 + top[j][axis] * 0.45 for axis in (0, 1)) for j in (k, (k + 1) % 8))
-        m.tube([(*a, 0.64), (*b, 0.64)], 0.035, CURB, sides=5)
-        m.tube([(*top[k], high), (*top[(k + 1) % 8], high)], 0.075, SLATE, sides=6)
-    for k, size in ((0, 0.2), (1, 0.13), (3, 0.22), (4, 0.17), (6, 0.2), (7, 0.12)):
-        with m.at(*top[k], high + 0.06):
-            m.ball(size, "#ffffff", scale=(1.2, 1, 0.5), sides=9)
-    # The lens: a drum with steps of glass above and below.
-    with m.at(z=0.04):
+        after = (k + 1) % 8
+        a, b = (tuple(base[j][axis] * 0.55 + top[j][axis] * 0.45 for axis in (0, 1)) for j in (k, after))
+        m.tube([(*a, 0.64), (*b, 0.64)], 0.04, CURB, sides=5)
+        m.sheet([[(*base[k], 0.12), (*base[after], 0.12)], [(*top[k], high), (*top[after], high)]], "#f4f2a0", material="glass")
+    ring = [math.tau * k / 24 for k in range(25)]
+
+    def roof(levels):
+        return [[(r * math.cos(a), r * math.sin(a), z) for a in ring] for r, z in levels]
+
+    m.sheet(roof([(0.86, high), (1.2, high - 0.03), (1.22, high + 0.05), (1.06, high + 0.13)]), "#8a7c86")
+    m.sheet(
+        roof([(1.06, high + 0.13), (0.98, high + 0.2), (0.9, high + 0.22), (0.82, high + 0.3), (0.76, high + 0.3), (0.76, high)]), SLATE
+    )
+    # Snow on it in two thick patches, hanging over the edge.
+    for start, end in ((95, 235), (262, 415)):
+        around = [math.radians(start + (end - start) * k / 13) for k in range(14)]
+        rows = []
+        for r, z, wave in (
+            (1.29, high - 0.1, 0.09),
+            (1.31, high + 0.1, 0.03),
+            (1.1, high + 0.28, 0.03),
+            (0.84, high + 0.4, 0.02),
+            (0.76, high + 0.3, 0),
+        ):
+            row = []
+            for k, a in enumerate(around):
+                thin = 0.0 if 0 < k < 13 else 1.0
+                swell = wave * math.sin(k * 2.1)
+                at = r + (1.02 - r) * thin * 0.55
+                row.append((at * math.cos(a), at * math.sin(a), z + swell + (high + 0.12 - z) * thin * 0.7))
+            rows.append(row)
+        m.sheet(rows, lambda face: "#dfe8f6" if face.normal.z < 0.25 else "#ffffff", smooth=True)
+    # The lens: a drum with many rings of glass above and below.
+    with m.at(z=0.04, scale=1.25):
         m.lathe([(0.42, 0), (0.42, 0.14), (0.34, 0.16), (0.34, 0.24), (0, 0.24)], LENS_DARK, sides=16)
-        steps = [(0.3, 0.24), (0.38, 0.32), (0.4, 0.62)]
-        for k in range(5):
-            steps += [(0.4 - k * 0.055, 0.66 + k * 0.08), (0.36 - k * 0.06, 0.7 + k * 0.08)]
-        m.lathe([*steps, (0, 1.06)], LENS, sides=16, material="glow", smooth=False)
-        for z, r in ((0.32, 0.4), (0.64, 0.42), (0.78, 0.34), (0.94, 0.23)):
-            with m.at(z=z):
-                m.lathe([(r - 0.04, -0.018), (r, -0.018), (r, 0.018), (r - 0.04, 0.018)], LENS_DARK, sides=16)
+        for k in range(14):
+            a = math.tau * k / 14
+            with m.at(0.42 * math.cos(a), 0.42 * math.sin(a), 0.04, turn=math.degrees(a) + 90):
+                m.box(0.06, 0.012, 0.08, "#a79a5c")
+        steps = []
+        for k in range(12):
+            z = 0.24 + k * 0.068
+            r = 0.36 + 0.04 * min(k, 2) - 0.026 * max(0, k - 5)
+            steps += [(r, z), (r, z + 0.048), (r - 0.035, z + 0.052), (r - 0.035, z + 0.066)]
+        m.lathe(
+            [*steps, (0, 1.06)], lambda face: "#fffdf0" if abs(face.normal.z) < 0.5 else "#e9dc96", sides=14, material="glow", smooth=False
+        )
     for a in (200, 250, 290, 340):
         x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
-        m.tube([(0.4 * x, 0.4 * y, 0.14), (0.55 * x, 0.55 * y, 0.16), (0.72 * x, 0.72 * y, 0.05)], 0.02, "#7fa892", sides=5)
-    with m.at(-0.6, -0.15, 0.04, turn=-35):
-        m.box(0.2, 0.06, 0.34, "#b9c4a8")
-        m.box(0.05, 0.12, 0.2, f.METAL_DARK)
+        m.tube([(0.5 * x, 0.5 * y, 0.16), (0.75 * x, 0.75 * y, 0.17), (1.0 * x, 1.0 * y, 0.05)], 0.025, "#7fa892", sides=5)
+    with m.at(-0.85, -0.3, 0.04, turn=-35):
+        m.box(0.26, 0.06, 0.4, "#b9c4a8")
+        m.box(0.06, 0.14, 0.24, f.METAL_DARK)
 
 
 def telescope(m):
@@ -89,6 +120,11 @@ def telescope(m):
 def launch_pad(m):
     """A steel plate beyond the railing, with a striped edge and red lamps."""
     m.box(1.15, 1.2, 0.08, STEEL, bevel=0.02)
+    m.loft(
+        [[(-0.5, y * 0.4, -0.6), (0.1, y * 0.4, -0.6), (0.1, -y * 0.4, -0.6), (-0.5, -y * 0.4, -0.6)] for y in (-0.6,)]
+        + [[(-0.57, -0.58, z), (x, -0.58, z), (x, 0.58, z), (-0.57, 0.58, z)] for x, z in ((0.3, -0.3), (0.57, -0.12), (0.57, 0.0))],
+        "#6a5560",
+    )
     with m.at(z=0.082):
         f.flat(m, 0.95, 0.95, "#f2cf2e")
         for side in range(4):
@@ -133,19 +169,25 @@ def build(m):
     with m.at(-1.95, 1.62, turn=35):
         telescope(m)
     m.spot("lookout", -1.6, 1.22, turn=215)
-    for x, y, turn in ((-1.25, 1.75, 8), (0.95, 1.85, -6)):
+    for x, y, turn in ((-1.32, 1.78, 8), (1.2, 1.8, -6)):
         with m.at(x, y, turn=turn):
-            f.crate(m, 0.3)
-    m.spot("sit", 0.95, 1.8, 0.29)
+            m.box(0.6, 0.24, 0.24, "#c99a62")
+            for side in (-0.28, 0.28):
+                with m.at(side):
+                    m.box(0.09, 0.28, 0.27, "#a5743f")
+            for z in (0.05, 0.15):
+                with m.at(0, -0.125, z):
+                    m.box(0.5, 0.01, 0.05, "#a5743f")
+    m.spot("sit", 1.2, 1.75, 0.25)
     with m.at(2.85, -0.12):
         launch_pad(m)
-    with m.at(2.68, 0.95, turn=-90):
+    with m.at(2.6, 1.0, turn=-52):
         m.box(0.62, 0.36, 0.04, SLATE)
         with m.at(0, 0.15):
             m.box(0.62, 0.06, 0.62, STEEL, bevel=0.02)
         for s in (-1, 1):
             with m.at(s * 0.3):
-                m.box(0.04, 0.34, 0.5, STEEL)
+                m.box(0.04, 0.34, 0.3, STEEL)
             with m.at(s * 0.11, -0.02, 0.06):
                 m.lathe([(0.06, 0), (0.09, 0.05), (0.09, 0.3), (0, 0.3)], "#8fa9bd", sides=10)
                 with m.at(z=0.3):
@@ -153,25 +195,17 @@ def build(m):
         m.tube([(-0.2, -0.1, 0.12), (-0.24, -0.16, 0.25), (-0.18, -0.1, 0.36)], 0.02, f.WOOD, sides=5)
     m.spot("browse", 2.2, 0.95, turn=90)
     m.spot("browse", 1.95, -0.35, turn=90)
-    m.spot("browse", 0.35, -0.95, turn=170)
+    m.spot("browse", 0.35, -1.32, turn=170)
     with m.at(-2.62, -1.62, 0.22, turn=-45):
         d.life_ring(m)
-    # A second pair of eyes on the sea, at the front right.
-    with m.at(2.35, -1.3, turn=45):
-        m.cyl(0.03, 0.34, "#c0392f", sides=7)
-        with m.at(0, 0, 0.36):
-            for x in (-0.05, 0.05):
-                with m.at(x, 0.1, tilt=90):
-                    m.cyl(0.035, 0.2, SLATE, top=0.05, sides=8)
-        m.spot("lookout", 0, 0.28)
-    with m.at(-0.9, -1.65):
-        d.rope(m)
+    for x in (-0.55, 0.75):  # looking out over the railing
+        m.spot("lookout", x, -1.85)
     for x, y in ((-1.35, -1.55), (1.1, -1.6)):
         with m.at(x, y):
             d.chat(m)
 
     # Clouds behind the tower.
-    for x, y, z, size in ((-2.3, 3.0, 0.5, 0.5), (2.2, 2.9, 0.9, 0.42), (0.3, 3.2, 0.2, 0.55)):
+    for x, y, z, size in ((-2.5, 3.0, 0.5, 0.5), (2.1, 3.0, 0.8, 0.42), (3.6, 2.7, 0.0, 0.5)):
         for dx, dz, r in ((-0.8, 0, 0.6), (0, 0.15, 1.0), (0.85, -0.05, 0.7)):
             with m.at(x + dx * size, y, z + dz * size):
                 m.ball(size * r, "#ffffff", scale=(1.15, 0.7, 0.65), sides=10)

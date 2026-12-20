@@ -26,8 +26,9 @@ export function createPlaceBar(actions: Actions): (holding: ToolStatus["holding"
   return (holding) => {
     bar.hidden = holding === undefined
     if (!holding) return
-    const { name, paintable, coastal } = catalogEntry(holding.type)
-    const how = paintable ? "drag to draw" : `${holding.touch ? "tap" : "click"} a spot${coastal ? " by the sea" : ""}`
+    const { name, paintable, coastal, afloat } = catalogEntry(holding.type)
+    const where = afloat ? "in the sea" : coastal ? "by the sea" : "to build there"
+    const how = paintable ? "drag to draw" : `${holding.touch ? "tap" : "click"} a spot ${where}`
     hint.textContent = `${name}: ${holding.affordable ? how : "not enough coins"}`
     rotate.hidden = paintable === true
     place.hidden = paintable === true || !holding.touch

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { OBJECT_TYPES } from "../../src/sim/catalog"
+import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
 import { GRID_SIZE, isLand, suits, tilesBetween } from "../../src/sim/grid"
 
 const line = (x1: number, z1: number, x2: number, z2: number) => [...tilesBetween({ x: x1, z: z1 }, { x: x2, z: z2 })]
@@ -43,11 +43,25 @@ test("the island is one piece, with sea all around", () => {
   }
 })
 
-test("coastal buildings need the shore, others don't mind", () => {
+test("only what needs the coast or the sea can't stand in the middle", () => {
   const middle = { x: 15, z: 15, rotation: 0 } as const
-  for (const type of OBJECT_TYPES) expect(suits(type, middle), type).toBe(type !== "lighthouse" && type !== "surfShop")
+  for (const type of OBJECT_TYPES) {
+    const { coastal = false, afloat = false } = catalogEntry(type)
+    expect(suits(type, middle), type).toBe(!coastal && !afloat)
+  }
+})
+
+test("a lighthouse needs the shore", () => {
   const shore = Math.min(...everyTile.filter(({ x, z }) => z === 15 && isLand(x, z)).map(({ x }) => x))
   // Two tiles in from the sea is near enough; three isn't.
   expect(suits("lighthouse", { x: shore + 1, z: 14, rotation: 0 })).toBe(true)
   expect(suits("lighthouse", { x: shore + 2, z: 14, rotation: 0 })).toBe(false)
+})
+
+test("the iceberg only floats in open sea, on the map", () => {
+  expect(suits("iceberg", { x: 0, z: 0, rotation: 0 })).toBe(true)
+  expect(suits("iceberg", { x: GRID_SIZE - 5, z: 0, rotation: 0 })).toBe(true)
+  expect(suits("iceberg", { x: GRID_SIZE - 4, z: 0, rotation: 0 })).toBe(false)
+  expect(suits("iceberg", { x: -1, z: 0, rotation: 0 })).toBe(false)
+  expect(suits("iceberg", { x: 2, z: 13, rotation: 0 })).toBe(false) // half on the shore
 })

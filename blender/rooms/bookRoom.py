@@ -11,16 +11,16 @@ SAND, CARPET, CARPET_LINE = "#d8c8a0", "#8e2326", "#b9802f"
 SOFA, SOFA_DARK = "#a83a26", "#6f2418"
 LEATHER, LEATHER_DARK = "#c9a83f", "#8f7426"
 PRESS, PRESS_DARK = "#5b5c6e", "#34343e"
-SPLIT = 0.1
+SPLIT, OFFICE = 0.1, 0.14
 """Where the carpet ends and the sand-colored floor begins."""
 SPINES = ("#b8503c", "#3f6f8f", "#d98a2e", "#6b8f5a", "#7a5a94", "#d9d2c0", "#2f4a5c")
 
 
-def carpet(m):
-    """Red, with golden lines that cross."""
-    left, right, front, back = -W / 2, SPLIT, -D / 2, D / 2
-    with m.at((left + right) / 2, 0, 0.002):
-        f.flat(m, right - left, D, CARPET)
+def carpet(m, front, back):
+    """Red, with golden lines that cross, on the left side."""
+    left, right = -W / 2, SPLIT
+    with m.at((left + right) / 2, (front + back) / 2, 0.002):
+        f.flat(m, right - left, back - front, CARPET)
     for slope in (-0.62, 0.62):
         for k in range(-4, 6):
             c = k * 0.95 - 0.4 - slope * (left + right) / 2
@@ -137,7 +137,18 @@ def build(m):
     )
     m.aisle((2.2, 0.6), (0.5, 0.35), (-0.6, 0.3), (-1.0, -0.3))
     m.spot("door", 1.95, 2.0, 0.6)
-    carpet(m)
+    carpet(m, -D / 2, 0.3)
+    with m.at((SPLIT - W / 2) / 2, (0.72 + D / 2) / 2):
+        m.box(W / 2 + SPLIT, D / 2 - 0.72, OFFICE, "#5f7f74")
+    with m.at(z=OFFICE):
+        carpet(m, 0.72, D / 2)
+    m.sheet([[(-W / 2, 0.3, 0.004), (SPLIT, 0.3, 0.004)], [(-W / 2, 0.72, OFFICE), (SPLIT, 0.72, OFFICE)]], "#6f9488")
+    for x, y in ((SPLIT, 0.72), (SPLIT, 0.3)):  # a short rail beside the slope
+        with m.at(x, y):
+            m.cyl(0.045, 0.46 if y > 0.5 else 0.34, DARK, sides=8)
+            with m.at(z=0.48 if y > 0.5 else 0.36):
+                m.ball(0.06, DARK, sides=8)
+    m.tube([(SPLIT, 0.72, 0.4), (SPLIT, 0.3, 0.28)], 0.03, DARK, sides=6)
     for s in (-1, 1):
         with m.at(s * W / 2, 0, turn=-s * 90):
             f.bricks(m, 4.2, 1.8, "#a06a4c", 14, seed=s * 3)
@@ -161,13 +172,7 @@ def build(m):
             d.poster(m, w, h, sky, kind, border="#9a6a3a", color=color)
     with m.at(-1.45, D / 2 - 0.02, 1.75):
         f.sign(m, "OUR ART", 0.6, 0.17, "#f4f4fa", "#2f56a8", border="#9a6a3a", size=0.075)
-    with m.at(-2.55, D / 2):
-        bookcase(m, 1.0, 0.95, 2)
-        with m.at(-0.2, -0.16, 0.96):
-            d.book_pile(m, ("#d98a2e", "#3f7f78", "#d9d2c0"), 3)
-        with m.at(0.22, -0.16, 0.96):
-            d.book_pile(m, ("#4f8a3a", "#2f5c3a"), 2)
-    with m.at(-2.98, 0.2, turn=90):
+    with m.at(-2.98, 0.0, turn=90):
         m.box(0.4, 0.34, 0.62, "#7d6f86", bevel=0.01)
         for z in (0.06, 0.34):
             with m.at(0, -0.175, z):
@@ -176,36 +181,43 @@ def build(m):
                     m.box(0.12, 0.02, 0.03, "#5a6f7c")
         with m.at(z=0.62):
             d.book_pile(m, ("#7a3f8a",), 1)
-    with m.at(-1.35, 1.2):
-        f.table(m, 0.95, 0.46, "#7a4c34", leg=DARK)
-        with m.at(z=f.TABLE):
-            with m.at(-0.08):
-                m.box(0.5, 0.34, 0.008, "#4f6b3a")
-            with m.at(-0.1, 0.02):
-                m.box(0.24, 0.17, 0.07, "#3d4654", top=(0.9, 0.5), bevel=0.01)
-                with m.at(0, 0.03, 0.06):
-                    m.box(0.16, 0.01, 0.1, f.PAPER)
-            with m.at(0.32, 0.04):
-                m.cyl(0.05, 0.015, f.GOLD, sides=9)
-                m.tube([(0, 0, 0.01), (0.02, 0, 0.14), (-0.06, 0, 0.18)], 0.012, f.GOLD, sides=5)
-                with m.at(-0.1, 0, 0.14):
-                    m.box(0.14, 0.06, 0.035, f.GOLD, top=(0.8, 0.5))
-    with m.at(-1.35, 1.62):
-        f.sofa(m, 1, LEATHER, "study", dark=LEATHER_DARK, wood=DARK)
-        with m.at(0, 0.17, 0.4, tilt=-12):
-            m.box(0.4, 0.1, 0.3, LEATHER, bevel=0.04)
-    with m.at(-0.45, 1.95):
-        m.cyl(0.12, 0.025, DARK, sides=8)
-        m.cyl(0.02, 0.85, DARK, sides=6)
-        for k in range(3):
-            with m.at(0, 0, 0.78, turn=k * 120 + 30):
-                m.tube([(0, 0, 0), (0.11, 0, 0.03), (0.13, 0, 0.1)], 0.013, DARK, sides=4)
-        with m.at(-0.1, -0.06, 0.84):
-            d.hat(m, "#d978a8")
-    with m.at(-0.35, 1.1):
-        m.box(0.36, 0.32, 0.24, "#a8835c", bevel=0.01)
-        with m.at(z=0.24):
-            d.fern(m, 0.34, leaf="#5f8a5c")
+    with m.at(z=OFFICE):
+        with m.at(-2.55, D / 2):
+            bookcase(m, 1.0, 0.95, 2)
+            with m.at(-0.2, -0.16, 0.96):
+                d.book_pile(m, ("#d98a2e", "#3f7f78", "#d9d2c0"), 3)
+            with m.at(0.22, -0.16, 0.96):
+                d.book_pile(m, ("#4f8a3a", "#2f5c3a"), 2)
+        with m.at(-1.35, 1.2):
+            f.table(m, 0.95, 0.46, "#7a4c34", leg=DARK)
+            with m.at(z=f.TABLE):
+                with m.at(-0.08):
+                    m.box(0.5, 0.34, 0.008, "#4f6b3a")
+                with m.at(-0.1, 0.02):
+                    m.box(0.24, 0.17, 0.07, "#3d4654", top=(0.9, 0.5), bevel=0.01)
+                    with m.at(0, 0.03, 0.06):
+                        m.box(0.16, 0.01, 0.1, f.PAPER)
+                with m.at(0.32, 0.04):
+                    m.cyl(0.05, 0.015, f.GOLD, sides=9)
+                    m.tube([(0, 0, 0.01), (0.02, 0, 0.14), (-0.06, 0, 0.18)], 0.012, f.GOLD, sides=5)
+                    with m.at(-0.1, 0, 0.14):
+                        m.box(0.14, 0.06, 0.035, f.GOLD, top=(0.8, 0.5))
+        with m.at(-1.35, 1.62):
+            f.sofa(m, 1, LEATHER, "study", dark=LEATHER_DARK, wood=DARK)
+            with m.at(0, 0.17, 0.4, tilt=-12):
+                m.box(0.4, 0.1, 0.3, LEATHER, bevel=0.04)
+        with m.at(-0.45, 1.95):
+            m.cyl(0.12, 0.025, DARK, sides=8)
+            m.cyl(0.02, 0.85, DARK, sides=6)
+            for k in range(3):
+                with m.at(0, 0, 0.78, turn=k * 120 + 30):
+                    m.tube([(0, 0, 0), (0.11, 0, 0.03), (0.13, 0, 0.1)], 0.013, DARK, sides=4)
+            with m.at(-0.1, -0.06, 0.84):
+                d.hat(m, "#d978a8")
+        with m.at(-0.35, 1.1):
+            m.box(0.36, 0.32, 0.24, "#a8835c", bevel=0.01)
+            with m.at(z=0.24):
+                d.fern(m, 0.34, leaf="#5f8a5c")
 
     # The press, its proofs on a board, and the reporters.
     printing_press(m)
@@ -241,13 +253,13 @@ def build(m):
     for y1, y2, high in ((D / 2 - 0.05, 1.0, H - 0.1), (-0.45, -1.25, 0.85)):
         for y in (y1, y2):
             with m.at(SPLIT, y):
-                m.box(0.08, 0.08, high, "#9a7a62")
+                m.box(0.16, 0.12, high, "#a88a70")
         for z in (high * 0.45, high * 0.7, high - 0.08):
             with m.at(SPLIT, (y1 + y2) / 2, z):
-                m.box(0.05, y1 - y2, 0.06, "#9a7a62")
+                m.box(0.14, y1 - y2, 0.07, "#a88a70")
     for k in range(5):
         with m.at(SPLIT, 1.18 + k * 0.2, H * 0.62, tilt=20):
-            m.box(0.025, 0.03, 0.62, "#86664f")
+            m.box(0.14, 0.04, 0.62, "#86664f")
 
     # The news desk, below the name of the paper.
     with m.at(1.0, D / 2, 1.42):
@@ -302,11 +314,12 @@ def build(m):
             for s in sides:
                 with m.at(s * 0.38):
                     m.spot("game", turn=-s * 90)
-    for x, y in ((-2.0, 0.35), (1.55, 0.1)):
-        with m.at(x, y, H + 0.1):
+    for x in (-2.55, 1.8):  # fans, hanging from a beam each
+        m.tube([(x, D / 2, H), (x, 1.35, H)], 0.04, DARK, sides=4)
+        with m.at(x, 1.35, H):
             fan(m)
     with m.at(W / 2 - 0.02, 1.75, 1.5, turn=-90):
         d.wall_lamp(m)
-    m.spot("browse", -2.45, 1.45, turn=180)
+    m.spot("browse", -2.45, 1.45, OFFICE, turn=180)
     with m.at(1.75, 0.15):
         d.chat(m)

@@ -81,6 +81,7 @@ def build(m):
         f.sign(m, "DANCE!", 1.2, 0.5, DARKER, "#ffffff", border=PINK, size=0.2, glow=True)
     with m.at(2.5, D / 2):
         f.stairway(m, 0.6, 1.25, "#4a6a8a", DARKER, step="#5a6068")
+        m.spot("door", 0, -0.1, 0.6)
         for s in (-1, 1):
             with m.at(s * 0.45, -0.1):
                 m.cyl(0.07, 1.35, CYAN, sides=12, material="glow")
@@ -120,6 +121,7 @@ def build(m):
     for x, y, turn, h in ((-2.95, 1.85, 35, 0.8), (1.95, 1.9, -12, 0.5), (-2.95, -1.95, 60, 0.5)):
         with m.at(x, y, turn=turn):
             f.speaker(m, h)
+    m.spot("door", -2.95, 1.7, 0.75)  # the large speaker hides a ladder
     for s in (-1, 1):
         with m.at(s * 1.3, 1.75, 0.95, turn=-s * 14):
             f.speaker(m, 0.4)

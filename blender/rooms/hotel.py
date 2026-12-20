@@ -75,6 +75,8 @@ def build(m):
             f.star(m, 0.15, "#fff0b0")
         with m.at(0, -0.35):
             m.box(1.0, 0.5, 0.008, "#4a4a52")
+        for z in (0.25, 1.5):  # two floors to go to
+            m.spot("door", 0, -0.1, z)
 
     # The fountain: a pool with a leaping fish.
     with m.at(0, 0.05):

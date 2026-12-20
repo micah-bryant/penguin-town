@@ -16,7 +16,7 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
-MATERIALS = ("body", "glow", "tint")
+MATERIALS = ("body", "glow", "tint", "glass")
 
 SNOW = "#f6faff"
 SNOW_SHADE = "#cfdcf2"

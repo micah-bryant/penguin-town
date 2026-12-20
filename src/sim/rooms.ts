@@ -28,6 +28,7 @@ const ACTIVITIES = {
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
+  arcade: { seconds: 25, pose: "play", bubble: "🕹️" },
   study: { seconds: 35, pose: "sit", bubble: "✏️" },
   watch: { seconds: 35, pose: "sit", bubble: "👏" },
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
@@ -45,6 +46,8 @@ const ACTIVITIES = {
   train: { seconds: 18, pose: "swing", bubble: "💪" },
   mine: { seconds: 16, pose: "swing", bubble: "💎" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
+  run: { seconds: 25, pose: "walk", bubble: "💦" },
+  swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** One glide across the ice to another mark. Visits list it many times, so penguins keep skating. */
   skate: { seconds: 0.2, pose: "skate", glide: 2.6, fenced: true },
   slide: { seconds: 1, pose: "sit", item: "tube", glide: 4 },
@@ -60,7 +63,8 @@ export function activityEntry(activity: Activity): ActivityEntry {
 }
 
 /** Rooms that are reached from inside another one. */
-export type HiddenRoom = "beacon" | "bookRoom" | "attic" | "commandRoom"
+export type HiddenRoom =
+  "beacon" | "bookRoom" | "attic" | "commandRoom" | "danceLounge" | "boilerRoom" | "spa" | "rooftop" | "undergroundPool"
 
 /** The room behind a building's front door has the building's own name. */
 export type RoomName = ObjectType | HiddenRoom
@@ -72,15 +76,15 @@ interface RoomEntry {
   visits: Activity[][]
   /** Has a table where the player can play Frosty Four. */
   hasTable?: true
-  /** The way to another room, and the words on its button. The room's model marks where it is. */
-  door?: { to: RoomName; label: string }
+  /** The ways to other rooms, and the words on their buttons. The room's model marks where each is, in the same order. */
+  doors?: { to: RoomName; label: string }[]
 }
 
 /** What goes on inside each room. Every building has one. */
 export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
-    door: { to: "bookRoom", label: "Go upstairs" },
+    doors: [{ to: "bookRoom", label: "Go upstairs" }],
     visits: [
       ["order", "drink"],
       ["chat", "order", "drink", "read"],
@@ -118,6 +122,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   mineShack: {
+    doors: [{ to: "undergroundPool", label: "Into the cave" }],
     visits: [
       ["mine", "chat", "mine"],
       ["mine", "sit"],
@@ -134,7 +139,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
   },
   phoneOffice: {
     order: "❓",
-    door: { to: "commandRoom", label: "A loose panel?" },
+    doors: [{ to: "commandRoom", label: "A loose panel?" }],
     visits: [
       ["order", "work"],
       ["call", "drink"],
@@ -142,6 +147,10 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   nightClub: {
+    doors: [
+      { to: "danceLounge", label: "Go upstairs" },
+      { to: "boilerRoom", label: "A hollow speaker?" },
+    ],
     visits: [
       ["dance", "drink"],
       ["dance", "chat", "dance"],
@@ -150,6 +159,10 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
   },
   hotel: {
     order: "🔑",
+    doors: [
+      { to: "spa", label: "Lift to the spa" },
+      { to: "rooftop", label: "Lift to the roof" },
+    ],
     visits: [
       ["order", "sleep"],
       ["order", "eat"],
@@ -158,7 +171,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
   },
   skiLodge: {
     hasTable: true,
-    door: { to: "attic", label: "Climb to the attic" },
+    doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],
       ["read", "chat", "game"],
@@ -203,7 +216,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   lighthouse: {
-    door: { to: "beacon", label: "Climb to the beacon" },
+    doors: [{ to: "beacon", label: "Climb to the beacon" }],
     visits: [
       ["watch"],
       ["chat", "watch"],
@@ -218,7 +231,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   beacon: {
-    door: { to: "lighthouse", label: "Go back down" },
+    doors: [{ to: "lighthouse", label: "Go back down" }],
     visits: [
       ["lookout", "browse"],
       ["browse", "sit", "lookout"],
@@ -226,7 +239,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   bookRoom: {
-    door: { to: "coffeeShop", label: "Go downstairs" },
+    doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
       ["browse", "read"],
       ["study", "chat"],
@@ -234,7 +247,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   attic: {
-    door: { to: "skiLodge", label: "Go back down" },
+    doors: [{ to: "skiLodge", label: "Go back down" }],
     visits: [
       ["browse", "game"],
       ["read", "chat"],
@@ -242,11 +255,60 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, 
     ],
   },
   commandRoom: {
-    door: { to: "phoneOffice", label: "Back to the phones" },
+    doors: [{ to: "phoneOffice", label: "Back to the phones" }],
     visits: [
       ["tinker", "study", "tinker"],
       ["study", "chat"],
       ["work", "tinker"],
+    ],
+  },
+  danceLounge: {
+    doors: [{ to: "nightClub", label: "Go downstairs" }],
+    visits: [
+      ["arcade", "drink"],
+      ["throw", "chat", "arcade"],
+      ["browse", "drink", "throw"],
+    ],
+  },
+  boilerRoom: {
+    doors: [
+      { to: "nightClub", label: "Climb back up" },
+      { to: "undergroundPool", label: "To the pool" },
+    ],
+    visits: [
+      ["browse", "read"],
+      ["tinker", "chat"],
+      ["browse", "chat", "read"],
+    ],
+  },
+  spa: {
+    doors: [{ to: "hotel", label: "Back to the lobby" }],
+    visits: [
+      ["run", "sit"],
+      ["dance", "run", "sleep"],
+      ["train", "sit"],
+      ["chat", "dance", "sleep"],
+    ],
+  },
+  rooftop: {
+    order: "🥤",
+    doors: [{ to: "hotel", label: "Back to the lobby" }],
+    visits: [
+      ["swim", "sleep"],
+      ["order", "drink"],
+      ["chat", "swim", "sit"],
+      ["play", "order", "drink"],
+    ],
+  },
+  undergroundPool: {
+    doors: [
+      { to: "mineShack", label: "To the mine" },
+      { to: "boilerRoom", label: "To the boiler room" },
+    ],
+    visits: [
+      ["swim", "browse"],
+      ["chat", "swim"],
+      ["swim", "sit"],
     ],
   },
 }
@@ -256,6 +318,11 @@ const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
   bookRoom: "Book Room",
   attic: "Attic",
   commandRoom: "Command Room",
+  danceLounge: "Dance Lounge",
+  boilerRoom: "Boiler Room",
+  spa: "Spa",
+  rooftop: "Rooftop",
+  undergroundPool: "Underground Pool",
 }
 
 export function roomTitle(room: RoomName): string {

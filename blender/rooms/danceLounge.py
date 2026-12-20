@@ -1,0 +1,286 @@
+"""Above the dance floor: arcade machines, a game of throwing at targets, and a window in the floor to watch the dancers."""
+
+import math
+
+import decor as d
+import furniture as f
+from furniture import D, H, W
+
+WALL, SIDE, TRIM = "#5d74a6", "#46647f", "#2f4560"
+FLOOR, RINGS = "#b5584a", ("#f0b483", "#f88e70", "#f3cfa0")
+BLUE, PINK, YELLOW = "#4f8cff", "#f04ae8", "#ffe23f"
+WOOD, WOOD_LIGHT = "#8f5238", "#b98350"
+TILES = ("#b0203a", "#3fae4a", "#c8c03a", "#8a3fc8", "#5fc0b0")
+
+
+def disc(m, rx, ry, color, z, sides=40):
+    m.loft([[(rx * math.cos(a), ry * math.sin(a), h) for a in (math.tau * k / sides for k in range(sides))] for h in (0, z)], color)
+
+
+def window_in_floor(m):
+    """Steel around glass, with the tiles of the dance floor below."""
+    disc(m, 0.66, 0.46, "#7d879c", 0.05)
+    disc(m, 0.57, 0.38, "#23232e", 0.052)
+    for i in range(6):
+        for j in range(4):
+            x, y = -0.42 + i * 0.168, -0.26 + j * 0.175
+            if (x / 0.52) ** 2 + (y / 0.36) ** 2 < 0.95:
+                with m.at(x, y, 0.054):
+                    m.sheet([[(-0.075, v, 0), (0.075, v, 0)] for v in (-0.078, 0.078)], TILES[(i * 2 + j * 3) % 5], material="glow")
+    for x, wide in ((-0.16, 0.05), (-0.05, 0.025)):
+        with m.at(x, 0.02, 0.057):
+            m.sheet([[(v * 0.25 - wide, v, 0), (v * 0.25 + wide, v, 0)] for v in (-0.2, 0.2)], "#eef4ff", material="glow")
+
+
+def machine(m, body, trim, screen, name, ink):
+    """An arcade machine facing -Y, with the box a penguin stands on to play."""
+    side = [(-0.02, 0), (-0.5, 0), (-0.5, 0.34), (-0.4, 0.42), (-0.3, 0.82), (-0.46, 0.9), (-0.46, 1.06), (-0.02, 1.12)]
+    for s in (-1, 1):
+        with m.at(s * 0.25, 0), m.at(turn=90):
+            m.slab([(y, z) for y, z in side][::-1], 0.04 if s < 0 else -0.04, body, back_face=True)
+    with m.at(0, -0.24):
+        m.box(0.46, 0.46, 0.34, trim)
+    with m.at(0, -0.13, 0.34):
+        m.box(0.46, 0.24, 0.74, body)
+    m.sheet([[(-0.23, -0.49, 0.34), (0.23, -0.49, 0.34)], [(-0.23, -0.39, 0.42), (0.23, -0.39, 0.42)]], trim)
+    m.sheet([[(-0.23, -0.39, 0.42), (0.23, -0.39, 0.42)], [(-0.23, -0.3, 0.82), (0.23, -0.3, 0.82)]], "#22222c")
+    m.sheet([[(-0.18, -0.385, 0.46), (0.18, -0.385, 0.46)], [(-0.18, -0.31, 0.79), (0.18, -0.31, 0.79)]], screen, material="glow")
+    for x, z, color in ((-0.08, 0.55, "#ffffff"), (0.06, 0.66, YELLOW), (0.1, 0.56, PINK)):
+        with m.at(x, -0.375 + (z - 0.46) * 0.22, z):
+            m.box(0.05, 0.01, 0.05, color, material="glow")
+    with m.at(0, -0.46, 0.88):
+        m.box(0.46, 0.04, 0.19, trim)
+        with m.at(0, -0.024, 0.095):
+            m.text(name, 0.09, ink, depth=0.008, width=0.36, material="glow")
+    with m.at(-0.09, -0.44, 0.38):
+        m.cyl(0.012, 0.07, "#22222c", sides=5)
+        with m.at(z=0.08):
+            m.ball(0.032, "#e0382c", sides=7)
+    for x in (0.05, 0.13):
+        with m.at(x, -0.44, 0.38):
+            m.cyl(0.022, 0.02, YELLOW, sides=7)
+    with m.at(0, -0.68):
+        m.box(0.3, 0.24, 0.1, WOOD)
+    m.spot("arcade", 0, -0.66, 0.1, turn=180)
+
+
+def targets(m):
+    """A booth with a street at night, targets that move, and a fence to throw from behind."""
+    with m.at(0, -0.02):
+        m.box(2.2, 0.04, 1.2, "#17303a")
+    for k, (x, w, h) in enumerate(((-0.82, 0.42, 0.75), (-0.4, 0.36, 0.95), (0, 0.44, 0.68), (0.42, 0.36, 0.88), (0.82, 0.42, 0.72))):
+        with m.at(x, -0.05):
+            m.box(w, 0.03, h, ("#2c3f58", "#24344a")[k % 2])
+            for i in range(2):
+                for j in range(3):
+                    if (i + j + k) % 3:
+                        with m.at((i - 0.5) * 0.17, -0.02, h - 0.2 - j * 0.15):
+                            m.box(0.07, 0.006, 0.08, "#e8d86a", material="glow")
+    for x, z, color in ((-0.62, 0.86, "#2f56c8"), (0, 0.97, "#d9323a"), (0.62, 0.86, "#2f56c8")):
+        with m.at(x, -0.1, z), m.at(tilt=90):
+            for i, r in enumerate((0.17, 0.13, 0.09, 0.045)):
+                with m.at(z=i * 0.004):
+                    m.cyl(r, 0.02, "#ffffff" if i % 2 else color, sides=18)
+    for s in (-1, 1):
+        m.tube([(s * 1.16, -0.14, 0), (s * 1.18, -0.14, 0.6), (s * 1.08, -0.14, 1.15), (s * 0.8, -0.14, 1.28)], 0.065, YELLOW, sides=6)
+        m.tube([(s * 1.05, -0.16, 0), (s * 1.07, -0.16, 0.6), (s * 0.97, -0.16, 1.08), (s * 0.75, -0.16, 1.2)], 0.055, "#b8302a", sides=6)
+    with m.at(0, -0.14, 1.2):
+        m.box(1.7, 0.12, 0.12, "#b8302a")
+    with m.at(0, -0.2):
+        m.box(2.1, 0.3, 0.3, "#9aa2b4", bevel=0.02)
+        with m.at(0, -0.155, 0.05):
+            m.box(1.2, 0.02, 0.2, "#fbeefb")
+            with m.at(0, -0.015, 0.1):
+                m.text("KNOCK THEM DOWN!", 0.1, "#6a2a94", depth=0.008, width=1.05)
+        for s, color in ((-1, "#b8202a"), (1, "#2456a8")):
+            with m.at(s * 0.82, -0.155, 0.05):
+                m.box(0.32, 0.02, 0.2, color)
+                with m.at(0, -0.01, 0.025):
+                    m.box(0.27, 0.01, 0.15, "#22222c")
+                    with m.at(0, -0.008, 0.075):
+                        m.text("07" if s < 0 else "12", 0.1, "#e8f0f4", depth=0.006, material="glow")
+    with m.at(0, -0.12, 1.48):  # how long the game lasts
+        m.slab([(-0.72, -0.18), (0.72, -0.18), (0.82, 0.24), (-0.82, 0.24)], 0.08, "#1c1c26")
+        m.tube(
+            [(-0.7, -0.02, -0.18), (0.7, -0.02, -0.18), (0.81, -0.02, 0.24), (-0.81, -0.02, 0.24), (-0.7, -0.02, -0.18)],
+            0.035,
+            PINK,
+            sides=6,
+            material="glow",
+        )
+        with m.at(0, -0.01, 0.03):
+            m.text("01:27", 0.22, "#f4f8ff", depth=0.008, width=0.72, material="glow")
+
+
+def neon_face(m):
+    """A pet in blue neon on a wall, facing -Y."""
+    n = 16
+    ring = [(0.26 * math.cos(math.tau * k / n), 0, 0.3 * math.sin(math.tau * k / n)) for k in range(n + 1)]
+    m.tube(ring, 0.022, BLUE, sides=5, material="glow")
+    for lean in (-50, -25, 0, 25, 50):
+        a = math.radians(90 - lean)
+        m.tube(
+            [(0.24 * math.cos(a), 0, 0.28 * math.sin(a)), (0.36 * math.cos(a), 0, 0.44 * math.sin(a))], 0.02, BLUE, sides=5, material="glow"
+        )
+    for s in (-1, 1):
+        eye = [(s * 0.09 + 0.07 * math.cos(math.tau * k / 8), 0, 0.06 + 0.1 * math.sin(math.tau * k / 8)) for k in range(9)]
+        m.tube(eye, 0.016, "#a9ccff", sides=4, material="glow")
+    m.tube([(-0.13, 0, -0.1), (-0.06, 0, -0.16), (0.06, 0, -0.16), (0.13, 0, -0.1)], 0.018, "#a9ccff", sides=4, material="glow")
+
+
+def neon_star(m, r=0.13):
+    points = [
+        ((r if k % 2 else r * 0.5) * math.sin(math.pi * k / 5), 0, (r if k % 2 else r * 0.5) * math.cos(math.pi * k / 5)) for k in range(11)
+    ]
+    m.tube(points, 0.018, YELLOW, sides=4, material="glow")
+
+
+def neon_sun(m, r=0.1):
+    m.tube(
+        [(r * math.cos(math.tau * k / 10), 0, r * math.sin(math.tau * k / 10)) for k in range(11)], 0.018, PINK, sides=4, material="glow"
+    )
+    for k in range(8):
+        a = math.tau * k / 8
+        m.tube(
+            [(1.3 * r * math.cos(a), 0, 1.3 * r * math.sin(a)), (1.9 * r * math.cos(a), 0, 1.9 * r * math.sin(a))],
+            0.016,
+            PINK,
+            sides=4,
+            material="glow",
+        )
+
+
+def spotlight(m, turn):
+    with m.at(turn=turn, tilt=-55):
+        m.cyl(0.13, 0.2, "#4a5068", top=0.08, sides=10)
+        with m.at(z=-0.012):
+            m.cyl(0.11, 0.012, "#fffbb0", sides=10, material="glow")
+
+
+def drinks(m):
+    """A machine full of drinks, facing -Y."""
+    with m.at(0, -0.24):
+        m.box(0.55, 0.46, 0.95, "#8d8aa4", bevel=0.02)
+        with m.at(0, -0.235, 0.7):
+            m.box(0.4, 0.02, 0.17, "#8a1c2a")
+            with m.at(0, -0.014, 0.085):
+                m.text("DRINKS", 0.07, "#ffffff", depth=0.006, width=0.32)
+        for k, color in enumerate(("#7a2aa8", "#3fae4a", "#f5e04a", "#e8862a", "#7a4a2a")):
+            with m.at(-0.04, -0.235, 0.61 - k * 0.075):
+                m.box(0.3, 0.02, 0.055, color)
+            with m.at(0.17, -0.235, 0.61 - k * 0.075):
+                m.box(0.06, 0.025, 0.04, "#f4f4f8")
+        with m.at(0, -0.235, 0.08):
+            m.box(0.36, 0.015, 0.16, "#22222c")
+        with m.at(0.1, 0, 0.95):
+            m.cyl(0.04, 0.11, "#b8202a", sides=9)
+
+
+def table(m, seats):
+    """Square and turned a little, with things to drink."""
+    m.cyl(0.18, 0.02, "#6a5a5a", sides=14)
+    m.cyl(0.04, f.TABLE - 0.03, "#6a5a5a", sides=8)
+    with m.at(0, 0, f.TABLE - 0.035, turn=30):
+        m.box(0.5, 0.5, 0.035, WOOD_LIGHT, bevel=0.01)
+        with m.at(-0.12, 0.12, 0.035):
+            m.box(0.07, 0.1, 0.12, "#d4d6dc")
+        with m.at(0.12, 0.08, 0.035):
+            m.cyl(0.025, 0.13, "#9fd4f0", top=0.018, sides=8)
+        with m.at(-0.1, -0.14, 0.035):
+            m.cyl(0.028, 0.08, "#b8202a", sides=8)
+    for _ in f.around(m, 0.44, seats):
+        f.chair(m, WOOD, "drink", frame="#6f3b26")
+
+
+def build(m):
+    f.floor(m, (FLOOR,), tile=W)
+    f.walls(m, WALL, TRIM, side=SIDE)
+    m.aisle((2.86, 0.3, -0.6), (2.86, -0.85), (1.15, -0.2), (0.0, 0.05), (-1.15, -0.1), (-2.0, 0.1))
+
+    with m.at(0, -0.85):
+        for (rx, ry), color, z in zip(((2.15, 1.3), (1.65, 1.0), (1.15, 0.7)), RINGS, (0.006, 0.01, 0.014), strict=True):
+            disc(m, rx, ry, color, z)
+            for k in range(0, 26):
+                a = math.tau * (k + 0.5) / 26
+                with m.at(rx * math.cos(a), ry * math.sin(a), z):
+                    m.ball(0.028, "#fff3d0", scale=(1, 1, 0.5), sides=6, material="glow")
+        window_in_floor(m)
+    m.spot("browse", 0.0, -0.22, 0.014)
+
+    with m.at(0, D / 2):
+        targets(m)
+    with m.at(0, 1.22):  # the fence
+        with m.at(0, 0.1):
+            m.box(1.9, 0.5, 0.012, "#55546a")
+        f.rail(
+            m,
+            [(-0.85, 0.3, 0), (-0.95, -0.12, 0), (-0.3, -0.12, 0), (0.3, -0.12, 0), (0.95, -0.12, 0), (0.85, 0.3, 0)],
+            "#d9dce6",
+            h=0.24,
+            r=0.028,
+        )
+    for x in (-0.6, 0, 0.6):
+        m.spot("throw", x, 0.5, turn=180)
+
+    for x, y, turn, look in (
+        (-1.72, 2.0, 18, ("#8a1f28", "#b03038", "#4a4a52", "ROBOTS", YELLOW)),
+        (-2.6, 1.55, 42, ("#2a6fa8", "#c07a1e", "#e8d8a8", "NUTS & GEARS", "#ffc23f")),
+        (1.72, 2.0, -18, ("#4a4a9c", "#3f78c4", "#bfe0f4", "COLD FEET", "#e8f4ff")),
+        (2.6, 1.55, -42, ("#8fa0b4", "#5f7f9c", "#7fa890", "STAR RUN", "#ffffff")),
+    ):
+        with m.at(x, y, turn=turn):
+            machine(m, *look)
+    with m.at(-W / 2 + 0.02, 0.12, turn=90):
+        drinks(m)
+    m.spot("browse", -2.4, 0.12, turn=-90)
+    with m.at(-2.95, -0.42):
+        d.bucket(m, "#4f7f94", 0.13)
+        for x, color in ((-0.04, "#b8202a"), (0.05, "#9fd4f0")):
+            with m.at(x, 0, 0.18, lean=x * 400):
+                m.cyl(0.03, 0.1, color, sides=7)
+    with m.at(-2.35, -1.3):
+        table(m, (70, 160, 250, 340))
+    with m.at(2.05, -1.5):
+        table(m, (20, 110, 290))
+
+    # The stairs down, on the right.
+    with m.at(2.86, -0.15):
+        f.hatch(m, 0.5, 1.1, ("#d9c48a", "#c0aa70", "#9a8656", "#6b5c3c", "#3c3424"))
+        f.rail(m, [(-0.31, -0.55, 0), (-0.31, 0, 0), (-0.31, 0.6, 0), (0.28, 0.6, 0)], "#8f98b8", h=0.34, r=0.025)
+        m.spot("door", 0, 0, 0.35)
+
+    # Neon on the walls, loudspeakers, spotlights and their cables.
+    for s in (-1, 1):
+        with m.at(s * (W / 2 - 0.05), 0.5, 1.0, turn=-s * 90):
+            for k in range(5):  # the grid behind it
+                with m.at(-0.5 + k * 0.25, 0.03, -0.62):
+                    m.box(0.015, 0.01, 1.3, "#1c2c44")
+                with m.at(0, 0.03, -0.5 + k * 0.26):
+                    m.box(1.1, 0.01, 0.015, "#1c2c44")
+            with m.at(scale=1.7):
+                neon_face(m)
+        for y, z, shape, size in (
+            (1.45, 1.5, neon_star, 0.2),
+            (1.5, 0.95, neon_star, 0.16),
+            (-0.45, 1.5, neon_sun, 0.15),
+            (-0.5, 0.95, neon_star, 0.2),
+            (-1.05, 1.35, neon_sun, 0.15),
+            (-1.65, 1.5, neon_star, 0.2),
+        ):
+            with m.at(s * (W / 2 - 0.04), y, z, turn=-s * 90):
+                shape(m, size)
+            m.tube([(s * (W / 2 - 0.02), y, z + size), (s * (W / 2 - 0.02), y + 0.05, H)], 0.01, "#1c2c44", sides=3)
+        with m.at(s * 2.3, D / 2 - 0.2, 1.32, turn=-s * 12):
+            f.speaker(m, 0.55)
+        m.tube([(s * 2.35, 2.15, 1.35), (s * 2.3, 2.16, 1.0), (s * 2.4, 2.16, 0.0)], 0.014, "#8a1f28", sides=4)
+        for x, turn in ((1.35, -25), (1.85, -5)):
+            with m.at(s * x, D / 2 - 0.32, H - 0.02 + (x - 1.35) * 0.2):
+                spotlight(m, s * turn)
+                m.cyl(0.012, 0.2, "#4a5068", sides=4)
+        with m.at(s * 1.6, D / 2 - 0.2, H + 0.02), m.at(-0.5, lean=90):
+            m.cyl(0.02, 1.0, "#4a5068", sides=6)
+    d.speaker_cable(m, [(-1.35, 1.75), (-1.2, 1.5), (-1.28, 1.35)], "#8a1f28")
+    with m.at(-0.85, -1.85):
+        d.chat(m)
+    with m.at(1.5, 0.45):
+        d.chat(m)

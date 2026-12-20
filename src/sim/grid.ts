@@ -15,23 +15,38 @@ export function coastRadius(angle: number): number {
   return oval * (1 + bays)
 }
 
-/** How far tiles stay from the edge of the snow. */
+/** How far tiles on land stay from the edge of the snow. */
 const SHORE = 0.5
+/** How far the slope down to the water reaches beyond the snow. */
+const SLOPE = 1.3
 
-/** Which tiles can be built on: those with all four corners on the snow. */
-const LAND = Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
-  const x = (index % GRID_SIZE) - GRID_SIZE / 2
-  const z = Math.floor(index / GRID_SIZE) - GRID_SIZE / 2
-  return [
-    [x, z],
-    [x + 1, z],
-    [x, z + 1],
-    [x + 1, z + 1],
-  ].every(([cornerX, cornerZ]) => Math.hypot(cornerX!, cornerZ!) < coastRadius(Math.atan2(cornerZ!, cornerX!)) - SHORE)
-})
+/** For every tile, whether all four corners pass a test of how far they are beyond the edge of the snow. */
+function tilesWhere(passes: (beyond: number) => boolean): boolean[] {
+  return Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
+    const x = (index % GRID_SIZE) - GRID_SIZE / 2
+    const z = Math.floor(index / GRID_SIZE) - GRID_SIZE / 2
+    return [
+      [x, z],
+      [x + 1, z],
+      [x, z + 1],
+      [x + 1, z + 1],
+    ].every(([cornerX, cornerZ]) =>
+      passes(Math.hypot(cornerX!, cornerZ!) - coastRadius(Math.atan2(cornerZ!, cornerX!))),
+    )
+  })
+}
+
+const LAND = tilesWhere((beyond) => beyond < -SHORE)
+const SEA = tilesWhere((beyond) => beyond > SLOPE)
+
+const isOnMap = (x: number, z: number) => x >= 0 && z >= 0 && x < GRID_SIZE && z < GRID_SIZE
 
 export function isLand(x: number, z: number): boolean {
-  return x >= 0 && z >= 0 && x < GRID_SIZE && z < GRID_SIZE && LAND[tileIndex(x, z)]!
+  return isOnMap(x, z) && LAND[tileIndex(x, z)]!
+}
+
+function isSea(x: number, z: number): boolean {
+  return isOnMap(x, z) && SEA[tileIndex(x, z)]!
 }
 
 /** Quarter turns. */
@@ -75,17 +90,19 @@ function isCoast(x: number, z: number): boolean {
   return false
 }
 
-/** Whether the ground suits it: all on land, and touching the coast if it belongs there. */
+/** Whether the ground suits it: all on land and touching the coast if it belongs there, or all in the sea if it floats. */
 export function suits(type: ObjectType, spot: Spot): boolean {
   const { width, depth } = footprint(type, spot.rotation)
+  const { coastal, afloat } = catalogEntry(type)
+  const fits = afloat ? isSea : isLand
   let coast = false
   for (let z = spot.z; z < spot.z + depth; z++) {
     for (let x = spot.x; x < spot.x + width; x++) {
-      if (!isLand(x, z)) return false
+      if (!fits(x, z)) return false
       coast ||= isCoast(x, z)
     }
   }
-  return coast || !catalogEntry(type).coastal
+  return coast || !coastal
 }
 
 /** The tiles from one to another, each sharing a side with the one before. Includes both ends. */

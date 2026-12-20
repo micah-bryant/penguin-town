@@ -80,6 +80,8 @@ test.each([
     }),
   ],
   ["a lighthouse far from the sea", save({ objects: [{ ...igloo, type: "lighthouse", x: 15, z: 15 }] })],
+  ["an iceberg on land", save({ objects: [{ ...igloo, type: "iceberg" }] })],
+  ["an upgraded park", save({ objects: [{ ...igloo, type: "petPark", level: 2 }] })],
   ["overlapping buildings", save({ objects: [igloo, { ...igloo, x: 13 }] })],
 ])("refuses %s", (_, text) => {
   expect(() => readSave(text)).toThrow(SaveError)
@@ -98,9 +100,9 @@ test("ignores extra fields instead of keeping them", () => {
   expect(objects).toEqual([igloo])
 })
 
-test("the classic layout is a valid island with every building on it", () => {
+test("the classic layout is a valid island with every building and place on it", () => {
   const island = { coins: 0, objects: CLASSIC_LAYOUT }
   expect(readSave(writeSave(island))).toEqual(island)
-  const buildings = OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "building")
-  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type))).toEqual(new Set(buildings))
+  const sights = OBJECT_TYPES.filter((type) => catalogEntry(type).kind !== "decoration")
+  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type))).toEqual(new Set(sights))
 })

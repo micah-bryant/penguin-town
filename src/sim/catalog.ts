@@ -1,7 +1,7 @@
 export interface CatalogEntry {
   name: string
-  /** Only buildings can be upgraded. */
-  kind: "building" | "decoration"
+  /** Only buildings can be entered and upgraded. Places are outdoors. */
+  kind: "building" | "place" | "decoration"
   /** Footprint in tiles when not rotated; the front faces the +depth side. */
   width: number
   depth: number
@@ -18,6 +18,8 @@ export interface CatalogEntry {
   unique?: true
   /** Can only stand near the coast. */
   coastal?: true
+  /** Stands in the sea instead of on land. */
+  afloat?: true
 }
 
 type Effects = Partial<Pick<CatalogEntry, "income" | "happiness" | "crowding" | "coastal">>
@@ -29,6 +31,17 @@ function building(name: string, [width, depth]: [number, number], cost: number, 
 /** A building there can only be one of. */
 function landmark(...details: Parameters<typeof building>): CatalogEntry {
   return { ...building(...details), unique: true }
+}
+
+/** Somewhere outdoors that penguins like to go. There can only be one of each. */
+function place(
+  name: string,
+  [width, depth]: [number, number],
+  cost: number,
+  happiness: number,
+  where: Pick<CatalogEntry, "coastal" | "afloat"> = {},
+): CatalogEntry {
+  return { name, kind: "place", width, depth, cost, income: 0, happiness, crowding: 0, unique: true, ...where }
 }
 
 function decoration(name: string, cost: number, happiness: number): CatalogEntry {
@@ -56,6 +69,11 @@ const CATALOG = {
   dojo: landmark("Dojo", [3, 3], 4000, { happiness: 45 }),
   sledMountain: landmark("Sled Mountain", [5, 5], 8000, { happiness: 70 }),
   lighthouse: landmark("Lighthouse", [2, 2], 12_000, { happiness: 90, coastal: true }),
+  snowForts: place("Snow Forts", [3, 4], 400, 16),
+  petPark: place("Pet Park", [4, 4], 1500, 26),
+  cove: place("Cove", [4, 3], 2200, 30, { coastal: true }),
+  skatePark: place("Skate Park", [4, 4], 3500, 40),
+  iceberg: place("Iceberg", [5, 4], 6000, 55, { afloat: true }),
   path: { ...decoration("Path", 2, 0), paintable: true },
   pineTree: decoration("Pine Tree", 20, 1),
   lampPost: decoration("Lamp Post", 25, 1),

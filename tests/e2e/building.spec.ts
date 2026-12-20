@@ -156,3 +156,17 @@ test("a lighthouse only goes by the sea", async ({ page }) => {
   await expect(menuItem(page, "Lighthouse")).toContainText("built")
   await page.screenshot({ path: "test-results/building-lighthouse.png" })
 })
+
+test("the iceberg only goes in the sea", async ({ page }) => {
+  await storeIsland(page, JSON.stringify({ version: 2, coins: 20_000, objects: [] }))
+  await page.reload()
+  await menuItem(page, "Iceberg").click()
+  await expect(page.getByRole("region", { name: "Placing" })).toContainText("in the sea")
+  await clickTile(page, 15, 15)
+  await expect(menuItem(page, "Iceberg")).not.toContainText("built")
+  await clickTile(page, 26, 3)
+  await expect(menuItem(page, "Iceberg")).toContainText("built")
+  await page.screenshot({ path: "test-results/building-iceberg.png" })
+  await clickTile(page, 26, 3)
+  await expect(selected(page)).toContainText("Iceberg")
+})

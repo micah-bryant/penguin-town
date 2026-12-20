@@ -5,7 +5,7 @@ import { createDialog } from "./dialog"
 const DOOR_MARGIN = 6
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: () => void) {
+export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: (i: number) => void) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -23,25 +23,32 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
     play,
     status,
   )
-  const door = createButton("", onDoor)
-  door.className = "door"
-  dialog.append(canvas, door, panel)
+  dialog.append(canvas, panel)
 
+  let doors: HTMLButtonElement[] = []
   const bubbles: HTMLElement[] = []
   return {
     canvas,
     keys: dialog,
     open: () => dialog.showModal(),
-    /** Leave out `doorLabel` when there is no way to another room. */
-    describe(name: string, hasTable: boolean, doorLabel?: string) {
+    /** `doorLabels` has the words for each way to another room. */
+    describe(name: string, hasTable: boolean, doorLabels: string[] = []) {
       play.hidden = !hasTable
-      door.hidden = !doorLabel
-      door.textContent = doorLabel ?? ""
+      const cameThroughDoor = doors.some((door) => door === document.activeElement)
+      for (const door of doors) door.remove()
+      doors = doorLabels.map((label, i) => {
+        const door = createButton(label, () => onDoor(i))
+        door.className = "door"
+        return door
+      })
+      panel.before(...doors)
+      if (cameThroughDoor) doors[0]?.focus() // the button that was pressed is gone
       title.textContent = name
       canvas.setAttribute("aria-label", `Penguins inside the ${name}`)
     },
-    /** Puts the door's button around a point of the page, or at the nearest edge if that is out of view. */
-    placeDoor(x: number, y: number) {
+    /** Puts a door's button around a point of the page, or at the nearest edge if that is out of view. */
+    placeDoor(i: number, x: number, y: number) {
+      const door = doors[i]!
       const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
       const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
       const left = Math.max(halfWidth, Math.min(canvas.clientWidth - halfWidth, x))

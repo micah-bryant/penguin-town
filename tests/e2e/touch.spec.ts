@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { hud, selected, settledPicture } from "./parts"
+import { hud, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
@@ -107,37 +107,48 @@ test("two fingers move the camera without drawing", async ({ page }) => {
   await expect(hud(page)).toContainText("500 coins")
 })
 
+/** Every button on show is on the page, large enough for a finger and not covered by something else. */
+async function expectUsableControls(page: Page, name: string) {
+  const { width, height } = page.viewportSize()!
+  await page.screenshot({ path: `test-results/touch-${width}-${name}.png` })
+  const boxes = await page.locator(".panel button:visible, .door:visible").evaluateAll((buttons) =>
+    buttons.map((button) => {
+      button.scrollIntoView({ block: "nearest", inline: "nearest" })
+      const { left, top, right, bottom } = button.getBoundingClientRect()
+      const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      const behindDialog = document.querySelector("dialog[open]")?.contains(button) === false
+      return {
+        label: button.textContent,
+        left,
+        top,
+        right,
+        bottom,
+        covered: !behindDialog && !button.contains(onTop),
+      }
+    }),
+  )
+  expect(boxes.length).toBeGreaterThan(0)
+  const finger = 43.9 // 44, but positions on the page aren't exact
+  const bad = boxes.filter(
+    ({ left, top, right, bottom, covered }) =>
+      covered ||
+      right - left < finger ||
+      bottom - top < finger ||
+      left < 0 ||
+      top < 0 ||
+      right > width ||
+      bottom > height,
+  )
+  expect(bad).toEqual([])
+}
+
 for (const [width, height] of [
   [360, 640],
   [740, 360],
 ] as const) {
   test(`every control fits and is easy to tap at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    const check = async (name: string) => {
-      await page.screenshot({ path: `test-results/touch-${width}-${name}.png` })
-      const boxes = await page.locator(".panel button:visible, .door:visible").evaluateAll((buttons) =>
-        buttons.map((button) => {
-          button.scrollIntoView({ block: "nearest", inline: "nearest" })
-          const { left, top, right, bottom } = button.getBoundingClientRect()
-          const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
-          const behindDialog = document.querySelector("dialog[open]")?.contains(button) === false
-          return {
-            label: button.textContent,
-            left,
-            top,
-            right,
-            bottom,
-            covered: !behindDialog && !button.contains(onTop),
-          }
-        }),
-      )
-      expect(boxes.length).toBeGreaterThan(0)
-      const bad = boxes.filter(
-        ({ left, top, right, bottom, covered }) =>
-          covered || right - left < 44 || bottom - top < 44 || left < 0 || top < 0 || right > width || bottom > height,
-      )
-      expect(bad).toEqual([])
-    }
+    const check = (name: string) => expectUsableControls(page, name)
     await check("menu")
     await page.getByText("Happiness 50%").tap()
     await check("happiness")
@@ -168,5 +179,27 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Back to the island" }).tap()
     await expect(page.getByRole("dialog")).toBeHidden()
     await expect(selected(page)).toContainText("Coffee Shop")
+  })
+  test(`rooms with two doors have room for both buttons at ${width}x${height}`, async ({ page }) => {
+    const objects = [
+      { type: "hotel", x: 10, z: 14, rotation: 0, level: 1 },
+      { type: "nightClub", x: 15, z: 14, rotation: 0, level: 1 },
+    ]
+    await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects }))
+    await page.reload()
+    await page.setViewportSize({ width, height })
+    const visit = async (x: number, ...labels: string[]) => {
+      await page.touchscreen.tap(...onScreen(page, x, 15, 0.4))
+      await selected(page).getByRole("button", { name: "Go inside" }).tap()
+      for (const label of ["", ...labels]) {
+        if (label) await page.getByRole("button", { name: label }).tap()
+        await expect(page.locator(".door")).toHaveCount(2)
+        await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
+        await expectUsableControls(page, `doors-${label || x}`)
+      }
+      await page.getByRole("button", { name: "Back to the island" }).tap()
+    }
+    await visit(10)
+    await visit(16, "A hollow speaker?", "To the pool")
   })
 }

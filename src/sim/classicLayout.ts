@@ -3,7 +3,7 @@ import type { SavedObject } from "./save"
 
 const at = (type: ObjectType, x: number, z: number): SavedObject => ({ type, x, z, rotation: 0, level: 1 })
 
-/** Every building, about where it stood on the map of the original game. */
+/** Every building and outdoor place, about where it stood on the map of the original game. */
 export const CLASSIC_LAYOUT: readonly SavedObject[] = [
   // The beach in the west, and the ski village around the mountain.
   at("lighthouse", 3, 16),
@@ -33,4 +33,10 @@ export const CLASSIC_LAYOUT: readonly SavedObject[] = [
   at("school", 19, 10),
   at("mineShack", 24, 11),
   at("surfShop", 27, 18),
+  // Outdoors.
+  at("snowForts", 16, 11),
+  at("petPark", 16, 21),
+  at("cove", 21, 22),
+  at("skatePark", 4, 18),
+  at("iceberg", 26, 2),
 ]
