@@ -22,7 +22,7 @@ async function readFile(file: File): Promise<SavedObject[]> {
   return readSave(await file.text())
 }
 
-/** Save files, starting over, a ready-made island and the way to the Wi-Fi test, behind a button in the corner. */
+/** Save files, starting over and a ready-made island, behind a button in the corner. */
 export function createIslandMenu(actions: Actions) {
   const { dialog, title } = createDialog("panel island-menu", "island-menu-title")
   title.textContent = "Your island"
@@ -56,7 +56,6 @@ export function createIslandMenu(actions: Actions) {
     createButton("Classic layout: place everything", () =>
       ask("Put everything where it stood in the original game?", "Replace my island", CLASSIC_LAYOUT),
     ),
-    createButton("Connect two phones (test)", () => location.assign("pair.html")),
     createButton("Close", () => dialog.close()),
   )
   const confirm = document.createElement("div")

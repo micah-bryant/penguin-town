@@ -43,6 +43,17 @@ test("closing the board leads back to the lodge and keeps the game", async ({ pa
   await expect(column(page, 4)).toHaveAccessibleName("Column 4, from the bottom: Star")
 })
 
+test("the Wi-Fi test opens in its own tab, and the game stays as it was", async ({ page }) => {
+  await openBoard(page)
+  await column(page, 4).click()
+  const opened = page.waitForEvent("popup")
+  await board(page).getByRole("button", { name: "Connect two phones" }).click()
+  const wifiTest = await opened
+  await expect(wifiTest.getByRole("button", { name: "Invite a friend" })).toBeVisible()
+  await wifiTest.close()
+  await expect(column(page, 4)).toHaveAccessibleName("Column 4, from the bottom: Star")
+})
+
 test("a game played with the keyboard ends at New game, and Escape only closes the board", async ({ page }) => {
   await openBoard(page)
   for (const number of [1, 1, 2, 2, 3, 3]) await column(page, number).press("Enter")
@@ -67,7 +78,7 @@ for (const [width, height] of [
     await openBoard(page)
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: `test-results/frosty-four-${width}.png` })
-    await expect(board(page).getByRole("button")).toHaveCount(10) // seven columns, Undo, New game and Close
+    await expect(board(page).getByRole("button")).toHaveCount(11) // seven columns, and four below the rules
     await expectInReach(board(page), width, height)
   })
 }

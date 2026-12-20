@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { START_VIEW } from "../../src/render/scene"
-import { expect, test, waitForGame } from "./fixtures"
-import { keptObjects, menuItem, selected, settledPicture, storeIsland } from "./parts"
+import { expect, test } from "./fixtures"
+import { selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 const settledView = (page: Page, name: string, before?: Buffer) =>
@@ -45,18 +45,6 @@ test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) =>
   expect((await settledView(page, "keys-alt")).equals(start)).toBe(true)
   await page.keyboard.press("ArrowUp")
   await settledView(page, "keys-pan", start)
-})
-
-test("the Island menu leads to the Wi-Fi test, and back to the same island", async ({ page }) => {
-  await page.goto("")
-  await menuItem(page, "Igloo").click()
-  await page.mouse.click(...onScreen(page, 23, 23))
-  await page.getByRole("button", { name: "Island menu" }).click()
-  await page.getByRole("button", { name: "Connect two phones" }).click()
-  await expect(page.getByRole("button", { name: "Invite a friend" })).toBeVisible()
-  await page.getByRole("link", { name: "Back to the game" }).click()
-  await waitForGame(page)
-  expect(await keptObjects(page)).toHaveLength(1)
 })
 
 test("?stats shows drawing speed", async ({ page }) => {

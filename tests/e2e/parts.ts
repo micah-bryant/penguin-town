@@ -43,7 +43,7 @@ export async function settledPicture(take: () => Promise<Buffer>, before?: Buffe
   return picture
 }
 
-/** Checks that every button of a dialog is on the page without scrolling, and large enough for a finger. */
+/** Checks that every button of a dialog is in view without scrolling, large enough for a finger, and has nothing over its middle. */
 export async function expectInReach(dialog: Locator, width: number, height: number) {
   expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0)
   for (const button of await dialog.getByRole("button").all()) {
@@ -52,5 +52,12 @@ export async function expectInReach(dialog: Locator, width: number, height: numb
     expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
     expect(x + wide).toBeLessThanOrEqual(width)
     expect(y + high).toBeLessThanOrEqual(height)
+    const isOnTop = await button.evaluate(
+      (element, [middleX, middleY]) => {
+        return element.contains(document.elementFromPoint(middleX, middleY))
+      },
+      [x + wide / 2, y + high / 2] as const,
+    )
+    expect(isOnTop).toBe(true)
   }
 }

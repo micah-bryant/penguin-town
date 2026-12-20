@@ -45,6 +45,7 @@ export function createTableGame<Game extends TableGame>({ name, className, rules
   actions.append(
     undo,
     again,
+    createButton("Connect two phones (test)", () => window.open("pair.html")), // a new tab, so this game stays
     createButton("Close", () => dialog.close()),
   )
   const side = document.createElement("div")

@@ -59,7 +59,7 @@ for (const [width, height] of [
     await openBoard(page)
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: `test-results/mancala-${width}.png` })
-    await expect(board(page).getByRole("button")).toHaveCount(15) // twelve cups, Undo, New game and Close
+    await expect(board(page).getByRole("button")).toHaveCount(16) // twelve cups, and four below the rules
     await expectInReach(board(page), width, height)
   })
 }

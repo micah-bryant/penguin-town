@@ -424,6 +424,7 @@ dialog::backdrop {
 /* A block of ice in a wooden frame, with a round hole for each token. */
 .ice {
   display: grid;
+  flex: none; /* the text beside it wraps instead */
   grid-template-columns: repeat(7, var(--cell));
   width: fit-content;
   overflow: hidden;
