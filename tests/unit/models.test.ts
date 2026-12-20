@@ -32,11 +32,11 @@ function describeModel(name: string) {
 test.each(OBJECT_TYPES)(
   "the %s model fits its tiles, stands on the ground or reaches into the sea, and stays light",
   (type) => {
-    const { kind, width, depth, afloat } = catalogEntry(type)
+    const { kind, width, depth, at } = catalogEntry(type)
     const model = describeModel(type)
     expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
-    expect(model.bottom).toBeCloseTo(afloat ? -1.95 : 0, 1)
+    expect(model.bottom).toBeCloseTo(at === "sea" ? -1.95 : 0, 1)
     expect(model.triangles).toBeLessThanOrEqual({ building: 4400, place: 5500, decoration: 470 }[kind])
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },

@@ -27,8 +27,10 @@ export function createBuildMenu(
   return (chosen) => {
     for (const [type, { button, built }] of buttons) {
       const taken = island.isTaken(type)
-      built.textContent = taken ? "built" : ""
-      button.disabled = taken
+      if (button.disabled !== taken) {
+        built.textContent = taken ? "built" : ""
+        button.disabled = taken
+      }
       button.setAttribute("aria-pressed", String(type === chosen))
     }
   }

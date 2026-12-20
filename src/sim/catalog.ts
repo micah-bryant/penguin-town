@@ -9,22 +9,18 @@ export interface CatalogEntry {
   paintable?: true
   /** An island can only have one. */
   unique?: true
-  /** Can only stand near the coast. */
-  coastal?: true
-  /** Stands in the sea instead of on land. */
-  afloat?: true
+  /** Where it has to stand: on land near the coast, or in the sea. Anything else can stand anywhere on land. */
+  at?: "coast" | "sea"
 }
 
-type Where = Pick<CatalogEntry, "coastal" | "afloat">
-
 /** A building there can only be one of. */
-function landmark(name: string, [width, depth]: [number, number], where: Where = {}): CatalogEntry {
-  return { name, kind: "building", width, depth, unique: true, ...where }
+function landmark(name: string, [width, depth]: [number, number], at?: CatalogEntry["at"]): CatalogEntry {
+  return { name, kind: "building", width, depth, unique: true, at }
 }
 
 /** Somewhere outdoors that penguins like to go. There can only be one of each. */
-function place(name: string, size: [number, number], where?: Where): CatalogEntry {
-  return { ...landmark(name, size, where), kind: "place" }
+function place(name: string, size: [number, number], at?: CatalogEntry["at"]): CatalogEntry {
+  return { ...landmark(name, size, at), kind: "place" }
 }
 
 function decoration(name: string): CatalogEntry {
@@ -35,7 +31,7 @@ function decoration(name: string): CatalogEntry {
 const CATALOG = {
   coffeeShop: landmark("Coffee Shop", [2, 2]),
   pizzaParlor: landmark("Pizza Parlor", [3, 2]),
-  surfShop: landmark("Surf Shop", [3, 2], { coastal: true }),
+  surfShop: landmark("Surf Shop", [3, 2], "coast"),
   giftShop: landmark("Gift Shop", [2, 2]),
   sportShop: landmark("Sport Shop", [2, 2]),
   mineShack: landmark("Mine Shack", [3, 3]),
@@ -51,12 +47,12 @@ const CATALOG = {
   school: landmark("School", [4, 3]),
   dojo: landmark("Dojo", [3, 3]),
   sledMountain: landmark("Sled Mountain", [5, 5]),
-  lighthouse: landmark("Lighthouse", [2, 2], { coastal: true }),
+  lighthouse: landmark("Lighthouse", [2, 2], "coast"),
   snowForts: place("Snow Forts", [3, 4]),
   petPark: place("Pet Park", [4, 4]),
-  cove: place("Cove", [4, 3], { coastal: true }),
+  cove: place("Cove", [4, 3], "coast"),
   skatePark: place("Skate Park", [4, 4]),
-  iceberg: place("Iceberg", [5, 4], { afloat: true }),
+  iceberg: place("Iceberg", [5, 4], "sea"),
   path: { ...decoration("Path"), paintable: true },
   pineTree: decoration("Pine Tree"),
   lampPost: decoration("Lamp Post"),

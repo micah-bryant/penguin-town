@@ -1,27 +1,39 @@
 import type { Page } from "@playwright/test"
 import { catalogEntry, type ObjectType } from "../../src/sim/catalog"
+import type { SavedObject } from "../../src/sim/save"
 import { expect, test, waitForGame } from "./fixtures"
-import { selected, settledPicture, storeIsland } from "./parts"
+import { arrivedIn, room, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
-const village = (type: ObjectType) => JSON.stringify({ version: 2, objects: [{ type, x: 14, z: 14, rotation: 0 }] })
-
-const room = (page: Page, name: string) => page.getByRole("dialog", { name })
+/** An island with one thing on it. The Lighthouse has to be near the sea. */
+const village = (type: ObjectType): [SavedObject] => [
+  { type, ...(type === "lighthouse" ? { x: 3, z: 16 } : { x: 14, z: 14 }), rotation: 0 },
+]
 /** The middle of the room, without the panel. */
 const picture = (page: Page) => page.screenshot({ clip: { x: 340, y: 120, width: 600, height: 560 } })
 
-async function select(page: Page, type: ObjectType) {
-  const { width, depth } = catalogEntry(type)
-  await page.mouse.click(...onScreen(page, 14 + (width - 1) / 2, 14 + (depth - 1) / 2, 0.4))
-  await expect(selected(page)).toContainText(catalogEntry(type).name)
+async function select(page: Page, { type, x, z }: SavedObject) {
+  const { name, width, depth } = catalogEntry(type)
+  await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
+  await expect(selected(page)).toContainText(name)
+}
+
+const enter = (page: Page) => selected(page).getByRole("button", { name: "Go inside" })
+
+/** Starts on an island with only this building, and goes in. */
+async function goInside(page: Page, type: ObjectType) {
+  const [building] = village(type)
+  await storeIsland(page, [building])
+  await page.goto("")
+  await waitForGame(page)
+  await select(page, building)
+  await enter(page).click()
+  await arrivedIn(page, catalogEntry(type).name)
 }
 
 test("penguins order inside the Pizza Parlor", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await storeIsland(page, village("pizzaParlor"))
-  await page.goto("")
-  await select(page, "pizzaParlor")
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "pizzaParlor")
 
   const inside = room(page, "Pizza Parlor")
   await expect(inside.getByRole("img", { name: "Penguins inside the Pizza Parlor" })).toBeVisible()
@@ -35,11 +47,7 @@ test("penguins order inside the Pizza Parlor", async ({ page }) => {
 })
 
 test("with less motion, rooms are a still picture that can be looked around in", async ({ page }) => {
-  await storeIsland(page, village("theater"))
-  await page.goto("")
-  await select(page, "theater")
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
-  await expect(room(page, "Theater").getByRole("status")).toBeHidden()
+  await goInside(page, "theater")
   const before = await settledPicture(() => picture(page))
   await page.mouse.move(640, 400)
   await page.mouse.wheel(0, -600)
@@ -47,12 +55,13 @@ test("with less motion, rooms are a still picture that can be looked around in",
 })
 
 test("keys pressed inside don't reach the island, and Escape leaves", async ({ page }) => {
-  await storeIsland(page, village("igloo"))
+  const [igloo] = village("igloo")
+  await storeIsland(page, [igloo])
   await page.goto("")
-  await select(page, "igloo")
+  await select(page, igloo)
   const island = await settledPicture(() => picture(page))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
-  await expect(room(page, "Igloo").getByRole("status")).toBeHidden()
+  await enter(page).click()
+  await arrivedIn(page, "Igloo")
   for (const key of ["ArrowLeft", "ArrowUp", "r"]) await page.keyboard.press(key)
   await page.keyboard.press("Escape")
   await expect(room(page, "Igloo")).toBeHidden()
@@ -61,53 +70,39 @@ test("keys pressed inside don't reach the island, and Escape leaves", async ({ p
 })
 
 test("each building shows its own room", async ({ page }) => {
-  const objects = [
-    { type: "igloo", x: 14, z: 14, rotation: 0 },
-    { type: "theater", x: 18, z: 14, rotation: 0 },
-  ]
-  await storeIsland(page, JSON.stringify({ version: 2, objects }))
+  const [igloo] = village("igloo")
+  const theater = { type: "theater", x: 18, z: 14, rotation: 0 } as const
+  await storeIsland(page, [igloo, theater])
   await page.goto("")
-  await select(page, "igloo")
-  const enter = selected(page).getByRole("button", { name: "Go inside" })
-  await enter.click()
-  await expect(room(page, "Igloo").getByRole("status")).toBeHidden()
-  const igloo = await settledPicture(() => picture(page))
+  await select(page, igloo)
+  await enter(page).click()
+  await arrivedIn(page, "Igloo")
+  const before = await settledPicture(() => picture(page))
   await page.keyboard.press("Escape")
 
-  await page.mouse.click(...onScreen(page, 19.5, 15, 0.4))
-  await expect(selected(page)).toContainText("Theater")
-  await enter.click()
-  await expect(room(page, "Theater").getByRole("status")).toBeHidden()
-  await settledPicture(() => picture(page), igloo)
+  await select(page, theater)
+  await enter(page).click()
+  await arrivedIn(page, "Theater")
+  await settledPicture(() => picture(page), before)
 })
 
 test("a room that doesn't download says so, and opens on the next try", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
-  await storeIsland(page, village("igloo"))
+  const [igloo] = village("igloo")
+  await storeIsland(page, [igloo])
   await page.goto("")
   await waitForGame(page)
   await page.route("**/igloo*.glb", (route) => route.abort()) // the outside has arrived by now
-  await select(page, "igloo")
-  const enter = selected(page).getByRole("button", { name: "Go inside" })
-  await enter.click()
+  await select(page, igloo)
+  await enter(page).click()
   await expect(room(page, "Igloo").getByRole("status")).toHaveText(/The door is stuck/)
   await page.unroute("**/igloo*.glb")
   await page.keyboard.press("Escape")
-  await enter.click()
-  await expect(room(page, "Igloo").getByRole("status")).toBeHidden()
+  await enter(page).click()
+  await arrivedIn(page, "Igloo")
 })
 
-async function goInside(page: Page, type: ObjectType) {
-  const { name, width, depth } = catalogEntry(type)
-  const [x, z] = type === "lighthouse" ? [3, 16] : [14, 14] // the Lighthouse has to be near the sea
-  await storeIsland(page, JSON.stringify({ version: 2, objects: [{ type, x, z, rotation: 0 }] }))
-  await page.goto("")
-  await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
-  await expect(room(page, name).getByRole("status")).toBeHidden()
-}
-
-for (const [type, enter, beyond, back] of [
+for (const [type, way, beyond, back] of [
   ["lighthouse", "Climb to the beacon", "Beacon", "Go back down"],
   ["coffeeShop", "Go upstairs", "Book Room", "Go downstairs"],
   ["skiLodge", "Climb to the attic", "Attic", "Go back down"],
@@ -124,14 +119,14 @@ for (const [type, enter, beyond, back] of [
     const before = await settledPicture(() => picture(page))
     await page.screenshot({ path: `test-results/door-${type}.png` })
 
-    await room(page, name).getByRole("button", { name: enter }).click()
-    await expect(room(page, beyond).getByRole("status")).toBeHidden()
+    await room(page, name).getByRole("button", { name: way }).click()
+    await arrivedIn(page, beyond)
     await settledPicture(() => picture(page), before)
     await page.screenshot({ path: `test-results/beyond-${beyond.replaceAll(" ", "")}.png` })
 
     await expect(room(page, beyond).getByRole("button", { name: back })).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(room(page, name).getByRole("button", { name: enter })).toBeVisible()
+    await expect(room(page, name).getByRole("button", { name: way })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(room(page, name)).toBeHidden()
     await expect(selected(page)).toContainText(name)
@@ -150,25 +145,37 @@ test("the mine and the Night Club are joined underground", async ({ page }) => {
 
 test("the room on show stays when the next one doesn't download", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
-  await storeIsland(page, village("coffeeShop"))
-  await page.goto("")
-  await waitForGame(page)
   await page.route("**/bookRoom*.glb", (route) => route.abort())
-  await select(page, "coffeeShop")
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "coffeeShop")
   const upstairs = page.getByRole("button", { name: "Go upstairs" })
   await upstairs.click()
   await expect(room(page, "Coffee Shop").getByRole("status")).toHaveText(/The door is stuck/)
   await page.unroute("**/bookRoom*.glb")
   await upstairs.click()
-  await expect(room(page, "Book Room").getByRole("status")).toBeHidden()
+  await arrivedIn(page, "Book Room")
+})
+
+test("doors stay within reach when the camera moves away from them", async ({ page }) => {
+  await goInside(page, "hotel")
+  await page.mouse.move(640, 400)
+  await page.mouse.wheel(0, -5000) // as close as it goes
+  const lifts = ["Lift to the spa", "Lift to the roof"].map((name) => page.getByRole("button", { name }))
+  for (const [key, times] of [
+    ["ArrowRight", 12],
+    ["ArrowUp", 24],
+  ] as const) {
+    for (let i = 0; i < times; i++) await page.keyboard.press(key)
+    for (const lift of lifts) await lift.click({ trial: true }) // fails if something covers it
+  }
+  await page.screenshot({ path: "test-results/inside-doors.png" })
 })
 
 for (const type of ["pineTree", "petPark"] as const) {
   test(`the ${catalogEntry(type).name} can't be entered`, async ({ page }) => {
-    await storeIsland(page, village(type))
+    const [sight] = village(type)
+    await storeIsland(page, [sight])
     await page.goto("")
-    await select(page, type)
-    await expect(selected(page).getByRole("button", { name: "Go inside" })).toBeHidden()
+    await select(page, sight)
+    await expect(enter(page)).toBeHidden()
   })
 }

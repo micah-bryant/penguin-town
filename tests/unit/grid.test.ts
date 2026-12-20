@@ -46,8 +46,7 @@ test("the island is one piece, with sea all around", () => {
 test("only what needs the coast or the sea can't stand in the middle", () => {
   const middle = { x: 15, z: 15, rotation: 0 } as const
   for (const type of OBJECT_TYPES) {
-    const { coastal = false, afloat = false } = catalogEntry(type)
-    expect(suits(type, middle), type).toBe(!coastal && !afloat)
+    expect(suits(type, middle), type).toBe(catalogEntry(type).at === undefined)
   }
 })
 

@@ -76,12 +76,10 @@ test.each([
   expect(() => readSave(text)).toThrow(SaveError)
 })
 
-test("a save from when the game had coins and levels still opens", () => {
-  expect(readSave(save({ coins: 10, objects: [{ ...igloo, level: 3 }] }))).toEqual([igloo])
-})
-
-test("ignores extra fields instead of keeping them", () => {
-  const objects = readSave(save({ objects: [{ ...igloo, html: "<img>" }], ["__proto__"]: { a: 1 } }))
+test("ignores extra fields, such as the coins and levels of old saves, instead of keeping them", () => {
+  const objects = readSave(
+    save({ coins: 10, objects: [{ ...igloo, level: 3, html: "<img>" }], ["__proto__"]: { a: 1 } }),
+  )
   expect(objects).toEqual([igloo])
 })
 

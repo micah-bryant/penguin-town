@@ -8,7 +8,6 @@ import { ObjectLayer } from "./render/objects"
 import { Picker, PlacementGuide } from "./render/placement"
 import { createView, type View } from "./render/scene"
 import type { ObjectType } from "./sim/catalog"
-import { CLASSIC_LAYOUT } from "./sim/classicLayout"
 import { GRID_SIZE } from "./sim/grid"
 import { writeSave } from "./sim/save"
 import { Island } from "./sim/state"
@@ -37,17 +36,9 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
   const { takeOver } = startAutosave(island, createNotice())
   createIslandMenu({
     getSave: () => writeSave(island.objects),
-    onUpload(objects) {
+    onReplace(objects) {
       takeOver()
       island.load(objects)
-    },
-    onNewIsland() {
-      takeOver()
-      island.load([])
-    },
-    onClassicLayout() {
-      takeOver()
-      island.load(CLASSIC_LAYOUT)
     },
   })
   const showChosen = createBuildMenu(island, (type) => tools.build(type))

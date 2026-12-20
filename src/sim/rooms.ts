@@ -69,6 +69,12 @@ export type HiddenRoom =
 /** The room behind a building's front door has the building's own name. */
 export type RoomName = ObjectType | HiddenRoom
 
+/** A way to another room, with the words on its button. */
+export interface Door {
+  to: RoomName
+  label: string
+}
+
 interface RoomEntry {
   /** What penguins ask for at the counter. */
   order?: string
@@ -77,7 +83,7 @@ interface RoomEntry {
   /** Has a table where the player can play Frosty Four. */
   hasTable?: true
   /** The ways to other rooms, and the words on their buttons. The room's model marks where each is, in the same order. */
-  doors?: { to: RoomName; label: string }[]
+  doors?: Door[]
 }
 
 /** What goes on inside each room. Every building has one. */

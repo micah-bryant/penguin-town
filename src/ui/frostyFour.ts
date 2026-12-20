@@ -67,6 +67,10 @@ export function createFrostyFour(): () => void {
       button.disabled = !game.canDrop(column)
       button.setAttribute("aria-label", `Column ${column + 1}, from the bottom: ${tokens.flat().join(", ") || "empty"}`)
     }
+    // The button that was pressed may just have been turned off, and then the keyboard would go to the island.
+    const pressed = document.activeElement
+    if (pressed instanceof HTMLButtonElement && pressed.disabled)
+      (columns.find(({ button }) => !button.disabled)?.button ?? again).focus()
   }
 
   show()

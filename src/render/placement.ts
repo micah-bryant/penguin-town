@@ -8,9 +8,11 @@ const ALLOWED = 0x3ecf5b
 const BLOCKED = 0xe8483f
 /** Markers also have to show on top of path tiles. */
 const MARKER_HEIGHT = 0.09
-/** Just above the sea, for what floats in it. */
-const AFLOAT_MARKER_HEIGHT = -1.6
+/** Just above the water. Everything on land stands at 0. */
+export const SEA_LEVEL = -1.6
 const SELECTION_BORDER = 0.15
+
+const isAfloat = (type: ObjectType) => catalogEntry(type).at === "sea"
 
 /** Works out what the pointer is over. */
 export class Picker {
@@ -34,8 +36,12 @@ export class Picker {
     return this.#raycaster
   }
 
-  /** The point at snow level, in tiles, or undefined when pointing at the sky. */
-  ground(clientX: number, clientY: number): Point | undefined {
+  /**
+   * The point on the snow, in tiles, or undefined when pointing at the sky.
+   * With something in hand that floats, it is the point on the water instead.
+   */
+  ground(clientX: number, clientY: number, holding?: ObjectType): Point | undefined {
+    this.#ground.constant = holding && isAfloat(holding) ? -SEA_LEVEL : 0
     if (!this.ray(clientX, clientY).ray.intersectPlane(this.#ground, this.#hit)) return undefined
     return { x: this.#hit.x + GRID_SIZE / 2, z: this.#hit.z + GRID_SIZE / 2 }
   }
@@ -52,7 +58,7 @@ export function snapToGrid(type: ObjectType, rotation: Rotation, point: Point): 
   return { x: snap(point.x, width), z: snap(point.z, depth), rotation }
 }
 
-/** The outline of every tile that can be built on. */
+/** The outline of every tile on land. */
 function landLines(): THREE.BufferGeometry {
   const points: number[] = []
   const line = (x1: number, z1: number, x2: number, z2: number) => {
@@ -111,8 +117,9 @@ export class PlacementGuide {
     this.#ghost.visible = this.#pad.visible = false
   }
 
-  showGrid(visible: boolean) {
-    this.#lines.visible = visible
+  /** Shows the tiles on land while something that goes there is in hand. */
+  showGrid(holding: ObjectType | undefined) {
+    this.#lines.visible = holding !== undefined && !isAfloat(holding)
   }
 
   select(object: ({ type: ObjectType } & Spot) | undefined) {
@@ -124,7 +131,7 @@ export class PlacementGuide {
 
   #frame(marker: THREE.Object3D, type: ObjectType, spot: Spot) {
     const { width, depth } = footprint(type, spot.rotation)
-    centerOf(type, spot, marker.position).y = catalogEntry(type).afloat ? AFLOAT_MARKER_HEIGHT : MARKER_HEIGHT
+    centerOf(type, spot, marker.position).y = isAfloat(type) ? SEA_LEVEL : MARKER_HEIGHT
     marker.scale.set(width, 1, depth)
   }
 }

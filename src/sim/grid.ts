@@ -93,8 +93,8 @@ function isCoast(x: number, z: number): boolean {
 /** Whether the ground suits it: all on land and touching the coast if it belongs there, or all in the sea if it floats. */
 export function suits(type: ObjectType, spot: Spot): boolean {
   const { width, depth } = footprint(type, spot.rotation)
-  const { coastal, afloat } = catalogEntry(type)
-  const fits = afloat ? isSea : isLand
+  const { at } = catalogEntry(type)
+  const fits = at === "sea" ? isSea : isLand
   let coast = false
   for (let z = spot.z; z < spot.z + depth; z++) {
     for (let x = spot.x; x < spot.x + width; x++) {
@@ -102,7 +102,7 @@ export function suits(type: ObjectType, spot: Spot): boolean {
       coast ||= isCoast(x, z)
     }
   }
-  return coast || !coastal
+  return coast || at !== "coast"
 }
 
 /** The tiles from one to another, each sharing a side with the one before. Includes both ends. */

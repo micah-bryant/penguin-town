@@ -1,3 +1,4 @@
+import { CLASSIC_LAYOUT } from "../sim/classicLayout"
 import { MAX_SAVE_BYTES, readSave, type SavedObject, SaveError } from "../sim/save"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
@@ -5,9 +6,7 @@ import { createDialog } from "./dialog"
 interface Actions {
   /** The text of a save file for the island as it is now. */
   getSave(): string
-  onUpload(objects: SavedObject[]): void
-  onNewIsland(): void
-  onClassicLayout(): void
+  onReplace(objects: readonly SavedObject[]): void
 }
 
 function download(text: string) {
@@ -41,7 +40,7 @@ export function createIslandMenu(actions: Actions) {
     file.value = "" // so choosing the same file again still counts as a change
     if (!chosen) return
     try {
-      actions.onUpload(await readFile(chosen))
+      actions.onReplace(await readFile(chosen))
       dialog.close()
     } catch (error) {
       problem.textContent = error instanceof SaveError ? error.message : "That file couldn't be read."
@@ -53,9 +52,9 @@ export function createIslandMenu(actions: Actions) {
   choices.append(
     createButton("Download save", () => download(actions.getSave())),
     createButton("Upload save", () => file.click()),
-    createButton("New island", () => ask("Start a new island?", "Erase and start over", actions.onNewIsland)),
-    createButton("Classic layout: place every building", () =>
-      ask("Put every building where it stood in the original game?", "Replace my island", actions.onClassicLayout),
+    createButton("New island", () => ask("Start a new island?", "Erase and start over", [])),
+    createButton("Classic layout: place everything", () =>
+      ask("Put everything where it stood in the original game?", "Replace my island", CLASSIC_LAYOUT),
     ),
     createButton("Close", () => dialog.close()),
   )
@@ -69,15 +68,15 @@ export function createIslandMenu(actions: Actions) {
       "It saves itself in this browser. Download a copy as a backup or to play on another device. Uploading one replaces the island you have now."
   }
 
-  /** Checks with the player before something that erases the island. */
-  function ask(question: string, answer: string, action: () => void) {
+  /** Checks with the player before putting other objects in place of the ones on the island. */
+  function ask(question: string, answer: string, objects: readonly SavedObject[]) {
     choices.hidden = true
     confirm.hidden = false
     problem.textContent = ""
     text.textContent = `${question} Everything on this island is lost unless you downloaded it.`
     confirm.replaceChildren(
       createButton(answer, () => {
-        action()
+        actions.onReplace(objects)
         dialog.close()
       }),
       createButton("Keep my island", showChoices),

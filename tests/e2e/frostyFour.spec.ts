@@ -1,14 +1,13 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { selected, storeIsland } from "./parts"
+import { FINGER, room, selected, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
-const board = (page: Page) => page.getByRole("dialog", { name: "Frosty Four" })
+const board = (page: Page) => room(page, "Frosty Four")
 const column = (page: Page, number: number) => board(page).getByRole("button", { name: `Column ${number},` })
 
 async function openBoard(page: Page) {
-  const objects = [{ type: "skiLodge", x: 14, z: 14, rotation: 0 }]
-  await storeIsland(page, JSON.stringify({ version: 2, objects }))
+  await storeIsland(page, [{ type: "skiLodge", x: 14, z: 14, rotation: 0 }])
   await page.goto("")
   await page.mouse.click(...onScreen(page, 15, 15, 0.4))
   await selected(page).getByRole("button", { name: "Go inside" }).click()
@@ -39,9 +38,22 @@ test("closing the board leads back to the lodge and keeps the game", async ({ pa
   await column(page, 4).click()
   await page.keyboard.press("Escape")
   await expect(board(page)).toBeHidden()
-  await expect(page.getByRole("dialog", { name: "Ski Lodge" })).toBeVisible()
+  await expect(room(page, "Ski Lodge")).toBeVisible()
   await page.getByRole("button", { name: "Play Frosty Four" }).click()
   await expect(column(page, 4)).toHaveAccessibleName("Column 4, from the bottom: Star")
+})
+
+test("a game played with the keyboard ends at New game, and Escape only closes the board", async ({ page }) => {
+  await openBoard(page)
+  for (const number of [1, 1, 2, 2, 3, 3, 4]) await column(page, number).press("Enter")
+  await expect(board(page).getByRole("status")).toHaveText("Star wins!")
+  await expect(board(page).getByRole("button", { name: "New game" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(board(page)).toBeHidden()
+  await expect(room(page, "Ski Lodge")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(room(page, "Ski Lodge")).toBeHidden()
+  await expect(selected(page)).toContainText("Ski Lodge") // neither Escape reached the island
 })
 
 for (const [width, height] of [
@@ -52,9 +64,11 @@ for (const [width, height] of [
     await openBoard(page)
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: `test-results/frosty-four-${width}.png` })
-    for (const button of await board(page).getByRole("button").all()) {
+    const buttons = board(page).getByRole("button")
+    await expect(buttons).toHaveCount(10) // seven columns, Undo, New game and Close
+    for (const button of await buttons.all()) {
       const { x, y, width: wide, height: high } = (await button.boundingBox())!
-      expect(Math.min(wide, high)).toBeGreaterThanOrEqual(44)
+      expect(Math.min(wide, high)).toBeGreaterThanOrEqual(FINGER)
       expect(Math.min(x, y)).toBeGreaterThanOrEqual(0)
       expect(x + wide).toBeLessThanOrEqual(width)
       expect(y + high).toBeLessThanOrEqual(height)

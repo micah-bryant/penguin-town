@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { keptObjects, menuItem, selected, settledPicture } from "./parts"
+import { SEA_LEVEL } from "../../src/render/placement"
 import { onScreen } from "./tiles"
 
 const clickTile = (page: Page, x: number, z: number) => page.mouse.click(...onScreen(page, x, z))
@@ -25,6 +26,8 @@ test("builds, selects, moves and removes", async ({ page }) => {
   expect(await keptObjects(page)).toHaveLength(1)
   await page.mouse.move(...onScreen(page, 16, 12))
   await page.screenshot({ path: "test-results/building-allowed.png" })
+  await clickTile(page, 16, 12) // still in hand, so another can be built
+  expect(await keptObjects(page)).toHaveLength(2)
   await page.keyboard.press("Escape")
   await expect(menuItem(page, "Igloo")).toHaveAttribute("aria-pressed", "false")
 
@@ -71,7 +74,8 @@ test("pressing the chosen building again puts it away", async ({ page }) => {
   await menuItem(page, "Igloo").click()
   await menuItem(page, "Igloo").click()
   await expect(page.getByRole("region", { name: "Placing" })).toBeHidden()
-  await expectTile(page, 14, 18, undefined)
+  await clickTile(page, 14, 18)
+  expect(await keptObjects(page)).toEqual([])
 })
 
 test("dragging with a building in hand moves the camera instead of building", async ({ page }) => {
@@ -167,9 +171,11 @@ test("the iceberg only goes in the sea", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Placing" })).toContainText("in the sea")
   await clickTile(page, 15, 15)
   await expect(menuItem(page, "Iceberg")).not.toContainText("built")
-  await clickTile(page, 26, 3)
+  const inTheWater = onScreen(page, 26, 3.5, SEA_LEVEL)
+  await page.mouse.click(...inTheWater)
   await expect(menuItem(page, "Iceberg")).toContainText("built")
+  expect(await keptObjects(page)).toEqual([{ type: "iceberg", x: 24, z: 2, rotation: 0 }]) // right under the pointer
   await page.screenshot({ path: "test-results/building-iceberg.png" })
-  await clickTile(page, 26, 3)
+  await page.mouse.click(...inTheWater)
   await expect(selected(page)).toContainText("Iceberg")
 })

@@ -20,8 +20,7 @@ test("zooms and pans", async ({ page }) => {
 })
 
 test("the camera tilts, but stops above the ground", async ({ page }) => {
-  const igloo = { type: "igloo", x: 20, z: 20, rotation: 0 }
-  await storeIsland(page, JSON.stringify({ version: 2, objects: [igloo] }))
+  await storeIsland(page, [{ type: "igloo", x: 20, z: 20, rotation: 0 }])
   await page.goto("")
   const start = await settledView(page, "tilt-start")
   await page.mouse.move(640, 600)

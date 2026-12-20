@@ -1,11 +1,12 @@
+import type { Door, RoomName } from "../sim/rooms"
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
 
-/** Pixels between the door's button and the edge of the page, at least. */
+/** Pixels between the button of a door and the edge of the page, the panel or another door, at least. */
 const DOOR_MARGIN = 6
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: (i: number) => void) {
+export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: (to: RoomName) => void) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -26,18 +27,19 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
   dialog.append(canvas, panel)
 
   let doors: HTMLButtonElement[] = []
+  /** The middle of each door's button, for the next ones to stay clear of. */
+  const middles: { x: number; y: number }[] = []
   const bubbles: HTMLElement[] = []
   return {
     canvas,
     keys: dialog,
     open: () => dialog.showModal(),
-    /** `doorLabels` has the words for each way to another room. */
-    describe(name: string, hasTable: boolean, doorLabels: string[] = []) {
+    describe(name: string, hasTable: boolean, ways: readonly Door[] = []) {
       play.hidden = !hasTable
       const cameThroughDoor = doors.some((door) => door === document.activeElement)
       for (const door of doors) door.remove()
-      doors = doorLabels.map((label, i) => {
-        const door = createButton(label, () => onDoor(i))
+      doors = ways.map(({ to, label }) => {
+        const door = createButton(label, () => onDoor(to))
         door.className = "door"
         return door
       })
@@ -46,13 +48,24 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor
       title.textContent = name
       canvas.setAttribute("aria-label", `Penguins inside the ${name}`)
     },
-    /** Puts a door's button around a point of the page, or at the nearest edge if that is out of view. */
+    /**
+     * Puts a door's button around a point of the page, or at the nearest edge if that is out of view.
+     * It goes below the panel and the doors before it rather than behind them.
+     */
     placeDoor(i: number, x: number, y: number) {
       const door = doors[i]!
       const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
       const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
       const left = Math.max(halfWidth, Math.min(canvas.clientWidth - halfWidth, x))
-      const top = Math.max(halfHeight, Math.min(canvas.clientHeight - halfHeight, y))
+      const besidePanel = left - halfWidth > panel.offsetLeft + panel.offsetWidth
+      const highest = halfHeight + (besidePanel ? 0 : panel.offsetTop + panel.offsetHeight)
+      let top = Math.max(highest, Math.min(canvas.clientHeight - halfHeight, y))
+      for (const [j, other] of middles.slice(0, i).entries()) {
+        const reach = halfWidth + doors[j]!.offsetWidth / 2
+        if (Math.abs(left - other.x) < reach && Math.abs(top - other.y) < 2 * halfHeight)
+          top = other.y + 2 * halfHeight * (other.y + 3 * halfHeight > canvas.clientHeight ? -1 : 1)
+      }
+      middles[i] = { x: left, y: top }
       door.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`
     },
     /** Tells the player how loading is going. An empty text removes the line. */

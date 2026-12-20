@@ -120,7 +120,7 @@ export class Tools {
       layer.hiddenId = movingId
       layer.update(island)
     }
-    guide.showGrid(mode.kind !== "select")
+    guide.showGrid(mode.kind === "select" ? undefined : mode.type)
 
     // While painting, one finger or the left button draws, and two fingers move the camera.
     const painting = this.#painting()
@@ -183,7 +183,8 @@ export class Tools {
   }
 
   #aimAt(event: PointerEvent) {
-    this.#aim = this.#parts.picker.ground(event.clientX, event.clientY)
+    const holding = this.#mode.kind === "select" ? undefined : this.#mode.type
+    this.#aim = this.#parts.picker.ground(event.clientX, event.clientY, holding)
   }
 
   #cameraMoved() {

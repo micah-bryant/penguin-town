@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { expect, test, waitForGame } from "./fixtures"
-import { keptObjects, menuItem, selected, storeIsland } from "./parts"
+import { keptObjects, menuItem, selected } from "./parts"
 import { MAX_SAVE_BYTES } from "../../src/sim/save"
 import { onScreen } from "./tiles"
 
@@ -74,7 +74,7 @@ test("a broken upload is explained and changes nothing", async ({ page }) => {
 })
 
 test("starts fresh, says so and keeps a copy when the stored island is unreadable", async ({ page }) => {
-  await storeIsland(page, "{broken")
+  await page.addInitScript(() => (localStorage["penguin-tycoon:island"] = "{broken"))
   await page.goto("")
   await expect(page.getByRole("status")).toContainText("couldn't be opened")
   expect(await keptObjects(page)).toEqual([])

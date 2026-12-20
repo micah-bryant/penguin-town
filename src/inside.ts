@@ -83,11 +83,9 @@ interface Actions {
 export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Actions) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   let stage: Stage | undefined
-  /** Counts visits, so a room that arrives after the player has left is not shown. */
+  /** Goes up each time a room is asked for or the player leaves, so a room that arrives too late is not shown. */
   let visit = 0
   let room: THREE.Mesh | undefined
-  /** Where the doors in the room on show lead. */
-  let nextRooms: RoomName[] = []
 
   const dialog = createRoomDialog(
     () => {
@@ -97,7 +95,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
       onLeave()
     },
     onPlay,
-    (i) => void show(nextRooms[i]!),
+    (to) => void show(to),
   )
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
@@ -131,6 +129,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   function onPage({ view: { camera } }: Stage, x: number, y: number, z: number) {
     const { clientWidth, clientHeight } = dialog.canvas
     point.set(x, y, z).project(camera)
+    if (point.z > 1) point.multiplyScalar(-1000) // behind the camera, where left and right swap: far off the page
     return point.set(((1 + point.x) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight, 0)
   }
 
@@ -189,12 +188,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
       if (visit !== thisVisit) return
       const { view } = ready
       clearStage()
-      nextRooms = doors.map(({ to }) => to)
-      dialog.describe(
-        roomTitle(name),
-        hasTable,
-        doors.map(({ label }) => label),
-      )
+      dialog.describe(roomTitle(name), hasTable, doors)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)

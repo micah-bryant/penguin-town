@@ -1,12 +1,12 @@
 import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
 import { GRID_SIZE } from "../../src/sim/grid"
-import { writeSave } from "../../src/sim/save"
+import type { SavedObject } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
 import { expect, test } from "./fixtures"
 import { storeIsland } from "./parts"
 
 /** Every landmark, spread out, and then something on each tile that is left. */
-function fullIsland(): string {
+function fullIsland(): SavedObject[] {
   const island = new Island()
   const spots = Array.from(
     { length: GRID_SIZE ** 2 },
@@ -16,7 +16,7 @@ function fullIsland(): string {
     spots.some((spot) => island.place(type, spot))
   const rest = OBJECT_TYPES.filter((type) => !catalogEntry(type).unique)
   for (const [i, spot] of spots.entries()) rest.some((_, k) => island.place(rest[(i + k) % rest.length]!, spot))
-  return writeSave(island.objects)
+  return [...island.objects]
 }
 
 test("a full island with one of everything stays cheap to draw", async ({ page }) => {

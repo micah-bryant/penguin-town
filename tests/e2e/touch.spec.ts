@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { keptObjects, selected, settledPicture, storeIsland } from "./parts"
+import { arrivedIn, FINGER, keptObjects, selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 type Finger = [x: number, y: number]
@@ -128,12 +128,11 @@ async function expectUsableControls(page: Page, name: string) {
     }),
   )
   expect(boxes.length).toBeGreaterThan(0)
-  const finger = 43.9 // 44, but positions on the page aren't exact
   const bad = boxes.filter(
     ({ left, top, right, bottom, covered }) =>
       covered ||
-      right - left < finger ||
-      bottom - top < finger ||
+      right - left < FINGER ||
+      bottom - top < FINGER ||
       left < 0 ||
       top < 0 ||
       right > width ||
@@ -168,35 +167,41 @@ for (const [width, height] of [
       height / 2 < panel.y + panel.height
     expect(covered).toBe(false)
     await selected(page).getByRole("button", { name: "Go inside" }).tap()
-    await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
+    await arrivedIn(page, "Coffee Shop")
     await check("inside")
     await page.getByRole("button", { name: "Go upstairs" }).tap()
-    await expect(page.getByRole("dialog", { name: "Book Room" }).getByRole("status")).toBeHidden()
+    await arrivedIn(page, "Book Room")
     await check("upstairs")
     await page.getByRole("button", { name: "Back to the island" }).tap()
     await expect(page.getByRole("dialog")).toBeHidden()
     await expect(selected(page)).toContainText("Coffee Shop")
   })
-  test(`rooms with two doors have room for both buttons at ${width}x${height}`, async ({ page }) => {
-    const objects = [
+  test(`doors, panel and table stay apart inside at ${width}x${height}`, async ({ page }) => {
+    await storeIsland(page, [
       { type: "hotel", x: 10, z: 14, rotation: 0 },
       { type: "nightClub", x: 15, z: 14, rotation: 0 },
-    ]
-    await storeIsland(page, JSON.stringify({ version: 2, objects }))
+      { type: "skiLodge", x: 12, z: 18, rotation: 0 },
+    ])
     await page.reload()
     await page.setViewportSize({ width, height })
-    const visit = async (x: number, ...labels: string[]) => {
-      await page.touchscreen.tap(...onScreen(page, x, 15, 0.4))
-      await selected(page).getByRole("button", { name: "Go inside" }).tap()
-      for (const label of ["", ...labels]) {
-        if (label) await page.getByRole("button", { name: label }).tap()
-        await expect(page.locator(".door")).toHaveCount(2)
-        await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
-        await expectUsableControls(page, `doors-${label || x}`)
+    /** Goes into the building on a tile, and then through doors. Each step is a button and the room it leads to. */
+    const visit = async (x: number, z: number, ...steps: [button: string, name: string][]) => {
+      await page.touchscreen.tap(...onScreen(page, x, z, 0.4))
+      for (const [button, name] of steps) {
+        await page.getByRole("button", { name: button }).tap()
+        await arrivedIn(page, name)
+        await expectUsableControls(page, name.replaceAll(" ", ""))
       }
       await page.getByRole("button", { name: "Back to the island" }).tap()
     }
-    await visit(10)
-    await visit(16, "A hollow speaker?", "To the pool")
+    await visit(10, 15, ["Go inside", "Hotel"])
+    await visit(13, 19, ["Go inside", "Ski Lodge"])
+    await visit(
+      16,
+      15,
+      ["Go inside", "Night Club"],
+      ["A hollow speaker?", "Boiler Room"],
+      ["To the pool", "Underground Pool"],
+    )
   })
 }
