@@ -4,9 +4,9 @@ import { PenguinLayer } from "./render/penguins"
 import { maracasAt, rocking } from "./render/poses"
 import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
-import { catalogEntry, type ObjectType } from "./sim/catalog"
-import { activityEntry, type Item, ROOMS } from "./sim/rooms"
-import { type Visitor, Visitors } from "./sim/visitors"
+import type { ObjectType } from "./sim/catalog"
+import { activityEntry, type Item, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
+import { type Point, type Visitor, Visitors } from "./sim/visitors"
 import { createRoomDialog } from "./ui/roomDialog"
 
 const MOST_PENGUINS = 40
@@ -86,13 +86,19 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   /** Counts visits, so a room that arrives after the player has left is not shown. */
   let visit = 0
   let room: THREE.Mesh | undefined
+  /** Where the door in the room on show leads. */
+  let nextRoom: RoomName | undefined
 
-  const dialog = createRoomDialog(() => {
-    visit++
-    stage?.view.stop()
-    clearStage()
-    onLeave()
-  }, onPlay)
+  const dialog = createRoomDialog(
+    () => {
+      visit++
+      stage?.view.stop()
+      clearStage()
+      onLeave()
+    },
+    onPlay,
+    () => void show(nextRoom!),
+  )
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
@@ -121,13 +127,24 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   }
 
   const point = new THREE.Vector3()
-  function drawBubble({ view: { camera } }: Stage, i: number, visitor: Visitor, order: string | undefined) {
+  /** Where a place in the room is on the page. The result is reused by the next call. */
+  function onPage({ view: { camera } }: Stage, x: number, y: number, z: number) {
+    const { clientWidth, clientHeight } = dialog.canvas
+    point.set(x, y, z).project(camera)
+    return point.set(((1 + point.x) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight, 0)
+  }
+
+  function drawBubble(on: Stage, i: number, visitor: Visitor, order: string | undefined) {
     const { activity, busyFor, x, y, z } = visitor
     const text = activity && (activity === "order" ? order : activityEntry(activity).bubble)
     if (!text || busyFor > BUBBLE_SECONDS) return dialog.showBubble(i, undefined)
-    point.set(x, y + BUBBLE_HEIGHT, z).project(camera)
-    const { clientWidth, clientHeight } = dialog.canvas
-    dialog.showBubble(i, text, ((1 + point.x) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight)
+    const place = onPage(on, x, y + BUBBLE_HEIGHT, z)
+    dialog.showBubble(i, text, place.x, place.y)
+  }
+
+  function drawDoor(on: Stage, { x, y, z }: Point) {
+    const place = onPage(on, x, y, z)
+    dialog.placeDoor(place.x, place.y)
   }
 
   function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
@@ -162,16 +179,18 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     if (stage && room) lookAtRoom(stage.view, room, dialog.canvas)
   })
 
-  return async (type: ObjectType) => {
+  /** Goes to a room. The one on show stays until the next has arrived. */
+  async function show(name: RoomName) {
     const thisVisit = ++visit
-    onEnter()
     dialog.showStatus("Opening the door…")
-    const { visits, order, hasTable = false } = ROOMS[type]!
-    dialog.open(catalogEntry(type).name, hasTable)
+    const { visits, order, hasTable = false, door } = ROOMS[name]!
     try {
-      const [{ model, plan }, ready] = await Promise.all([loadRoom(type), stage ?? setStage()])
+      const [{ model, plan, door: doorway }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
       if (visit !== thisVisit) return
       const { view } = ready
+      clearStage()
+      nextRoom = door?.to
+      dialog.describe(roomTitle(name), hasTable, door?.label)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
@@ -182,10 +201,18 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
         draw(ready, visitors, order, step)
+        if (doorway) drawDoor(ready, doorway)
       })
     } catch (error) {
       console.error(error)
       if (visit === thisVisit) dialog.showStatus("The door is stuck. Check your connection and try again.")
     }
+  }
+
+  return (type: ObjectType) => {
+    onEnter()
+    dialog.describe(roomTitle(type), false)
+    dialog.open()
+    void show(type)
   }
 }

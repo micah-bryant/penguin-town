@@ -10,6 +10,7 @@ A small browser game: build a snowy penguin island however you like.
 - Every landmark can be built once. The Surf Shop and the Lighthouse have to be near the sea.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
+- Some buildings have more inside: climb to the top of the Lighthouse, the loft above the Coffee Shop and the bunk room under the roof of the Ski Lodge. The Phone Office is hiding something too.
 - Only want to build and watch? **Island menu > Free build** gives a million coins, and **Classic layout** places every building where it stood in the original game.
 - Play **Frosty Four** at a table in the Ski Lodge: two players on one device, four tokens in a line win.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
@@ -51,4 +52,4 @@ The models are small (under 0.7 MB each), so they are stored in plain git. Git L
 2. Build just that model with Blender 5.2, since rebuilding others changes their files without changing how they look:
    `blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>`
 3. Add its entry to `src/sim/catalog.ts`. The unit tests check its size, position and triangle count.
-4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `m.spot("eat")` marks a place where a penguin can eat, and `m.aisle(...)` is the line penguins walk along, starting outside the door. Skating and sliding also need `m.spot("start")`, where the glide begins. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.
+4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `m.spot("eat")` marks a place where a penguin can eat, and `m.aisle(...)` is the line penguins walk along, starting outside the door. Skating and sliding also need `m.spot("start")`, where the glide begins. A room that leads to another one has a `door` there, and `m.spot("door")` marks it. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.

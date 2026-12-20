@@ -101,6 +101,53 @@ test("a room that doesn't download says so, and opens on the next try", async ({
   await expect(room(page, "Igloo").getByRole("status")).toBeHidden()
 })
 
+for (const [type, beyond, enter, back] of [
+  ["lighthouse", "Lamp Room", "Climb to the lamp", "Go back down"],
+  ["coffeeShop", "Reading Loft", "Go upstairs", "Go downstairs"],
+  ["skiLodge", "Bunk Room", "Climb the ladder", "Go back down"],
+  ["phoneOffice", "Secret Workshop", "A loose panel?", "Back to the phones"],
+] as const) {
+  test(`the ${beyond} is reached from inside, and leads back`, async ({ page }) => {
+    const { name, width, depth } = catalogEntry(type)
+    const [x, z] = type === "lighthouse" ? [3, 16] : [14, 14] // the Lighthouse has to be near the sea
+    await storeIsland(page, JSON.stringify({ version: 2, coins: 0, objects: [{ type, x, z, rotation: 0, level: 1 }] }))
+    await page.goto("")
+    await page.mouse.click(...onScreen(page, x + (width - 1) / 2, z + (depth - 1) / 2, 0.4))
+    await selected(page).getByRole("button", { name: "Go inside" }).click()
+    await expect(room(page, name).getByRole("status")).toBeHidden()
+    const before = await settledPicture(() => picture(page))
+    await page.screenshot({ path: `test-results/door-${type}.png` })
+
+    await room(page, name).getByRole("button", { name: enter }).click()
+    await expect(room(page, beyond).getByRole("status")).toBeHidden()
+    await settledPicture(() => picture(page), before)
+    await page.screenshot({ path: `test-results/door-${type}-beyond.png` })
+
+    await expect(room(page, beyond).getByRole("button", { name: back })).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(room(page, name).getByRole("button", { name: enter })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(room(page, name)).toBeHidden()
+    await expect(selected(page)).toContainText(name)
+  })
+}
+
+test("the room on show stays when the next one doesn't download", async ({ context }) => {
+  const page = await context.newPage() // not the usual page, which fails on any error
+  await storeIsland(page, village("coffeeShop"))
+  await page.goto("")
+  await waitForGame(page)
+  await page.route("**/readingLoft*.glb", (route) => route.abort())
+  await select(page, "coffeeShop")
+  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  const upstairs = page.getByRole("button", { name: "Go upstairs" })
+  await upstairs.click()
+  await expect(room(page, "Coffee Shop").getByRole("status")).toHaveText(/The door is stuck/)
+  await page.unroute("**/readingLoft*.glb")
+  await upstairs.click()
+  await expect(room(page, "Reading Loft").getByRole("status")).toBeHidden()
+})
+
 test("decorations can't be entered", async ({ page }) => {
   await storeIsland(page, village("pineTree"))
   await page.goto("")

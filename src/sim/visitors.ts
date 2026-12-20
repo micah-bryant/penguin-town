@@ -2,7 +2,7 @@ import type { Pose } from "./pose"
 import { type Activity, activityEntry } from "./rooms"
 
 /** A position in a room. `y` is the height. */
-interface Point {
+export interface Point {
   x: number
   y: number
   z: number

@@ -320,6 +320,26 @@ body {
   pointer-events: none;
 }
 
+.room .door {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-height: 44px;
+  padding: 0.3rem 0.8rem;
+  border: 3px solid #fff;
+  border-radius: 1.5rem;
+  background: #17497a;
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.room .door[hidden] {
+  display: none;
+}
+
 .frosty-four {
   /* As large as fits, but wide enough to tap. */
   --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 14rem) / 6), 76px);

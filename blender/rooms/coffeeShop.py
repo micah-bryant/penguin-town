@@ -50,6 +50,7 @@ def build(m):
                 m.box(width, 0.01, 0.025, f.PAPER)
     with m.at(2.78, D / 2):
         f.stairway(m, 0.48, 1.15, "#6b4a35", "#2f1c1c")
+        m.spot("door", 0, -0.1, 0.7)
     for x, y in ((-1.95, 1.9), (-1.15, 1.9), (0.75, 1.0), (1.0, 1.0), (0.87, 1.25)):
         with m.at(x, y, H):
             f.hanging_lamp(m, 0.2 if x < 0 else 0.12, "#4b6b76", size=0.14 if x < 0 else 0.09)

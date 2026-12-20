@@ -1,8 +1,11 @@
 import { createButton } from "./button"
 import { createDialog } from "./dialog"
 
+/** Pixels between the door's button and the edge of the page, at least. */
+const DOOR_MARGIN = 6
+
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void, onPlay: () => void) {
+export function createRoomDialog(onClose: () => void, onPlay: () => void, onDoor: () => void) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -20,17 +23,30 @@ export function createRoomDialog(onClose: () => void, onPlay: () => void) {
     play,
     status,
   )
-  dialog.append(canvas, panel)
+  const door = createButton("", onDoor)
+  door.className = "door"
+  dialog.append(canvas, door, panel)
 
   const bubbles: HTMLElement[] = []
   return {
     canvas,
     keys: dialog,
-    open(name: string, hasTable: boolean) {
+    open: () => dialog.showModal(),
+    /** Leave out `doorLabel` when there is no way to another room. */
+    describe(name: string, hasTable: boolean, doorLabel?: string) {
       play.hidden = !hasTable
+      door.hidden = !doorLabel
+      door.textContent = doorLabel ?? ""
       title.textContent = name
       canvas.setAttribute("aria-label", `Penguins inside the ${name}`)
-      dialog.showModal()
+    },
+    /** Puts the door's button around a point of the page, or at the nearest edge if that is out of view. */
+    placeDoor(x: number, y: number) {
+      const halfWidth = door.offsetWidth / 2 + DOOR_MARGIN
+      const halfHeight = door.offsetHeight / 2 + DOOR_MARGIN
+      const left = Math.max(halfWidth, Math.min(canvas.clientWidth - halfWidth, x))
+      const top = Math.max(halfHeight, Math.min(canvas.clientHeight - halfHeight, y))
+      door.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`
     },
     /** Tells the player how loading is going. An empty text removes the line. */
     showStatus(text: string) {

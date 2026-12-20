@@ -112,6 +112,15 @@ def build(m):
         with m.at(0, 0, 0.4, tilt=70), m.at(z=-0.2):
             m.cyl(0.045, 0.5, f.GOLD, top=0.065, sides=10)
     m.spot("lookout", -1.55, 1.75, UP, turn=-90)
+    # A hatch with a ladder, up to the lamp room.
+    with m.at(2.85, 1.9, UP):
+        for s in (-1, 1):
+            with m.at(s * 0.16):
+                m.cyl(0.025, 1.0, f.GOLD, sides=6)
+        for i in range(5):
+            with m.at(-0.16, 0, 0.14 + i * 0.18, lean=90):
+                m.cyl(0.018, 0.32, f.GOLD, sides=5)
+    m.spot("door", 2.85, 1.9, UP + 0.6)
     m.spot("lookout", 0.5, 1.75, UP, turn=180)
     for x in (-2.5, 0.5, 1.6):
         with m.at(x, D / 2, UP + 0.45, tilt=90):

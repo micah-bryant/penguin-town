@@ -1,4 +1,4 @@
-import type { ObjectType } from "./catalog"
+import { catalogEntry, type ObjectType } from "./catalog"
 import type { Pose } from "./pose"
 
 export type Item = "pizza" | "mug" | "tube" | "guitar" | "tuba" | "maracas"
@@ -27,6 +27,7 @@ const ACTIVITIES = {
   game: { seconds: 30, pose: "sit", bubble: "🎲" },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
+  tinker: { seconds: 20, pose: "play", bubble: "🔧" },
   study: { seconds: 35, pose: "sit", bubble: "✏️" },
   watch: { seconds: 35, pose: "sit", bubble: "👏" },
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
@@ -58,6 +59,12 @@ export function activityEntry(activity: Activity): ActivityEntry {
   return ACTIVITIES[activity]
 }
 
+/** Rooms that are reached from inside another one. */
+export type HiddenRoom = "lampRoom" | "readingLoft" | "bunkRoom" | "workshop"
+
+/** The room behind a building's front door has the building's own name. */
+export type RoomName = ObjectType | HiddenRoom
+
 interface RoomEntry {
   /** What penguins ask for at the counter. */
   order?: string
@@ -65,12 +72,15 @@ interface RoomEntry {
   visits: Activity[][]
   /** Has a table where the player can play Frosty Four. */
   hasTable?: true
+  /** The way to another room, and the words on its button. The room's model marks where it is. */
+  door?: { to: RoomName; label: string }
 }
 
-/** What goes on inside each building. Every building has a room. */
-export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
+/** What goes on inside each room. Every building has one. */
+export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
+    door: { to: "readingLoft", label: "Go upstairs" },
     visits: [
       ["order", "drink"],
       ["chat", "order", "drink", "read"],
@@ -124,6 +134,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
   },
   phoneOffice: {
     order: "❓",
+    door: { to: "workshop", label: "A loose panel?" },
     visits: [
       ["order", "work"],
       ["call", "drink"],
@@ -147,6 +158,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
   },
   skiLodge: {
     hasTable: true,
+    door: { to: "bunkRoom", label: "Climb the ladder" },
     visits: [
       ["sit", "game"],
       ["read", "chat", "game"],
@@ -191,6 +203,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
     ],
   },
   lighthouse: {
+    door: { to: "lampRoom", label: "Climb to the lamp" },
     visits: [
       ["watch"],
       ["chat", "watch"],
@@ -204,4 +217,43 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
       ["maracas"],
     ],
   },
+  lampRoom: {
+    door: { to: "lighthouse", label: "Go back down" },
+    visits: [
+      ["lookout", "drink"],
+      ["study", "lookout"],
+      ["chat", "read"],
+    ],
+  },
+  readingLoft: {
+    door: { to: "coffeeShop", label: "Go downstairs" },
+    visits: [
+      ["browse", "read"],
+      ["drink", "chat"],
+      ["game", "browse", "read"],
+    ],
+  },
+  bunkRoom: {
+    door: { to: "skiLodge", label: "Go back down" },
+    visits: [["sleep"], ["browse", "game"], ["chat", "read", "sleep"]],
+  },
+  workshop: {
+    door: { to: "phoneOffice", label: "Back to the phones" },
+    visits: [
+      ["tinker", "study", "tinker"],
+      ["browse", "tinker"],
+      ["chat", "drink"],
+    ],
+  },
+}
+
+const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
+  lampRoom: "Lamp Room",
+  readingLoft: "Reading Loft",
+  bunkRoom: "Bunk Room",
+  workshop: "Secret Workshop",
+}
+
+export function roomTitle(room: RoomName): string {
+  return room in HIDDEN_ROOM_TITLES ? HIDDEN_ROOM_TITLES[room as HiddenRoom] : catalogEntry(room as ObjectType).name
 }

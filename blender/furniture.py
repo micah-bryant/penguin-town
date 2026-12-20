@@ -51,9 +51,9 @@ def floor(m, colors, tile=0.5, planks=False):
                     flat(m, W / across, D / along, colors[1])
 
 
-def walls(m, color, trim, door, side=None, skirting=0.12, h=H, step: float = 0):
+def walls(m, color, trim, door, side=None, skirting=0.12, h=H, step: float = 0, hall=None):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
-    Penguins come in there, at the height of `step`."""
+    Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
 
@@ -72,9 +72,9 @@ def walls(m, color, trim, door, side=None, skirting=0.12, h=H, step: float = 0):
     with m.at(x, D / 2 - 0.02, height):
         m.box(width + 0.13, 0.06, 0.07, trim)
     with m.at(x, D / 2 + 1.0, -0.1):
-        m.box(width + 1.6, 0.05, height + 0.1, OUTSIDE, material="glow")
+        m.box(width + 1.6, 0.05, height + 0.1, hall or OUTSIDE, material="body" if hall else "glow")
     with m.at(x, D / 2 + 0.5, -0.1):
-        m.box(width + 1.6, 1, 0.098, "#f6faff")
+        m.box(width + 1.6, 1, 0.098, hall or "#f6faff")
     spans = ((-W / 2, x - width / 2 - 0.06), (x + width / 2 + 0.06, W / 2))
     for x1, x2 in spans:
         with m.at((x1 + x2) / 2, D / 2 - 0.015):

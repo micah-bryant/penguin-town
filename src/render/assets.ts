@@ -2,8 +2,8 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { OBJECT_TYPES, type ObjectType } from "../sim/catalog"
-import type { Activity } from "../sim/rooms"
-import type { RoomPlan } from "../sim/visitors"
+import type { Activity, RoomName } from "../sim/rooms"
+import type { Point, RoomPlan } from "../sim/visitors"
 
 export type LimbName = "penguin" | "leftFlipper" | "rightFlipper" | "leftFoot" | "rightFoot"
 
@@ -72,16 +72,25 @@ export async function loadPenguin(): Promise<Limb[]> {
   )
 }
 
-/** The inside of a building, and the places its model marks for penguins. */
-export async function loadRoom(type: ObjectType): Promise<{ model: Model; plan: RoomPlan }> {
-  const scene = await loadScene(`rooms/${type}`)
+interface Room {
+  model: Model
+  /** The places the model marks for penguins. */
+  plan: RoomPlan
+  /** The way to another room, for the player. */
+  door: Point | undefined
+}
+
+export async function loadRoom(room: RoomName): Promise<Room> {
+  const scene = await loadScene(`rooms/${room}`)
+  let door: Point | undefined
   const plan: RoomPlan = { spots: [], starts: [], aisle: [] }
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
     const [, kind] = name.match(/^([a-z]+)-\d+$/) ?? []
     if (!kind) continue
     const { x, y, z } = position
-    if (kind === "aisle") plan.aisle.push({ x, y, z })
+    if (kind === "door") door = { x, y, z }
+    else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "start") plan.starts.push({ x, y, z })
     else {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
@@ -95,7 +104,7 @@ export async function loadRoom(type: ObjectType): Promise<{ model: Model; plan: 
       })
     }
   }
-  return { model: toModel(scene), plan }
+  return { model: toModel(scene), plan, door }
 }
 
 /** Everything that can be placed on the island. Rejects if any file can't be fetched. */

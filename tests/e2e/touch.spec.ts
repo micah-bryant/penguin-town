@@ -115,7 +115,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     const check = async (name: string) => {
       await page.screenshot({ path: `test-results/touch-${width}-${name}.png` })
-      const boxes = await page.locator(".panel button:visible").evaluateAll((buttons) =>
+      const boxes = await page.locator(".panel button:visible, .door:visible").evaluateAll((buttons) =>
         buttons.map((button) => {
           button.scrollIntoView({ block: "nearest", inline: "nearest" })
           const { left, top, right, bottom } = button.getBoundingClientRect()
@@ -145,11 +145,11 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Island menu" }).tap()
     await check("dialog")
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap()
-    await build(page).getByRole("button", { name: "Pizza Parlor" }).tap()
+    await build(page).getByRole("button", { name: "Coffee Shop" }).tap()
     await check("placing")
     await placing(page).getByRole("button", { name: "Place" }).tap()
     await page.touchscreen.tap(width / 2, height / 2)
-    await expect(selected(page)).toContainText("Pizza Parlor")
+    await expect(selected(page)).toContainText("Coffee Shop")
     await check("selected")
     // The panel must not hide what it describes.
     const panel = (await selected(page).boundingBox())!
@@ -162,8 +162,11 @@ for (const [width, height] of [
     await selected(page).getByRole("button", { name: "Go inside" }).tap()
     await expect(page.getByRole("dialog").getByRole("status")).toBeHidden()
     await check("inside")
+    await page.getByRole("button", { name: "Go upstairs" }).tap()
+    await expect(page.getByRole("dialog", { name: "Reading Loft" }).getByRole("status")).toBeHidden()
+    await check("upstairs")
     await page.getByRole("button", { name: "Back to the island" }).tap()
     await expect(page.getByRole("dialog")).toBeHidden()
-    await expect(selected(page)).toContainText("Pizza Parlor")
+    await expect(selected(page)).toContainText("Coffee Shop")
   })
 }
