@@ -63,6 +63,8 @@ interface RoomEntry {
   order?: string
   /** Each visit follows one of these lists. */
   visits: Activity[][]
+  /** Has a table where the player can play Frosty Four. */
+  hasTable?: true
 }
 
 /** What goes on inside each building. Every building has a room. */
@@ -144,6 +146,7 @@ export const ROOMS: Partial<Record<ObjectType, RoomEntry>> = {
     ],
   },
   skiLodge: {
+    hasTable: true,
     visits: [
       ["sit", "game"],
       ["read", "chat", "game"],

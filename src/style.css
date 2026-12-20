@@ -320,6 +320,117 @@ body {
   pointer-events: none;
 }
 
+.frosty-four {
+  /* As large as fits, but wide enough to tap. */
+  --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 14rem) / 6), 76px);
+
+  box-sizing: border-box;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+}
+
+.frosty-four::backdrop {
+  background: rgb(0 30 60 / 45%);
+}
+
+.frosty-four h2,
+.frosty-four p {
+  margin: 0.5rem 0;
+}
+
+/* A block of ice in a wooden frame, with a round hole for each token. */
+.ice {
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell));
+  width: fit-content;
+  overflow: hidden;
+  border: 5px solid #7a5232;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, #e9fbff, #a9dcec 55%, #d3f3fb);
+}
+
+.panel .ice button {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  opacity: 1;
+}
+
+.ice span {
+  box-sizing: border-box;
+  width: calc(var(--cell) - 8px);
+  height: calc(var(--cell) - 8px);
+  margin: 4px;
+  border-radius: 50%;
+  background: #3d7f9c;
+  box-shadow: inset 0 3px 5px rgb(10 50 70 / 60%);
+}
+
+.ice .star,
+.ice .moon {
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 22%);
+  animation: token-drop 0.35s ease-in;
+}
+
+.ice .star {
+  background: #ff8552;
+}
+
+.ice .moon {
+  background: #5a3fa8;
+}
+
+.ice .star::after,
+.ice .moon::after {
+  width: 56%;
+  height: 56%;
+  content: "";
+}
+
+.ice .star::after {
+  background: #fff3d6;
+  clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 91%, 50% 70%, 21% 91%, 31% 57%, 2% 35%, 38% 35%);
+}
+
+.ice .moon::after {
+  border-radius: 50%;
+  box-shadow: inset 0.45rem -0.15rem 0 #e6dcff;
+}
+
+.ice .won {
+  outline: 4px solid #17375e;
+  outline-offset: -2px;
+}
+
+@keyframes token-drop {
+  from {
+    transform: translateY(-300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ice span {
+    animation: none !important;
+  }
+}
+
+/* A phone held sideways: the buttons go beside the board. */
+@media (max-height: 500px) {
+  .frosty-four {
+    --cell: clamp(44px, (100dvh - 4rem) / 6, 76px);
+  }
+
+  .frosty-four[open] {
+    display: flex;
+    gap: 0.8rem;
+  }
+}
+
 /* Small screens: the placing controls take the build menu's place, so the island stays visible. */
 @media (max-width: 600px), (max-height: 500px) {
   .place-bar {

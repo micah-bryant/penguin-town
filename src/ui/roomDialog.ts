@@ -2,7 +2,7 @@ import { createButton } from "./button"
 import { createDialog } from "./dialog"
 
 /** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void) {
+export function createRoomDialog(onClose: () => void, onPlay: () => void) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -12,9 +12,12 @@ export function createRoomDialog(onClose: () => void) {
   panel.className = "panel"
   const status = document.createElement("p")
   status.setAttribute("role", "status")
+  const play = createButton("Play Frosty Four", onPlay)
+  play.className = "primary"
   panel.append(
     createButton("Back to the island", () => dialog.close()),
     title,
+    play,
     status,
   )
   dialog.append(canvas, panel)
@@ -23,7 +26,8 @@ export function createRoomDialog(onClose: () => void) {
   return {
     canvas,
     keys: dialog,
-    open(name: string) {
+    open(name: string, hasTable: boolean) {
+      play.hidden = !hasTable
       title.textContent = name
       canvas.setAttribute("aria-label", `Penguins inside the ${name}`)
       dialog.showModal()

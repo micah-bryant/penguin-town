@@ -69,11 +69,18 @@ function lookAtRoom({ camera, controls }: View, room: THREE.Mesh, { clientWidth,
   controls.update()
 }
 
+interface Actions {
+  onEnter(): void
+  onLeave(): void
+  /** The player sits down at a table for a game. */
+  onPlay(): void
+}
+
 /**
  * Lets the player look inside buildings, where penguins come and go.
  * Returns a function that opens one. Each room is downloaded the first time it is opened.
  */
-export function createVisits(penguin: Limb[], { onEnter, onLeave }: { onEnter(): void; onLeave(): void }) {
+export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Actions) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   let stage: Stage | undefined
   /** Counts visits, so a room that arrives after the player has left is not shown. */
@@ -85,7 +92,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave }: { onEnter():
     stage?.view.stop()
     clearStage()
     onLeave()
-  })
+  }, onPlay)
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
@@ -159,7 +166,8 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave }: { onEnter():
     const thisVisit = ++visit
     onEnter()
     dialog.showStatus("Opening the door…")
-    dialog.open(catalogEntry(type).name)
+    const { visits, order, hasTable = false } = ROOMS[type]!
+    dialog.open(catalogEntry(type).name, hasTable)
     try {
       const [{ model, plan }, ready] = await Promise.all([loadRoom(type), stage ?? setStage()])
       if (visit !== thisVisit) return
@@ -167,7 +175,6 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave }: { onEnter():
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
-      const { visits, order } = ROOMS[type]!
       const visitors = new Visitors(plan, visits, Math.ceil(plan.spots.length * CROWD))
       lookAtRoom(view, room, dialog.canvas)
       dialog.showStatus("")
