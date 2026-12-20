@@ -8,19 +8,19 @@ import furniture as f
 from furniture import D, W
 
 SAND, CREAM, PLANKS = "#d6c684", "#ebe3d0", ("#c08a4c", "#ab763c", "#cc9a5c")
-STONE, STONE_LIGHT, STONE_DARK = "#c8683a", "#dc8450", "#a04c28"
+STONE, STONE_LIGHT, STONE_DARK = "#d9733a", "#ec9256", "#a8502a"
 GREEN, GREEN_DARK, GREEN_LIGHT = "#8fa845", "#5c7028", "#a9c060"
 GLASS, WATER, WATER_LIGHT = "#5fd4cc", "#22c8ee", "#8fe8fa"
 PURPLE, PURPLE_DARK, WOOD = "#46489c", "#2f3070", "#c9803c"
 POOL = (0.85, 0.5)
 
 
-def pool_edge(grow=0.0, count=96):
+def pool_edge(grow):
     """An egg lying on its side, with the pet's tufts of hair at the back and the right."""
     points = []
     first, last, tufts = math.radians(-62), math.radians(108), 7
-    for k in range(count):
-        a = math.tau * k / count
+    for k in range(96):
+        a = math.tau * k / 96
         turned = (a + math.pi / 2) % math.tau - math.pi / 2
         along = (turned - first) / (last - first)
         tuft = 0.0
@@ -39,7 +39,7 @@ def pool(m):
         for k in range(4):
             with m.at(turn=k * 90):
                 m.sheet(
-                    [[(-0.07, 0.17, 0), (0.07, 0.17, 0)], [(-0.005, 0.42 if k % 2 else 0.5, 0), (0.005, 0.42 if k % 2 else 0.5, 0)]][::1],
+                    [[(-0.07, 0.17, 0), (0.07, 0.17, 0)], [(-0.005, 0.42 if k % 2 else 0.5, 0), (0.005, 0.42 if k % 2 else 0.5, 0)]],
                     WATER_LIGHT,
                 )
         ring = [[(r * math.cos(a), r * math.sin(a), 0) for a in (math.tau * k / 20 for k in range(21))] for r in (0.21, 0.16)]
@@ -81,8 +81,8 @@ def lounger(m):
     f.sofa(m, 2, PURPLE, "sleep", dark=PURPLE_DARK, wood=PURPLE_DARK)
 
 
-def drink(m, color="#f08ad0"):
-    m.cyl(0.032, 0.1, color, top=0.038, sides=8)
+def drink(m):
+    m.cyl(0.032, 0.1, "#f08ad0", top=0.038, sides=8)
     with m.at(z=0.1):
         m.cyl(0.04, 0.012, "#f8f4fc", sides=8)
 
@@ -190,8 +190,8 @@ def build(m):
             stones(m, 1.95, 1.5)
         with m.at(-0.68):
             stones(m, 0.5, 1.5, 2)
-    with m.at(-2.2, D / 2 - 0.06):
-        stones(m, 1.85, 1.15, 1)
+    with m.at(-1.0, D / 2 - 0.12):  # the pillar at the end of the roof
+        stones(m, 0.44, 1.56, 1)
     with m.at(-W / 2 + 0.2, 0.2, turn=66):
         d.golden_lift(m)
     roof = [math.radians(a) for a in range(-88, 1, 8)]
@@ -209,9 +209,8 @@ def build(m):
         with m.at(x, y, 1.74):
             m.cyl(0.1, 0.012, "#4a3e48", sides=12)
             m.cyl(0.07, 0.018, "#eafffb", sides=12, material="glow")
-    for x, y in ((-3.15, 0.75), (-0.85, 2.1)):
-        with m.at(x, y):
-            m.box(0.18, 0.18, 1.6, STONE)
+    with m.at(-3.15, 0.75):
+        m.box(0.18, 0.18, 1.6, STONE)
     with m.at(-1.6, 0.98, 1.02):  # to the food
         for x in (-0.07, 0.07):
             m.tube([(x, 0.03, 0.28), (x, 0.03, 0.56)], 0.024, "#5a4c58", sides=5)
@@ -223,8 +222,8 @@ def build(m):
         )
         with m.at(0, -0.02, 0.1):
             m.cyl(0.08, 0.06, "#bfe4f8", top=0.1, sides=10)
-    for y in (1.45, -0.55):
-        with m.at(-W / 2 + 0.1, y, 1.0):
+    for x, y in ((-W / 2 + 0.12, 1.45), (-W / 2 + 0.12, -0.23), (-1.0, 2.0)):  # lamps shaped like bowls
+        with m.at(x, y, 1.0):
             m.lathe([(0.03, 0), (0.15, 0.14), (0, 0.12)], "#4a4458", sides=10)
 
     # Green benches on two levels, in front of a hedge.

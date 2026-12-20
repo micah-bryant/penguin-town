@@ -8,16 +8,17 @@ from lib import SNOW
 
 OLIVE, OLIVE_DARK, STEEL, HOSE = "#a39d68", "#7c774c", "#b4b9c2", "#8a2430"
 WATERLINE, TOP = -1.7, -1.2
-CENTER = (-0.1, 0.3)
+CENTER = (-0.42, 0.22)
 
 
-def outline(grow=1.0, wave=1.0, count=44):
-    """An oval with shallow notches all around."""
+def outline(grow=1.0, wave=1.0):
+    """An oval with a wavy edge, and a deep notch at each side."""
     points = []
-    for k in range(count):
-        a = math.tau * k / count
-        r = grow + wave * (0.028 * math.sin(9 * a + 1) + 0.022 * math.sin(14 * a) + 0.03 * math.sin(4 * a + 2))
-        points.append((CENTER[0] + 2.1 * r * math.cos(a), CENTER[1] + 1.43 * r * math.sin(a)))
+    for k in range(48):
+        a = math.tau * k / 48
+        notches = sum(math.exp(-(((a - math.radians(at)) / 0.1) ** 2)) for at in (22, 158, 188))
+        r = grow + wave * (0.035 * math.sin(7 * a + 1) + 0.02 * math.sin(13 * a) + 0.035 * math.sin(4 * a + 2) - 0.13 * notches)
+        points.append((CENTER[0] + 1.74 * r * math.cos(a), CENTER[1] + 1.36 * r * math.sin(a)))
     return points
 
 
@@ -27,8 +28,8 @@ def side(face):
 
 
 def ridge(m):
-    """Two sharp crests at the back left, steep and gray in front, running out gently to the right."""
-    crest = [(-1.85, 0), (-1.66, 0.42), (-1.45, 0.8), (-1.18, 0.5), (-0.92, 0.62), (-0.55, 0.3), (-0.1, 0.16), (0.5, 0)]
+    """A jagged crest at the back left, steep and gray in front, running out gently to the right."""
+    crest = [(-1.85, 0), (-1.66, 0.42), (-1.45, 0.8), (-1.2, 0.66), (-0.92, 0.74), (-0.55, 0.36), (-0.1, 0.16), (0.5, 0)]
     front = (0.5, 0.36, 0.3, 0.42, 0.38, 0.62, 0.85, 1.1)
     back = (0.7, 1.0, 1.15, 1.3, 1.4, 1.45, 1.5, 1.35)
     rows = [
@@ -77,5 +78,5 @@ def build(m):
         ridge(m)
     for start, end, grow in ((24, 28, 1.17), (30, 35, 1.22), (37, 40, 1.16)):  # ripples that follow its edge
         m.tube([(x, y, WATERLINE + 0.02) for x, y in outline(grow)[start:end]], 0.018, "#c8eefa", sides=3)
-    with m.at(1.95, 1.5, WATERLINE):
+    with m.at(1.84, 1.2, WATERLINE, scale=1.25):
         submarine(m)

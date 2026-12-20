@@ -11,8 +11,10 @@ SAND, CARPET, CARPET_LINE = "#d8c8a0", "#8e2326", "#b9802f"
 SOFA, SOFA_DARK = "#a83a26", "#6f2418"
 LEATHER, LEATHER_DARK = "#c9a83f", "#8f7426"
 PRESS, PRESS_DARK = "#5b5c6e", "#34343e"
-SPLIT, OFFICE = 0.1, 0.14
+SPLIT = 0.1
 """Where the carpet ends and the sand-colored floor begins."""
+OFFICE = 0.14
+"""How high the floor of the writers' corner is."""
 SPINES = ("#b8503c", "#3f6f8f", "#d98a2e", "#6b8f5a", "#7a5a94", "#d9d2c0", "#2f4a5c")
 
 

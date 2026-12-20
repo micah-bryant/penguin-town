@@ -306,7 +306,7 @@ def build(m):
             pineTree.build(m)
     with m.at(-0.25, 1.72):
         m.snow(0.6, 0.36, 0.12, drip=0.01, seed=2, corner=0.5, detail=0.6)
-    with m.at(0.4, -1.84):
+    with m.at(0.4, -1.7):
         m.snow(0.5, 0.2, 0.12, drip=0.01, seed=5, corner=0.5, detail=0.5)
 
 

@@ -49,13 +49,13 @@ def treadmill(m):
     m.spot("run", 0, 0.0, 0.1, turn=180)
 
 
-def dumbbell(m, size=0.3, color="#8a2430"):
+def dumbbell(m, size):
     """Lies along X."""
     with m.at(-size / 2, 0, size * 0.22, lean=90):
         m.cyl(size * 0.06, size, STEEL, sides=6)
         for z in (0.0, 0.8):
             with m.at(z=size * z):
-                m.cyl(size * 0.22, size * 0.2, color, sides=10)
+                m.cyl(size * 0.22, size * 0.2, "#8a2430", sides=10)
 
 
 def barbell(m):
@@ -226,9 +226,9 @@ def build(m):
     m.spot("train", -2.75, -1.42, turn=188)
     with m.at(-2.55, -1.98, turn=-8):
         barbell(m)
-    with m.at(-0.85, -1.95, turn=-28):
+    with m.at(-0.85, -1.97, turn=-8):
         barbell(m)
-    m.spot("train", -1.15, -1.75, turn=140)
+    m.spot("train", -0.82, -1.5)
     for x, y, turn in ((0.15, -1.75, 40), (0.3, -2.0, 25)):
         with m.at(x, y, turn=turn):
             dumbbell(m, 0.28)

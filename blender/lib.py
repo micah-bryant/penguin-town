@@ -2,8 +2,8 @@
 
 Units: 1 = one tile. Z is up and the front faces -Y, which becomes +Z in the game.
 Most models are one mesh; the penguin also has limbs, and rooms have marked places.
-Colors are stored on the faces, with up to three materials:
-"body" (plain), "glow" (lit windows and lamps) and "tint" (recolored by the game).
+Colors are stored on the faces, with up to four materials: "body" (plain), "glow" (lit
+windows and lamps), "glass" (see-through) and "tint" (recolored by the game).
 A model is built at one of two qualities from the same script: "full" to judge its
 likeness, and "web" for the game.
 """

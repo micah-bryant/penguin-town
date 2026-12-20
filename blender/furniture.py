@@ -53,7 +53,8 @@ def floor(m, colors, tile=0.5, planks=False):
 
 
 class Window(NamedTuple):
-    """An opening in a wall: how far along it, from X on the back wall and from Y on a side wall, and its size."""
+    """An opening in a wall. `along` is its middle: an X on the back wall, a Y on a side wall. `z` is its bottom edge.
+    `bars` counts the upright and the level bars."""
 
     wall: Literal["back", "left", "right"]
     along: float
@@ -61,7 +62,7 @@ class Window(NamedTuple):
     w: float
     h: float
     arch: float = 0
-    """The height of a round top."""
+    """How much of the height its round top takes."""
     bars: tuple[int, int] = (1, 1)
     curtains: str = ""
 
@@ -134,7 +135,8 @@ def glaze(m, window, wall, frame):
 
 def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = ()):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
-    Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow."""
+    Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow.
+    Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
     holes = {"back": [], "left": [], "right": []}

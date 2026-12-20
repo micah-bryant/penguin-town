@@ -14,8 +14,9 @@ WIDE = 0.31
 COURT, COURT_LINE, EDGE = "#7f7cc0", "#5f5aa4", "#3f3a44"
 
 
-def post(m, h, r=0.06):
+def post(m, h):
     """A log standing upright, with rope around it."""
+    r = 0.06
     m.cyl(r, h, BARK_DARK, sides=6)
     with m.at(z=h):
         m.cyl(r * 0.8, 0.008, "#dcb87a", sides=6)
@@ -94,8 +95,8 @@ def trunk(m):
     with m.at(z=0.935):
         m.cyl(0.31, 0.01, "#dcb87a", sides=n)
     with m.at(-0.08, -0.42, 0, turn=-8, tilt=8):
-        m.slab([(-0.2, 0), (0.2, 0), (0.18, 0.28), (0.08, 0.46), (-0.08, 0.46), (-0.18, 0.28)], 0.05, "#2f1f16")
-    for x, z, size in ((-0.1, 0.92, 0.13), (0.01, 0.78, 0.1), (0.08, 0.67, 0.075)):
+        m.slab([(-0.22, 0), (0.22, 0), (0.2, 0.44), (0.09, 0.64), (-0.09, 0.64), (-0.2, 0.44)], 0.05, "#2f1f16")
+    for x, z, size in ((-0.08, 0.95, 0.13), (0.06, 0.86, 0.1), (0.16, 0.78, 0.075)):
         with m.at(x, -0.37, z):
             m.text("Z", size, "#3a2416", depth=0.01)
     m.tube([(-0.26, -0.14, 0.7), (-0.5, -0.24, 0.8)], 0.07, BARK, sides=6)  # a sawn-off branch
@@ -165,7 +166,7 @@ def boardwalk(m):
         sides.append(((x - across[0], y - across[1], z), (x + across[0], y + across[1], z)))
     for k in range(len(line) - 1):
         (a, b), (c, d) = sides[k], sides[k + 1]
-        near = [tuple(p + (q - p) * 0.92 for p, q in zip(a, c, strict=True)), tuple(p + (q - p) * 0.92 for p, q in zip(b, d, strict=True))]
+        near = [tuple(p + (q - p) * 0.97 for p, q in zip(a, c, strict=True)), tuple(p + (q - p) * 0.97 for p, q in zip(b, d, strict=True))]
         m.loft([[(x, y, z + up) for x, y, z in (a, near[0], near[1], b)] for up in (0, 0.04)], ("#b98350", "#a0693a", "#c49260")[k % 3])
     for k in (0, 5, 11):
         x, y, z = sides[k][0]
@@ -254,7 +255,7 @@ def build(m):
         with m.at(-1.05, 0.12 - k * 0.15):
             m.box(0.46, 0.16, 0.24 - k * 0.08, ("#a5a7ac", "#b4b6ba")[k % 2])
 
-    with m.at(-0.42, 1.28):  # a hydrant
+    with m.at(0.02, 1.3):  # a hydrant
         m.lathe([(0.1, 0), (0.1, 0.04), (0.075, 0.05), (0.075, 0.24), (0.1, 0.26), (0.06, 0.34), (0, 0.37)], "#d0323a", sides=7)
         with m.at(-0.13, 0, 0.17, lean=90):
             m.cyl(0.035, 0.26, "#a8242c", sides=6)
@@ -264,11 +265,11 @@ def build(m):
         m.ball(0.14, lambda f: "#d9444c" if math.atan2(f.normal.y, f.normal.x) % 2.1 < 1.05 else "#f4ecc8", sides=10)
     with m.at(1.56, -1.25, turn=24):
         notice_board(m)
-    for x, y, size in ((-1.72, 1.3, 0.55), (-1.7, -1.6, 0.5)):
+    for x, y, size in ((-1.72, 1.3, 0.55), (-1.7, -1.6, 0.5), (0.62, 1.42, 0.5)):
         with m.at(x, y, scale=size):
             pineTree.build(m)
     with m.at(1.62, 1.6):  # an old tree behind the trunk
-        m.tube([(0, 0, 0), (0.02, 0, 0.7), (-0.06, 0, 1.25)], 0.13, "#6b4a32", sides=7)
+        m.tube([(0, 0, 0), (0.02, 0, 0.7), (-0.06, 0, 1.25)], 0.17, "#6b4a32", sides=7)
         m.tube([(0, 0, 0.75), (0.16, -0.1, 1.15)], 0.06, "#6b4a32", sides=5)
         for x, y, z, r in ((-0.2, -0.02, 1.4, 0.3), (0.12, -0.04, 1.5, 0.26), (-0.02, 0.1, 1.62, 0.26)):
             with m.at(x, y, z):

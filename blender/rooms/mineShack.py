@@ -178,7 +178,7 @@ def build(m):
         ]
         m.tube([*edge, (0.57, -0.04, 0.5), (0.63, 0, 0)], 0.11, SNOW, sides=6)
         with m.at(0, -0.07, 1.34):
-            d.icicles(m, 0.9)
+            d.snow_edge(m, 0.9)
         m.spot("door", 0, -0.1, 0.62)
     with m.at(-2.55, 1.35, H - 0.62):  # a blue lantern on a chain
         for k in range(5):

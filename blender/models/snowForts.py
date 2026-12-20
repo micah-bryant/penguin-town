@@ -28,7 +28,8 @@ def wall(m, length, tops, holes=(), size=(0.07, 0.17)):
             m.slab([(-half, 0), (half, 0), *arch], 0.03, HOLLOW)
 
 
-def turret(m, h, r=0.2):
+def turret(m, h):
+    r = 0.2
     m.lathe(
         [(r * 0.85, 0), (r * 0.8, h * 0.6), (r, h * 0.68), (r * 1.05, h), (r * 0.7, h), (r * 0.65, h * 0.8), (0, h * 0.8)],
         snowy,
@@ -87,6 +88,15 @@ def blue_fort(m):
         flag(m, "#3f3f8f", "#2c2c6c")
 
 
+def gear(m, r, color):
+    m.cyl(r, 0.06, color, sides=12)
+    for k in range(8):
+        with m.at(turn=k * 45), m.at(r):
+            m.box(r * 0.34, r * 0.36, 0.06, color)
+    with m.at(z=0.06):
+        m.cyl(r * 0.35, 0.012, "#2c2e34", sides=8)
+
+
 def clock_tower(m):
     """Bricks at its foot, a screen with the time, and gears and a target at the sides."""
     for s in (-1, 1):
@@ -110,6 +120,9 @@ def clock_tower(m):
         m.box(0.7, 0.06, 0.2, "#c98a44")
         with m.at(0, -0.035, 0.1):
             m.text("SNOW O'CLOCK", 0.085, "#3a2a5a", depth=0.01, width=0.58)
+    for x, z, r, color in ((-0.42, 0.86, 0.2, "#565963"), (0.42, 0.98, 0.19, "#565963"), (0.43, 0.52, 0.13, "#d9cfb4")):
+        with m.at(x, -0.18, z, tilt=90):
+            gear(m, r, color)
     m.tube([(0.36, -0.2, 0.72), (0.55, -0.3, 0.72)], 0.02, STEEL)
     with m.at(0.55, -0.3, 0.8, tilt=90):
         for k, (r, color) in enumerate(((0.12, "#d9323a"), (0.085, "#ffffff"), (0.05, "#d9323a"))):
@@ -121,15 +134,15 @@ def clock_tower(m):
         m.loft(
             [[(0.56 * math.cos(a), 0.3 * math.sin(a), z) for a in (math.tau * k / 12 for k in range(12))] for z in (0, 0.035)], "#b5705a"
         )
-    tiers = [(0.56, 1.3), (0.4, 1.52), (0.16, 1.82)]
+    tiers = [(0.58, 1.3), (0.4, 1.48), (0.16, 1.7)]
     m.loft(
         [[(s * x, t * x * 0.85, z) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, z in tiers],
         ROOF,
     )
-    for z, w in ((1.31, 1.14), (1.39, 1.02), (1.48, 0.89), (1.58, 0.71), (1.68, 0.53)):
+    for z, w in ((1.31, 1.17), (1.38, 1.02), (1.45, 0.88), (1.53, 0.7), (1.61, 0.52)):
         with m.at(0, 0, z):
             m.box(w, w * 0.85, 0.018, "#6f2c30")
-    with m.at(z=1.8):
+    with m.at(z=1.68):
         m.snow(0.36, 0.3, 0.08, drip=0.05, seed=4, corner=0.5, detail=0.6)
 
 
@@ -179,7 +192,7 @@ def sign(m, way):
 
 
 def build(m):
-    with m.at(0.72, 1.46, turn=-6):
+    with m.at(0.72, 1.44, turn=-6):
         clock_tower(m)
     with m.at(0.42, 0.28):
         blue_fort(m)

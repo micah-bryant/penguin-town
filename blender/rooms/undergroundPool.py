@@ -58,28 +58,23 @@ def sea_window(m):
                 m.ball(0.013, "#5a584c", scale=(1, 0.5, 1), sides=4)
 
 
-def mound(m, r, h):
-    """A smooth lump of blue ice, with thick snow that drips down it."""
-    m.lathe([(r * 1.1, 0), (r, h * 0.25), (r * 0.7, h * 0.6), (r * 0.36, h * 0.85), (0, h * 0.92)], ICE, sides=9)
-    m.lathe([(r * 0.6, h * 0.7), (r * 0.62, h * 0.76), (r * 0.42, h * 0.92), (r * 0.2, h), (0, h * 1.02)], "#f2f7ff", sides=9)
-    for k in range(4):
-        a = math.tau * k / 4 + r * 9
-        x, y = r * math.cos(a), r * math.sin(a)
-        m.tube(
-            [(x * 0.5, y * 0.5, h * 0.78), (x * 0.74, y * 0.74, h * 0.64), (x * 0.9, y * 0.9, h * (0.44 + 0.06 * (k % 3)))],
-            r * 0.15,
-            "#f2f7ff",
-            sides=5,
-        )
+def ice_column(m, r, h):
+    """A wavy lump of blue ice that narrows to a tip, with snow running down its edges."""
+    shape = [(1.12, 0), (0.82, 0.16), (0.95, 0.36), (0.66, 0.58), (0.5, 0.76), (0.2, 0.93)]
+    m.lathe([*((r * wide, h * up) for wide, up in shape), (0, h)], ICE, sides=9)
+    for k in range(3):
+        a = math.tau * (k / 3 + r * 7)
+        edge = [(1.02 * r * wide * math.cos(a + up), 1.02 * r * wide * math.sin(a + up), h * up) for wide, up in shape[k % 2 :]]
+        m.tube([*edge, (0, 0, h)], 0.016 + r * 0.035, "#f2f7ff", sides=5)
 
 
 def ice_wall(m, length, seed):
-    """Mounds of ice along a wall that faces -Y."""
+    """Columns of ice along a wall that faces -Y."""
     count = round(length / 0.46)
     for i in range(count):
-        r = 0.23 + 0.07 * math.sin(i * 2.7 + seed)
+        r = 0.21 + 0.07 * math.sin(i * 2.7 + seed)
         with m.at(-length / 2 + (i + 0.5) * length / count, -0.04):
-            mound(m, r, r * (2.6 + 0.9 * math.sin(i * 1.9 + seed)))
+            ice_column(m, r, r * (3.6 + 1.3 * math.sin(i * 1.9 + seed)))
 
 
 def tall_chair(m):
@@ -190,7 +185,7 @@ def build(m):
             m.lathe([(0.3, 0), (0.14, 0.35), (0.1, 0.94), (0.2, 1.7)], ICE, sides=7, smooth=False)
         for x, y, r, h in ((2.98, -1.95, 0.34, 0.95), (2.6, -2.05, 0.24, 0.55), (3.02, -1.5, 0.22, 0.62), (2.3, -2.1, 0.14, 0.26)):
             with m.at(s * x, y, lean=-s * 6):
-                mound(m, r, h)
+                ice_column(m, r, h)
     for x, y, r in ((-2.75, -2.12, 0.16), (2.78, -2.12, 0.17), (2.85, 0.2, 0.16)):
         with m.at(x, y):
             m.ball(r, "#f4f9ff", scale=(1.2, 0.9, 0.7), sides=9)

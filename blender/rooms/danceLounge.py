@@ -13,8 +13,8 @@ WOOD, WOOD_LIGHT = "#8f5238", "#b98350"
 TILES = ("#b0203a", "#3fae4a", "#c8c03a", "#8a3fc8", "#5fc0b0")
 
 
-def disc(m, rx, ry, color, z, sides=40):
-    m.loft([[(rx * math.cos(a), ry * math.sin(a), h) for a in (math.tau * k / sides for k in range(sides))] for h in (0, z)], color)
+def disc(m, rx, ry, color, z):
+    m.loft([[(rx * math.cos(a), ry * math.sin(a), h) for a in (math.tau * k / 40 for k in range(40))] for h in (0, z)], color)
 
 
 def window_in_floor(m):

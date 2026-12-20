@@ -340,15 +340,6 @@ def speaker_cable(m, points, color="#22222a"):
     m.tube([(x, y, 0.012) for x, y in points], 0.012, color, sides=4)
 
 
-def icicles(m, length, color="#d4ecfa", seed=0):
-    """Ice and snow hanging down from the origin along X."""
-    m.tube([(-length / 2 + k * length / 6, 0, 0.05 * math.sin(k * 2 + seed)) for k in range(7)], 0.1, "#eef6ff", sides=6)
-    count = round(length / 0.3)
-    for i in range(count):
-        with m.at(-length / 2 + (i + 0.5) * length / count, -0.02, 0.0), m.at(tilt=180):
-            m.lathe([(0.055, 0), (0.03, 0.12), (0, 0.2 + 0.13 * ((i * 5 + seed) % 4))], color, sides=5, smooth=False)
-
-
 def snow_edge(m, length, seed=0):
     """Thick snow along the top of a wall, with drips and icicles below it. Along X, centered on the origin."""
     count = round(length / 0.32)
