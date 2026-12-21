@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// Set BASE_URL to test a deployed copy instead of the local build.
-const deployed = process.env.BASE_URL
+// Set BASE_URL to test a deployed copy instead of the local build; an empty one means the local build.
+const deployed = process.env.BASE_URL || undefined
 const url = deployed ?? "http://localhost:4173/penguin-town/"
 
 export default defineConfig({

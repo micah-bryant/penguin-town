@@ -3,6 +3,7 @@
 #   scripts/box.sh npm test              offline (default)
 #   scripts/box.sh --net npm ci          with network, for installs
 #   scripts/box.sh --port 5173 npm run dev -- --host
+#   BASE_URL=https://micah-bryant.github.io/penguin-town/ scripts/box.sh --net npx playwright test   against the live site
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,6 +44,6 @@ cpus=$(nproc 2>/dev/null || echo 2)
 exec docker run --rm --init "${net[@]}" \
   --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
   --memory 3g --cpus "$cpus" --pids-limit 1024 --shm-size 1g \
-  -e HOME=/tmp -e CI="${CI:-}" \
+  -e HOME=/tmp -e CI="${CI:-}" -e BASE_URL \
   -v "$PWD:/work" -v "$VOLUME:/work/node_modules" -w /work \
   "$IMAGE" "$@"
