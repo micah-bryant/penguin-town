@@ -359,11 +359,10 @@ export function hangoutsAt(objects: Iterable<PlacedObject>, isOpen: (x: number, 
     const plan = PLANS[object.type]
     if (!plan) continue
     const toIsland = islandPoints(object)
-    const way = plan.ways.find(({ door }) => {
-      const { x, z } = toIsland(door)
-      return isOpen(Math.round(x), Math.round(z))
-    })
-    if (plan.ways.length > 0 && !way) continue
+    const ways = plan.ways.map((way) => ({ ...way, tile: tileAt(toIsland(way.door)) }))
+    const way = ways.find(({ tile }) => isOpen(tile.x, tile.z))
+    if (ways.length > 0 && !way) continue
+    const door = way?.tile
     const { width, depth } = catalogEntry(object.type)
     const edge: Point | undefined = way && [clamp(way.door[0], width / 2), clamp(way.door[1], depth / 2)]
     const toHub = way ? [edge!, ...way.via, plan.hub].map((at) => walk(...at)) : []
@@ -371,16 +370,18 @@ export function hangoutsAt(objects: Iterable<PlacedObject>, isOpen: (x: number, 
       i,
       { way: there = [], doing, back = there.map(({ at }) => walk(...at)).toReversed(), pets },
     ] of plan.visits.entries()) {
-      const plans = way ? [...toHub, ...there, ...doing, ...back, ...toHub.toReversed(), walk(...way.door)] : doing
+      const plans = way ? [...toHub, ...there, ...doing, ...back, ...toHub.toReversed()] : doing
       const steps = plans.map((each) => toStep(each, toIsland))
-      const door = way && { x: Math.round(steps.at(-1)!.x), z: Math.round(steps.at(-1)!.z) }
-      if (door) Object.assign(steps.at(-1)!, door)
+      if (door) steps.push({ ...door, y: 0 })
       const key = `${object.type}@${object.x},${object.z},${object.rotation}:${i}>${door ? `${door.x},${door.z}` : ""}`
       hangouts.push({ key, door, steps, pets: pets ?? false })
     }
   }
   return hangouts
 }
+
+/** The tile a point is on. */
+const tileAt = ({ x, z }: { x: number; z: number }) => ({ x: Math.round(x), z: Math.round(z) })
 
 const clamp = (value: number, half: number) => Math.min(half, Math.max(-half, value))
 

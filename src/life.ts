@@ -37,7 +37,8 @@ const USED_IN: Record<Gear, Pose> = { tube: "sit", skateboard: "board", surfboar
  * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
  */
 export function bringToLife(island: Island, { scene }: View, penguin: Limb[], gear: { pet: Model; tube: Model }) {
-  const isPath = (x: number, z: number) => Number.isInteger(x + z) && island.objectAt(x, z)?.type === "path"
+  const isPath = (x: number, z: number) =>
+    Number.isInteger(x) && Number.isInteger(z) && island.objectAt(x, z)?.type === "path"
   const appeal = (x: number, z: number) => {
     if (isPath(x, z)) return PATH_APPEAL
     return isLand(x, z) && !island.objectAt(x, z) ? 1 : 0
@@ -59,7 +60,7 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
     clock += seconds
     for (const layer of props) layer.clear()
     for (const [i, walker] of walkers.all.entries()) {
-      const { fromX, fromY, fromZ, toX, toY, toZ, length, progress, heading, rest } = walker
+      const { fromX, fromY, fromZ, toX, toY, toZ, progress, walked, heading, rest } = walker
       const dx = toX - fromX
       const dz = toZ - fromZ
       const path = THREE.MathUtils.lerp(Number(isPath(fromX, fromZ)), Number(isPath(toX, toZ)), progress)
@@ -68,11 +69,13 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       const step = currentStep(walker)
       const moving = dx !== 0 || dz !== 0 || fromY !== toY
       const pose = rest?.pose ?? (moving ? (step?.gait ?? "walk") : "stand")
-      const time = rest?.time ?? (pose === "walk" ? progress * length : clock + i)
-      if (step?.gear && USED_IN[step.gear] === pose) addGear(step.gear, place, i)
+      const time = rest?.time ?? (pose === "walk" ? walked : clock + i)
+      // A penguin walking its own pet plays with that one.
+      if (step?.gear && USED_IN[step.gear] === pose && !(step.gear === "pet" && walker.pet))
+        addGear(step.gear, place, i)
       penguins.place(i, place, pose, time, seconds)
       if (rest?.pose === "throw") addSnowball(snowballs, place, rest.time, rest.distance)
-      const hop = Math.abs(Math.sin(progress * length * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
+      const hop = Math.abs(Math.sin(walked * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
       if (walker.pet) pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: moving ? hop : 0 })
     }
     penguins.show(walkers.all.length)

@@ -26,27 +26,26 @@ test("nothing moves by itself when the player prefers less motion", async ({ pag
 })
 
 test("penguins have a snowball fight at the Snow Forts", async ({ page }) => {
-  const forts = { type: "snowForts", x: 22, z: 23, rotation: 0 } as const
-  await storeIsland(page, [forts])
-  // Where the forts are on the screen, from the ground to above the clock tower. With less motion nothing moves.
-  const corners = [21.5, 24.5].flatMap((x) =>
-    [22.5, 26.5].flatMap((z) => [0, 1.8].map((up) => onScreen(page, x, z, up))),
-  )
-  const [left, top] = [0, 1].map((k) => Math.min(...corners.map((corner) => corner[k]!)))
-  const [right, bottom] = [0, 1].map((k) => Math.max(...corners.map((corner) => corner[k]!)))
-  const fortsPicture = () =>
-    page.screenshot({ clip: { x: left!, y: top!, width: right! - left!, height: bottom! - top! } })
+  await storeIsland(page, [{ type: "snowForts", x: 22, z: 23, rotation: 0 }])
+  // Where a penguin stands in each fort, as `snowForts` in src/sim/outdoors.ts has them: the forts' middle is at
+  // 23, 24.5, and the plan's y runs toward the back. Seen from about the height of its head.
+  const inRedFort = onScreen(page, 23 - 0.7, 24.5 + 1.05, 0.4)
+  const inBlueFort = onScreen(page, 23 - 0.04, 24.5 - 0.68, 0.4)
+  const around = ([x, y]: [number, number], path?: string) =>
+    page.screenshot({ clip: { x: x - 14, y: y - 14, width: 28, height: 28 }, path })
+  // With less motion nothing moves, so each picture shows how the penguins started out.
   const startWith = (luck: number) => page.addInitScript((value) => (Math.random = () => value), luck)
 
-  await startWith(0.9) // the three penguins it brings start out strolling, and far from it
+  // At 0.9 a new penguin never starts out at a place, and its tile is near the end of the list: far to the south.
+  await startWith(0.9)
   await page.goto("")
-  const empty = await fortsPicture()
-  await startWith(0.3) // they start out at the forts, mid-throw
+  const [redEmpty, blueEmpty] = [await around(inRedFort), await around(inBlueFort)]
+  // At 0.3 each of the three starts out at a fort: in the second free visit of the five, the second of the four left
+  // and the first of the three left. That is two in the red fort and one in the blue, part way through a throw.
+  await startWith(0.3)
   await page.reload()
-  expect((await fortsPicture()).equals(empty)).toBe(false)
-  await page.mouse.move(640, 360)
-  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -400) // closer, for the picture
-  await page.screenshot({ path: "test-results/snowball-fight.png" })
+  expect((await around(inRedFort, "test-results/snowball-fight-red.png")).equals(redEmpty)).toBe(false)
+  expect((await around(inBlueFort, "test-results/snowball-fight-blue.png")).equals(blueEmpty)).toBe(false)
 })
 
 test("the classic layout places everything there can be one of", async ({ page }) => {

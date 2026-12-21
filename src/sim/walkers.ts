@@ -15,6 +15,8 @@ export interface Walker {
   length: number
   /** How far it has gone, 0 to 1. */
   progress: number
+  /** Tiles walked in all, which keeps its waddle in step from one stretch to the next. */
+  walked: number
   /** The direction it faces. */
   heading: number
   /** What it stopped to do, if anything. */
@@ -54,13 +56,14 @@ const REST_CHANCE = 0.12
 const RESTS = { stand: 3, wave: 2, sit: 8, dance: 8, throw: 2.5 } satisfies Partial<Record<Pose, number>>
 /** The nearest and farthest that a snowball is thrown, in tiles. */
 const THROW_REACH = [1.5, 6] as const
-/** The chance, at each tile, that a penguin sets off for an outdoor place, and that a new one starts out at one. */
+/** The chance, at each tile, that a penguin sets off for an outdoor place. */
 const OUTING_CHANCE = 0.05
-/** How many tiles away a place can be for a penguin to set off for it. */
-const LONGEST_TRIP = 14
-/** How many penguins can be on their way to one place at a time. */
-const CROWD = 3
+/** The chance that a new penguin starts out already busy at one. */
 const START_OUT_CHANCE = 0.5
+/** How many tiles away a place can be for a penguin to set off for it. */
+export const LONGEST_TRIP = 14
+/** How many penguins can be on their way to one place at a time. */
+export const CROWD = 3
 /** Seconds to wait when another penguin stands where it wants to go. */
 const WAIT = 1
 
@@ -99,20 +102,7 @@ export class Walkers {
       const rest: Rest = { pose: "stand", time: Math.random() * RESTS.stand, seconds: RESTS.stand, distance: 0 }
       const behind = { x: x - Math.sin(heading) * PET_DISTANCE, z: z - Math.cos(heading) * PET_DISTANCE, heading }
       const pet = Math.random() < PET_CHANCE ? behind : undefined
-      this.all[i] = {
-        fromX: x,
-        fromZ: z,
-        fromY: 0,
-        toX: x,
-        toZ: z,
-        toY: 0,
-        length: 1,
-        progress: 0,
-        heading,
-        rest,
-        speed,
-        pet,
-      }
+      this.all[i] = { ...standingAt(x, 0, z, heading, speed), rest, pet }
     }
     this.all = this.all.slice(0, count).filter((walker) => !this.#isBuiltOver(walker))
   }
@@ -127,7 +117,9 @@ export class Walkers {
         continue
       }
       const step = currentStep(walker)
-      walker.progress += ((step?.speed ?? walker.speed) * seconds) / walker.length
+      const distance = (step?.speed ?? walker.speed) * seconds
+      walker.progress += distance / walker.length
+      walker.walked += distance
       if (walker.progress >= 1) this.#arrive(walker)
       this.#bringPet(walker)
     }
@@ -307,21 +299,7 @@ export class Walkers {
       seconds: stay!.seconds,
       distance: stay!.aim ?? 0,
     }
-    const outing = { hangout, step: index }
-    return {
-      fromX: x,
-      fromZ: z,
-      fromY: y,
-      toX: x,
-      toZ: z,
-      toY: y,
-      length: 1,
-      progress: 0,
-      heading: stay!.heading,
-      rest,
-      speed,
-      outing,
-    }
+    return { ...standingAt(x, y, z, stay!.heading, speed), rest, outing: { hangout, step: index } }
   }
 
   #freeHangouts(): Hangout[] {
@@ -351,6 +329,11 @@ export class Walkers {
     ])
     return tiles.filter(([x, z]) => this.#appeal(x, z) > 0 && !this.#isTaken(x, z))
   }
+}
+
+/** A new penguin, before it moves. */
+function standingAt(x: number, y: number, z: number, heading: number, speed: number): Walker {
+  return { fromX: x, fromZ: z, fromY: y, toX: x, toZ: z, toY: y, length: 1, progress: 0, walked: 0, heading, speed }
 }
 
 /** The step of an outing that a penguin is on, if it is out at a place. */
