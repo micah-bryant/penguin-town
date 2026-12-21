@@ -44,6 +44,13 @@ export function createSnowballs(most: number): PropLayer {
   return new PropLayer({ geometry: new THREE.SphereGeometry(0.05, 10, 8), materials: [material] }, most)
 }
 
+/** Boards to stand on: small for skating, and larger for surfing. */
+export function createBoards(most: number): PropLayer {
+  const material = new THREE.MeshLambertMaterial({ color: 0xf2c43a })
+  const geometry = new THREE.SphereGeometry(1, 12, 6).scale(0.075, 0.015, 0.2).translate(0, 0.015, 0)
+  return new PropLayer({ geometry, materials: [material] }, most)
+}
+
 /** Adds the ball of a penguin that has been throwing for `time` seconds at something `distance` away. */
 export function addSnowball(balls: PropLayer, thrower: Place, time: number, distance: number) {
   const ball = snowballAt(time, distance)

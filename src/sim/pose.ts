@@ -18,3 +18,4 @@ export type Pose =
   | "swing"
   | "pedal"
   | "skate"
+  | "board"

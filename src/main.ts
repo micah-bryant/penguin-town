@@ -45,10 +45,11 @@ function joinFromLink(tableGames: Record<string, { join(code: string): void }>) 
 interface Downloads {
   models: Record<ObjectType, Model>
   penguin: Limb[]
-  pet: Model
+  /** What penguins outdoors have with them. */
+  gear: { pet: Model; tube: Model }
 }
 
-function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet }: Downloads) {
+function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gear }: Downloads) {
   const island = new Island()
   const layer = new ObjectLayer(models)
   const guide = new PlacementGuide(models)
@@ -111,7 +112,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, pet
   })
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
-  const live = bringToLife(island, view, penguin, pet)
+  const live = bringToLife(island, view, penguin, gear)
   const drawFrame = (seconds: number) => {
     live(seconds)
     showStats?.(seconds)
@@ -127,9 +128,14 @@ async function start() {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
     const view = createView(canvas, { reach: GRID_SIZE / 2, distances: [8, 95], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
-    const [models, penguin, pet] = await Promise.all([loadObjectModels(), loadPenguin(), loadModel("pet")])
+    const [models, penguin, pet, tube] = await Promise.all([
+      loadObjectModels(),
+      loadPenguin(),
+      loadModel("pet"),
+      loadModel("tube"),
+    ])
     problem = "Something went wrong. Reloading the page may help."
-    startGame(canvas, view, { models, penguin, pet })
+    startGame(canvas, view, { models, penguin, gear: { pet, tube } })
     status.hidden = true
   } catch (error) {
     console.error(error)

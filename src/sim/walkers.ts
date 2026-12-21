@@ -1,29 +1,37 @@
+import type { Hangout, Step } from "./outdoors"
 import type { Pose } from "./pose"
 
-/** A penguin strolling from tile to tile. Decoration only: nothing here changes the island. */
+/** A penguin strolling from tile to tile, or out at a place. Decoration only: nothing here changes the island. */
 export interface Walker {
-  /** The tile it is leaving. */
+  /** Where it is leaving: a tile, or somewhere at an outdoor place, with the height there. */
   fromX: number
   fromZ: number
-  /** The tile it is walking to; the same one while it rests. */
+  fromY: number
+  /** Where it is going; the same place while it rests. */
   toX: number
   toZ: number
-  /** How far it has walked, 0 to 1. */
+  toY: number
+  /** How far that is: 1 for a step to the next tile. */
+  length: number
+  /** How far it has gone, 0 to 1. */
   progress: number
   /** The direction it faces. */
   heading: number
   /** What it stopped to do, if anything. */
   rest?: Rest | undefined
-  /** Tiles per second. */
+  /** Tiles per second, when walking. */
   readonly speed: number
   /** The pet it is taking for a walk, if any, which trots along behind. */
   readonly pet?: { x: number; z: number; heading: number } | undefined
+  /** The outdoor place it is going to or is at, and which of its steps it is on: -1 while still on the way there. */
+  outing?: { hangout: Hangout; step: number } | undefined
 }
 
 interface Rest {
-  pose: keyof typeof RESTS
-  /** Seconds since it started. */
+  pose: Pose
+  /** Seconds since it started, and how long it lasts. */
   time: number
+  seconds: number
   /** How far away the penguin is that it throws a snowball at. */
   distance: number
 }
@@ -46,11 +54,23 @@ const REST_CHANCE = 0.12
 const RESTS = { stand: 3, wave: 2, sit: 8, dance: 8, throw: 2.5 } satisfies Partial<Record<Pose, number>>
 /** The nearest and farthest that a snowball is thrown, in tiles. */
 const THROW_REACH = [1.5, 6] as const
+/** The chance, at each tile, that a penguin sets off for an outdoor place, and that a new one starts out at one. */
+const OUTING_CHANCE = 0.05
+/** How many tiles away a place can be for a penguin to set off for it. */
+const LONGEST_TRIP = 14
+/** How many penguins can be on their way to one place at a time. */
+const CROWD = 3
+const START_OUT_CHANCE = 0.5
+/** Seconds to wait when another penguin stands where it wants to go. */
+const WAIT = 1
 
 export class Walkers {
   all: Walker[] = []
   readonly #size: number
   readonly #appeal: Appeal
+  #hangouts: readonly Hangout[] = []
+  /** For each tile a place is entered from, how many steps every tile is from it. */
+  #distances = new Map<string, Int32Array>()
 
   /** `size` is how many tiles the map has along each side. */
   constructor(size: number, appeal: Appeal) {
@@ -58,19 +78,41 @@ export class Walkers {
     this.#appeal = appeal
   }
 
-  /** Call when the island has changed: sets how many there should be, and moves any that were built over. */
-  settle(count: number) {
+  /**
+   * Call when the island has changed: sets how many there should be and what there is to do outdoors, and moves any
+   * that were built over. Those out at a place that is gone come back to the snow.
+   */
+  settle(count: number, hangouts: readonly Hangout[] = []) {
+    this.#open(hangouts)
     const free = this.#freeTiles()
     // The others keep their place in the list, because it decides their color.
     for (let i = 0; i < count && free.length > 0; i++) {
       if (this.all[i] && !this.#isBuiltOver(this.all[i]!)) continue
-      const [[x, z]] = free.splice(Math.floor(Math.random() * free.length), 1) as [[number, number]]
       const speed = 0.6 + Math.random() * 0.5
       const heading = Math.random() * Math.PI * 2
-      const rest: Rest = { pose: "stand", time: Math.random() * RESTS.stand, distance: 0 }
+      const start = this.#startingOuting()
+      if (start) {
+        this.all[i] = this.#atStep(start.hangout, start.step, speed)
+        continue
+      }
+      const [[x, z]] = free.splice(Math.floor(Math.random() * free.length), 1) as [[number, number]]
+      const rest: Rest = { pose: "stand", time: Math.random() * RESTS.stand, seconds: RESTS.stand, distance: 0 }
       const behind = { x: x - Math.sin(heading) * PET_DISTANCE, z: z - Math.cos(heading) * PET_DISTANCE, heading }
       const pet = Math.random() < PET_CHANCE ? behind : undefined
-      this.all[i] = { fromX: x, fromZ: z, toX: x, toZ: z, progress: 0, heading, rest, speed, pet }
+      this.all[i] = {
+        fromX: x,
+        fromZ: z,
+        fromY: 0,
+        toX: x,
+        toZ: z,
+        toY: 0,
+        length: 1,
+        progress: 0,
+        heading,
+        rest,
+        speed,
+        pet,
+      }
     }
     this.all = this.all.slice(0, count).filter((walker) => !this.#isBuiltOver(walker))
   }
@@ -79,10 +121,13 @@ export class Walkers {
     for (const walker of this.all) {
       if (walker.rest) {
         walker.rest.time += seconds
-        if (walker.rest.time >= RESTS[walker.rest.pose]) walker.rest = undefined
+        if (walker.rest.time < walker.rest.seconds) continue
+        walker.rest = undefined
+        if (walker.outing && walker.outing.step >= 0) this.#onward(walker)
         continue
       }
-      walker.progress += walker.speed * seconds
+      const step = currentStep(walker)
+      walker.progress += ((step?.speed ?? walker.speed) * seconds) / walker.length
       if (walker.progress >= 1) this.#arrive(walker)
       this.#bringPet(walker)
     }
@@ -101,20 +146,40 @@ export class Walkers {
     pet.heading = Math.atan2(dx, dz)
   }
 
-  /** Rests, or picks the next step: usually straight on or along a path, seldom back. */
+  /** Rests, sets off for a place, or picks the next step: usually straight on or along a path, seldom back. */
   #arrive(walker: Walker) {
     const { toX: x, toZ: z } = walker
     const aheadX = x - walker.fromX
     const aheadZ = z - walker.fromZ
     walker.fromX = x
     walker.fromZ = z
+    walker.fromY = walker.toY
     walker.progress = 0
-    if (Math.random() < REST_CHANCE) return this.#rest(walker)
+    const { outing } = walker
+    if (outing && outing.step >= 0) {
+      const stay = currentStep(walker)!.stay
+      if (!stay) return this.#onward(walker)
+      walker.heading = stay.heading
+      walker.rest = { pose: stay.pose, time: 0, seconds: stay.seconds, distance: stay.aim ?? 0 }
+      return
+    }
+    walker.length = 1
+    if (outing) {
+      const { door } = outing.hangout
+      if (door!.x === x && door!.z === z) return this.#onward(walker)
+      // Something was built in the way, so it gives up.
+      if (this.#distances.get(doorKey(outing.hangout))![this.#index(x, z)]! < 0) walker.outing = undefined
+    } else if (Math.random() < OUTING_CHANCE) this.#setOff(walker)
+    else if (Math.random() < REST_CHANCE && !this.#distances.has(`${x},${z}`)) return this.#rest(walker) // not in a doorway
+    const distances = walker.outing && this.#distances.get(doorKey(walker.outing.hangout))
     let best = 0
     for (const [dx, dz] of STEPS) {
-      if (this.#isTaken(x + dx, z + dz)) continue
+      const appeal = this.#appeal(x + dx, z + dz)
+      if (appeal === 0 || this.#isTaken(x + dx, z + dz)) continue
       const turn = dx * aheadX + dz * aheadZ // 1 is straight on, -1 is back
-      const wish = Math.random() * this.#appeal(x + dx, z + dz) * (turn > 0 ? 3 : turn < 0 ? 0.2 : 1)
+      let wish = Math.random() * appeal * (turn > 0 ? 3 : turn < 0 ? 0.2 : 1)
+      // On the way somewhere, any step closer beats every other.
+      if (distances && distances[this.#index(x + dx, z + dz)]! < distances[this.#index(x, z)]!) wish += 100
       if (wish <= best) continue
       best = wish
       walker.toX = x + dx
@@ -123,11 +188,56 @@ export class Walkers {
     }
   }
 
+  /**
+   * Picks something to do at a place nearby, where nobody else is going. So that they don't crowd its door, only a
+   * few at a time are on their way to each place. Penguins walking a pet only go where pets are welcome.
+   */
+  #setOff(walker: Walker) {
+    const here = this.#index(walker.toX, walker.toZ)
+    const onTheirWay = this.all.flatMap(({ outing }) => (outing?.step === -1 ? [doorKey(outing.hangout)] : []))
+    const choices = this.#freeHangouts().filter((hangout) => {
+      const steps = hangout.door && this.#distances.get(doorKey(hangout))![here]!
+      const crowd = onTheirWay.filter((door) => door === doorKey(hangout)).length
+      return (
+        steps !== undefined && steps >= 0 && steps <= LONGEST_TRIP && crowd < CROWD && (hangout.pets || !walker.pet)
+      )
+    })
+    if (choices.length > 0) walker.outing = { hangout: pick(choices), step: -1 }
+  }
+
+  /** Goes on to the next step of its outing, or back to strolling after the last. */
+  #onward(walker: Walker) {
+    const outing = walker.outing!
+    const { steps, door } = outing.hangout
+    let next = outing.step + 1
+    if (next === steps.length) {
+      if (door) {
+        walker.outing = undefined
+        walker.length = 1
+        return
+      }
+      next = 0 // somewhere it can't walk away from, so it starts over
+    }
+    const step = steps[next]!
+    if (next === steps.length - 1 && door && this.#isTaken(door.x, door.z)) {
+      walker.rest = { pose: "stand", time: 0, seconds: WAIT, distance: 0 }
+      return
+    }
+    outing.step = next
+    const dx = step.x - walker.fromX
+    const dz = step.z - walker.fromZ
+    walker.toX = step.x
+    walker.toZ = step.z
+    walker.toY = step.y
+    walker.length = Math.max(0.01, Math.hypot(dx, step.y - walker.fromY, dz))
+    if (dx !== 0 || dz !== 0) walker.heading = Math.atan2(dx, dz)
+  }
+
   /** Stops to do something. A snowball needs another penguin to throw it at. */
   #rest(walker: Walker) {
     const poses = Object.keys(RESTS) as (keyof typeof RESTS)[]
     const pose = poses[Math.floor(Math.random() * poses.length)]!
-    walker.rest = { pose, time: 0, distance: 0 }
+    walker.rest = { pose, time: 0, seconds: RESTS[pose], distance: 0 }
     if (pose !== "throw") return
     const [near, far] = THROW_REACH
     for (const other of this.all) {
@@ -140,14 +250,98 @@ export class Walkers {
       return
     }
     walker.rest.pose = "wave"
+    walker.rest.seconds = RESTS.wave
+  }
+
+  /** Learns what there is to do now, and finds again the outings that are still there. */
+  #open(hangouts: readonly Hangout[]) {
+    this.#hangouts = hangouts
+    const byKey = new Map(hangouts.map((hangout) => [hangout.key, hangout]))
+    this.#distances = new Map()
+    for (const hangout of hangouts) {
+      const key = doorKey(hangout)
+      if (hangout.door && !this.#distances.has(key)) this.#distances.set(key, this.#distancesTo(hangout.door))
+    }
+    for (const walker of this.all) {
+      if (!walker.outing) continue
+      const found = byKey.get(walker.outing.hangout.key)
+      if (found) walker.outing.hangout = found
+      else if (walker.outing.step < 0) walker.outing = undefined // it was only on its way
+    }
+  }
+
+  /** How many steps each tile is from a tile, or -1 where there is no way. */
+  #distancesTo({ x, z }: { x: number; z: number }): Int32Array {
+    const distances = new Int32Array(this.#size ** 2).fill(-1)
+    if (this.#appeal(x, z) === 0) return distances
+    distances[this.#index(x, z)] = 0
+    const queue = [[x, z] as const]
+    for (const [fromX, fromZ] of queue) {
+      for (const [dx, dz] of STEPS) {
+        const [nextX, nextZ] = [fromX + dx, fromZ + dz]
+        if (this.#appeal(nextX, nextZ) === 0 || distances[this.#index(nextX, nextZ)] !== -1) continue
+        distances[this.#index(nextX, nextZ)] = distances[this.#index(fromX, fromZ)]! + 1
+        queue.push([nextX, nextZ])
+      }
+    }
+    return distances
+  }
+
+  /** For a new penguin: always a free place that can't be walked to, else sometimes one of the others. */
+  #startingOuting(): { hangout: Hangout; step: number } | undefined {
+    const free = this.#freeHangouts()
+    const stranded = free.filter((hangout) => !hangout.door)
+    const choices = stranded.length > 0 ? stranded : Math.random() < START_OUT_CHANCE ? free : []
+    if (choices.length === 0) return undefined
+    const hangout = pick(choices)
+    const stays = hangout.steps.flatMap((step, i) => (step.stay ? [i] : []))
+    return stays.length > 0 ? { hangout, step: pick(stays) } : undefined
+  }
+
+  /** A new penguin, already busy at one step of an outing. */
+  #atStep(hangout: Hangout, index: number, speed: number): Walker {
+    const { x, y, z, stay } = hangout.steps[index]!
+    const rest: Rest = {
+      pose: stay!.pose,
+      time: Math.random() * stay!.seconds,
+      seconds: stay!.seconds,
+      distance: stay!.aim ?? 0,
+    }
+    const outing = { hangout, step: index }
+    return {
+      fromX: x,
+      fromZ: z,
+      fromY: y,
+      toX: x,
+      toZ: z,
+      toY: y,
+      length: 1,
+      progress: 0,
+      heading: stay!.heading,
+      rest,
+      speed,
+      outing,
+    }
+  }
+
+  #freeHangouts(): Hangout[] {
+    const taken = new Set(this.all.map(({ outing }) => outing?.hangout))
+    return this.#hangouts.filter((hangout) => !taken.has(hangout))
   }
 
   #isTaken(x: number, z: number): boolean {
     return this.all.some((other) => other.toX === x && other.toZ === z)
   }
 
-  #isBuiltOver({ fromX, fromZ, toX, toZ }: Walker): boolean {
+  /** Out at a place, only when the place is gone; elsewhere, when the tile it is on can't be walked on. */
+  #isBuiltOver(walker: Walker): boolean {
+    if (walker.outing && walker.outing.step >= 0) return !this.#hangouts.includes(walker.outing.hangout)
+    const { fromX, fromZ, toX, toZ } = walker
     return this.#appeal(fromX, fromZ) === 0 || this.#appeal(toX, toZ) === 0
+  }
+
+  #index(x: number, z: number): number {
+    return z * this.#size + x
   }
 
   #freeTiles(): [x: number, z: number][] {
@@ -157,4 +351,16 @@ export class Walkers {
     ])
     return tiles.filter(([x, z]) => this.#appeal(x, z) > 0 && !this.#isTaken(x, z))
   }
+}
+
+/** The step of an outing that a penguin is on, if it is out at a place. */
+export function currentStep({ outing }: Walker): Step | undefined {
+  return outing && outing.hangout.steps[outing.step]
+}
+
+/** Places entered from the same tile share how far everything is from it. */
+const doorKey = ({ door }: Hangout) => (door ? `${door.x},${door.z}` : "")
+
+function pick<T>(list: readonly T[]): T {
+  return list[Math.floor(Math.random() * list.length)]!
 }

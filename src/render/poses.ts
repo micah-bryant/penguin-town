@@ -226,6 +226,16 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightStep = 0.06 - push * 0.05
     stance.leftToes = stance.rightToes = 0.4
   },
+  /** Riding a skateboard or a surfboard: knees bent, flippers out for balance. */
+  board(time, stance) {
+    stance.lift = -0.02
+    stance.bow = 0.12
+    stance.lean = Math.sin(time * 2.5) * 0.1
+    stance.leftOut = 0.7 + Math.sin(time * 2.5) * 0.2
+    stance.rightOut = 0.7 - Math.sin(time * 2.5) * 0.2
+    stance.leftStep = 0.05
+    stance.rightStep = -0.05
+  },
   skate(time, stance) {
     const push = Math.sin(time * 5)
     stance.bow = 0.15
