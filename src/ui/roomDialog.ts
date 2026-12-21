@@ -19,8 +19,8 @@ export interface Way {
   label: string
   go(): void
   /**
-   * Also a button in the panel, as each game is: screen readers and keys take that one and skip this. It hides when
-   * it can't be on the thing itself.
+   * Also a button in the panel, as games are: screen readers and keys use that one and skip this, which hides when it
+   * can't be on the thing itself.
    */
   isInPanel?: boolean
 }
@@ -97,9 +97,9 @@ export function createRoomDialog(onClose: () => void) {
     },
     /** The size of the page the room is drawn on. */
     pageSize: () => measurePage(),
-    /** Names the room and puts its ways on the page, the games' ones in the panel too, until each is placed. */
+    /** Names the room, and puts its ways on the page and its games in the panel. `placeDoor` then places each way. */
     describe(name: string, ways: readonly Way[] = []) {
-      const cameThroughDoor = doors.some((door) => door === document.activeElement)
+      const cameThroughDoor = [...doors, ...plays].some((button) => button === document.activeElement)
       for (const play of plays) play.remove()
       const games = new Map(ways.filter(({ isInPanel }) => isInPanel).map(({ label, go }) => [label, go]))
       plays = Array.from(games, ([label, go]) => {
@@ -114,6 +114,7 @@ export function createRoomDialog(onClose: () => void) {
       doors = ways.map(({ label, go, isInPanel }) => {
         const door = createButton("", go)
         door.className = "door"
+        door.classList.toggle("in-panel", isInPanel === true)
         if (isInPanel) {
           door.tabIndex = -1
           door.setAttribute("aria-hidden", "true")
@@ -149,7 +150,7 @@ export function createRoomDialog(onClose: () => void) {
         )
       const isOnDoorway = Math.hypot(left - x, top - y) < half / 2 && !isBehindPanel && !isCrowded
       // A game's spot isn't needed when it can't be on its table or machine: the panel has the game's button.
-      door.hidden = !isOnDoorway && door.tabIndex === -1
+      door.hidden = !isOnDoorway && door.classList.contains("in-panel")
       if (door.hidden && door === document.activeElement) back.focus() // rather than nowhere
       if (door.hidden) {
         placed[i] = { x: -Infinity, y: -Infinity, halfWidth: 0, halfHeight: 0 } // in nobody's way

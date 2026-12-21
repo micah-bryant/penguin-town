@@ -126,6 +126,7 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     pairing?.stop()
     pairing?.element.remove()
     pairing = channel = me = undefined
+    round = 0 // the next pairing counts from the start
     news = why
     show()
   }

@@ -51,6 +51,7 @@ async function pair(host: Page, guest: Page, game: string, how: "camera" | "past
 const square = (page: Page, name: string) => room(page, "Chess").getByRole("button", { name: new RegExp(`^${name}:`) })
 const cup = (page: Page, player: "Star" | "Moon", number: number) =>
   room(page, "Mancala").getByRole("button", { name: `${player}'s cup ${number}:` })
+const enabledCup = (page: Page) => room(page, "Mancala").locator(".cups button:enabled").first()
 const storeX = async (page: Page, player: "Star" | "Moon") =>
   (await room(page, "Mancala")
     .getByRole("img", { name: `${player}'s store` })
@@ -135,10 +136,25 @@ test("two phones play Mancala: a reply pasted by hand, going again, and the firs
     await expect(cup(host, "Moon", 1)).toHaveAccessibleName("Moon's cup 1: 0 beans")
     await guest.screenshot({ path: "test-results/two-phones-guest.png" })
 
+    // Star plays until it is Moon's turn, and Moon's phone has the keyboard on a cup when Star's phone leaves.
+    // Star may go again, so each move is followed until it reaches Moon's phone.
+    const beans = () =>
+      room(guest, "Mancala")
+        .locator(".cups button")
+        .evaluateAll((all) => all.map((b) => b.ariaLabel))
+    while ((await enabledCup(guest).count()) === 0) {
+      const before = await beans()
+      await enabledCup(host).click()
+      await expect.poll(beans).not.toEqual(before)
+    }
+    await enabledCup(guest).focus()
+    const focused = await enabledCup(guest).getAttribute("aria-label")
+
     await room(host, "Mancala").getByRole("button", { name: "Stop playing on two phones" }).click()
     await expect(room(guest, "Mancala").getByRole("status")).toContainText("The other phone has left.")
     await expect(room(guest, "Mancala").getByRole("button", { name: "Undo" })).toBeVisible()
     expect(await storeX(guest, "Moon")).toBeLessThan(await storeX(guest, "Star")) // turned back
+    await expect(guest.locator(":focus")).toHaveAttribute("aria-label", focused!) // the board kept the keyboard
     expect(phone.problems).toEqual([])
   } finally {
     await phone.close()
