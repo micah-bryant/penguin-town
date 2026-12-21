@@ -3,6 +3,7 @@ import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
 import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
 import { readSave, SaveError, writeSave } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
+import { footprint } from "../../src/sim/grid"
 
 const igloo = { type: "igloo", x: 12, z: 12, rotation: 0 }
 const save = (changes: object = {}) => JSON.stringify({ version: 3, objects: [igloo], ...changes })
@@ -92,8 +93,8 @@ test("the classic layout is a valid island with every building and place on it",
 test("no two buildings touch in the classic layout", () => {
   const island = new Island()
   island.load(CLASSIC_LAYOUT)
-  for (const { type, x, z } of CLASSIC_LAYOUT.filter((each) => each.type !== "pineTree")) {
-    const { width, depth } = catalogEntry(type)
+  for (const { type, x, z, rotation } of CLASSIC_LAYOUT.filter((each) => each.type !== "pineTree")) {
+    const { width, depth } = footprint(type, rotation)
     const near = new Set<string>()
     for (let dz = -1; dz <= depth; dz++)
       for (let dx = -1; dx <= width; dx++) {

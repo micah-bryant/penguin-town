@@ -7,6 +7,7 @@ Everything faces -Y and stands on its origin unless said otherwise, like the res
 import itertools
 import math
 
+from lib import sag
 from mathutils import Vector
 
 RED = "#d8262e"
@@ -28,20 +29,6 @@ SWAG_BAUBLES = ("#7fc6e8", "#a64fd6", "#e8eef6")
 SNOWFLAKE = "#f2f8ff"  # the paler white of the snowflakes hung in the rooms
 # Each layer of the pine tree (height of its rim, reach), from blender/models/pineTree.py.
 PINE_TIERS = ((0.17, 0.43), (0.45, 0.34), (0.71, 0.25))
-
-
-def sag(points, droop, per_span=6):
-    """Points along a wire hung between the given ones, dipping by `droop` in the middle of each span."""
-    result = []
-    for a, b in itertools.pairwise(points):
-        a, b = Vector(a), Vector(b)
-        for k in range(per_span):
-            t = k / per_span
-            p = a.lerp(b, t)
-            p.z -= droop * 4 * t * (1 - t)
-            result.append(tuple(p))
-    result.append(tuple(points[-1]))
-    return result
 
 
 def light_string(m, points, droop=0.05, spacing=0.11, bulb=0.022, wire=0.006, start=0):

@@ -1,7 +1,8 @@
 import type { ObjectType } from "./catalog"
+import type { Rotation } from "./grid"
 import type { SavedObject } from "./save"
 
-const at = (type: ObjectType, x: number, z: number): SavedObject => ({ type, x, z, rotation: 0 })
+const at = (type: ObjectType, x: number, z: number, rotation: Rotation = 0): SavedObject => ({ type, x, z, rotation })
 
 /** The forests that keep the areas apart, as x and z. */
 // prettier-ignore
@@ -19,8 +20,9 @@ const PINE_TREES: readonly [x: number, z: number][] = [
 
 /** Every building and outdoor place, about where it stood on the map of the original game. */
 export const CLASSIC_LAYOUT: readonly SavedObject[] = [
-  // The beach in the west, and the ski village at the foot of the mountain.
-  at("lighthouse", 3, 21),
+  // The beach in the west, the dock south of it turned to face the sea, and the ski village at the foot of the mountain.
+  at("lighthouse", 3, 17),
+  at("dock", 3, 20, 3),
   at("sledMountain", 8, 11),
   at("skiLodge", 13, 18),
   at("phoneOffice", 17, 17),

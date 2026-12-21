@@ -407,6 +407,20 @@ def _add_object(name, shape):
 CAPITAL = 0.69
 
 
+def sag(points, droop, per_span=6):
+    """Points along a wire hung between the given ones, dipping by `droop` in the middle of each span."""
+    result = []
+    for a, b in itertools.pairwise(points):
+        a, b = Vector(a), Vector(b)
+        for k in range(per_span):
+            t = k / per_span
+            p = a.lerp(b, t)
+            p.z -= droop * 4 * t * (1 - t)
+            result.append(tuple(p))
+    result.append(tuple(points[-1]))
+    return result
+
+
 def curve(points, count):
     """`count` points along a smooth curve (a Catmull-Rom spline) through the given ones."""
     pts = [Vector(p) for p in points]

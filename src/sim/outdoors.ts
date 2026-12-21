@@ -150,6 +150,35 @@ function sledRuns(degrees: number): Visit {
 /** From the front of the Snow Forts round the right of the red fort's wall and turret, below the snowman. */
 const AROUND_RED_FORT = [walk(0.85, -1.82), walk(1.38, -1.82), walk(1.38, -0.62)]
 
+/**
+ * Heights from blender/models/dock.py, to keep in step with it: snow GROUND, pier DECK, boatSide the cockpit rail
+ * (GUNWALE + 0.025), boatFloor GUNWALE, boatSeat GUNWALE + CUSHION, picnicSeat TABLE_SEAT, bench the bench model's
+ * 0.235 seat at the Dock's 0.72 scale.
+ */
+const DOCK = {
+  snow: 0.03,
+  pier: 0.15,
+  boatSide: 0.235,
+  boatFloor: 0.21,
+  boatSeat: 0.25,
+  picnicSeat: 0.235,
+  bench: 0.17,
+}
+
+/** From behind the snow bank at the shore end of the Dock's pier, up over it onto the planks. */
+const UP_ONTO_PIER = [walk(-0.2, 1.15, DOCK.snow), walk(-0.64, 1.15, DOCK.snow), walk(-0.64, 0.9, DOCK.pier)]
+
+/** Then out along the planks. */
+const ONTO_PIER = [...UP_ONTO_PIER, walk(-0.64, -0.5, DOCK.pier)]
+
+/** Along the pier, onto the speedboat's side and down into it, in front of its two front seats. */
+const INTO_BOAT = [
+  ...ONTO_PIER,
+  walk(-0.95, -0.61, DOCK.pier),
+  walk(-1.24, -0.61, DOCK.boatSide),
+  walk(-1.57, -0.61, DOCK.boatFloor),
+]
+
 /** What penguins do at each outdoor spot, following the rooms of the original game. */
 const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
   // A snowball fight between the red fort in front and the blue one behind, and someone aiming at the clock's target.
@@ -239,6 +268,46 @@ const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
         doing: [stayAt([1.72, 0.1, 0.25], "sit", 30, [1.12, 0.1])],
       },
       { way: [walk(0.9, 0.42, 0.06)], doing: [stayAt([1.5, 0.55, 0.1], "stand", 8, [1.5, 1])] },
+    ],
+  },
+  // Sitting on the end of the pier and in the speedboat, looking out over the water, and resting on the shore.
+  dock: {
+    ways: [
+      { door: [2.5, 0], via: [[1.6, 0.12, DOCK.snow]] },
+      { door: [0.5, 2], via: [[0.5, 1.0, DOCK.snow]] },
+    ],
+    hub: [0.35, 0.3, DOCK.snow],
+    visits: [
+      { way: ONTO_PIER, doing: [stayAt([-0.75, -1.12, DOCK.pier], "sit", 30, [-0.75, -2])] },
+      {
+        way: UP_ONTO_PIER,
+        doing: [
+          stayAt([-0.6, 0.1, DOCK.pier], "stand", 8, [1, 0.1]),
+          stayAt([-0.6, 0.1, DOCK.pier], "wave", 2, [1, 0.1]),
+        ],
+      },
+      {
+        way: [...ONTO_PIER, walk(-0.52, -0.7, DOCK.pier)],
+        doing: [stayAt([-0.42, -0.7, DOCK.pier], "sit", 30, [1, -0.7])],
+      },
+      // The driver steps back onto the cushion. The stern's cushions have no way in that clears the seats' backs.
+      { way: INTO_BOAT, doing: [stayAt([-1.57, -0.64, DOCK.boatSeat], "sit", 30, [-1.57, 1])] },
+      { way: [walk(1.05, 0.25, DOCK.snow)], doing: [stayAt([1.05, 0.49, DOCK.picnicSeat], "sit", 30, [1.05, 1])] },
+      {
+        way: [walk(0.6, 0.55, DOCK.snow), walk(0.6, 1.38, DOCK.snow), walk(1.4, 1.38, DOCK.snow)],
+        doing: [stayAt([1.4, 1.15, DOCK.picnicSeat], "sit", 30, [1.4, 0])],
+      },
+      {
+        way: [walk(-0.2, 1.15, DOCK.snow), walk(-1.1, 1.15, DOCK.snow)],
+        doing: [stayAt([-1.36, 1.12, DOCK.bench], "sit", 30, [0, 1.12])],
+      },
+      {
+        way: [walk(0.7, 0.2, DOCK.snow), walk(1.58, 0.05, DOCK.snow)],
+        doing: [
+          stayAt([1.58, -0.45, DOCK.snow], "stand", 6, [1.58, -1.2]),
+          stayAt([1.58, -0.45, DOCK.snow], "wave", 2, [1.58, -1.2]),
+        ],
+      },
     ],
   },
   // Playing with pets, and riding the ropes over the pool.

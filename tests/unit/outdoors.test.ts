@@ -1,10 +1,12 @@
 import { expect, test, vi } from "vitest"
-import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
+import { catalogEntry, OBJECT_TYPES, type ObjectType } from "../../src/sim/catalog"
 import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
 import { footprint, GRID_SIZE, isLand, type Rotation } from "../../src/sim/grid"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import { Island } from "../../src/sim/state"
 import { CROWD, LONGEST_TRIP, PET_DISTANCE, PLAY_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
+import { edgePointsOf } from "./glb"
+import { alongTheWay, atTheMiddle, hangoutsByEveryWay, pathOf, shown, STEP, waysInto } from "./walks"
 
 /** Every outdoor place, and the buildings that are outdoor spots too. */
 const PLACES = [...OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "place"), "iceRink", "sledMountain"]
@@ -47,7 +49,12 @@ test("whichever way a place is turned, penguins come in next to it and keep to i
       const object = { id: 1, type, x: 10, z: 10, rotation }
       const { width, depth } = footprint(type, rotation)
       const isOn = ({ x, z }: { x: number; z: number }) => x > 9.4 && x < 9.6 + width && z > 9.4 && z < 9.6 + depth
-      for (const { door, steps } of hangoutsAt([object], (x, z) => !isOn({ x, z }))) {
+      const doors = waysInto(object)
+      const tiles = new Set(doors.map(({ x, z }) => `${x},${z}`))
+      expect(tiles.size, `${type} turned ${rotation}: two ways share a tile`).toBe(doors.length)
+      for (const door of doors) expect(isOn(door), `${type} turned ${rotation}`).toBe(false)
+      const hangouts = hangoutsByEveryWay(object)
+      for (const { door, steps } of hangouts) {
         if (!door) continue
         const sides = [
           [1, 0],
@@ -61,6 +68,48 @@ test("whichever way a place is turned, penguins come in next to it and keep to i
     }
   }
 })
+
+/** How far above its feet a penguin may brush its own model, such as the boat's cushions it steps over or a bank of
+ * snow. */
+const SCUFF = 0.05
+/**
+ * A penguin climbs onto a seat and off it. On those steps, anything within this distance of the seat (seen from above)
+ * and no higher than the seat plus SCUFF is let through.
+ */
+const SEAT = 0.2
+
+/** The places whose penguins still walk through bits of their own models, until their walks are put right. */
+const NOT_YET: ObjectType[] = ["cove", "iceRink", "petPark", "skatePark", "sledMountain", "snowForts"]
+
+/** Every step a penguin takes at a place that goes through its model, with a few of the points it goes through. */
+function throughItsModel(type: ObjectType) {
+  const model = edgePointsOf(type, STEP)
+  const blocked = new Map<string, number[][]>()
+  for (const hangout of hangoutsByEveryWay(atTheMiddle(type))) {
+    const path = pathOf(hangout)
+    for (const [i, a] of path.slice(0, -1).entries()) {
+      const b = path[i + 1]!
+      const seats = [a, b].filter(({ stay }) => stay?.pose === "sit")
+      const at = shown(
+        alongTheWay(model, a, b, SCUFF).filter(([x, up, z]) =>
+          seats.every((seat) => Math.hypot(x - seat.x, z - seat.z) > SEAT || up > seat.y + SCUFF),
+        ),
+      )
+      if (at.length > 0) blocked.set(`(${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`, at)
+    }
+  }
+  return Object.fromEntries(blocked)
+}
+
+test.each(OBJECT_TYPES.filter((type) => !NOT_YET.includes(type) && hangoutsByEveryWay(atTheMiddle(type)).length > 0))(
+  "penguins at the %s walk round its own model, not through it",
+  (type) => expect(throughItsModel(type)).toEqual({}),
+)
+
+// When one of these is put right, this fails until it comes off the list.
+test.fails.each(NOT_YET)("penguins at the %s walk round its own model, not through it, not yet", (type) =>
+  expect(throughItsModel(type)).toEqual({}),
+)
 
 /** Where a thrown snowball comes down. */
 const landing = ({ x, z, stay }: Step) => ({

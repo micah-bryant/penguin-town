@@ -51,6 +51,7 @@ const CATALOG = {
   snowForts: place("Snow Forts", [3, 4]),
   petPark: place("Pet Park", [4, 4]),
   cove: place("Cove", [4, 3], "coast"),
+  dock: place("Dock", [4, 3], "coast"),
   skatePark: place("Skate Park", [4, 4]),
   iceberg: place("Iceberg", [5, 4], "sea"),
   path: { ...decoration("Path"), paintable: true },

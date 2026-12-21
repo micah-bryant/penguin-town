@@ -7,9 +7,9 @@ A small browser game: build a snowy penguin island however you like.
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
 - Place shops, igloos, paths and trees anywhere on the island. Everything is free and there from the start: no coins, no goals.
-- Every landmark can be built once. The Surf Shop, the Lighthouse and the Cove have to be near the sea, and the Iceberg floats in it.
+- Every landmark can be built once. The Surf Shop, the Lighthouse, the Cove and the Dock have to be near the sea, and the Iceberg floats in it.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
-- Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.
+- Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, sitting on the end of the Dock's pier or in its speedboat, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Inside, tap a door, stairs or ladder to go through it. Games are played from their buttons at the top, or by tapping the game itself in the room, such as its table or machine. Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
 - **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
