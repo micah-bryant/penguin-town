@@ -5,37 +5,102 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Every browser test, once a week, in case a change reached further than the picked tests saw.
+  schedule:
+    - cron: "0 9 * * 1"
 
 permissions:
   contents: read
 
+# A newer change to the same branch replaces one still being checked. The weekly run has a queue of its own.
 concurrency:
-  group: ${{ github.ref }}
+  group: ${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
   cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # to find the last run that passed
+    outputs:
+      tests: ${{ steps.pick.outputs.tests }}
     steps:
+      # Without the token saved in the project, which the container sees and packages' install scripts could read.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: scripts/python.sh
       - run: scripts/box.sh --net npm ci
-      - run: scripts/box.sh scripts/check.sh
+      - run: scripts/box.sh scripts/check.sh --quick
+      - id: pick
+        name: Pick the browser tests the change needs
+        shell: bash # so the step fails if any command in a pipe does
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+        # Compared with what last passed on main, so a change in a run that failed or was cancelled is still tested;
+        # for a pull request, with what it would join. With nothing to compare with, every test runs.
+        run: |
+          case "$EVENT" in
+            pull_request) base=$PULL_REQUEST_BASE ;;
+            push) base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --event push \
+                  --status success --limit 1 --json headSha --jq '.[0].headSha // empty') ;;
+            *) base= ;;
+          esac
+          if [ -n "$base" ] && git fetch --quiet --depth 1 origin "$base"; then
+            tests=$(git diff --name-only --no-renames -z "$base" HEAD | xargs -0 scripts/box.sh node scripts/pickTests.ts)
+          else
+            tests=tests/e2e
+          fi
+          echo "tests=${tests//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          echo "Browser tests: ${tests:-none}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+
+  # The browser tests take most of the time, so they are split over four machines, each testing the same build.
+  e2e:
+    needs: check
+    if: needs.check.outputs.tests != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: scripts/box.sh --net npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - env:
+          SHARD: ${{ matrix.shard }}
+          PICKED: ${{ needs.check.outputs.tests }}
+        run: |
+          read -ra tests <<<"$PICKED"
+          scripts/box.sh npx playwright test --shard="$SHARD/4" --pass-with-no-tests "${tests[@]}"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.shard }}
           path: test-results
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
 
   # Separate job, so package code never runs with permission to publish.
   deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, e2e]
+    # Also when no browser test was needed, so e2e was skipped, but not once a newer change has replaced this one.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' &&
+      needs.check.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -44,5 +109,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - id: deploy
         uses: actions/deploy-pages@v4

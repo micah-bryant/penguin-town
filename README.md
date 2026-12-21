@@ -36,6 +36,9 @@ scripts/python.sh --fix                            # lint and format the Blender
 
 Add `?stats` to the address to see frame rate and draw calls.
 
+On GitHub, each change runs only the browser tests it can affect, split over four machines; `scripts/pickTests.ts`
+decides which. A change to something every part of the game uses runs them all, and so does a weekly run.
+
 | Folder                      | What is in it                                                             |
 | --------------------------- | ------------------------------------------------------------------------- |
 | `src/sim/`                  | The rules: catalog, map, rooms, saves. No drawing and no page code.       |
