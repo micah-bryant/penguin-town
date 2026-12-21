@@ -5,9 +5,8 @@ corner by the towel."""
 
 import math
 
-from holiday.kit import GOLD, GREEN, RED, bauble_tree, bow, hang_bulbs, light_string, looped_present, sag, wreath
-
 from furniture import D, H, W
+from holiday.kit import GOLD, GREEN, RED, bauble_tree, bow, hang_bulbs, light_string, looped_present, sag, wreath
 
 SNOW, SNOW_SHADE = "#f4f9ff", "#cfe0f4"
 

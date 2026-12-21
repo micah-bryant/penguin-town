@@ -5,7 +5,7 @@ and a snowman in the other."""
 
 import math
 
-from furniture import D, H, W, WALL_THICK
+from furniture import WALL_THICK, D, H, W
 from holiday.kit import GOLD, WHITE, bauble, christmas_tree, present, snowflake, star
 from lib import SNOW, SNOW_SHADE
 

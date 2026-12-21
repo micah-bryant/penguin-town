@@ -4,7 +4,6 @@ standing on the floe (2012), presents stuck in the ice (2012), and a big red bow
 import math
 
 from holiday.kit import BULBS, GOLD, bow, bulb_at, christmas_tree, present
-
 from models.iceberg import TOP, WATERLINE
 
 SUBMARINE = (1.84, 1.2, 1.25)  # where it floats, and its size

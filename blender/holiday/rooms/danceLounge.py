@@ -7,7 +7,11 @@ from holiday.kit import DARK_RED, GOLD, RED, WHITE, light_string, present, room_
 
 PILES = (
     # (x, y, turn, width, height, color, ribbon) of each present, in the corner it stands in.
-    ((-2.95, -1.98, 10, 0.24, 0.2, RED, GOLD), (-2.68, -2.02, -15, 0.18, 0.15, "#35b54a", RED), (-2.96, -1.73, 30, 0.16, 0.12, "#2f7fe6", WHITE)),
+    (
+        (-2.95, -1.98, 10, 0.24, 0.2, RED, GOLD),
+        (-2.68, -2.02, -15, 0.18, 0.15, "#35b54a", RED),
+        (-2.96, -1.73, 30, 0.16, 0.12, "#2f7fe6", WHITE),
+    ),
     ((2.94, -1.97, -12, 0.22, 0.18, "#a64fd6", GOLD), (2.68, -2.04, 20, 0.16, 0.13, GOLD, RED)),
 )
 

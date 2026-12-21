@@ -4,9 +4,8 @@ shed's roof and under the snow at the top of the walls, and a wreath on the shed
 
 import math
 
-from holiday.kit import RED, WHITE, light_string, wreath
-
 from furniture import D, H, W
+from holiday.kit import RED, WHITE, light_string, wreath
 
 GUMDROPS = ("#e8323a", "#3fbf4a", "#f5c92e", "#2f8fe6", "#f0892a", "#b04fd6")
 

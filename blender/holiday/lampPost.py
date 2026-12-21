@@ -1,6 +1,7 @@
 """The street lamp at Christmas: a rope of fir wound up the post, and a red bow tied under the lantern, as the
 lamp posts had at the original's Christmas parties."""
 
+import itertools
 import math
 
 from holiday.kit import DARK_GREEN, DARK_RED, GREEN, RED, bow
@@ -10,7 +11,7 @@ POST = ((0.075, 0), (0.07, 0.1), (0.04, 0.14), (0.032, 0.5), (0.028, 0.98))
 
 
 def radius_at(z):
-    for (r1, z1), (r2, z2) in zip(POST, POST[1:]):
+    for (r1, z1), (r2, z2) in itertools.pairwise(POST):
         if z <= z2:
             return r1 + (r2 - r1) * (z - z1) / (z2 - z1)
     return POST[-1][0]

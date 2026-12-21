@@ -2,12 +2,12 @@
 topped with stars, the lamp posts wound with garland and tied with red bows, and garland with bulbs along the top
 of the boards. The ice stays clear."""
 
+import itertools
 import math
 
+from furniture import D
 from holiday.kit import BULBS, DARK_RED, GREEN, RED, bulb_at, star
 from rooms.iceRink import MIDDLE, outline
-
-from furniture import D
 
 CAP = 0.28
 """The top of the boards around the ice (rooms/iceRink.py)."""
@@ -16,7 +16,7 @@ CAP = 0.28
 def along_top(m, points, spacing, r, z):
     """Big bulbs standing upright at height z, evenly spread along the path through `points` seen from above."""
     k = 0
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         count = max(1, round(math.dist(a[:2], b[:2]) / spacing))
         for i in range(count):
             t = (i + 0.5) / count

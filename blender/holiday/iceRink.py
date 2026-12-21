@@ -33,7 +33,10 @@ def lamp_post(m, facing):
         with m.at(z=0.12):
             m.cyl(0.085, 0.05, "#58606e", top=0.01, sides=m.q(12, 5))
     turns, steps = 3.5, m.q(60, 21)
-    coil = [(0.042 * math.cos(2 * math.pi * turns * t), 0.042 * math.sin(2 * math.pi * turns * t), 0.12 + 0.82 * t) for t in (i / steps for i in range(steps + 1))]
+    coil = [
+        (0.042 * math.cos(2 * math.pi * turns * t), 0.042 * math.sin(2 * math.pi * turns * t), 0.12 + 0.82 * t)
+        for t in (i / steps for i in range(steps + 1))
+    ]
     m.tube(coil, 0.02, GREEN, sides=m.q(8, 3))
     with m.at(turn=facing), m.at(0, -0.06, 0.9):
         light_bow(m, 0.3)

@@ -4,10 +4,9 @@ the green buoy."""
 
 import math
 
+from furniture import D, H, W
 from holiday.kit import GOLD, RED, bauble_tree, bulb_garland, hang_bulbs, looped_present, santa_hat, wreath
 from rooms.lighthouse import STAGE, UP
-
-from furniture import D, H, W
 
 TOP = H + 0.25
 """The walls' height in rooms/lighthouse.py."""

@@ -53,4 +53,6 @@ def build(m):
 
     # Bulbs hung from the pipe that runs along the back wall to the switch.
     pipe = D / 2 - 0.05
-    light_string(m, [(-1.72, pipe - 0.03, 1.47), (-1.06, pipe - 0.03, 1.47), (-0.43, pipe - 0.03, 1.47)], droop=0.06, spacing=0.12, bulb=0.026)
+    light_string(
+        m, [(-1.72, pipe - 0.03, 1.47), (-1.06, pipe - 0.03, 1.47), (-0.43, pipe - 0.03, 1.47)], droop=0.06, spacing=0.12, bulb=0.026
+    )

@@ -46,7 +46,9 @@ def build(m):
 
     # Bulbs along the front of the bookcase's top in the writers' corner.
     edge = D / 2 - 0.31
-    light_string(m, [(-3.0, edge, OFFICE + 0.95), (-2.55, edge, OFFICE + 0.95), (-2.1, edge, OFFICE + 0.95)], droop=0.05, spacing=0.13, bulb=0.026)
+    light_string(
+        m, [(-3.0, edge, OFFICE + 0.95), (-2.55, edge, OFFICE + 0.95), (-2.1, edge, OFFICE + 0.95)], droop=0.05, spacing=0.13, bulb=0.026
+    )
 
     # A Santa hat on the top left corner of the newspaper's sign.
     with m.at(1.0 - 0.4, D / 2 - 0.07, 1.42 + 0.17, lean=-20):

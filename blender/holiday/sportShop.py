@@ -2,6 +2,8 @@
 of big bulbs round the roof band and along the bottom of the sign, and wreaths between the upper windows on the front,
 back and left."""
 
+import itertools
+
 from holiday.kit import light_string, wreath
 
 # From blender/models/sportShop.py: the shop's size and the band round its top.
@@ -17,7 +19,7 @@ def build(m):
         # Round the band, on its face just above its lower edge, so the bulbs hang above the upper windows' frames.
         x, y, z = (W + 0.14) / 2, (D + 0.14) / 2, BAND + 0.055
         corners = [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z), (-x, -y, z)]
-        for k, (a, b) in enumerate(zip(corners, corners[1:])):
+        for k, (a, b) in enumerate(itertools.pairwise(corners)):
             light_string(m, [a, b], droop=0.01, spacing=SPACING, start=3 * k)
         # A wreath on the wall between the two upper front windows, and between the upper windows on the back and on
         # the left, where they are lower.

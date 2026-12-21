@@ -1,6 +1,7 @@
 """The top of the lighthouse at Christmas, after the original's party of 2008: garland with red berries swagged along
 the railing, garland wound around the telescope, a wreath on the railing and presents piled on the crate."""
 
+import itertools
 import math
 
 from holiday.kit import GOLD, GREEN, RED, bauble, sag, wreath
@@ -17,7 +18,7 @@ def garland(m, points, out, r=0.05, droop=0.07, spacing=0.2):
     """A rope of fir sagging between `points`, dotted with red berries on its top and its outer side, toward `out`
     (a direction seen from above)."""
     m.tube(sag(points, droop, m.q(8, 3)), r, GREEN, sides=m.q(8, 4))
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         count = max(1, round(math.dist(a, b) / spacing))
         for i in range(count):
             t = (i + 0.5) / count
@@ -53,7 +54,9 @@ def build(m):
         length = math.hypot(x2 - x1, y2 - y1)
         out = ((y2 - y1) / length, -(x2 - x1) / length)
         spans = max(1, round(length / 0.8))
-        points = [(x1 + (x2 - x1) * k / spans + out[0] * OUT, y1 + (y2 - y1) * k / spans + out[1] * OUT, RAIL_TOP) for k in range(spans + 1)]
+        points = [
+            (x1 + (x2 - x1) * k / spans + out[0] * OUT, y1 + (y2 - y1) * k / spans + out[1] * OUT, RAIL_TOP) for k in range(spans + 1)
+        ]
         garland(m, points, out)
 
     # Garland wound around the telescope, as rooms/beacon.py builds it, with its berries.

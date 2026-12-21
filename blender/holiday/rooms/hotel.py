@@ -10,7 +10,9 @@ from holiday.kit import BULBS, FUR, GOLD, GREEN, RED, bulb_at, gift, lit_garland
 
 # The topiary by each column (rooms/hotel.py, furniture.plant at height 1.1): its six balls, as (x, y, z, size).
 PLANT_H = 1.1
-BALLS = [(0.05 * math.sin(i * 2.3), 0.05 * math.cos(i * 2.3), 0.18 + (PLANT_H - 0.25) * i / 5, 0.13 * (1.1 - 0.6 * i / 5)) for i in range(6)]
+BALLS = [
+    (0.05 * math.sin(i * 2.3), 0.05 * math.cos(i * 2.3), 0.18 + (PLANT_H - 0.25) * i / 5, 0.13 * (1.1 - 0.6 * i / 5)) for i in range(6)
+]
 
 
 def build(m):
@@ -18,7 +20,10 @@ def build(m):
         # Garland winding up the column (0.14 thick, standing on a base 0.1 high, its capital 0.17 below the top).
         turns, r, low, high = 2.5, 0.165, 0.16, H - 0.22
         n = round(turns * m.q(14, 8))
-        helix = [(r * math.cos(s * 2 * math.pi * turns * k / n), r * math.sin(s * 2 * math.pi * turns * k / n), low + (high - low) * k / n) for k in range(n + 1)]
+        helix = [
+            (r * math.cos(s * 2 * math.pi * turns * k / n), r * math.sin(s * 2 * math.pi * turns * k / n), low + (high - low) * k / n)
+            for k in range(n + 1)
+        ]
         with m.at(s * 0.72, 1.95):
             m.tube(helix, 0.03, GREEN, sides=m.q(8, 4))
             for k, (x, y, z) in enumerate(helix[1::2]):

@@ -3,6 +3,8 @@ snow, here two hooked together into an arch in front of the red fort with a bow 
 the blue fort, back from the path, strings of big bulbs all round the clock tower's roof, a Santa hat on the snowman of
 pets, and gold stars on the pines."""
 
+import itertools
+
 from holiday.kit import bow, candy_cane, light_string, santa_hat, star
 
 # Where the base script puts its pieces, from blender/models/snowForts.py.
@@ -19,7 +21,7 @@ def build(m):
     with m.at(x, y, turn=turn):
         half_w, half_d = ROOF_HALF - 0.04, ROOF_HALF * 0.85 - 0.04  # ending a little inside the corners
         corners = [(-half_w, half_d), (-half_w, -half_d), (half_w, -half_d), (half_w, half_d), (-half_w, half_d)]
-        for k, (a, b) in enumerate(zip(corners, corners[1:])):
+        for k, (a, b) in enumerate(itertools.pairwise(corners)):
             if k != 1:  # the sign hangs in front of the front eave
                 eave = [(*a, ROOF_LOW - 0.01), (*b, ROOF_LOW - 0.01)]
                 light_string(m, eave, droop=0.05, spacing=m.q(0.12, 0.17), bulb=0.026, start=3 * k)

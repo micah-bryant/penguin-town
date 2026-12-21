@@ -3,6 +3,7 @@ own): garland with red bows along the balcony's railing, the two round topiaries
 with bulbs, a star and a present each, Santa hats on the two dummies, and upstairs garland along the top of the back wall,
 bulbs along the roof of the kiosk and a wreath over the door."""
 
+import itertools
 import math
 
 from furniture import D, H
@@ -49,7 +50,7 @@ def build(m):
 
     # Garland along the top of the back wall upstairs, hung from the columns between the shops, behind the flags.
     hooks = (-3.11, -1.97, -0.76, 0.76, 1.95, 3.11)
-    for k, (x1, x2) in enumerate(zip(hooks, hooks[1:])):
+    for k, (x1, x2) in enumerate(itertools.pairwise(hooks)):
         swag(m, (x1, D / 2 - 0.08, H + 0.1), (x2, D / 2 - 0.08, H + 0.1), 1, bows=(1,) if k == 2 else (), droop=0.1)
 
     # A wreath over the door upstairs, below the flags.

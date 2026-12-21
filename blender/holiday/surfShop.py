@@ -25,7 +25,10 @@ def build(m):
             with m.at(side * 0.58, -0.5, 0.06):
                 turns, r = 2.5, 0.07
                 steps = m.q(40, 16)
-                coil = [(r * math.cos(side * 2 * math.pi * turns * t), r * math.sin(side * 2 * math.pi * turns * t), 0.12 + 0.68 * t) for t in (i / steps for i in range(steps + 1))]
+                coil = [
+                    (r * math.cos(side * 2 * math.pi * turns * t), r * math.sin(side * 2 * math.pi * turns * t), 0.12 + 0.68 * t)
+                    for t in (i / steps for i in range(steps + 1))
+                ]
                 bulbs_along(m, coil, droop=0, spacing=m.q(0.08, 0.13), start=2 + side)
 
         # Snow on the top tier of the thatch (models/surfShop.py: a cone from 0.5 across at 0.56 to 0.06 at 1.0, on the

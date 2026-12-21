@@ -4,9 +4,8 @@ the window over the bench, and a decorated tree with presents in the open corner
 
 import math
 
-from holiday.kit import GOLD, GREEN, RED, bauble, bauble_tree, bow, bulb_garland, looped_present, wreath
-
 from furniture import D, H
+from holiday.kit import GOLD, GREEN, RED, bauble, bauble_tree, bow, bulb_garland, looped_present, wreath
 
 BAND = H - 0.2 + 0.14
 """The top of the brown band along the back wall (rooms/spa.py)."""

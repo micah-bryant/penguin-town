@@ -45,12 +45,28 @@ def shop(m):
 def sleigh(m):
     """A red sleigh pointing toward +X on gold runners, a sack of presents on its seat."""
     width = 0.26
-    body = [(-0.25, 0.07), (0.15, 0.07), (0.23, 0.11), (0.27, 0.19), (0.24, 0.24), (0.19, 0.2), (0.14, 0.15), (-0.06, 0.15), (-0.13, 0.25), (-0.25, 0.28)]
+    body = [
+        (-0.25, 0.07),
+        (0.15, 0.07),
+        (0.23, 0.11),
+        (0.27, 0.19),
+        (0.24, 0.24),
+        (0.19, 0.2),
+        (0.14, 0.15),
+        (-0.06, 0.15),
+        (-0.13, 0.25),
+        (-0.25, 0.28),
+    ]
     with m.at(y=-width / 2):
         m.slab(body, width, RED, back_face=True)
     # Gold bands along both sides.
     for y in (-width / 2 - 0.004, width / 2 + 0.004):
-        m.tube([(-0.25, y, 0.27), (-0.14, y, 0.245), (-0.07, y, 0.155), (0.14, y, 0.155), (0.2, y, 0.205), (0.245, y, 0.24)], 0.011, GOLD, sides=m.q(8, 3))
+        m.tube(
+            [(-0.25, y, 0.27), (-0.14, y, 0.245), (-0.07, y, 0.155), (0.14, y, 0.155), (0.2, y, 0.205), (0.245, y, 0.24)],
+            0.011,
+            GOLD,
+            sides=m.q(8, 3),
+        )
     # Runners curling up at the front, on two struts each.
     for y in (-width / 2 + 0.03, width / 2 - 0.03):
         m.tube([(-0.29, y, 0.01), (0.2, y, 0.0), (0.3, y, 0.05), (0.31, y, 0.11), (0.26, y, 0.12)], 0.014, GOLD, sides=m.q(8, 4))

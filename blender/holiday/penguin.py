@@ -42,7 +42,9 @@ def suit(m):
     for z, extra in ((0.13, 0.04), (0.6, 0.03)):
         r = radius_at(BODY_SHAPE, z) + grow + extra * 0.5
         with m.at(z=z - extra * 0.6), m.at(scale=1):
-            m.lathe([(0, 0), (r * 0.97, 0), (r, extra * 0.5), (r * 0.97, extra * 1.2), (0, extra * 1.2)], FUR, sides=m.q(40, 10), squash=SQUASH)
+            m.lathe(
+                [(0, 0), (r * 0.97, 0), (r, extra * 0.5), (r * 0.97, extra * 1.2), (0, extra * 1.2)], FUR, sides=m.q(40, 10), squash=SQUASH
+            )
     for z0, z1 in ((0.15, 0.6),):
         points = []
         for k in range(m.q(10, 3)):
@@ -96,7 +98,9 @@ def mitten(m, side):
         ring = []
         for k in range(count):
             a = 2 * math.pi * k / count
-            ring.append((side * (x + thick * grow * math.cos(a) * 0.8), y + wide * grow * math.sin(a), z + thick * grow * math.cos(a) * 0.6))
+            ring.append(
+                (side * (x + thick * grow * math.cos(a) * 0.8), y + wide * grow * math.sin(a), z + thick * grow * math.cos(a) * 0.6)
+            )
         rings.append(ring if side < 0 else ring[::-1])
     m.loft(rings, COAT, smooth=True)
     with m.at(side * 0.45, -0.035, 0.47, lean=side * -50):

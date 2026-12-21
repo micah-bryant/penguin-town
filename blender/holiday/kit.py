@@ -4,6 +4,7 @@ Everything faces -Y and stands on its origin unless said otherwise, like the res
 "glow" material, so they stay bright in shade, as the lit windows do.
 """
 
+import itertools
 import math
 
 from mathutils import Vector
@@ -32,7 +33,7 @@ PINE_TIERS = ((0.17, 0.43), (0.45, 0.34), (0.71, 0.25))
 def sag(points, droop, per_span=6):
     """Points along a wire hung between the given ones, dipping by `droop` in the middle of each span."""
     result = []
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         a, b = Vector(a), Vector(b)
         for k in range(per_span):
             t = k / per_span
@@ -49,7 +50,7 @@ def light_string(m, points, droop=0.05, spacing=0.11, bulb=0.022, wire=0.006, st
     path = [Vector(p) for p in sag(points, droop, m.q(6, 3))]
     # On the web a thicker three-sided wire, as thin ones vanish at the game's distance and the bulbs look scattered.
     m.tube([tuple(p) for p in path], m.q(wire, wire * 1.4), WIRE, sides=m.q(5, 3))
-    length = sum((b - a).length for a, b in zip(path, path[1:]))
+    length = sum((b - a).length for a, b in itertools.pairwise(path))
     count = max(1, int(length / spacing))
     walked, i = 0.0, 0
     for k in range(count):
@@ -75,7 +76,7 @@ def bulb_at(m, r, color):
 def lights_around(m, w, d, z, droop=0.04, spacing=0.11, bulb=0.022, start=0):
     """Light strings hung along the edges of a w by d rectangle at height z, around the origin: a roof's eaves."""
     corners = [(-w / 2, -d / 2, z), (w / 2, -d / 2, z), (w / 2, d / 2, z), (-w / 2, d / 2, z), (-w / 2, -d / 2, z)]
-    for k, (a, b) in enumerate(zip(corners, corners[1:])):
+    for k, (a, b) in enumerate(itertools.pairwise(corners)):
         spans = max(1, round(Vector(a).__sub__(Vector(b)).length / 0.45))
         points = [tuple(Vector(a).lerp(Vector(b), s / spans)) for s in range(spans + 1)]
         light_string(m, points, droop, spacing, bulb, start=start + k * 3)
@@ -87,7 +88,11 @@ def bow(m, size, color=RED, shade=DARK_RED):
         with m.at(side * size * 0.27, 0, 0, lean=side * 18):
             m.ball(size * 0.26, color, scale=(1, 0.45, 0.62), sides=m.q(16, 6))
         with m.at(side * size * 0.13, 0.002, -size * 0.12, lean=side * -20):
-            m.slab([(-size * 0.06, 0), (size * 0.06, 0), (size * 0.08, -size * 0.42), (0, -size * 0.36), (-size * 0.08, -size * 0.42)], -size * 0.03, shade)
+            m.slab(
+                [(-size * 0.06, 0), (size * 0.06, 0), (size * 0.08, -size * 0.42), (0, -size * 0.36), (-size * 0.08, -size * 0.42)],
+                -size * 0.03,
+                shade,
+            )
     m.ball(size * 0.11, shade, scale=(1, 0.7, 1), sides=m.q(12, 5))
 
 
@@ -173,7 +178,9 @@ def christmas_tree(m, h, lights=True):
             m.cyl(r * width, h * (high - low) * 0.92 + h * 0.1, GREEN, top=r * 0.04, sides=m.q(14, 8))
         ring_z = h * (low + 0.08)
         ring_r = r * width * 0.86
-        points = [(ring_r * math.cos(a), ring_r * math.sin(a), ring_z + 0.02 * math.sin(3 * a)) for a in (2 * math.pi * i / 12 for i in range(13))]
+        points = [
+            (ring_r * math.cos(a), ring_r * math.sin(a), ring_z + 0.02 * math.sin(3 * a)) for a in (2 * math.pi * i / 12 for i in range(13))
+        ]
         m.tube(points, h * 0.018, GARLAND_PINK, sides=m.q(8, 4))
         for i in range(m.q(8, 5)):
             a = 2 * math.pi * (i + k * 0.4) / m.q(8, 5)
@@ -200,7 +207,12 @@ def santa_hat(m, r, flop=1.0):
         bend = flop * height * 0.7 * t**2
         z = height * (t - 0.75 * flop * t**3)
         radius = r * (1 - t) * (1 - 0.1 * t) + r * 0.08 * t
-        rings.append([(bend + radius * math.cos(a), radius * math.sin(a) * 0.95, z) for a in (2 * math.pi * i / m.q(24, 10) for i in range(m.q(24, 10)))])
+        rings.append(
+            [
+                (bend + radius * math.cos(a), radius * math.sin(a) * 0.95, z)
+                for a in (2 * math.pi * i / m.q(24, 10) for i in range(m.q(24, 10)))
+            ]
+        )
     rings[-1] = [(sum(p[0] for p in rings[-1]) / len(rings[-1]), 0, rings[-1][0][2])]
     m.loft(rings, RED, smooth=True)
     with m.at(z=-r * 0.12):
@@ -214,7 +226,7 @@ def corner_lights(m, corners, start, spacing, bulb, droop=0.03):
     """One string of bulbs through the given corners, hung in spans of about 0.45; on the web one span to each edge, as
     each span of the wire costs as much as four bulbs."""
     points = [corners[0]]
-    for a, b in zip(corners, corners[1:]):
+    for a, b in itertools.pairwise(corners):
         a, b = Vector(a), Vector(b)
         spans = max(1, round((b - a).length / m.q(0.45, 10)))
         points += [tuple(a.lerp(b, s / spans)) for s in range(1, spans + 1)]
@@ -251,7 +263,12 @@ def small_tree(m, h, width=0.34, web_garland=True):
         z, reach = h * (low + (high - low) * 0.25), r * share * 0.78
         n = m.q(14, 6)
         if m.full or web_garland:
-            m.tube([(reach * math.cos(a), reach * math.sin(a), z) for a in (2 * math.pi * i / n for i in range(n + 1))], h * 0.016, GARLAND_PINK, sides=m.q(6, 3))
+            m.tube(
+                [(reach * math.cos(a), reach * math.sin(a), z) for a in (2 * math.pi * i / n for i in range(n + 1))],
+                h * 0.016,
+                GARLAND_PINK,
+                sides=m.q(6, 3),
+            )
         for i in range(m.q(7, 5)):
             a = 2 * math.pi * (i + 0.5 * k) / m.q(7, 5)
             with m.at(reach * 0.98 * math.cos(a), reach * 0.98 * math.sin(a), z + h * 0.07):
@@ -278,7 +295,7 @@ def bulbs_along(m, points, droop=0.04, spacing=None, size=1.0, start=0, wire=Tru
     path = [Vector(p) for p in sag(points, droop, per_span=m.q(6, 2))] if droop else [Vector(p) for p in points]
     if wire:
         m.tube([tuple(p) for p in path], m.q(0.006, web_wire), wire_color, sides=m.q(5, 3))
-    steps = list(zip(path, path[1:]))
+    steps = list(itertools.pairwise(path))
     length = sum((b - a).length for a, b in steps)
     count = max(1, round(length / spacing))
     walked, i = 0.0, 0
@@ -352,13 +369,16 @@ def light_tree(m, h, garland=False):
         tall = h * (high - low) * 0.92 + h * 0.1
         base = r * width
 
-        def reach(up):
+        def reach(up, base=base, tall=tall):
             return base + (r * 0.04 - base) * up / tall
 
         with m.at(z=h * low):
             m.cyl(base, tall, GREEN if k % 2 == 0 else "#378a42", top=r * 0.04, sides=m.q(14, 7))
             if garland:
-                ring = [(reach(0.2 * tall) * math.cos(a), reach(0.2 * tall) * math.sin(a), 0.2 * tall + 0.015 * math.sin(3 * a)) for a in (2 * math.pi * i / m.q(12, 6) for i in range(m.q(12, 6) + 1))]
+                ring = [
+                    (reach(0.2 * tall) * math.cos(a), reach(0.2 * tall) * math.sin(a), 0.2 * tall + 0.015 * math.sin(3 * a))
+                    for a in (2 * math.pi * i / m.q(12, 6) for i in range(m.q(12, 6) + 1))
+                ]
                 m.tube(ring, h * 0.018, GARLAND_PINK, sides=m.q(8, 3))
             for i in range(m.q(8, 3)):
                 a = 2 * math.pi * (i + k * 0.4) / m.q(8, 3)
@@ -434,7 +454,7 @@ def hang_bulbs(m, points, droop=0.05, spacing=0.18, r=0.028, start=0):
     """Big bulbs hanging from something that runs through `points`, dipping by `droop` in the middle of each span:
     a garland or an edge that carries them, so they need no wire of their own."""
     k = start
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         count = max(1, round(math.dist(a, b) / spacing))
         for i in range(count):
             t = (i + 0.5) / count

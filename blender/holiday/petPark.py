@@ -7,7 +7,6 @@ import math
 
 from holiday.kit import BULBS, GOLD, RED, bulb_at, light_string, present, star, wreath
 from lib import curve
-
 from models.petPark import WIDE
 
 # Where the base script puts its pieces, from blender/models/petPark.py.

@@ -2,12 +2,12 @@
 white snowflakes hanging high over the back, the little tree by the gate strung with blue lights, and wreaths over
 the doors of fire and snow."""
 
+import itertools
 import math
 
+from furniture import D, H, W
 from holiday.kit import bulb_at, sag, wreath
 from mathutils import Vector
-
-from furniture import D, H, W
 
 FIR = "#3f7f86"
 """The garland's frosty blue-green."""
@@ -21,7 +21,7 @@ def lights(m, points, droop=0.05, spacing=0.15, r=0.028, colors=ICY, start=0, cl
     """Bulbs in the given colors hanging from a garland through `points`, evenly spread over each span. The garland
     carries them, so they need no wire of their own. None hangs within 0.25 of `clear`, a point seen from above."""
     k = start
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         a, b = Vector(a), Vector(b)
         count = max(1, round((b - a).length / spacing))
         for i in range(count):

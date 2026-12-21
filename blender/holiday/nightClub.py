@@ -2,11 +2,11 @@
 frame round the door, following the canopy's poles and arch, big bulbs round the jukebox's crown and along both roofs,
 and a wreath on top of the jukebox like the one on the dance club's gable in 2012."""
 
+import itertools
 import math
 
-from mathutils import Vector
-
 from holiday.kit import BULBS, DARK_GREEN, RED, WHITE, WIRE, bulb_at, corner_lights, wreath
+from mathutils import Vector
 
 BULB = 0.032
 
@@ -14,7 +14,7 @@ BULB = 0.032
 def candy_frame(m, points, r, stripe):
     """A red and white striped bar along the points, resampled so each stripe is one length of bar."""
     path = [Vector(p) for p in points]
-    length = sum((b - a).length for a, b in zip(path, path[1:]))
+    length = sum((b - a).length for a, b in itertools.pairwise(path))
     count = max(2, round(length / stripe))
     even, walked, i = [path[0]], 0.0, 0
     for k in range(1, count):
@@ -24,7 +24,7 @@ def candy_frame(m, points, r, stripe):
             i += 1
         even.append(path[i].lerp(path[i + 1], (target - walked) / (path[i + 1] - path[i]).length))
     even.append(path[-1])
-    middles = [(a + b) / 2 for a, b in zip(even, even[1:])]
+    middles = [(a + b) / 2 for a, b in itertools.pairwise(even)]
 
     def color(face):
         center = face.calc_center_median()
@@ -41,7 +41,9 @@ def build(m):
         front = -d / 2
         # Round the upper storey's roof, outside its hanging snow, from one side of the jukebox to the other.
         x, y0, y1, z = (w - 0.1) / 2 + 0.03, 0.25 - (d - 0.4) / 2 - 0.02, 0.25 + (d - 0.4) / 2 + 0.03, 2.04
-        corner_lights(m, [(0.6, y0, z), (x, y0, z), (x, y1, z), (-x, y1, z), (-x, y0, z), (-0.6, y0, z)], 2, droop=0.02, spacing=0.18, bulb=BULB)
+        corner_lights(
+            m, [(0.6, y0, z), (x, y0, z), (x, y1, z), (-x, y1, z), (-x, y0, z), (-0.6, y0, z)], 2, droop=0.02, spacing=0.18, bulb=BULB
+        )
         # Round the wide ledge below, from one end of the sign's letters to the other.
         x, y, z = (w + 0.14) / 2 + 0.01, (d + 0.14) / 2 + 0.01, 1.2
         corner_lights(m, [(1.17, -y, z), (x, -y, z), (x, y, z), (-x, y, z), (-x, -y, z), (-1.17, -y, z)], 0, spacing=0.18, bulb=BULB)

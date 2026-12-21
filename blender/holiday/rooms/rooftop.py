@@ -4,9 +4,8 @@ glass at the back, a wreath on the stone pillar, and a decorated tree with prese
 
 import math
 
-from holiday.kit import GOLD, GREEN, RED, bauble_tree, hang_bulbs, looped_present, sag, wreath
-
 from furniture import D
+from holiday.kit import GOLD, GREEN, RED, bauble_tree, hang_bulbs, looped_present, sag, wreath
 
 
 def build(m):

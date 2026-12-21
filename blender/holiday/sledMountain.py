@@ -5,10 +5,9 @@ hut, and bulbs and stars on the pine trees down the slopes."""
 
 import math
 
-from mathutils import Vector
-
 from holiday.kit import BULBS, GOLD, GREEN, PINE_TIERS, RED, WHITE, bulbs_along, gable_edge, hanging_bulb, light_present, light_wreath, star
 from lib import SNOW
+from mathutils import Vector
 from models.sledMountain import HEIGHT, ground
 
 TOP = HEIGHT + 0.05  # as `top` in models/sledMountain.py
@@ -21,7 +20,9 @@ def striped_pole(m, h, r):
     slant = r * 0.9
 
     def ring(z):
-        return [(r * math.cos(a), r * math.sin(a), z + slant * math.sin(a)) for a in (2 * math.pi * (k + 0.5) / sides for k in range(sides))]
+        return [
+            (r * math.cos(a), r * math.sin(a), z + slant * math.sin(a)) for a in (2 * math.pi * (k + 0.5) / sides for k in range(sides))
+        ]
 
     for i in range(bands):
         low, high = h * i / bands, h * (i + 1) / bands

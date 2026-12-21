@@ -2,12 +2,12 @@
 colored bulbs along the top of the back wall, a wreath around the telephone sign in the window, a lit garland along
 the reception desk, a Santa hat on the phone box's lamp and presents by the desk."""
 
+import itertools
 import math
-
-from mathutils import Vector
 
 from furniture import D, H
 from holiday.kit import BULBS, DARK_GREEN, FUR, GOLD, WIRE, gift, lit_garland, sag, santa_hat, wreath
+from mathutils import Vector
 
 
 def giant_bulbs(m, points, droop, xs, size):
@@ -16,7 +16,7 @@ def giant_bulbs(m, points, droop, xs, size):
     path = [Vector(p) for p in sag(points, droop)]
     m.tube([tuple(p) for p in path], size * 0.14, WIRE, sides=m.q(6, 3))
     for k, x in enumerate(xs):
-        a, b = next((a, b) for a, b in zip(path, path[1:]) if a.x <= x <= b.x)
+        a, b = next((a, b) for a, b in itertools.pairwise(path) if a.x <= x <= b.x)
         p = a.lerp(b, (x - a.x) / (b.x - a.x))
         with m.at(p.x, p.y, p.z, lean=(-14, 10, -6, 16)[k % 4]):
             with m.at(z=-size * 0.6):
@@ -45,7 +45,9 @@ def build(m):
         wreath(m, 0.37, thick=0.045)
 
     # A lit garland under the lip of the curved reception desk.
-    arc = [(0.15 + 1.15 * math.cos(a), 1.55 + 1.15 * 0.72 * math.sin(a), 0.31) for a in (math.radians(d) for d in (205, 240, 270, 300, 335))]
+    arc = [
+        (0.15 + 1.15 * math.cos(a), 1.55 + 1.15 * 0.72 * math.sin(a), 0.31) for a in (math.radians(d) for d in (205, 240, 270, 300, 335))
+    ]
     lit_garland(m, arc, droop=0.05, r=0.024, every=2)
 
     # A Santa hat on the red lamp on top of the phone box.

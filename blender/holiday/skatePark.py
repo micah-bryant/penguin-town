@@ -3,7 +3,6 @@ curve, a wreath with a red bow on the outer side of each deck, candy canes stand
 decks, and gold stars on the pines."""
 
 from holiday.kit import candy_cane, light_string, star, wreath
-
 from models.skatePark import BACK, FRONT, HALF, HIGH, PIPE
 
 TOP = HIGH + 0.07  # the decks' tops
@@ -40,4 +39,3 @@ def build(m):
     for x, y, size in PINES:
         with m.at(x, y, PINE_TOP * size):
             star(m, 0.1 * size + 0.03)
-
