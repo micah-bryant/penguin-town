@@ -4,7 +4,7 @@ import { other, type Player } from "./tableGame"
 export type CheckersKind = "man" | "king"
 
 export interface CheckersPosition extends Position<CheckersKind> {
-  /** The piece that has just captured and has to go on, if it can capture again. */
+  /** The piece that has just captured, if it can capture again: it may, or stop. */
   jumper?: number
 }
 
@@ -25,19 +25,11 @@ function reach({ squares }: CheckersPosition, from: number, distance: 1 | 2): nu
   )
 }
 
-/** Where every piece of the player whose turn it is can go, counting only captures or only single steps. */
-const reachAll = (position: CheckersPosition, distance: 1 | 2): number[][] =>
-  position.squares.map((piece, square) => {
-    const mayMove = piece?.player === position.turn && (position.jumper ?? square) === square
-    return mayMove ? reach(position, square, distance) : []
-  })
-
-const hasAny = (moves: number[][]) => moves.some((targets) => targets.length > 0)
-
-/** Whether the player whose turn it is can capture, and so has to. */
-export const mustCapture = (position: CheckersPosition) => hasAny(reachAll(position, 2))
-
-/** American checkers: captures are a must, and who can't move loses. */
+/**
+ * Checkers as many play it at home, as in the mode of github.com/ThePepi1/Checkers that doesn't force captures: a
+ * capture is never a must, and a piece that has captured may capture again or stop. Otherwise as American checkers:
+ * who can't move loses.
+ */
 export const CHECKERS: Rules<CheckersPosition> = {
   start(turn: Player) {
     const squares = Array.from({ length: SIDE * SIDE }, (_, square): Piece<CheckersKind> | undefined => {
@@ -50,11 +42,16 @@ export const CHECKERS: Rules<CheckersPosition> = {
   },
 
   moves(position) {
-    const captures = reachAll(position, 2)
-    return hasAny(captures) ? captures : reachAll(position, 1)
+    const { squares, turn, jumper } = position
+    return squares.map((piece, square) => {
+      if (jumper !== undefined) return square === jumper ? reach(position, square, 2).concat(square) : [] // or stops there
+      return piece?.player === turn ? reach(position, square, 1).concat(reach(position, square, 2)) : []
+    })
   },
 
+  /** A move from a square to itself ends a chain of captures. */
   after({ squares: before, turn }, from, to) {
+    if (from === to) return { squares: before, turn: other(turn) }
     const squares = [...before]
     const { player, kind } = squares[from]!
     const isCrowned = kind === "man" && rowOf(to) === farRow(player)
@@ -63,6 +60,6 @@ export const CHECKERS: Rules<CheckersPosition> = {
     const isCapture = Math.abs(rowOf(to) - rowOf(from)) === 2
     if (isCapture) squares[(from + to) / 2] = undefined
     const jumped = { squares, turn, jumper: to }
-    return isCapture && !isCrowned && mustCapture(jumped) ? jumped : { squares, turn: other(turn) }
+    return isCapture && !isCrowned && reach(jumped, to, 2).length > 0 ? jumped : { squares, turn: other(turn) }
   },
 }

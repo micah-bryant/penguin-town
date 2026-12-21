@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, expectInReach, room, selected, storeIsland } from "./parts"
+import { arrivedIn, expectInReach, room, selected, STAR_COLOR, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 const board = (page: Page) => room(page, "Mancala")
@@ -23,6 +23,7 @@ test("two players take turns, go again and capture at the board in the Book Room
   const status = board(page).getByRole("status")
   await expect(status).toHaveText("Star's turn.")
   await expect(cup(page, "Moon", 1)).toBeDisabled()
+  await expect(board(page).locator(".beans")).toHaveCSS("box-shadow", `${STAR_COLOR} 0px 0px 0px 5px`) // framed in Star's color
   await cup(page, "Star", 3).click()
   await expect(status).toHaveText("Star goes again.")
   await expect(store(page, "Star")).toHaveAccessibleName("Star's store: 1 bean")

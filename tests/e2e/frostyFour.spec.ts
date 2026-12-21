@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expectInReach, room, selected, storeIsland } from "./parts"
+import { expectInReach, room, selected, STAR_COLOR, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 const board = (page: Page) => room(page, "Frosty Four")
@@ -18,6 +18,7 @@ test("two players share the board in the Ski Lodge until one wins, and then play
   await openBoard(page)
   const status = board(page).getByRole("status")
   await expect(status).toContainText("Star's turn")
+  await expect(board(page).locator(".ice")).toHaveCSS("box-shadow", `${STAR_COLOR} 0px 0px 0px 5px`) // framed in Star's color
   for (const number of [1, 1, 2, 2, 3, 3]) await column(page, number).click()
   await expect(column(page, 1)).toHaveAccessibleName("Column 1, from the bottom: Star, Moon")
   await column(page, 7).click()

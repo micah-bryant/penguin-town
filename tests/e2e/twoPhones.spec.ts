@@ -47,7 +47,7 @@ async function pair(host: Page, guest: Page, game: string, how: "camera" | "past
     await room(host, game).getByRole("textbox", { name: "Reply" }).fill(reply)
     await room(host, game).getByRole("button", { name: "Connect" }).click()
   }
-  await expect(room(host, game).getByRole("status")).toContainText("You play Star.")
+  await expect(room(host, game).getByRole("status")).toContainText("You play Star, so it's your turn!") // the phone that invited starts
   await expect(room(guest, game).getByRole("status")).toContainText("You play Moon.")
 }
 
@@ -95,6 +95,8 @@ test("two phones play chess: each moves only its own pieces, sees the other's, a
     await square(host, "e4").click()
     await expect(square(guest, "e4")).toHaveAccessibleName("e4: Star's pawn")
     await expect(square(host, "d2")).toBeDisabled() // now it's Moon's turn
+    await expect(room(guest, "Chess").getByRole("status")).toHaveText("Moon's turn. You play Moon, so it's your turn!")
+    await expect(room(host, "Chess").getByRole("status")).toHaveText("Moon's turn. You play Star.")
     await square(guest, "e7").click()
     await square(guest, "e5").click()
     await expect(square(host, "e5")).toHaveAccessibleName("e5: Moon's pawn")

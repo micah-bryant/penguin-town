@@ -18,6 +18,10 @@ export const keptObjects = (page: Page): Promise<SavedObject[]> =>
 
 export const room = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true })
 
+/** The colors of the two players of a table game, as the browser gives them. */
+export const STAR_COLOR = "rgb(255, 133, 82)"
+export const MOON_COLOR = "rgb(125, 95, 208)"
+
 /** Waits until a room is on show. Its name only appears once it has arrived, unless the player came from the island. */
 export async function arrivedIn(page: Page, name: string) {
   await expect(room(page, name)).toBeVisible()

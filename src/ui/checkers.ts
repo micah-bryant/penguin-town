@@ -1,4 +1,4 @@
-import { CHECKERS, type CheckersKind, mustCapture } from "../sim/checkers"
+import { CHECKERS, type CheckersKind } from "../sim/checkers"
 import { other } from "../sim/tableGame"
 import { createBoardGame } from "./boardGame"
 import { NAMES } from "./tableGame"
@@ -13,13 +13,13 @@ const SHAPES: Record<CheckersKind, string> = {
 export const createCheckers = () =>
   createBoardGame({
     game: "checkers",
-    help: "Star plays orange, Moon purple. Jump over a piece to capture it: if you can, you must. Kings also go backwards.",
+    help: "Star plays orange, Moon purple. Jump over a piece to capture it. Then jump again, or tap the piece to stop. Kings also go backwards.",
     rules: CHECKERS,
     shapes: SHAPES,
     describe({ position, isOver }) {
       if (isOver) return `${NAMES[other(position.turn)]} wins!`
       const player = NAMES[position.turn]
-      if (position.jumper !== undefined) return `${player} must capture again.`
-      return mustCapture(position) ? `${player} must capture.` : `${player}'s turn.`
+      if (position.jumper !== undefined) return `${player} can capture again, or stop.`
+      return `${player}'s turn.`
     },
   })

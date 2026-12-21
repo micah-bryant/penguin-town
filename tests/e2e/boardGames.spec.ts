@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expectInReach, room, selected, storeIsland } from "./parts"
+import { expectInReach, MOON_COLOR, room, selected, STAR_COLOR, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 // Chess and checkers, on the tables in the Coffee Shop.
@@ -71,18 +71,54 @@ test.describe("with movement", () => {
   })
 })
 
-test("in checkers, captures are a must and one piece can make several", async ({ page }) => {
+test("in checkers, a capture is a choice, and a piece that has captured may go on or stop", async ({ page }) => {
   await openBoard(page, "Checkers")
   const status = room(page, "Checkers").getByRole("status")
   await play(page, "Checkers", "a3b4 b6a5 b2a3 a7b6 b4c5")
-  await expect(status).toHaveText("Moon must capture.")
-  await expect(squareOf(page, "Checkers", "h6")).toBeDisabled()
+  await expect(status).toHaveText("Moon's turn.")
+  await expect(squareOf(page, "Checkers", "h6")).toBeEnabled() // Moon may step instead of capturing
   await play(page, "Checkers", "b6d4")
-  await expect(status).toHaveText("Moon must capture again.")
+  await expect(status).toHaveText("Moon can capture again, or stop.")
+  await expect(squareOf(page, "Checkers", "h6")).toBeDisabled()
+  await expect(squareOf(page, "Checkers", "d4")).toHaveAccessibleName("d4: Moon's man, stop here")
   await page.screenshot({ path: "test-results/checkers.png" })
-  await squareOf(page, "Checkers", "b2").click() // the same piece is still picked up
-  await expect(squareOf(page, "Checkers", "c3")).toHaveAccessibleName("c3: empty")
-  await expect(status).toHaveText("Star must capture.")
+  await squareOf(page, "Checkers", "d4").click()
+  await expect(status).toHaveText("Star's turn.")
+  await expect(squareOf(page, "Checkers", "d4")).toHaveAccessibleName("d4: Moon's man")
+})
+
+/** The color of the frame drawn over the edge of the chess board, if there is one. */
+const frameOf = (page: Page) =>
+  room(page, "Chess")
+    .locator(".squares")
+    .evaluate((board) => {
+      const frame = getComputedStyle(board, "::after")
+      return frame.content === "none" ? "none" : frame.borderTopColor
+    })
+
+test("the status and the board's frame take the color of the player whose turn it is", async ({ page }) => {
+  await openBoard(page, "Chess")
+  const status = room(page, "Chess").getByRole("status")
+  await expect(status).toHaveCSS("background-color", STAR_COLOR)
+  await expect.poll(() => frameOf(page)).toBe(STAR_COLOR)
+  await play(page, "Chess", "f2f3")
+  await expect(status).toHaveCSS("background-color", MOON_COLOR)
+  await expect.poll(() => frameOf(page)).toBe(MOON_COLOR)
+  await play(page, "Chess", "e7e5 g2g4 d8h4")
+  await expect(status).toHaveText("Checkmate! Moon wins!")
+  await expect(status).toHaveCSS("background-color", "rgba(0, 0, 0, 0)") // nobody's turn
+  await expect.poll(() => frameOf(page)).toBe("none")
+})
+
+test("the pieces that can move stand higher than the rest", async ({ page }) => {
+  await openBoard(page, "Checkers")
+  const raised = (name: string) => squareOf(page, "Checkers", name).locator("svg")
+  await expect(raised("c3")).toHaveCSS("translate", "0px -3px")
+  await expect(raised("b2")).toHaveCSS("translate", "none") // Star's, but blocked
+  await expect(raised("b6")).toHaveCSS("translate", "none") // Moon's
+  await play(page, "Checkers", "a3b4 b6a5 b2a3 a7b6 b4c5 b6d4")
+  await expect(raised("d4")).toHaveCSS("translate", "0px -3px") // it has captured, and may stop
+  await expect(raised("e7")).toHaveCSS("translate", "none") // only that piece goes on
 })
 
 for (const game of ["Chess", "Checkers"] as const)

@@ -148,7 +148,11 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     const isPairing = pairing !== undefined && channel === undefined
     board.hidden = help.hidden = status.hidden = isPairing // the steps take their place
     board.classList.toggle("flipped", me === 1)
-    const you = me === undefined ? "" : ` You play ${NAMES[me]}.`
+    // The player whose turn it is, so that the board and status take their color.
+    if (isPairing || game.isOver) delete dialog.dataset.turn
+    else dialog.dataset.turn = NAMES[game.turn].toLowerCase()
+    const isMine = game.turn === me && !game.isOver
+    const you = me === undefined ? "" : ` You play ${NAMES[me]}${isMine ? ", so it's your turn!" : "."}`
     status.textContent = `${news && `${news} `}${draw(game)}${you}`
     if (me !== undefined && game.turn !== me)
       for (const button of board.querySelectorAll("button")) button.disabled = true

@@ -54,7 +54,7 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
   const press = (square: number) => {
     const from = picked
     if (from !== undefined && shown?.movesFrom(from).includes(square)) {
-      picked = square // in checkers, the same piece may have to go on
+      picked = square // in checkers, the same piece may go on
       table.play({ from, to: square })
     } else {
       picked = picked === square ? undefined : square
@@ -84,9 +84,10 @@ export function createBoardGame<Kind extends string, P extends Position<Kind>>(p
       button.setAttribute("aria-pressed", String(square === picked))
       const name = "abcdefgh"[columnOf(square)]! + (rowOf(square) + 1)
       const content = piece ? `${NAMES[piece.player]}'s ${piece.kind}` : "empty"
-      button.setAttribute("aria-label", `${name}: ${content}${isTarget ? ", go here" : ""}`)
+      const where = square === picked ? ", stop here" : ", go here" // in checkers, after a capture
+      button.setAttribute("aria-label", `${name}: ${content}${isTarget ? where : ""}`)
     }
-    if (made && !isStill()) slide(made)
+    if (made && made.from !== made.to && !isStill()) slide(made) // a checkers piece that stops stays put
     made = undefined
     return parts.describe(game)
   }

@@ -392,6 +392,39 @@ dialog::backdrop {
   font-size: 0.85rem;
 }
 
+/* Whose turn it is, at a glance: the status in that player's color, and a frame of it around the board. */
+.table-game[data-turn="star"] {
+  --turn: #ff8552;
+  --on-turn: #26143f;
+}
+
+.table-game[data-turn="moon"] {
+  --turn: #7d5fd0;
+  --on-turn: #fff;
+}
+
+.table-game[data-turn] [role="status"] {
+  width: fit-content;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--turn);
+  color: var(--on-turn);
+  font-weight: bold;
+}
+
+.table-game[data-turn] :is(.beans, .ice) {
+  box-shadow: 0 0 0 5px var(--turn);
+}
+
+/* The chess and checkers board reaches the window's edges, so its frame lies over the outer squares. */
+.table-game[data-turn] .squares::after {
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--turn);
+  content: "";
+  pointer-events: none;
+}
+
 .frosty-four {
   /* As large as fits, but wide enough to tap. */
   --cell: clamp(44px, min((100vw - 4rem) / 7, (100dvh - 16rem) / 6), 76px);
@@ -533,6 +566,7 @@ dialog::backdrop {
 }
 
 .squares {
+  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: repeat(8, var(--cell));
@@ -568,7 +602,8 @@ dialog::backdrop {
   box-shadow: inset 0 0 0 4px #17497a;
 }
 
-.panel .squares .target:empty {
+.panel .squares .target:empty,
+.panel .squares .target[aria-pressed="true"] /* a checkers piece that has captured, which may stop there */ {
   box-shadow: none;
 }
 
@@ -600,6 +635,12 @@ dialog::backdrop {
 
 .squares .moon {
   fill: #7d5fd0;
+}
+
+/* The pieces that can move now stand a little higher than the rest. */
+.squares button:enabled:is(:not(.target), [aria-pressed="true"]) svg {
+  translate: 0 -3px;
+  filter: drop-shadow(0 3px 0 rgb(11 42 77 / 45%));
 }
 
 /* A block of ice in a wooden frame, with a round hole for each token. */
