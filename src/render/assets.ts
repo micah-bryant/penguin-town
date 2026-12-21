@@ -65,7 +65,7 @@ function toModel(scene: THREE.Group): Model {
   const parts = partsOf(scene)
   const shapes = parts.map(({ geometry }) => geometry)
   const model: Model = { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
-  const clock = scene.getObjectByName("clock-0")
+  const clock = scene.children.find(({ name }) => /^clock-\d+$/.test(name))
   if (clock) {
     clock.updateMatrix()
     model.clock = clock.matrix

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { START_VIEW } from "../../src/render/scene"
 import { GRID_SIZE, type Rotation } from "../../src/sim/grid"
 import { expect, test } from "./fixtures"
-import { settledPicture, storeIsland } from "./parts"
+import { selected, settledPicture, storeIsland } from "./parts"
 import { onScreen } from "./tiles"
 
 /** The middle of the clock's screen, as the Snow Forts model marks it: across, up and forward from its middle. */
@@ -12,7 +12,7 @@ function screenInModel(): [number, number, number] {
   const { nodes } = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))) as {
     nodes: { name: string; translation: [number, number, number] }[]
   }
-  return nodes.find(({ name }) => name === "clock-0")!.translation
+  return nodes.find(({ name }) => /^clock-\d+$/.test(name))!.translation
 }
 
 /** Puts the Snow Forts down with its clock in the middle of the view, then goes as close as the camera can. */
@@ -63,5 +63,25 @@ for (const rotation of [0, 2] as const) {
     expect((await settledPicture(screen, before.screen)).equals(before.screen)).toBe(false)
     expect((await around()).equals(before.around)).toBe(true)
     await look("12.05")
+
+    // Tapping the clock picks the fort. While it is moved, and once it is gone, no time is left in the air.
+    const noTimeShows = async (time: string) => {
+      const earlier = await settledPicture(screen)
+      await showsTime(page, time)
+      const later = await settledPicture(screen)
+      expect(later.equals(earlier)).toBe(true)
+      return later
+    }
+    await page.mouse.click(x, y)
+    await expect(selected(page)).toContainText("Snow Forts")
+    await selected(page).getByRole("button", { name: "Move", exact: true }).click()
+    const moving = await noTimeShows("00:15")
+    await page.keyboard.press("Escape") // puts it back, with its clock
+    const back = await settledPicture(screen, moving)
+    await page.mouse.click(x, y)
+    await selected(page).getByRole("button", { name: "Remove" }).click()
+    await expect(selected(page)).toBeHidden()
+    expect((await settledPicture(screen, back)).equals(back)).toBe(false)
+    await noTimeShows("00:25")
   })
 }

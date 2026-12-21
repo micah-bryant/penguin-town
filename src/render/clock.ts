@@ -5,11 +5,11 @@ export function clockText(time: Date): string {
   return `${time.getHours() % 12 || 12}:${String(time.getMinutes()).padStart(2, "0")}`
 }
 
-/** The model's color for the lettering. Like the models' colors, it is used as it is, so it looks the same. */
+/** The model's color for the lettering, which shows on screen as written, like the models' colors. */
 const COLOR = "#e8fbff"
-/** The lettering's picture, and how much of a tile each dot covers. The screen is 0.54 by 0.36 tiles. */
+/** The lettering's picture, in dots, and how many dots make a tile. The screen is 0.54 by 0.36 tiles. */
 const [PICTURE_WIDTH, PICTURE_HEIGHT, DOTS_PER_TILE] = [256, 160, 512]
-/** In tiles, as the model had them. */
+/** In tiles: the height of the digits, as the model had it, and the most the time may take across the screen. */
 const [CAPITAL, WIDEST] = [0.19, 0.46]
 /** Just in front of the screen, so that the two don't flicker into each other. */
 const LIFT = 0.003
@@ -31,6 +31,7 @@ export class ClockScreens {
     const canvas = Object.assign(document.createElement("canvas"), { width: PICTURE_WIDTH, height: PICTURE_HEIGHT })
     this.#context = canvas.getContext("2d")!
     this.#texture = new THREE.CanvasTexture(canvas)
+    this.#texture.colorSpace = THREE.SRGBColorSpace
     this.#material = new THREE.MeshBasicMaterial({ map: this.#texture, transparent: true, depthWrite: false })
   }
 

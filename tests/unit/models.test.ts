@@ -49,7 +49,7 @@ test("the penguin has feathers that take its color, and limbs that can move", ()
 })
 
 test("the Snow Forts mark the middle of the clock's screen, where the game shows the time", () => {
-  expect(describeModel("snowForts").nodes).toContain("clock-0")
+  expect(describeModel("snowForts").nodes.filter((node) => /^clock-\d+$/.test(node))).toHaveLength(1)
 })
 
 const beyond = (room: RoomName) => (ROOMS[room]!.doors ?? []).map(({ to }) => to)
