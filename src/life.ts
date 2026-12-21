@@ -55,6 +55,10 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
   scene.add(penguins.group)
   /** Seconds since the start, which keeps gliding penguins and playful pets moving. */
   let clock = 0
+  /** Where a penguin and its pet are drawn, filled in again for each one rather than made anew every frame. */
+  const where: Place = { x: 0, y: 0, z: 0, heading: 0 }
+  const petWhere: Place = { x: 0, y: 0, z: 0, heading: 0 }
+  const trotting = { ahead: 0, up: 0 }
 
   const drawPenguins = (seconds: number) => {
     clock += seconds
@@ -64,19 +68,25 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       const dx = toX - fromX
       const dz = toZ - fromZ
       const path = THREE.MathUtils.lerp(Number(isPath(fromX, fromZ)), Number(isPath(toX, toZ)), progress)
-      const y = path * PATH_HEIGHT + THREE.MathUtils.lerp(fromY, toY, progress)
-      const place = { x: fromX + dx * progress, y, z: fromZ + dz * progress, heading }
+      where.x = fromX + dx * progress
+      where.y = path * PATH_HEIGHT + THREE.MathUtils.lerp(fromY, toY, progress)
+      where.z = fromZ + dz * progress
+      where.heading = heading
       const step = currentStep(walker)
       const moving = dx !== 0 || dz !== 0 || fromY !== toY
       const pose = rest?.pose ?? (moving ? (step?.gait ?? "walk") : "stand")
       const time = rest?.time ?? (pose === "walk" ? walked : clock + i)
       const used = step?.gear && USED_IN[step.gear] === pose ? step.gear : undefined
-      if (used) addGear(used, place, i)
-      penguins.place(i, place, pose, time, seconds)
-      if (rest?.pose === "throw") addSnowball(snowballs, place, rest.time, rest.distance)
+      if (used) addGear(used, where, i)
+      penguins.place(i, where, pose, time, seconds)
+      if (rest?.pose === "throw") addSnowball(snowballs, where, rest.time, rest.distance)
       const hop = Math.abs(Math.sin(walked * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
       // While a penguin plays with its own pet, that pet is drawn as the playing one, in front of it.
-      if (walker.pet && used !== "pet") pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: moving ? hop : 0 })
+      if (walker.pet && used !== "pet") {
+        Object.assign(petWhere, walker.pet).y = where.y
+        trotting.up = moving ? hop : 0
+        pets.add(petWhere, trotting)
+      }
     }
     penguins.show(walkers.all.length)
     for (const layer of props) layer.show()

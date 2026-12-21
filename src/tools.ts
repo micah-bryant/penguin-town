@@ -284,9 +284,7 @@ export class Tools {
       this.#lastPainted = undefined // off the map; start a new line on return
       return
     }
-    for (const tile of tilesBetween(this.#lastPainted ?? target.spot, target.spot)) {
-      this.#parts.island.place(this.#mode.type, { ...tile, rotation: 0 })
-    }
+    this.#parts.island.placeEach(this.#mode.type, tilesBetween(this.#lastPainted ?? target.spot, target.spot), 0)
     this.#lastPainted = target.spot
   }
 

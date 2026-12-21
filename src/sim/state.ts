@@ -1,5 +1,5 @@
 import { catalogEntry, type ObjectType } from "./catalog"
-import { GRID_SIZE, type Spot, suits, tileIndex, tilesUnder } from "./grid"
+import { GRID_SIZE, type Point, type Rotation, type Spot, suits, tileIndex, tilesUnder } from "./grid"
 import type { SavedObject } from "./save"
 
 export interface PlacedObject extends SavedObject {
@@ -50,10 +50,20 @@ export class Island {
   }
 
   place(type: ObjectType, spot: Spot): boolean {
-    if (this.isTaken(type) || !this.canPlace(type, spot)) return false
-    this.#put({ id: this.#nextId++, type, ...spot })
-    this.#changed()
-    return true
+    return this.placeEach(type, [spot], spot.rotation)
+  }
+
+  /** Places one on each tile where it fits, as a path is painted, and tells listeners once. True if any was placed. */
+  placeEach(type: ObjectType, tiles: Iterable<Point>, rotation: Rotation): boolean {
+    let placed = false
+    for (const { x, z } of tiles) {
+      const spot = { x, z, rotation }
+      if (this.isTaken(type) || !this.canPlace(type, spot)) continue
+      this.#put({ id: this.#nextId++, type, ...spot })
+      placed = true
+    }
+    if (placed) this.#changed()
+    return placed
   }
 
   move(id: number, spot: Spot): boolean {

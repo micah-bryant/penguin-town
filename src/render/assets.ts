@@ -88,7 +88,7 @@ export async function loadPenguin(): Promise<Limb[]> {
   )
 }
 
-interface Room {
+export interface Room {
   model: Model
   /** The places the model marks for penguins. */
   plan: RoomPlan

@@ -35,7 +35,7 @@ export class PropLayer {
   }
 
   show() {
-    this.mesh.instanceMatrix.needsUpdate = true
+    if (this.mesh.count > 0) this.mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
   }
 }
 

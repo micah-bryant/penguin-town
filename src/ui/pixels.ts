@@ -12,8 +12,8 @@ export function drawSprite(
 ) {
   const [wide, high] = [width / sprite[0]!.length, height / sprite.length]
   for (const [row, letters] of sprite.entries())
-    for (const [column, letter] of Array.from(letters).entries()) {
-      const color = colors[letter]
+    for (let column = 0; column < letters.length; column++) {
+      const color = colors[letters[column]!]
       if (!color) continue
       context.fillStyle = color
       // A little larger, so that no lines show between the pixels.

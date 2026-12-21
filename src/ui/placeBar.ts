@@ -29,10 +29,13 @@ export function createPlaceBar(actions: Actions): (holding: ToolStatus["holding"
     const { name, paintable, at } = catalogEntry(holding.type)
     const where = at === "sea" ? "in the sea" : at === "coast" ? "by the sea" : "to build there"
     const how = paintable ? "drag to draw" : `${holding.touch ? "tap" : "click"} a spot ${where}`
-    hint.textContent = `${name}: ${how}`
+    // This runs at every move of the pointer, and the page has less to do when the words stay.
+    const text = `${name}: ${how}`
+    if (hint.textContent !== text) hint.textContent = text
     rotate.hidden = paintable === true
     place.hidden = paintable === true || !holding.touch
     place.disabled = !holding.canPlace
-    cancel.textContent = holding.moving ? "Cancel" : "Done"
+    const done = holding.moving ? "Cancel" : "Done"
+    if (cancel.textContent !== done) cancel.textContent = done
   }
 }

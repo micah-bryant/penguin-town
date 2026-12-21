@@ -86,6 +86,36 @@ test("each building shows its own room", async ({ page }) => {
   await settledPicture(() => picture(page), before)
 })
 
+test("a room frees its drawing buffer once left, and has it back on the way in", async ({ page }) => {
+  await goInside(page, "igloo")
+  /** How many dots wide the drawing is, and how many the canvas shows. */
+  const widths = () =>
+    page
+      .locator("dialog.room canvas")
+      .evaluate(
+        (canvas: HTMLCanvasElement) => [canvas.width, Math.floor(canvas.clientWidth * devicePixelRatio)] as const,
+      )
+  const isFull = async () => {
+    const [drawn, shown] = await widths()
+    return drawn === shown && drawn > 0
+  }
+  await expect.poll(isFull).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect.poll(async () => (await widths())[0]).toBeLessThan(3) // one dot, times a pixel ratio of up to 2
+  await enter(page).click()
+  await arrivedIn(page, "Igloo")
+  await expect.poll(isFull).toBe(true)
+})
+
+test("doors move with the room when the page changes size", async ({ page }) => {
+  await goInside(page, "coffeeShop")
+  const stairs = page.getByRole("button", { name: "Go upstairs" })
+  await expect.poll(async () => (await stairs.boundingBox())?.width).toBeGreaterThan(60) // placed on the stairs
+  const before = (await stairs.boundingBox())!
+  await page.setViewportSize({ width: 900, height: 720 })
+  await expect.poll(async () => (await stairs.boundingBox())!.x).not.toBe(before.x)
+})
+
 test("a room that doesn't download says so, and opens on the next try", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
   const [igloo] = village("igloo")

@@ -38,6 +38,8 @@ export function setBehindAGame(isBehind: boolean) {
 interface ViewOptions {
   /** How far from the middle the point being looked at can move. Shadows reach half as far again. */
   reach: number
+  /** How many dots the shadow map has across. Fewer make shadows blurrier and take less memory. */
+  shadowSize: number
   /** The closest and farthest the camera can get. */
   distances: readonly [min: number, max: number]
   /** How far the camera can go around to either side, in degrees. All the way if left out. */
@@ -53,19 +55,28 @@ export interface View {
   renderer: THREE.WebGLRenderer
   /** Calls `update` before drawing each frame, with the seconds since the last one. */
   start(update: (seconds: number) => void): void
+  /** Stops drawing, and frees the shadow map, which the next picture makes again. */
   stop(): void
 }
 
-function addLights(scene: THREE.Scene, reach: number) {
+function addLights(scene: THREE.Scene, reach: number, shadowSize: number): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6))
 
   const sun = new THREE.DirectionalLight(0xfffaf2, 1.75)
   sun.position.set(-22, 36, 18)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.normalBias = reach / 600 // in step with how much each dot of the shadow map covers
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
+  sun.shadow.normalBias = (1.7 * (2 * reach)) / shadowSize // 1.7 times as far as each dot of the shadow map covers
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 })
   scene.add(sun)
+  return sun
+}
+
+/** Lets go of a light's shadow map, as three.js does when it needs another. The next picture makes it again. */
+function freeShadowMap({ shadow }: THREE.DirectionalLight) {
+  shadow.map?.depthTexture?.dispose()
+  shadow.dispose()
+  shadow.map = null
 }
 
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
@@ -107,7 +118,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
   scene.fog = new THREE.Fog(SKY, 115, 260)
-  addLights(scene, options.reach * 1.5)
+  const sun = addLights(scene, options.reach * 1.5, options.shadowSize)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
@@ -116,18 +127,25 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
 
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches // read once, as the rest of the game does
   let hasInput = true
+  let isRunning = false
   const noteInput = () => (hasInput = true)
   for (const type of INPUT) window.addEventListener(type, noteInput, { passive: true })
   controls.addEventListener("change", noteInput)
 
   new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas
-    if (width === 0 || height === 0) return
+    // Hidden, as a room is between visits: its drawing buffer can go until it shows again and is sized here once more.
+    if (width === 0 || height === 0) {
+      renderer.setSize(1, 1, false)
+      return
+    }
     renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO))
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     renderer.render(scene, camera) // resizing clears the canvas, which would flash
+    // A stopped view, such as the island while a room is open, keeps no shadow map, even when the phone is turned.
+    if (!isRunning) freeShadowMap(sun)
   }).observe(canvas)
 
   return {
@@ -136,6 +154,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     controls,
     renderer,
     start(update) {
+      isRunning = true
       let last = performance.now()
       hasInput = true // the first picture is drawn at once
       renderer.setAnimationLoop(() => {
@@ -149,6 +168,10 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
         renderer.render(scene, camera)
       })
     },
-    stop: () => void renderer.setAnimationLoop(null),
+    stop() {
+      isRunning = false
+      renderer.setAnimationLoop(null)
+      freeShadowMap(sun)
+    },
   }
 }

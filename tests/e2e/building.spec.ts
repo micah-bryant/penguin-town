@@ -54,12 +54,23 @@ test("R turns a building before it is placed", async ({ page }) => {
   await expectTile(page, 18, 20, undefined) // would be covered if it hadn't turned
 })
 
-test("dragging paints an unbroken path and leaves the camera alone", async ({ page }) => {
+test("dragging paints an unbroken path, saving once per pointer move, and leaves the camera alone", async ({
+  page,
+}) => {
+  // Counts the island's saves, which follow each change.
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype
+    Storage.prototype.setItem = function (key, value) {
+      document.body.dataset.saves = String(Number(document.body.dataset.saves ?? 0) + 1)
+      setItem.call(this, key, value)
+    }
+  })
   await menuItem(page, "Path").click()
   await page.mouse.move(...onScreen(page, 15, 15))
   await page.mouse.down()
   await page.mouse.move(...onScreen(page, 27, 21)) // one big jump
   await page.mouse.up()
+  await expect(page.locator("body")).toHaveAttribute("data-saves", "2") // the press, and the jump
   await page.keyboard.press("Escape")
   await page.screenshot({ path: "test-results/building-path.png" })
   for (const [x, z] of [
@@ -68,6 +79,14 @@ test("dragging paints an unbroken path and leaves the camera alone", async ({ pa
     [27, 21],
   ] as const)
     await expectTile(page, x, z, "Path")
+})
+
+test("the hint says how to place what is in hand", async ({ page }) => {
+  const placing = page.getByRole("region", { name: "Placing" })
+  await menuItem(page, "Igloo").click()
+  await expect(placing).toContainText("Igloo: click a spot to build there")
+  await menuItem(page, "Path").click()
+  await expect(placing).toContainText("Path: drag to draw")
 })
 
 test("pressing the chosen building again puts it away", async ({ page }) => {

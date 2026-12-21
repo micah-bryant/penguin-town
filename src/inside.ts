@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { type Limb, loadModel, loadRoom } from "./render/assets"
+import { type Limb, loadModel, loadRoom, type Room } from "./render/assets"
 import { PenguinLayer } from "./render/penguins"
 import { maracasAt, rocking } from "./render/poses"
 import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
@@ -80,7 +80,7 @@ interface Actions {
 
 /**
  * Lets the player look inside buildings, where penguins come and go.
- * Returns a function that opens one. Each room is downloaded the first time it is opened.
+ * Returns a function that opens one. Each room is downloaded when it is opened, unless it was the last one shown.
  */
 export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Actions) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -88,6 +88,11 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
   /** Goes up each time a room is asked for or the player leaves, so a room that arrives too late is not shown. */
   let visit = 0
   let room: THREE.Mesh | undefined
+  /**
+   * The room on show, or the last one shown, kept so that going back in needs nothing fetched or read again. Only one,
+   * so that rooms don't pile up.
+   */
+  let kept: { name: RoomName; room: Room } | undefined
 
   const dialog = createRoomDialog(() => {
     visit++
@@ -101,7 +106,14 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     const names = ["pizzaSlice", "mug", "tube", "guitar", "tuba", "maraca"]
     const [pizza, mug, tube, guitar, tuba, maraca] = await Promise.all(names.map(loadModel))
     if (stage) return stage // made by an earlier visit that ended before this arrived
-    const view = createView(dialog.canvas, { reach: REACH, distances: [4, 50], sideways: 50, keys: dialog.keys })
+    const view = createView(dialog.canvas, {
+      reach: REACH,
+      // Rooms are small, so even this many dots give sharper shadows than the island has.
+      shadowSize: 1024,
+      distances: [4, 50],
+      sideways: 50,
+      keys: dialog.keys,
+    })
     const penguins = new PenguinLayer(penguin, MOST_PENGUINS)
     const props = {
       pizza: new PropLayer(pizza!, MOST_PENGUINS * SLICES),
@@ -147,6 +159,19 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     dialog.placeDoor(i, left, top, 2 * Math.abs(edge - left))
   }
 
+  const sight = new THREE.Matrix4()
+  /** What the doors were last placed for: how the camera saw the room, and the page. They only move when that changes. */
+  const placedFor = { sight: new THREE.Matrix4(), page: undefined as object | undefined }
+  function drawDoors(on: Stage, places: readonly Point[]) {
+    const { camera } = on.view
+    const page = dialog.pageSize()
+    sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (page === placedFor.page && sight.equals(placedFor.sight)) return
+    placedFor.sight.copy(sight)
+    placedFor.page = page
+    for (const [i, place] of places.entries()) drawDoor(on, i, place)
+  }
+
   function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
     const { penguins, props } = on
     for (const prop of Object.values(props)) prop.clear()
@@ -168,7 +193,6 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     for (let i = 0; i < MOST_PENGUINS; i++) dialog.showBubble(i, undefined)
     if (!stage || !room) return
     stage.view.scene.remove(room)
-    room.geometry.dispose()
     room = undefined
     stage.penguins.clear()
     for (const prop of Object.values(stage.props)) prop.clear()
@@ -185,10 +209,14 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     dialog.showStatus("Opening the door…")
     const { visits, order, doors = [] } = ROOMS[name]!
     try {
-      const [{ model, plan, doors: doorways, games }, ready] = await Promise.all([loadRoom(name), stage ?? setStage()])
+      const loading = kept?.name === name ? kept.room : loadRoom(name)
+      const [arrived, ready] = await Promise.all([loading, stage ?? setStage()])
       if (visit !== thisVisit) return
+      const { model, plan, doors: doorways, games } = arrived
       const { view } = ready
       clearStage()
+      if (kept && kept.room !== arrived) kept.room.model.geometry.dispose()
+      kept = { name, room: arrived }
       const ways = [
         ...doors.map(({ to, label }) => ({ label, go: () => void show(to) })),
         ...games.map(({ game }) => ({ label: `Play ${GAMES[game]}`, go: () => onPlay(game), isInPanel: true })),
@@ -205,7 +233,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
         draw(ready, visitors, order, step)
-        for (const [i, place] of places.entries()) drawDoor(ready, i, place)
+        drawDoors(ready, places)
       })
     } catch (error) {
       console.error(error)

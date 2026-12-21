@@ -96,7 +96,10 @@ export function createRoomDialog(onClose: () => void) {
       forget() // it measures nothing while closed
       dialog.showModal()
     },
-    /** The size of the page the room is drawn on. */
+    /**
+     * The size of the page the room is drawn on. It stays the same object until the page or the panel changes size, so
+     * callers can compare it to tell.
+     */
     pageSize: () => measurePage(),
     /** Names the room, and puts its ways on the page and its games in the panel. `placeDoor` then places each way. */
     describe(name: string, ways: readonly Way[] = []) {

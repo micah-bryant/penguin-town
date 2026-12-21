@@ -87,6 +87,24 @@ test("a blocked move changes nothing", () => {
   expect(changed).not.toHaveBeenCalled()
 })
 
+test("a painted line fills the free tiles along it and tells listeners once", () => {
+  const island = new Island()
+  island.place("igloo", at(14, 20))
+  const changed = vi.fn<() => void>()
+  island.onChange(changed)
+  const line = [10, 11, 12, 13, 14, 15, 16].map((x) => ({ x, z: 20 }))
+  expect(island.placeEach("path", line, 0)).toBe(true)
+  expect(changed).toHaveBeenCalledOnce()
+  expect(line.map(({ x, z }) => island.objectAt(x, z)?.type)).toEqual([
+    ...Array(4).fill("path"),
+    "igloo",
+    "igloo",
+    "path",
+  ])
+  expect(island.placeEach("path", line, 0)).toBe(false) // nothing left to fill
+  expect(changed).toHaveBeenCalledOnce()
+})
+
 test("removing frees every tile", () => {
   const island = new Island()
   island.place("pizzaParlor", at(10, 10))

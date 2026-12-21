@@ -27,26 +27,43 @@ const rotation = new THREE.Quaternion()
 const angles = new THREE.Euler(0, 0, 0, "YXZ")
 const scale = new THREE.Vector3()
 
-function compose(target: THREE.Matrix4, at: [number, number, number], turn: [number, number, number], height = 1) {
-  return target.compose(position.set(...at), rotation.setFromEuler(angles.set(...turn)), scale.set(1, height, 1))
+/**
+ * Sets a matrix to a place, turns about the X, Y and Z axes, and a height. It takes numbers rather than lists, which
+ * would be made anew for every limb of every penguin in every frame.
+ */
+function compose(
+  target: THREE.Matrix4,
+  x: number,
+  y: number,
+  z: number,
+  aboutX: number,
+  aboutY: number,
+  aboutZ: number,
+  height = 1,
+) {
+  return target.compose(
+    position.set(x, y, z),
+    rotation.setFromEuler(angles.set(aboutX, aboutY, aboutZ)),
+    scale.set(1, height, 1),
+  )
 }
 
 /** Each limb's own movement around its joint. Flippers hang from the body; feet stay on the ground when it bows. */
 const LIMBS: Record<LimbName, (stance: Stance, joint: THREE.Vector3) => void> = {
   penguin: () => matrix.copy(body),
   leftFlipper(stance, { x, y, z }) {
-    compose(matrix, [x, y, z], [-stance.leftForward, 0, stance.leftOut]).premultiply(body)
+    compose(matrix, x, y, z, -stance.leftForward, 0, stance.leftOut).premultiply(body)
   },
   rightFlipper(stance, { x, y, z }) {
-    compose(matrix, [x, y, z], [-stance.rightForward, 0, -stance.rightOut]).premultiply(body)
+    compose(matrix, x, y, z, -stance.rightForward, 0, -stance.rightOut).premultiply(body)
   },
   leftFoot(stance, { x, y, z }) {
     const lift = stance.leftToes * 0.025
-    compose(matrix, [x, y + lift, z + stance.leftStep], [-stance.leftToes, 0, 0]).premultiply(whole)
+    compose(matrix, x, y + lift, z + stance.leftStep, -stance.leftToes, 0, 0).premultiply(whole)
   },
   rightFoot(stance, { x, y, z }) {
     const lift = stance.rightToes * 0.025
-    compose(matrix, [x, y + lift, z + stance.rightStep], [-stance.rightToes, 0, 0]).premultiply(whole)
+    compose(matrix, x, y + lift, z + stance.rightStep, -stance.rightToes, 0, 0).premultiply(whole)
   },
 }
 
@@ -89,8 +106,8 @@ export class PenguinLayer {
     const gap = heading + goal.turn - now.facing
     now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
 
-    compose(whole, [x, y, z], [0, now.facing, 0])
-    compose(body, [0, now.lift, 0], [now.bow, 0, -now.lean], 1 + now.stretch).premultiply(whole)
+    compose(whole, x, y, z, 0, now.facing, 0)
+    compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
     for (const { name, joint, mesh } of this.#limbs) {
       LIMBS[name](now, joint)
       mesh.setMatrixAt(i, matrix)
@@ -105,7 +122,7 @@ export class PenguinLayer {
   show(count: number) {
     for (const { mesh } of this.#limbs) {
       mesh.count = count
-      mesh.instanceMatrix.needsUpdate = true
+      if (count > 0) mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
     }
   }
 }
