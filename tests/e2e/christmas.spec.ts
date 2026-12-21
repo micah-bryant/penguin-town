@@ -174,7 +174,9 @@ test("muting and the volume are the same on the island and in rooms, and muting 
   await expect(volume(page)).toHaveValue("30")
 })
 
-test("the Coffee Shop plays the calm songs, and the island's song goes on afterwards", async ({ page }) => {
+test("the Coffee Shop plays the calm songs, upstairs too, and the island's song goes on afterwards", async ({
+  page,
+}) => {
   await storeIsland(page, [COFFEE_SHOP])
   await page.goto("?christmas=on")
   await page.keyboard.press("Shift")
@@ -184,6 +186,10 @@ test("the Coffee Shop plays the calm songs, and the island's song goes on afterw
   await arrivedIn(page, "Coffee Shop")
   await expectPlaying(page, CALM)
   expect(await playing(page)).toHaveLength(1)
+  const [coffeeSong] = await playing(page)
+  await page.getByRole("button", { name: "Go upstairs" }).click()
+  await arrivedIn(page, "Book Room")
+  await expect.poll(() => playing(page)).toEqual([coffeeSong]) // the same song goes on
   await page.getByRole("button", { name: "Back to the island" }).click()
   await expect.poll(() => playing(page)).toEqual([islandSong])
 })

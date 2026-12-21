@@ -88,7 +88,10 @@ export const SONGS: readonly Song[] = [
   },
 ]
 
-export const moodOf = (place: RoomName | "island"): Mood => (place === "coffeeShop" ? "calm" : "bright")
+/** The Coffee Shop and the Book Room above it have the calm songs; everywhere else has the bright ones. */
+const CALM_PLACES: ReadonlySet<RoomName | "island"> = new Set(["coffeeShop", "bookRoom"])
+
+export const moodOf = (place: RoomName | "island"): Mood => (CALM_PLACES.has(place) ? "calm" : "bright")
 
 /**
  * The songs of one mood in a new random order, never starting with the song that just ended, so that no song plays

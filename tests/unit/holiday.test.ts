@@ -23,8 +23,9 @@ test("the address can turn Christmas on or off on any day", () => {
   expect(isChristmas(christmasDay, "?christmas=maybe")).toBe(true)
 })
 
-test("the Coffee Shop has the calm songs and everywhere else the bright ones", () => {
+test("the Coffee Shop and the Book Room above it have the calm songs, and everywhere else the bright ones", () => {
   expect(moodOf("coffeeShop")).toBe("calm")
+  expect(moodOf("bookRoom")).toBe("calm")
   expect(moodOf("island")).toBe("bright")
   expect(moodOf("pizzaParlor")).toBe("bright")
 })
