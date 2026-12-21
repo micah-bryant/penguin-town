@@ -16,7 +16,7 @@ import { Island } from "./sim/state"
 import { Tools } from "./tools"
 import { createChristmasMusic } from "./music/christmas"
 import { createBuildMenu } from "./ui/buildMenu"
-import { createMusicCredits, createMuteButtons } from "./ui/christmasMusic"
+import { createMusicControls, createMusicCredits } from "./ui/christmasMusic"
 import { createCheckers } from "./ui/checkers"
 import { createChess } from "./ui/chess"
 import { createCoffeeCatch } from "./ui/coffeeCatch"
@@ -67,7 +67,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
 
   const { takeOver } = startAutosave(island, createNotice())
   const music = CHRISTMAS ? createChristmasMusic() : undefined
-  const muteButton = music && createMuteButtons(music)
+  const musicControls = music && createMusicControls(music)
   createIslandMenu(
     {
       getSave: () => writeSave(island.objects),
@@ -76,7 +76,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
         island.load(objects)
       },
     },
-    muteButton ? [muteButton()] : [],
+    musicControls ? [musicControls()] : [],
     music ? [createMusicCredits()] : [],
   )
   const showChosen = createBuildMenu(island, (type) => tools.build(type))
@@ -113,7 +113,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
       },
       onPlay: (game) => (isTableGame(game) ? tableGames[game].open() : forOne[game]()),
     },
-    muteButton ? [muteButton()] : [],
+    musicControls ? [musicControls()] : [],
   )
   const showSelected = createInspector({
     onGoInside: goInside,

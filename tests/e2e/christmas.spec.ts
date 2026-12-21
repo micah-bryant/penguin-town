@@ -25,9 +25,20 @@ test.beforeEach(async ({ page }) => {
       players.add(this)
       return play.call(this)
     }
+    // And every mixer the page makes, so that the test can see how loud it plays the songs.
+    const mixers: { context: AudioContext; gain: GainNode }[] = []
+    const { createGain } = AudioContext.prototype
+    AudioContext.prototype.createGain = function (this: AudioContext) {
+      const gain = createGain.call(this)
+      mixers.push({ context: this, gain })
+      return gain
+    }
     Object.assign(window, {
       playing: () => [...players].filter((player) => !player.paused).map(({ src }) => src),
       asked: () => players.size,
+      loudness: () => mixers.map(({ gain }) => gain.gain.value),
+      pauseMixers: () => Promise.all(mixers.map(({ context }) => context.suspend())),
+      mixersRunning: () => mixers.map(({ context }) => context.state === "running"),
     })
   })
 })
@@ -49,8 +60,14 @@ const CALM = ["silentNight", "jingleBellsCalm", "ohChristmasTree"]
 const expectPlaying = (page: Page, songs: string[]) =>
   expect.poll(async () => (await playing(page)).filter((song) => songs.includes(song!)).length).toBe(1)
 const expectSilence = (page: Page) => expect.poll(() => playing(page)).toEqual([])
-/** The island's mute button, at the top. */
+/** The island's mute button and volume slider, at the top. */
 const mute = (page: Page) => page.getByRole("region", { name: "Island" }).getByRole("button", { name: "Mute music" })
+const volume = (page: Page) =>
+  page.getByRole("region", { name: "Island" }).getByRole("slider", { name: "Music volume" })
+/** How loud each mixer the page has made plays the songs. */
+const loudness = (page: Page) => page.evaluate(() => (window as unknown as { loudness(): number[] }).loudness())
+const mixersRunning = (page: Page) =>
+  page.evaluate(() => (window as unknown as { mixersRunning(): boolean[] }).mixersRunning())
 
 async function goInside(page: Page) {
   await page.mouse.click(...onScreen(page, 21, 21, 0.4))
@@ -99,7 +116,42 @@ test("a first click on Mute music never starts a song", async ({ page }) => {
   expect(fetched.filter((file) => file.endsWith(".mp3"))).toEqual([])
 })
 
-test("muting is remembered, on the island and in rooms alike", async ({ page }) => {
+test("the volume is remembered, and sets how loud the songs play", async ({ page }) => {
+  await page.goto("?christmas=on")
+  await expect(volume(page)).toHaveValue("70")
+  await volume(page).fill("20")
+  await page.reload()
+  await expect(volume(page)).toHaveValue("20")
+  await page.keyboard.press("Shift")
+  await expectPlaying(page, BRIGHT)
+  // One mixer, at the remembered volume: loudness goes with its square, so that each step sounds alike.
+  expect(await loudness(page)).toEqual([expect.closeTo(0.04, 3)])
+  await volume(page).fill("50")
+  await expect.poll(() => loudness(page)).toEqual([expect.closeTo(0.25, 2)])
+})
+
+test("turning the volume while muted unmutes the music", async ({ page }) => {
+  await page.goto("?christmas=on")
+  await mute(page).click()
+  await expect(mute(page)).toHaveAttribute("aria-pressed", "true")
+  await volume(page).fill("40")
+  await expect(mute(page)).toHaveAttribute("aria-pressed", "false")
+  await expectPlaying(page, BRIGHT)
+})
+
+test("after a phone pauses the music's mixer, as when the page is hidden, the next tap or key brings it back", async ({
+  page,
+}) => {
+  await page.goto("?christmas=on")
+  await page.keyboard.press("Shift")
+  await expectPlaying(page, BRIGHT)
+  await page.evaluate(() => (window as unknown as { pauseMixers(): Promise<void> }).pauseMixers())
+  expect(await mixersRunning(page)).toEqual([false])
+  await page.keyboard.press("Shift")
+  await expect.poll(() => mixersRunning(page)).toEqual([true])
+})
+
+test("muting and the volume are the same on the island and in rooms, and muting is remembered", async ({ page }) => {
   await storeIsland(page, [NIGHT_CLUB])
   await page.goto("?christmas=on")
   await mute(page).click()
@@ -116,8 +168,10 @@ test("muting is remembered, on the island and in rooms alike", async ({ page }) 
   await expectSilence(page)
   await roomMute.click()
   await expectPlaying(page, BRIGHT)
+  await room(page, "Night Club").getByRole("slider", { name: "Music volume" }).fill("30")
   await page.getByRole("button", { name: "Back to the island" }).click()
   await expect(mute(page)).toHaveAttribute("aria-pressed", "false")
+  await expect(volume(page)).toHaveValue("30")
 })
 
 test("the Coffee Shop plays the calm songs, and the island's song goes on afterwards", async ({ page }) => {

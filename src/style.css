@@ -105,6 +105,26 @@ body {
   background: #ffc83d;
 }
 
+.music {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.music input {
+  width: 6.5rem;
+  min-height: 44px;
+  margin: 0;
+  accent-color: #ffc83d;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.music input:focus-visible {
+  outline: 3px solid #ffb727;
+  outline-offset: 1px;
+}
+
 .build-menu {
   right: 0;
   bottom: calc(0.6rem + env(safe-area-inset-bottom));

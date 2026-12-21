@@ -33,17 +33,36 @@ export function createMusicCredits(): HTMLElement {
   return credits
 }
 
-/** Makes "Mute music" buttons, for the island and for rooms. Each shows whether the music is muted right now. */
-export function createMuteButtons(music: ChristmasMusic): () => HTMLButtonElement {
-  const buttons: HTMLButtonElement[] = []
-  const show = () => buttons.forEach((button) => button.setAttribute("aria-pressed", String(music.muted)))
+/**
+ * Makes the music's controls, for the island and for rooms: a "Mute music" button and a volume slider. Every copy
+ * shows what the music is set to right now, whichever copy was changed.
+ */
+export function createMusicControls(music: ChristmasMusic): () => HTMLElement {
+  const shown: { button: HTMLButtonElement; slider: HTMLInputElement }[] = []
+  const show = () => {
+    for (const { button, slider } of shown) {
+      button.setAttribute("aria-pressed", String(music.muted))
+      slider.value = String(Math.round(music.volume * 100))
+      slider.setAttribute("aria-valuetext", `${slider.value}%`)
+    }
+  }
   return () => {
     const button = createButton("Mute music", () => {
       music.setMuted(!music.muted)
       show()
     })
-    buttons.push(button)
+    const slider = document.createElement("input")
+    Object.assign(slider, { type: "range", min: "0", max: "100", step: "5" })
+    slider.setAttribute("aria-label", "Music volume")
+    slider.addEventListener("input", () => {
+      music.setVolume(Number(slider.value) / 100)
+      show()
+    })
+    const controls = document.createElement("div")
+    controls.className = "music"
+    controls.append(button, slider)
+    shown.push({ button, slider })
     show()
-    return button
+    return controls
   }
 }

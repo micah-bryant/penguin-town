@@ -106,20 +106,33 @@ export function shuffle(songs: readonly Song[], last?: Song, random = Math.rando
 
 // Every project on micah-bryant.github.io shares one storage area, hence the prefix.
 const MUTED_KEY = "penguin-town:music-muted"
-/** Gentle, because it plays all the time and under other sounds. */
-const VOLUME = 0.5
+const VOLUME_KEY = "penguin-town:music-volume"
+/** Where the volume starts: gentle, as the music plays all the time and under other sounds. */
+const FIRST_VOLUME = 0.7
 /** How long to wait before trying again after a song couldn't be downloaded, in milliseconds. */
 const RETRY_AFTER = 30_000
 /** What counts as the player asking for the page's attention, which browsers require before any sound. */
 const SIGNS = ["pointerup", "keydown"]
 
+/** How loud the songs play at a volume. Ears hear loudness in ratios, so this makes each step of the slider sound alike. */
+const loudnessAt = (volume: number) => volume ** 2
+
 /** What the rest of the game tells the music, and what it asks of it. */
 export interface ChristmasMusic {
   readonly muted: boolean
   setMuted(muted: boolean): void
+  /** From 0 to 1. Turning it while muted unmutes, as the player wants to hear it. */
+  readonly volume: number
+  setVolume(volume: number): void
   goTo(place: RoomName | "island"): void
   /** While something with sounds of its own is open, such as A Dark Room, the music waits. */
   setHeld(held: boolean): void
+}
+
+/** The page's own mixer, through which the songs play: iPhones ignore how loud a player itself is set to play. */
+interface Mixer {
+  context: AudioContext
+  gain: GainNode
 }
 
 /**
@@ -132,10 +145,15 @@ export function createChristmasMusic(): ChristmasMusic {
   const queues: Record<Mood, Song[]> = { bright: [], calm: [] }
   const playing: Partial<Record<Mood, Song>> = {}
   let muted = readMuted()
+  let volume = readVolume()
+  let mixer: Mixer | undefined
   let mood: Mood = "bright"
   let held = false
   let awake = false
+  /** Whether a song has played yet. Until one has, every click or key tries again. */
+  let started = false
   let retry: ReturnType<typeof setTimeout> | undefined
+  for (const player of Object.values(players)) player.volume = loudnessAt(volume) // until there is a mixer
 
   function next(of: Mood) {
     if (queues[of].length === 0)
@@ -148,15 +166,17 @@ export function createChristmasMusic(): ChristmasMusic {
     players[of].src = FILES[`./${song.file}.mp3`]!
   }
   for (const of of ["bright", "calm"] as const) {
-    players[of].volume = VOLUME
     players[of].addEventListener("ended", () => {
       next(of)
       update()
     })
-    // Tried again a while later, as nothing else may ask for music for the rest of the visit.
+    // The next song, a while later rather than at once, so that a lost connection doesn't run through the whole list.
     players[of].addEventListener("error", () => {
       clearTimeout(retry)
-      retry = setTimeout(update, RETRY_AFTER)
+      retry = setTimeout(() => {
+        next(of)
+        update()
+      }, RETRY_AFTER)
     })
   }
 
@@ -166,41 +186,50 @@ export function createChristmasMusic(): ChristmasMusic {
       const shouldPlay = awake && !muted && !held && !document.hidden && of === mood
       if (!shouldPlay) player.pause()
       else {
-        // A song that couldn't be downloaded is skipped the next time music is asked for, rather than at once, so a
-        // lost connection doesn't run through the whole list.
-        if (!player.getAttribute("src") || player.error) next(of)
-        // The game is just as good without it. Only a browser that wants a click or key first is waited for.
-        player.play().then(stopWaiting, (error: unknown) => {
-          if (!(error instanceof DOMException && error.name === "NotAllowedError")) stopWaiting()
-        })
+        if (!player.getAttribute("src")) next(of)
+        // A phone pauses the mixer while the page is hidden, and may let it go on without another tap.
+        if (mixer?.context.state !== "running") void mixer?.context.resume()
+        player.play().then(
+          () => (started = true),
+          () => undefined, // the game is just as good without it
+        )
       }
     }
   }
 
-  /** Kept until the browser allows sound: a key that it doesn't count, such as Escape, can't start a song. */
+  /**
+   * Every click or key: a browser that paused the mixer, as phones do while the page is hidden, lets it go on only now.
+   * Until a song has played, it also tries to start one, as a key the browser doesn't count, such as Escape, can't.
+   */
   function wakeUp() {
     awake = true
-    setTimeout(update) // after the click itself, so that a first click on Mute music never starts a song
-  }
-  function stopWaiting() {
-    for (const sign of SIGNS) removeEventListener(sign, wakeUp, { capture: true })
+    mixer ??= createMixer(players, loudnessAt(volume))
+    if (mixer?.context.state !== "running") void mixer?.context.resume()
+    if (!started) setTimeout(update) // after the click itself, so that a first click on Mute music never starts a song
   }
   // While capturing, because dialogs keep their keys to themselves.
   for (const sign of SIGNS) addEventListener(sign, wakeUp, { capture: true })
   document.addEventListener("visibilitychange", update)
 
-  return {
+  const music: ChristmasMusic = {
     get muted() {
       return muted
     },
     setMuted(to) {
       muted = to
-      try {
-        localStorage.setItem(MUTED_KEY, String(to))
-      } catch {
-        // Then it is forgotten when the page closes.
-      }
+      remember(MUTED_KEY, String(to))
       update()
+    },
+    get volume() {
+      return volume
+    },
+    setVolume(to) {
+      volume = to
+      // Gliding there, as a sudden jump while the slider is dragged can click.
+      if (mixer) mixer.gain.gain.setTargetAtTime(loudnessAt(to), mixer.context.currentTime, 0.02)
+      else for (const player of Object.values(players)) player.volume = loudnessAt(to)
+      remember(VOLUME_KEY, String(to))
+      if (muted) music.setMuted(false)
     },
     goTo(place) {
       mood = moodOf(place)
@@ -210,6 +239,41 @@ export function createChristmasMusic(): ChristmasMusic {
       held = to
       update()
     },
+  }
+  return music
+}
+
+/** Made on the first click or key, as browsers only let a mixer start then. Without one, the players set the volume. */
+function createMixer(players: Record<Mood, HTMLAudioElement>, loudness: number): Mixer | undefined {
+  try {
+    const context = new AudioContext()
+    const gain = context.createGain()
+    gain.gain.value = loudness
+    gain.connect(context.destination)
+    for (const player of Object.values(players)) {
+      context.createMediaElementSource(player).connect(gain)
+      player.volume = 1
+    }
+    return { context, gain }
+  } catch {
+    return undefined // an old or locked-down browser; the players still play
+  }
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Then it is forgotten when the page closes.
+  }
+}
+
+function readVolume(): number {
+  try {
+    const kept = Number(localStorage.getItem(VOLUME_KEY) ?? FIRST_VOLUME)
+    return kept >= 0 && kept <= 1 ? kept : FIRST_VOLUME // anything else was not written by the game
+  } catch {
+    return FIRST_VOLUME
   }
 }
 
