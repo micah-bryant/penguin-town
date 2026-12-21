@@ -19,18 +19,26 @@ function fullIsland(): SavedObject[] {
   return [...island.objects]
 }
 
-test("a full island with one of everything stays cheap to draw", async ({ page }) => {
-  test.slow() // a full island takes a while without a graphics card
-  await storeIsland(page, fullIsland())
-  await page.goto("?stats")
-  const stats = page.locator(".stats")
-  await expect(stats).toContainText(/\| [1-9]\d* draw calls/) // 0 until the first picture is drawn
-  const landmarks = OBJECT_TYPES.filter((type) => catalogEntry(type).unique)
-  const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
-  await expect(built).toHaveCount(landmarks.length)
-  await page.screenshot({ path: "test-results/models-full.png" })
-  const [, calls, triangles] = (await stats.innerText()).match(/\| (\d+) draw calls \| (\d+) triangles/)!.map(Number)
-  console.log(`full island: ${calls} draw calls, ${triangles} triangles`)
-  expect(calls).toBeLessThan(130)
-  expect(triangles).toBeLessThan(900_000)
-})
+// Christmas costs a little more: glowing lights where four landmarks and the pine trees had none, Santa's suit while
+// a Santa is about, and decorations on everything.
+const BUDGETS = [
+  { christmas: "off", calls: 130, triangles: 900_000 },
+  { christmas: "on", calls: 145, triangles: 950_000 },
+]
+
+for (const { christmas, calls: mostCalls, triangles: mostTriangles } of BUDGETS)
+  test(`a full island with one of everything stays cheap to draw, with Christmas ${christmas}`, async ({ page }) => {
+    test.slow() // a full island takes a while without a graphics card
+    await storeIsland(page, fullIsland())
+    await page.goto(`?stats&christmas=${christmas}`)
+    const stats = page.locator(".stats")
+    await expect(stats).toContainText(/\| [1-9]\d* draw calls/) // 0 until the first picture is drawn
+    const landmarks = OBJECT_TYPES.filter((type) => catalogEntry(type).unique)
+    const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
+    await expect(built).toHaveCount(landmarks.length)
+    await page.screenshot({ path: `test-results/models-full-christmas-${christmas}.png` })
+    const [, calls, triangles] = (await stats.innerText()).match(/\| (\d+) draw calls \| (\d+) triangles/)!.map(Number)
+    console.log(`full island: ${calls} draw calls, ${triangles} triangles`)
+    expect(calls).toBeLessThan(mostCalls)
+    expect(triangles).toBeLessThan(mostTriangles)
+  })

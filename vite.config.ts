@@ -7,6 +7,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
+  "media-src 'self'",
   "frame-src 'self'", // A Dark Room, which brings its own policy
   "base-uri 'none'",
   "form-action 'none'",

@@ -73,6 +73,8 @@ function lookAtRoom({ camera, controls }: View, room: THREE.Mesh, { clientWidth,
 
 interface Actions {
   onEnter(): void
+  /** The player is now in this room, having come in or gone through a door. */
+  onArrive(room: RoomName): void
   onLeave(): void
   /** The player sits down at a table for a game. */
   onPlay(game: GameName): void
@@ -82,7 +84,12 @@ interface Actions {
  * Lets the player look inside buildings, where penguins come and go.
  * Returns a function that opens one. Each room is downloaded when it is opened, unless it was the last one shown.
  */
-export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Actions) {
+export function createVisits(
+  penguin: Limb[],
+  { onEnter, onArrive, onLeave, onPlay }: Actions,
+  /** More buttons for the room's panel. */
+  extras: readonly HTMLElement[],
+) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   let stage: Stage | undefined
   /** Goes up each time a room is asked for or the player leaves, so a room that arrives too late is not shown. */
@@ -99,7 +106,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
     stage?.view.stop()
     clearStage()
     onLeave()
-  })
+  }, extras)
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
@@ -212,6 +219,7 @@ export function createVisits(penguin: Limb[], { onEnter, onLeave, onPlay }: Acti
       const loading = kept?.name === name ? kept.room : loadRoom(name)
       const [arrived, ready] = await Promise.all([loading, stage ?? setStage()])
       if (visit !== thisVisit) return
+      onArrive(name)
       const { model, plan, doors: doorways, games } = arrived
       const { view } = ready
       clearStage()

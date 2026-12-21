@@ -7,8 +7,18 @@ export async function waitForGame(page: Page) {
 }
 
 /**
- * Playwright's test, except that opening or reloading the page waits for the game to start,
- * and any error in the browser fails the test.
+ * The address, with Christmas off unless it says otherwise, so that the tests are the same all year. Christmas has
+ * tests of its own.
+ */
+function outOfSeason(url: string) {
+  const [path, hash] = url.split("#")
+  if (path!.includes("christmas=")) return url
+  return `${path}${path!.includes("?") ? "&" : "?"}christmas=off${hash === undefined ? "" : `#${hash}`}`
+}
+
+/**
+ * Playwright's test, except that opening the page turns Christmas off unless the address says otherwise, opening or
+ * reloading it waits for the game to start, and any error in the browser fails the test.
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -18,8 +28,8 @@ export const test = base.extend({
       if (message.type() === "error") problems.push(message.text())
     })
     const { goto, reload } = page
-    page.goto = async (...args) => {
-      const response = await goto.apply(page, args)
+    page.goto = async (url, ...rest) => {
+      const response = await goto.call(page, outOfSeason(url), ...rest)
       await waitForGame(page)
       return response
     }

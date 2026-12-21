@@ -25,8 +25,11 @@ export interface Way {
   isInPanel?: boolean
 }
 
-/** The full-screen page for the inside of a building. It calls `onClose` however it is closed. */
-export function createRoomDialog(onClose: () => void) {
+/**
+ * The full-screen page for the inside of a building. It calls `onClose` however it is closed. `extras` are more
+ * buttons for its panel.
+ */
+export function createRoomDialog(onClose: () => void, extras: readonly HTMLElement[]) {
   const { dialog, title } = createDialog("room", "room-title")
   dialog.addEventListener("close", onClose)
 
@@ -37,7 +40,7 @@ export function createRoomDialog(onClose: () => void) {
   const status = document.createElement("p")
   status.setAttribute("role", "status")
   const back = createButton("Back to the island", () => dialog.close())
-  panel.append(back, title, status)
+  panel.append(back, ...extras, title, status)
   dialog.append(canvas, panel)
 
   let doors: HTMLButtonElement[] = []

@@ -22,8 +22,11 @@ async function readFile(file: File): Promise<SavedObject[]> {
   return readSave(await file.text())
 }
 
-/** Save files, starting over and a ready-made island, behind a button in the corner. */
-export function createIslandMenu(actions: Actions) {
+/**
+ * Save files, starting over and a ready-made island, behind a button in the corner. `extras` go beside that button,
+ * and `notes` at the bottom of the menu.
+ */
+export function createIslandMenu(actions: Actions, extras: readonly HTMLElement[], notes: readonly HTMLElement[]) {
   const { dialog, title } = createDialog("panel island-menu", "island-menu-title")
   title.textContent = "Your island"
   const text = document.createElement("p")
@@ -83,7 +86,7 @@ export function createIslandMenu(actions: Actions) {
     )
   }
 
-  dialog.append(title, text, problem, choices, confirm, file)
+  dialog.append(title, text, problem, choices, confirm, file, ...notes)
 
   const corner = document.createElement("section")
   corner.className = "panel corner"
@@ -94,6 +97,7 @@ export function createIslandMenu(actions: Actions) {
       showChoices()
       dialog.showModal()
     }),
+    ...extras,
   )
   document.body.append(corner)
 }

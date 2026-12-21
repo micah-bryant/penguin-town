@@ -1,11 +1,24 @@
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { CHRISTMAS } from "../christmas"
 import { OBJECT_TYPES, type ObjectType } from "../sim/catalog"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import type { Point, RoomPlan } from "../sim/visitors"
 
-export type LimbName = "penguin" | "leftFlipper" | "rightFlipper" | "leftFoot" | "rightFoot"
+/** The parts of the penguin that move. Santa's suit is in parts too, which move with the body and the flippers. */
+const LIMB_NAMES = [
+  "penguin",
+  "leftFlipper",
+  "rightFlipper",
+  "leftFoot",
+  "rightFoot",
+  "santa",
+  "santaLeftFlipper",
+  "santaRightFlipper",
+] as const
+export type LimbName = (typeof LIMB_NAMES)[number]
+const isLimbName = (name: string): name is LimbName => (LIMB_NAMES as readonly string[]).includes(name)
 
 /** The share of the penguin that moves around one joint and has one material. "penguin" is the body. */
 export interface Limb {
@@ -45,8 +58,14 @@ const MATERIALS: Record<string, THREE.Material> = {
 
 const loader = new GLTFLoader()
 
+/** A model, with its Christmas decoration added at Christmas. The decoration is a model of its own, in models/holiday. */
 async function loadScene(name: string): Promise<THREE.Group> {
-  const { scene } = await loader.loadAsync(FILES[`../models/${name}.glb`]!)
+  const decoration = CHRISTMAS ? FILES[`../models/holiday/${name}.glb`] : undefined
+  const [{ scene }, extra] = await Promise.all([
+    loader.loadAsync(FILES[`../models/${name}.glb`]!),
+    decoration && loader.loadAsync(decoration),
+  ])
+  if (extra) scene.add(...extra.scene.children.slice())
   return scene
 }
 
@@ -61,8 +80,24 @@ function partsOf(node: THREE.Object3D): { geometry: THREE.BufferGeometry; materi
   return parts
 }
 
+/**
+ * Parts with the same material merged into one shape, so that each material is drawn once however many parts, such as
+ * a Christmas decoration's, a model is made of.
+ */
+function byMaterial(parts: ReturnType<typeof partsOf>): ReturnType<typeof partsOf> {
+  const shapes = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  for (const { geometry, material } of parts) {
+    if (!shapes.has(material)) shapes.set(material, [])
+    shapes.get(material)!.push(geometry)
+  }
+  return [...shapes].map(([material, list]) => ({
+    material,
+    geometry: list.length > 1 ? mergeGeometries(list) : list[0]!,
+  }))
+}
+
 function toModel(scene: THREE.Group): Model {
-  const parts = partsOf(scene)
+  const parts = byMaterial(partsOf(scene))
   const shapes = parts.map(({ geometry }) => geometry)
   const model: Model = { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
   const clock = scene.children.find(({ name }) => /^clock-\d+$/.test(name))
@@ -77,14 +112,15 @@ export const loadModel = async (name: string) => toModel(await loadScene(name))
 
 /** The penguin, in separate limbs so that poses can move them. */
 export async function loadPenguin(): Promise<Limb[]> {
-  const { children } = await loadScene("penguin")
-  return children.flatMap((node) =>
-    partsOf(node).map(({ geometry, material }) => ({
-      name: node.name as LimbName,
-      joint: node.position,
-      geometry,
-      material,
-    })),
+  const limbs = new Map<LimbName, { joint: THREE.Vector3; parts: ReturnType<typeof partsOf> }>()
+  for (const node of (await loadScene("penguin")).children) {
+    // What a Christmas decoration adds to the penguin itself, such as its hat, is part of its body.
+    const name = isLimbName(node.name) ? node.name : "penguin"
+    if (!limbs.has(name)) limbs.set(name, { joint: node.position, parts: [] })
+    limbs.get(name)!.parts.push(...partsOf(node))
+  }
+  return [...limbs].flatMap(([name, { joint, parts }]) =>
+    byMaterial(parts).map(({ geometry, material }) => ({ name, joint, geometry, material })),
   )
 }
 

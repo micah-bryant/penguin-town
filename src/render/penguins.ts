@@ -48,15 +48,23 @@ function compose(
   )
 }
 
+/** The body and what is worn on it, such as Santa's suit. */
+const withBody = () => matrix.copy(body)
+const leftFlipper = (stance: Stance, { x, y, z }: THREE.Vector3) => {
+  compose(matrix, x, y, z, -stance.leftForward, 0, stance.leftOut).premultiply(body)
+}
+const rightFlipper = (stance: Stance, { x, y, z }: THREE.Vector3) => {
+  compose(matrix, x, y, z, -stance.rightForward, 0, -stance.rightOut).premultiply(body)
+}
+
 /** Each limb's own movement around its joint. Flippers hang from the body; feet stay on the ground when it bows. */
 const LIMBS: Record<LimbName, (stance: Stance, joint: THREE.Vector3) => void> = {
-  penguin: () => matrix.copy(body),
-  leftFlipper(stance, { x, y, z }) {
-    compose(matrix, x, y, z, -stance.leftForward, 0, stance.leftOut).premultiply(body)
-  },
-  rightFlipper(stance, { x, y, z }) {
-    compose(matrix, x, y, z, -stance.rightForward, 0, -stance.rightOut).premultiply(body)
-  },
+  penguin: withBody,
+  leftFlipper,
+  rightFlipper,
+  santa: withBody,
+  santaLeftFlipper: leftFlipper,
+  santaRightFlipper: rightFlipper,
   leftFoot(stance, { x, y, z }) {
     const lift = stance.leftToes * 0.025
     compose(matrix, x, y + lift, z + stance.leftStep, -stance.leftToes, 0, 0).premultiply(whole)
@@ -67,16 +75,32 @@ const LIMBS: Record<LimbName, (stance: Stance, joint: THREE.Vector3) => void> = 
   },
 }
 
-/** Draws a crowd of penguins in a few draw calls. Each keeps its color as long as it keeps its number. */
+/** At Christmas, one penguin in fifty is Santa. */
+const SANTA_CHANCE = 1 / 50
+
+/**
+ * Draws a crowd of penguins in a few draw calls. Each keeps its color as long as it keeps its number. At Christmas some
+ * numbers are Santa, chosen at the start: the parts of his suit are drawn for those alone, so nobody else pays for them.
+ */
 export class PenguinLayer {
   readonly group = new THREE.Group()
-  readonly #limbs: { name: LimbName; joint: THREE.Vector3; mesh: THREE.InstancedMesh }[]
+  /** `onlySantas` for the parts of Santa's suit. */
+  readonly #limbs: { name: LimbName; joint: THREE.Vector3; mesh: THREE.InstancedMesh; onlySantas: boolean }[]
   /** Where each one faces and how it holds itself right now, which follows its pose with a slight delay. */
   #now: (Stance & { facing: number })[] = []
+  /** For each penguin that is Santa, his place among the Santas; and for each count of penguins, how many are Santa. */
+  readonly #santa: (number | undefined)[] = []
+  readonly #santasAmong: number[] = [0]
 
-  constructor(limbs: readonly Limb[], most: number) {
+  /** `random` decides who is Santa. */
+  constructor(limbs: readonly Limb[], most: number, random = Math.random) {
+    for (let i = 0, santas = 0; i < most; i++) {
+      if (random() < SANTA_CHANCE) this.#santa[i] = santas++
+      this.#santasAmong.push(santas)
+    }
     this.#limbs = limbs.map(({ name, joint, geometry, material }) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, most)
+      const onlySantas = name.startsWith("santa")
+      const mesh = new THREE.InstancedMesh(geometry, material, onlySantas ? this.#santasAmong[most]! : most)
       if (!material.vertexColors) {
         // The feathers. The model leaves them uncolored, so each penguin gets its own color.
         const color = new THREE.Color()
@@ -85,7 +109,7 @@ export class PenguinLayer {
       mesh.castShadow = true
       mesh.frustumCulled = false // they roam, so a fixed outline would be wrong
       mesh.count = 0
-      return { name, joint, mesh }
+      return { name, joint, mesh, onlySantas }
     })
     this.group.add(...this.#limbs.map(({ mesh }) => mesh))
   }
@@ -108,21 +132,28 @@ export class PenguinLayer {
 
     compose(whole, x, y, z, 0, now.facing, 0)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
-    for (const { name, joint, mesh } of this.#limbs) {
+    const santa = this.#santa[i]
+    for (const { name, joint, mesh, onlySantas } of this.#limbs) {
+      const at = onlySantas ? santa : i
+      if (at === undefined) continue
       LIMBS[name](now, joint)
-      mesh.setMatrixAt(i, matrix)
+      mesh.setMatrixAt(at, matrix)
     }
   }
 
   hide(i: number) {
-    for (const { mesh } of this.#limbs) mesh.setMatrixAt(i, NO_SIZE)
+    const santa = this.#santa[i]
+    for (const { mesh, onlySantas } of this.#limbs) {
+      const at = onlySantas ? santa : i
+      if (at !== undefined) mesh.setMatrixAt(at, NO_SIZE)
+    }
   }
 
   /** Call after placing them: draws the first `count`. */
   show(count: number) {
-    for (const { mesh } of this.#limbs) {
-      mesh.count = count
-      if (count > 0) mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
+    for (const { mesh, onlySantas } of this.#limbs) {
+      mesh.count = onlySantas ? this.#santasAmong[count]! : count
+      if (mesh.count > 0) mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
     }
   }
 }

@@ -18,9 +18,11 @@ OUTPUT = {"web": HERE.parent / "src" / "models", "full": HERE / "full"}
 
 
 def model_names():
-    """Every script: those in models/ by file name, and those in rooms/ as "rooms/<file name>"."""
+    """Every script: those in models/ by file name, those in rooms/ as "rooms/<file name>", and the Christmas
+    decorations for either in holiday/ as "holiday/<its name>"."""
     rooms = [f"rooms/{path.stem}" for path in (HERE / "rooms").glob("*.py")]
-    return sorted([path.stem for path in (HERE / "models").glob("*.py")] + rooms)
+    holiday = [f"holiday/{path.relative_to(HERE / 'holiday').with_suffix('').as_posix()}" for path in (HERE / "holiday").rglob("*.py")]
+    return sorted([path.stem for path in (HERE / "models").glob("*.py")] + rooms + [n for n in holiday if n != "holiday/kit"])
 
 
 ROOM_SCALE = 1.55
@@ -28,14 +30,22 @@ ROOM_SCALE = 1.55
 the original. A script's own SCALE replaces this where penguins were drawn larger or smaller."""
 
 
+def script_of(name):
+    """The script that builds a model: holiday/<name> is the decoration that the game adds to <name> at Christmas."""
+    if name.startswith("holiday/"):
+        return importlib.import_module(name.replace("/", "."))
+    return importlib.import_module(name.replace("/", ".") if name.startswith("rooms/") else f"models.{name}")
+
+
 def build(name, quality):
-    """Builds one model in an empty scene, so the export holds nothing else."""
+    """Builds one model in an empty scene, so the export holds nothing else. A decoration gets the scale of the model
+    it decorates, so the two line up."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     model = Model(quality)
-    is_room = name.startswith("rooms/")
-    script = importlib.import_module(name.replace("/", ".") if is_room else f"models.{name}")
-    with model.at(scale=getattr(script, "SCALE", ROOM_SCALE) if is_room else 1):
-        script.build(model)
+    decorated = name.removeprefix("holiday/")
+    scale = getattr(script_of(decorated), "SCALE", ROOM_SCALE) if decorated.startswith("rooms/") else 1
+    with model.at(scale=scale):
+        script_of(name).build(model)
     return model.finish(name)
 
 
