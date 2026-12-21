@@ -9,7 +9,7 @@ import { GRID_SIZE, isLand } from "./sim/grid"
 import { type Gear, hangoutsAt } from "./sim/outdoors"
 import type { Pose } from "./sim/pose"
 import type { Island } from "./sim/state"
-import { currentStep, Walkers } from "./sim/walkers"
+import { currentStep, PLAY_DISTANCE, Walkers } from "./sim/walkers"
 
 const MAX_PENGUINS = 90
 /** How many penguins each building and outdoor place brings to the island. */
@@ -21,7 +21,7 @@ const PATH_HEIGHT = 0.055
 const HOP_HEIGHT = 0.07
 const HOPS_PER_TILE = 3
 /** Pets played with at the Pet Park hop up and down in front of the penguin. Its height is set for each one. */
-const playful = { ahead: 0.3, up: 0, turn: Math.PI }
+const playful = { ahead: PLAY_DISTANCE, up: 0, turn: Math.PI }
 const HOPS_PER_SECOND = 2.2
 /** Where gear goes, seen from the penguin. */
 const UNDERNEATH = { ahead: 0, up: -0.02 }
@@ -75,7 +75,7 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       penguins.place(i, place, pose, time, seconds)
       if (rest?.pose === "throw") addSnowball(snowballs, place, rest.time, rest.distance)
       const hop = Math.abs(Math.sin(walked * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
-      // A penguin's own pet is the one it plays with, in front of it, until its leash brings it back behind.
+      // While a penguin plays with its own pet, that pet is drawn as the playing one, in front of it.
       if (walker.pet && used !== "pet") pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: moving ? hop : 0 })
     }
     penguins.show(walkers.all.length)

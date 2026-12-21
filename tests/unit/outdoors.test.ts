@@ -4,7 +4,7 @@ import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
 import { footprint, GRID_SIZE, isLand, type Rotation } from "../../src/sim/grid"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import { Island } from "../../src/sim/state"
-import { CROWD, LONGEST_TRIP, type Walker, Walkers } from "../../src/sim/walkers"
+import { CROWD, LONGEST_TRIP, PET_DISTANCE, PLAY_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
 
 /** Every outdoor place, and the buildings that are outdoor spots too. */
 const PLACES = [...OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "place"), "iceRink", "sledMountain"]
@@ -193,7 +193,7 @@ test("a penguin leaving a place waits while another penguin stands in the doorwa
 
 test("a place is entered from its first door that is free, and left out when none is", () => {
   const park = { id: 1, type: "skatePark", x: 10, z: 10, rotation: 0 } as const
-  // The Skate Park's doors, in the order it lists them: in front of the stairs to the half-pipe, then to their right.
+  // The Skate Park's doors, in the order it lists them: in front of the stairs to the deck, then to their right.
   const [first, second] = ["12,14", "13,14"]
   const doorsWhen = (isOpen: (x: number, z: number) => boolean) =>
     new Set(hangoutsAt([park], isOpen).map(({ door }) => `${door!.x},${door!.z}`))
@@ -274,6 +274,27 @@ test("a penguin walking its pet only goes where pets are welcome", () => {
     owner!.outing = undefined
   }
   expect([...places]).toEqual(["pets"])
+})
+
+test("a penguin walking its pet plays with that pet in front of it, and leads it on from there", () => {
+  const walkers = new Walkers(SIZE, appeal)
+  const luck = vi.spyOn(Math, "random").mockReturnValue(0.01) // has a pet, and starts out on the snow
+  walkers.settle(1)
+  luck.mockRestore()
+  const [owner] = walkers.all
+  walkers.settle(1, [visit("pets", DOOR, true)])
+  advanceUntil(walkers, () => owner!.rest?.pose === "pet", "the penguin played with its pet")
+  const { x, z, heading } = owner!.pet!
+  expect(x - owner!.fromX).toBeCloseTo(0, 5) // the spot faces along z, so the pet is straight in front
+  expect(z - owner!.fromZ).toBeCloseTo(PLAY_DISTANCE, 5)
+  expect(heading).toBeCloseTo(Math.PI, 5) // facing the penguin
+  advanceUntil(walkers, () => owner!.rest === undefined && owner!.progress > 0, "the penguin walked on")
+  const pet = owner!.pet!
+  const distance = Math.hypot(
+    pet.x - (owner!.fromX + (owner!.toX - owner!.fromX) * owner!.progress),
+    pet.z - (owner!.fromZ + (owner!.toZ - owner!.fromZ) * owner!.progress),
+  )
+  expect(distance).toBeLessThanOrEqual(PET_DISTANCE + 1e-9) // led on its leash, not left behind
 })
 
 test("a penguin on its way to a place gives up when the way there is built over", () => {

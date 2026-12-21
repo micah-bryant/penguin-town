@@ -51,6 +51,8 @@ const STEPS = [
 const PET_CHANCE = 1 / 50
 /** How far behind a penguin its pet stays, in tiles. */
 export const PET_DISTANCE = 0.36
+/** How far in front of a penguin a pet plays, in tiles. */
+export const PLAY_DISTANCE = 0.3
 const REST_CHANCE = 0.12
 /** What penguins do when they stop, and for how many seconds. */
 const RESTS = { stand: 3, wave: 2, sit: 8, dance: 8, throw: 2.5 } satisfies Partial<Record<Pose, number>>
@@ -153,6 +155,12 @@ export class Walkers {
       if (!stay) return this.#onward(walker)
       walker.heading = stay.heading
       walker.rest = { pose: stay.pose, time: 0, seconds: stay.seconds, distance: stay.aim ?? 0 }
+      if (stay.pose === "pet" && walker.pet) {
+        // Its own pet comes round in front to play, and is led on from there afterwards.
+        walker.pet.x = x + Math.sin(stay.heading) * PLAY_DISTANCE
+        walker.pet.z = z + Math.cos(stay.heading) * PLAY_DISTANCE
+        walker.pet.heading = stay.heading + Math.PI
+      }
       return
     }
     walker.length = 1
