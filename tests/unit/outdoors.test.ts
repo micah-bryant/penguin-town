@@ -6,7 +6,17 @@ import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import { Island } from "../../src/sim/state"
 import { CROWD, LONGEST_TRIP, PET_DISTANCE, PLAY_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
 import { edgePointsOf } from "./glb"
-import { alongTheWay, atTheMiddle, hangoutsByEveryWay, pathOf, shown, STEP, waysInto } from "./walks"
+import {
+  alongTheRide,
+  alongTheWay,
+  atTheMiddle,
+  riding,
+  hangoutsByEveryWay,
+  pathOf,
+  shown,
+  STEP,
+  waysInto,
+} from "./walks"
 
 /** Every outdoor place, and the buildings that are outdoor spots too. */
 const PLACES = [...OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "place"), "iceRink", "sledMountain"]
@@ -79,19 +89,24 @@ const SCUFF = 0.05
 const SEAT = 0.2
 
 /** The places whose penguins still walk through bits of their own models, until their walks are put right. */
-const NOT_YET: ObjectType[] = ["cove", "iceRink", "petPark", "skatePark", "sledMountain", "snowForts"]
+const NOT_YET: ObjectType[] = ["cove"]
 
 /** Every step a penguin takes at a place that goes through its model, with a few of the points it goes through. */
 function throughItsModel(type: ObjectType) {
   const model = edgePointsOf(type, STEP)
   const blocked = new Map<string, number[][]>()
+  const checked = new Set<string>() // rides go to and fro along the same legs many times
   for (const hangout of hangoutsByEveryWay(atTheMiddle(type))) {
     const path = pathOf(hangout)
     for (const [i, a] of path.slice(0, -1).entries()) {
       const b = path[i + 1]!
+      const leg = JSON.stringify([a, b])
+      if (checked.has(leg)) continue
+      checked.add(leg)
       const seats = [a, b].filter(({ stay }) => stay?.pose === "sit")
+      const inside = riding(b) ? alongTheRide(model, a, b, SCUFF) : alongTheWay(model, a, b, SCUFF)
       const at = shown(
-        alongTheWay(model, a, b, SCUFF).filter(([x, up, z]) =>
+        inside.filter(([x, up, z]) =>
           seats.every((seat) => Math.hypot(x - seat.x, z - seat.z) > SEAT || up > seat.y + SCUFF),
         ),
       )

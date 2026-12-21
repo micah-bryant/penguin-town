@@ -15,7 +15,15 @@ export interface Step {
   gait?: Pose | undefined
   speed?: number | undefined
   gear?: Gear | undefined
+  /** The way the surface faces there, one tile long; left out when straight up. Riders stand square to it. */
+  normal?: Direction | undefined
   stay?: Stay | undefined
+}
+
+export interface Direction {
+  x: number
+  y: number
+  z: number
 }
 
 interface Stay {
@@ -41,7 +49,11 @@ export interface Hangout {
 // Plans are written as in each place's Blender script, blender/models/<name>.py: x to the right, y toward the
 // back, and the height. So a point can be checked against the model.
 type Point = readonly [x: number, y: number, up?: number]
-type Plan = Omit<Step, "x" | "y" | "z" | "stay"> & { at: Point; stay?: Omit<Stay, "heading"> & { look: Point } }
+type Plan = Omit<Step, "x" | "y" | "z" | "normal" | "stay"> & {
+  at: Point
+  normal?: Point
+  stay?: Omit<Stay, "heading"> & { look: Point }
+}
 
 interface Visit {
   /** How to get there from the middle of the place, and back again unless `back` says otherwise. */
@@ -74,24 +86,57 @@ function stayAt(at: Point, pose: Pose, seconds: number, look: Point): Plan {
 const glide = (points: Point[], gait: Pose, speed: number, gear?: Gear): Plan[] =>
   points.map((at) => ({ at, gait, speed, gear }))
 
-/** Goes back and forth across the half-pipe of the Skate Park, faster low down. */
-function halfPipe(y: number, reach: number, passes: number): Plan[] {
-  const SIDES = 7
-  const plans: Plan[] = []
-  for (let pass = 0; pass < passes; pass++) {
-    for (let k = 0; k <= SIDES; k++) {
-      const x = reach * (pass % 2 === 0 ? -1 : 1) * Math.cos((Math.PI * k) / SIDES)
-      const up = pipeHeight(x)
-      plans.push(...glide([[x, y, up]], "board", 0.7 + 4 * Math.sqrt(pipeHeight(reach) - up), "skateboard"))
-    }
-  }
-  return plans
+/** A point on a surface, and which way the surface faces there. */
+interface Spot {
+  at: Point
+  normal: Point
 }
 
-/** The surface of the half-pipe, as `_pipe` in blender/models/skatePark.py makes it. */
-function pipeHeight(x: number): number {
-  const side = Math.max(0, Math.abs(x) - 0.36) / 0.84
-  return 0.82 * (1 - Math.cos(Math.asin(Math.min(1, side)))) + 0.04
+/** On a board along points of a surface, faster the lower down. */
+function skateAlong(spots: Spot[]): Plan[] {
+  const top = Math.max(...spots.map(({ at }) => at[2] ?? 0))
+  return spots.map(({ at, normal }) => ({
+    at,
+    normal,
+    gait: "board",
+    speed: 0.7 + 4 * Math.sqrt(top - (at[2] ?? 0)),
+    gear: "skateboard",
+  }))
+}
+
+/**
+ * From the middle of the half-pipe of the Skate Park, `y` from its front, rolling out to the corner of its surface `out`
+ * from the middle on the left; then back and forth between that and the same on the right, and back down to the middle.
+ */
+const halfPipe = (y: number, out: number, passes: number) =>
+  skateAlong([...corners(y, -1, -out), ...passesFromLeft(y, out, passes)])
+
+/** Back and forth across the half-pipe from the corner `out` on the left, ending back down in the middle. */
+function passesFromLeft(y: number, out: number, passes: number): Spot[] {
+  const spots: Spot[] = []
+  for (let pass = 0; pass < passes; pass++)
+    spots.push(...corners(y, pass % 2 ? out : -out, pass % 2 ? -out : out).slice(1))
+  return [...spots, ...corners(y, passes % 2 ? out : -out, 0).slice(1)]
+}
+
+/** The corners of the half-pipe's surface from one to another, both included, as `pipe` numbers them. */
+function corners(y: number, from: number, to: number): Spot[] {
+  const step = Math.sign(to - from)
+  return Array.from({ length: Math.abs(to - from) + 1 }, (_, k) => pipe(from + k * step, y))
+}
+
+/**
+ * A corner of the surface of the half-pipe as `_pipe` in blender/models/skatePark.py makes it, `y` from its front:
+ * 0 in the middle, up to 8 at the top on the right, and down to -8 on the left. 8 is half its STEPS there.
+ */
+function pipe(corner: number, y: number): Spot {
+  const t = corner / 8
+  const side = Math.max(0, Math.abs(t) - 0.34) / 0.66
+  const a = (side * Math.PI) / 2
+  const x = side ? Math.sign(t) * (0.36 + 0.84 * Math.sin(a)) : (t / 0.34) * 0.36
+  const [right, up] = [-Math.sign(t) * 0.82 * Math.sin(a), 0.84 * Math.cos(a)]
+  const length = Math.hypot(right, up)
+  return { at: [x, y, 0.82 * (1 - Math.cos(a)) + 0.04], normal: [right / length, 0, up / length] }
 }
 
 /** Laps of an oval on the ice of the Ice Rink. */
@@ -107,48 +152,131 @@ function laps(wide: number, deep: number, count: number, clockwise: boolean): Pl
 
 const RINK = 0.104
 
-/** A point on Sled Mountain, as `ground` in blender/models/sledMountain.py, without its bumps: an angle and 0 to 1 up. */
-function hill(degrees: number, up: number): Point {
+/**
+ * A point on Sled Mountain as `ground` in blender/models/sledMountain.py makes it where its runs are, which has no bumps:
+ * an angle and 0 to 1 up.
+ */
+function hill(degrees: number, up: number): Vector {
   const around = (degrees * Math.PI) / 180
   const front = Math.max(0, -Math.sin(around)) ** 2
   const reach = 0.8 + 1.5 * (1 - up) ** (1.5 - 0.35 * front)
   return [reach * Math.cos(around), reach * Math.sin(around) + 0.62 * up, 2.6 * up]
 }
 
-/** Up the chairlift, along one of the cables, sitting a little below it. */
-function chairlift(): Plan[] {
-  const [low, high] = [
-    [2.25, -1.64, 0.4],
-    [0.76, 0.97, 3.14],
+/**
+ * How many rings Sled Mountain's slopes are made of, from the bottom to the top: `levels` in hill() in
+ * blender/models/sledMountain.py, in the light model the game shows.
+ */
+const HILL_RINGS = 7
+/**
+ * The top of the snow on Sled Mountain's summit, as the model has it: hill() lays it at HEIGHT - 0.03 over the top ring
+ * of the slopes, which is at HEIGHT, 2.6.
+ */
+const SUMMIT = 2.66
+
+/** A point on Sled Mountain, as for `hill`, and which way its slope faces there. */
+function onHill(degrees: number, up: number): Spot {
+  const NEAR = 1e-3
+  const [downX, downY, downUp] = towards(hill(degrees, Math.min(1, up + NEAR)), hill(degrees, Math.max(0, up - NEAR)))
+  const [acrossX, acrossY, acrossUp] = towards(hill(degrees - NEAR, up), hill(degrees + NEAR, up))
+  const normal = [
+    downY * acrossUp - downUp * acrossY,
+    downUp * acrossX - downX * acrossUp,
+    downX * acrossY - downY * acrossX,
   ] as const
-  const shares = [0.04, 0.3, 0.6, 0.88]
-  const points = shares.map((t): Point => [
-    low[0] + (high[0] - low[0]) * t,
-    low[1] + (high[1] - low[1]) * t,
-    low[2] + (high[2] - low[2]) * t,
-  ])
-  return [walk(2.25, -1.85), ...glide(points, "sit", 0.9)]
+  const length = Math.hypot(...normal)
+  return { at: hill(degrees, up), normal: [normal[0] / length, normal[1] / length, normal[2] / length] }
 }
 
-/** Twice up the lift, along the top and down one of the runs on a tube. */
+/** The way from one point to another. */
+const towards = ([x, y, up]: Vector, [toX, toY, toUp]: Vector): Vector => [toX - x, toY - y, toUp - up]
+
+type Vector = readonly [x: number, y: number, up: number]
+
+/**
+ * Round the bottom wheel of the chairlift and up it, under the cable going up, low enough for the cable sloping down
+ * behind to stay above the head. The cable's ends are those `lift_cables` in blender/models/sledMountain.py works out.
+ */
+function chairlift(): Plan[] {
+  const [low, high] = [
+    [2.25, -1.636, 0.785],
+    [0.76, 0.974, 3.805],
+  ] as const
+  // A share of the way up the cable, and how far below it the penguin sits.
+  const below = (t: number, drop: number): Point => [
+    low[0] + (high[0] - low[0]) * t,
+    low[1] + (high[1] - low[1]) * t,
+    low[2] + (high[2] - low[2]) * t - drop,
+  ]
+  return [
+    walk(2.3, -2.05),
+    walk(2.35, -1.75),
+    walk(2.1, -1.3),
+    ...glide([below(0.12, 0.64), below(0.5, 0.7), below(0.92, 0.75)], "sit", 0.9),
+  ]
+}
+
+/** A point on the snow round the foot of Sled Mountain, clear of its slope: an angle, as for `hill`. */
+function aroundFoot(degrees: number): Point {
+  const around = (degrees * Math.PI) / 180
+  return [2.45 * Math.cos(around), 2.45 * Math.sin(around)]
+}
+
+/** Halfway between straight up and the way a slope faces, for where level snow tips over onto it. */
+function halfUp([x, y, up = 0]: Point): Vector {
+  const length = Math.hypot(x, y, up + 1)
+  return [x / length, y / length, (up + 1) / length]
+}
+
+/**
+ * Twice up the lift, along the top and down one of the runs on a tube, at `degrees` round the hill, then round its foot
+ * back to the lift. The runs are followed ring by ring, as the model is made, so the tube keeps to the snow.
+ */
 function sledRuns(degrees: number): Visit {
-  const down = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15, 0].map((up) => hill(degrees, up))
-  const [top] = down as [Point]
-  const bottom = down.at(-1)!
+  const rings = Array.from({ length: HILL_RINGS }, (_, k) => onHill(degrees, (HILL_RINGS - 1 - k) / HILL_RINGS))
+  const [first] = rings as [Spot]
+  // Leaning halfway where level snow tips over onto the slope at the top and where the slope meets it at the bottom,
+  // going over the top ring just under the summit's snow, and a little above the corner at the bottom, which a round
+  // tube can't reach into.
+  const [x, y] = hill(degrees, 1)
+  const lip: Spot = { at: [x, y, SUMMIT - 0.04], normal: halfUp(first.normal) }
+  const bottom = rings.pop()!
+  const [bottomX, bottomY, bottomUp = 0] = bottom.at
+  const [rightAbove, backAbove, upAbove] = halfUp(bottom.normal)
+  const ABOVE = 0.02
+  const foot: Spot = {
+    at: [bottomX + rightAbove * ABOVE, bottomY + backAbove * ABOVE, bottomUp + upAbove * ABOVE],
+    normal: [rightAbove, backAbove, upAbove],
+  }
+  const start: Point = [x * 0.84, y + 0.16 * (0.62 - y), SUMMIT] // a little in from the edge, toward the middle
+  const back: Plan[] = []
+  for (let at = degrees + 15; at <= -60; at += 15) back.push(walk(...aroundFoot(at)))
   const ride = [
     ...chairlift(),
-    walk(0.62, 0.55, 2.66),
-    walk(top[0] * 0.6, 0.15, 2.66),
-    { ...stayAt(top, "sit", 1.5, [top[0] * 1.2, -2]), gear: "tube" as const },
-    ...glide(down.slice(1, -1), "sit", 3.2, "tube"),
-    ...glide([bottom], "sit", 1.4, "tube"), // slowing down at the bottom
-    walk(1.2, -2.45),
+    walk(0.6, 0.4, SUMMIT),
+    walk(0.45, 0.1, SUMMIT), // in front of the runs' signs
+    { ...stayAt(start, "sit", 1.5, [x * 1.2, -2]), gear: "tube" as const },
+    ...[lip, ...rings, foot].map(({ at, normal }): Plan => ({ at, normal, gait: "sit", speed: 3.2, gear: "tube" })),
+    ...glide([aroundFoot(degrees)], "sit", 1.4, "tube"), // slowing down on level snow at the bottom
+    ...back,
+    walk(1.6, -2.4),
   ]
   return { doing: [...ride, ...ride], back: [] }
 }
 
-/** From the front of the Snow Forts round the right of the red fort's wall and turret, below the snowman. */
-const AROUND_RED_FORT = [walk(0.85, -1.82), walk(1.38, -1.82), walk(1.38, -0.62)]
+/** From the front of the Snow Forts round the right of the red fort's wall and turret, and of the snowman. */
+const AROUND_RED_FORT = [walk(0.85, -1.82), walk(1.57, -1.82), walk(1.57, -0.62)]
+
+/** On from there, between the forts and round the left of the blue fort's turret, to behind its wall. */
+const BEHIND_BLUE_FORT = [
+  walk(0.3, -0.5),
+  walk(-0.82, 0.3),
+  walk(-0.83, 0.55),
+  walk(-0.72, 0.77),
+  walk(-0.55, 0.87),
+  walk(-0.35, 0.89),
+  walk(-0.2, 0.84),
+]
 
 /**
  * Heights from blender/models/dock.py, to keep in step with it: snow GROUND, pier DECK, boatSide the cockpit rail
@@ -186,15 +314,18 @@ const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
     ways: [{ door: [0, -2.5], via: [] }],
     hub: [0.3, -1.55],
     visits: [
-      { way: [walk(0, -1.25, 0.09)], doing: [stayAt([-0.7, -1.05, 0.09], "throw", 25, [-0.04, 0.68])] },
-      { way: [walk(0.05, -1.2, 0.09)], doing: [stayAt([-0.15, -1.08, 0.09], "throw", 25, [0.72, 0.55])] },
       {
-        way: [...AROUND_RED_FORT, walk(0.3, -0.5), walk(-0.75, 0.1), walk(-0.8, 0.85)],
-        doing: [stayAt([-0.04, 0.68], "throw", 25, [-0.7, -1.05])],
+        way: [walk(0, -1.25, 0.09), walk(-0.1, -1.12, 0.09)],
+        doing: [stayAt([-0.6, -1.13, 0.09], "throw", 25, [-0.04, 0.68])],
+      },
+      { way: [walk(0.05, -1.2, 0.09)], doing: [stayAt([-0.12, -1.13, 0.09], "throw", 25, [0.68, 0.6])] },
+      {
+        way: [...AROUND_RED_FORT, ...BEHIND_BLUE_FORT],
+        doing: [stayAt([-0.04, 0.68], "throw", 25, [-0.6, -1.13])],
       },
       {
-        way: [...AROUND_RED_FORT, walk(0.3, -0.5), walk(-0.75, 0.1), walk(-0.8, 0.95), walk(0.1, 0.95)],
-        doing: [stayAt([0.72, 0.55], "throw", 25, [-0.15, -1.08])],
+        way: [...AROUND_RED_FORT, ...BEHIND_BLUE_FORT, walk(0.1, 0.8)],
+        doing: [stayAt([0.68, 0.6], "throw", 25, [-0.12, -1.13])],
       },
       { way: AROUND_RED_FORT, doing: [stayAt([1.05, -0.35], "throw", 20, [1.24, 1.08])] },
     ],
@@ -207,14 +338,19 @@ const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
     ],
     hub: [0.47, -1.15, 0.04],
     visits: [
-      { way: [walk(0.3, -0.5, 0.04), walk(0, 0.1, 0.04)], doing: halfPipe(0.1, 0.95, 16) },
-      { way: [walk(0.3, -0.5, 0.04), walk(0, 1.0, 0.04)], doing: halfPipe(1.0, 0.85, 16) },
+      { way: [walk(0.3, -0.5, 0.04), walk(0, 0.1, 0.04)], doing: halfPipe(0.1, 6, 16), back: [walk(0.3, -0.5, 0.04)] },
+      { way: [walk(0.3, -0.5, 0.04), walk(0, 1.0, 0.04)], doing: halfPipe(1.0, 5, 16), back: [walk(0.3, -0.5, 0.04)] },
       {
         way: stairs(),
-        doing: [stayAt([1.3, 0.55, 0.89], "stand", 2, [0, 0.55]), ...halfPipe(0.55, 1.05, 14).slice(8)],
+        doing: [
+          stayAt([1.3, 0.55, 0.89], "stand", 2, [0, 0.55]),
+          // Dropping in over the edge of the deck and across, then back and forth as from the middle.
+          ...skateAlong([{ at: [1.19, 0.55, 0.89], normal: [0, 0, 1] }, ...corners(0.55, 7, -6)]),
+          ...skateAlong(passesFromLeft(0.55, 6, 12)),
+        ],
         back: [walk(0, 0.1, 0.04), walk(0.3, -0.5, 0.04)],
       },
-      { way: stairs(), doing: [stayAt([1.71, 1.07, 1.02], "sit", 16, [1.71, 0])] },
+      { way: stairs(), doing: [stayAt([1.71, 1.015, 1.04], "sit", 16, [1.71, 0])] },
       {
         way: stairs(),
         doing: [stayAt([1.32, 0.2, 0.89], "stand", 5, [0, 0.4]), stayAt([1.32, 0.2, 0.89], "wave", 2, [0, 0.4])],
@@ -310,63 +446,76 @@ const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
       },
     ],
   },
-  // Playing with pets, and riding the ropes over the pool.
+  // Playing with pets, riding the ropes over the pool, and waving from the boardwalk.
   petPark: {
     ways: [
-      { door: [-0.5, -2.5], via: [[-0.2, -1.8]] },
+      {
+        door: [-0.5, -2.5],
+        via: [
+          [-0.2, -1.8],
+          [-0.15, -1.45],
+        ],
+      },
       {
         door: [2.5, -1.5],
         via: [
           [1.75, -1.65],
           [1.2, -1.6],
+          [0.75, -1.4],
         ],
       },
     ],
     hub: [0.2, -1.3],
     visits: [
       { doing: [{ ...stayAt([-0.75, -1.25], "pet", 14, [-0.75, -0.9]), gear: "pet" }], pets: true },
-      { doing: [{ ...stayAt([0.6, -1.5], "pet", 14, [0.95, -1.3]), gear: "pet" }], pets: true },
+      { doing: [{ ...stayAt([0.6, -1.38], "pet", 14, [0.7, -1.08]), gear: "pet" }], pets: true },
       {
-        way: [walk(-1.05, -0.55), walk(-1.05, -0.18, 0.08), walk(-1.05, 0.12, 0.24), walk(-0.66, 0.35, 0.38)],
+        // Straight up the stone steps, onto the platform behind the seat and forward onto it, then along under the
+        // rope, letting go over the sand. The seat and the rope are SEAT and the first of ROPES in
+        // blender/models/petPark.py: the rope runs from -0.74, 0.36 at the top to the post at 0.12, -0.79.
+        way: [walk(-1.05, -0.55), walk(-1.05, 0.12, 0.28), walk(-0.7, 0.306, 0.38)],
         doing: [
-          stayAt([-0.74, 0.2, 0.5], "sit", 1.5, [0.3, -0.8]),
+          stayAt([-0.568, 0.13, 0.53], "sit", 1.5, [0.12, -0.79]),
           ...glide(
             [
-              [-0.2, -0.3, 0.3],
-              [0.25, -0.72, 0.2],
+              [-0.31, -0.215, 0.42],
+              [-0.052, -0.56, 0.3],
             ],
             "sit",
             1.6,
           ),
-          walk(0.3, -0.95, 0.09),
+          walk(0.17, -0.97, 0.088),
         ],
         back: [],
       },
       {
-        way: [walk(-1.05, -0.55), walk(-1.05, -0.18, 0.08), walk(-1.05, 0.12, 0.24), walk(-0.5, 0.5, 0.36)],
-        doing: [
-          walk(-0.24, 0.68, 0.4),
-          walk(0.22, 0.7, 0.4),
-          stayAt([0.6, 0.42, 0.37], "wave", 2, [0.1, -0.5]),
+        // Over the boulder at the end of the boardwalk, and along it to wave beside the hollow trunk.
+        way: [
+          walk(0.75, -1.4),
+          walk(1.0, -1.25),
+          walk(1.05, -0.9),
+          walk(1.22, -0.52, 0.23),
+          walk(1.2, -0.22, 0.24),
           walk(0.9, 0.12, 0.3),
-          walk(1.16, -0.2, 0.24),
-          walk(1.0, -0.9),
         ],
-        back: [],
+        doing: [
+          stayAt([0.62, 0.38, 0.37], "stand", 4, [0.1, -0.5]),
+          stayAt([0.62, 0.38, 0.37], "wave", 2, [0.1, -0.5]),
+        ],
       },
     ],
   },
-  // Skating round and round, and watching from the side.
+  // In through the open gate at the front, skating round and round, and watching from the side.
   iceRink: {
     ways: [{ door: [0, -2], via: [] }],
-    hub: [0, -1.3, 0.05],
+    hub: [0, -1.36, 0.05],
     visits: [
       { way: [walk(0, -0.8, RINK)], doing: laps(0.85, 0.62, 8, false) },
       { way: [walk(0, -0.8, RINK)], doing: laps(0.6, 0.42, 8, true) },
       { way: [walk(0, -0.8, RINK)], doing: laps(0.36, 0.24, 10, false) },
       {
-        way: [walk(-0.7, -1.32, 0.05)],
-        doing: [stayAt([-0.7, -1.32, 0.05], "stand", 8, [-0.7, 0]), stayAt([-0.7, -1.32, 0.05], "wave", 2, [-0.7, 0])],
+        way: [walk(-0.7, -1.38, 0.05)],
+        doing: [stayAt([-0.7, -1.38, 0.05], "stand", 8, [-0.7, 0]), stayAt([-0.7, -1.38, 0.05], "wave", 2, [-0.7, 0])],
       },
     ],
   },
@@ -406,15 +555,19 @@ const PLANS: Partial<Record<ObjectType, PlacePlan>> = {
   },
 }
 
-/** From the front of the Skate Park up both flights of stairs to the deck at the right of the half-pipe. */
+/**
+ * From the front of the Skate Park up both flights of stairs to the deck at the right of the half-pipe, keeping to the
+ * left of each flight's handrail.
+ */
 function stairs(): Plan[] {
   return [
     walk(0.6, -1.9, 0.04),
-    walk(1.3, -1.95, 0.04),
-    walk(1.3, -1.3, 0.44),
-    walk(1.5, -0.95, 0.44),
-    walk(1.5, -0.38, 0.86),
-    walk(1.55, -0.1, 0.89),
+    walk(1.05, -1.92, 0.04),
+    walk(1.05, -1.3, 0.44),
+    walk(1.12, -1.04, 0.44),
+    walk(1.25, -1.02, 0.44),
+    walk(1.37, -0.36, 0.89),
+    walk(1.4, -0.1, 0.89),
   ]
 }
 
@@ -467,8 +620,12 @@ function islandPoints({ type, x, z, rotation }: PlacedObject) {
   }
 }
 
-function toStep({ at, stay, ...how }: Plan, toIsland: ReturnType<typeof islandPoints>): Step {
+function toStep({ at, normal, stay, ...how }: Plan, toIsland: ReturnType<typeof islandPoints>): Step {
   const step: Step = { ...toIsland(at), ...how }
+  if (normal) {
+    const [from, to] = [toIsland([0, 0]), toIsland(normal)]
+    step.normal = { x: to.x - from.x, y: to.y, z: to.z - from.z }
+  }
   if (!stay) return step
   const look = toIsland(stay.look)
   const heading = Math.atan2(look.x - step.x, look.z - step.z)

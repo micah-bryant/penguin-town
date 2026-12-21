@@ -25,6 +25,31 @@ def outline(grow, z, count):
     return points
 
 
+GATE = 0.2
+"""Half the width of the opening in the boards at the front gate, out to the middle of its posts."""
+
+
+def around(grow, z, count):
+    """Points around the rounded edge of the rink, from the right of the front gate round to its left."""
+    ring = outline(grow, z, count)
+    per = count // 4
+    edge = HALF_D + grow
+    return [(GATE, -edge, z), *ring[3 * per :], *ring[: 3 * per], (-GATE, -edge, z)]
+
+
+def gate(m):
+    """A stretch of the boards that opens: white on the side of the ice, which is toward the back, and blue outside."""
+    with m.at(y=0.02):
+        m.box(0.34, 0.1, 0.33, BOARD, bevel=0.01)
+    with m.at(y=-0.04):
+        m.box(0.34, 0.02, 0.31, BOARD_BLUE)
+        m.box(0.34, 0.024, 0.07, BOARD_DARK)
+    with m.at(y=0.01, z=0.33):
+        m.box(0.36, 0.14, 0.05, "#ffffff", bevel=0.01)
+    with m.at(0.1, 0.075, 0.2):
+        m.box(0.06, 0.03, 0.025, "#5b6f94")
+
+
 def circle(m, r, width, z):
     n = m.q(40, 14)
     rings = [[(q * math.cos(2 * math.pi * k / n), q * math.sin(2 * math.pi * k / n), z) for k in range(n + 1)] for q in (r, r - width)]
@@ -77,15 +102,12 @@ def build(m):
                     circle(m, 0.19, 0.03, 0)
                     m.cyl(0.03, 0.003, LINE, sides=m.q(20, 8))
 
-    # Boards: white inside, blue outside, with a rail on top.
-    def closed(ring):
-        return [*ring, ring[0]]
-
-    outer = [closed(outline(0.03, 0.05, count)), closed(outline(0.06, 0.36, count))]
-    inner = [closed(outline(-0.01, 0.36, count)), closed(outline(-0.04, 0.1, count))]
+    # Boards: white inside, blue outside, with a rail on top, open at the front gate so penguins can walk onto the ice.
+    outer = [around(0.03, 0.05, count), around(0.06, 0.36, count)]
+    inner = [around(-0.01, 0.36, count), around(-0.04, 0.1, count)]
     m.sheet(outer, BOARD_BLUE, smooth=True)
     m.sheet(inner, BOARD, smooth=True)
-    rail = [closed(outline(g, z, count)) for g, z in ((0.065, 0.34), (0.08, 0.4), (-0.02, 0.4), (-0.015, 0.34))]
+    rail = [around(g, z, count) for g, z in ((0.065, 0.34), (0.08, 0.4), (-0.02, 0.4), (-0.015, 0.34))]
     m.sheet(rail, "#ffffff")
     ring = outline(0.05, 0, count)
     for k in range(0, count, count // 12):
@@ -93,17 +115,18 @@ def build(m):
         with m.at(x, y, 0.05, turn=math.degrees(math.atan2(y, x)) + 90):
             m.box(0.07, 0.1, 0.36, "#d5e6fa", bevel=0.01)
     with m.at(z=0.05):
-        m.sheet([closed(outline(0.034, 0.0, count)), closed(outline(0.04, 0.07, count))], BOARD_DARK, smooth=True)
+        m.sheet([around(0.034, 0.0, count), around(0.04, 0.07, count)], BOARD_DARK, smooth=True)
 
-    # The way in, at the back and the front.
+    # The ways in: the gate at the back is shut, the one at the front has swung right round on its right post, to lie
+    # open along the outside of the boards.
     for turn in (0, 180):
         with m.at(0, 0, 0.05, turn=turn), m.at(y=-HALF_D - 0.01):
-            m.box(0.34, 0.15, 0.37, "#ffffff", bevel=0.015)
-            for x in (-0.2, 0.2):
+            for x in (-GATE, GATE):
                 with m.at(x):
                     m.box(0.05, 0.16, 0.38, "#bcd2ee", bevel=0.01)
-            with m.at(0.09, -0.07, 0.2):
-                m.box(0.06, 0.03, 0.025, "#5b6f94")
+            opened = turn == 0
+            with m.at(GATE, -0.1 if opened else 0, turn=170 if opened else 0), m.at(-GATE):  # hinged on its right post
+                gate(m)
 
     for side in (-1, 1):
         with m.at(side * 1.08, 0, 0.1, turn=side * -90):

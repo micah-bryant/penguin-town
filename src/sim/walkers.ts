@@ -1,4 +1,4 @@
-import type { Hangout, Step } from "./outdoors"
+import type { Direction, Hangout, Step } from "./outdoors"
 import type { Pose } from "./pose"
 
 /** A penguin strolling from tile to tile, or out at a place. Decoration only: nothing here changes the island. */
@@ -11,6 +11,12 @@ export interface Walker {
   toX: number
   toZ: number
   toY: number
+  /**
+   * Which way the surface it rides faces where it is leaving and where it is going, straight up unless riding a ramp or
+   * a slope. It leans from one to the other on the way.
+   */
+  fromNormal: Direction
+  toNormal: Direction
   /** How far that is: 1 for a step to the next tile. */
   length: number
   /** How far it has gone, 0 to 1. */
@@ -148,6 +154,7 @@ export class Walkers {
     walker.fromX = x
     walker.fromZ = z
     walker.fromY = walker.toY
+    walker.fromNormal = walker.toNormal
     walker.progress = 0
     const { outing } = walker
     if (outing && outing.step >= 0) {
@@ -229,6 +236,7 @@ export class Walkers {
     walker.toX = step.x
     walker.toZ = step.z
     walker.toY = step.y
+    walker.toNormal = step.normal ?? UP
     walker.length = Math.max(0.01, Math.hypot(dx, step.y - walker.fromY, dz))
     if (dx !== 0 || dz !== 0) walker.heading = Math.atan2(dx, dz)
   }
@@ -339,9 +347,13 @@ export class Walkers {
   }
 }
 
+/** Straight up, for a penguin on level ground. */
+const UP: Direction = { x: 0, y: 1, z: 0 }
+
 /** A new penguin, before it moves. */
 function standingAt(x: number, y: number, z: number, heading: number, speed: number): Walker {
-  return { fromX: x, fromZ: z, fromY: y, toX: x, toZ: z, toY: y, length: 1, progress: 0, walked: 0, heading, speed }
+  const at = { fromX: x, fromZ: z, fromY: y, toX: x, toZ: z, toY: y, fromNormal: UP, toNormal: UP }
+  return { ...at, length: 1, progress: 0, walked: 0, heading, speed }
 }
 
 /** The step of an outing that a penguin is on, if it is out at a place. */

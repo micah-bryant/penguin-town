@@ -13,6 +13,16 @@ RUBBER = "#d8353b"
 STEEL = "#8b929e"
 WOOD = "#8a5a3a"
 HEIGHT = 2.6
+LIFT = ((Vector((2.05, -1.75, 0.0)), 0.75), (Vector((0.56, 0.86, HEIGHT + 0.03)), 1.14))
+"""The chairlift's two wheels: where each stands, and how tall it is. The one at the top stands high enough for the
+cable going up to stay above the heads of the penguins riding under it as they come over the summit's edge."""
+
+
+def lift_cables():
+    """The two cables of the chairlift, each from its bottom end to its top: the one going up, then the one coming down."""
+    tops = [spot + Vector((0, 0, height + 0.035)) for spot, height in LIFT]
+    across = (tops[1] - tops[0]).cross(Vector((0, 0, 1))).normalized() * 0.23
+    return [(tops[0] + across * side, tops[1] + across * side) for side in (1, -1)]
 
 
 def ridge(around):
@@ -23,7 +33,8 @@ def ridge(around):
 def ground(around, up):
     """A point on the hill: the angle around it (-90 degrees is the front), and how far up, 0 to 1."""
     front = max(0, -math.sin(around)) ** 2
-    crags = noise.noise(Vector((math.cos(around) * 2.6, math.sin(around) * 2.6, up * 3.1))) * (1 - front)
+    # Crags all round but the front, which is smooth across all three runs, so sledding penguins can follow it.
+    crags = noise.noise(Vector((math.cos(around) * 2.6, math.sin(around) * 2.6, up * 3.1))) * max(0, 1 - front / 0.6)
     reach = 0.8 + 1.5 * (1 - up) ** (1.5 - 0.35 * front)
     reach *= 1 + (0.3 * crags + 0.09 * ridge(around) * front) * math.sin(math.pi * up)
     return (reach * math.cos(around), reach * math.sin(around) + 0.62 * up, HEIGHT * up)
@@ -83,19 +94,15 @@ def build(m):
 
     with m.at(0.06, 0.92, top - 0.02, turn=-8):
         hut(m)
-    # Chairlift from the village up to the top.
-    low, high = Vector((2.05, -1.75, 0.0)), Vector((0.56, 0.86, top - 0.02))
-    tops = []
-    for spot, height in ((low, 0.75), (high, 0.86)):
+    # Chairlift from the village up to the top. The game draws the penguins riding up, so only the chairs coming down
+    # are modelled.
+    for spot, height in LIFT:
         with m.at(*spot):
             wheel(m, height)
-        tops.append(spot + Vector((0, 0, height + 0.035)))
-    across = (tops[1] - tops[0]).cross(Vector((0, 0, 1))).normalized() * 0.23
-    for side in (-1, 1):
-        a, b = tops[0] + across * side, tops[1] + across * side
+    for k, (a, b) in enumerate(lift_cables()):
         m.tube([a, (a + b) / 2 - Vector((0, 0, 0.05)), b], 0.014, "#4a4d57", sides=m.q(8, 4))
-        for along in (0.24, 0.5):
-            x, y, z = a.lerp(b, along if side > 0 else along + 0.14) - Vector((0, 0, 0.04))
+        for along in (0.24, 0.38, 0.5, 0.64) if k else ():
+            x, y, z = a.lerp(b, along) - Vector((0, 0, 0.04))
             with m.at(x, y, z, turn=-23):
                 m.tube([(0, 0, 0), (0.03, 0, -0.1), (0, 0, -0.2)], 0.012, STEEL, sides=m.q(8, 4))
                 with m.at(z=-0.38):
@@ -103,12 +110,12 @@ def build(m):
                     with m.at(y=0.07):
                         m.box(0.26, 0.03, 0.18, "#c2453f")
 
-    # Starting posts at the top of each run, then tubes on the way down.
+    # Starting posts at the top of each run, then tubes left on the banks between them.
     for angle in (-135, -105, -75, -45):
         x, y, z = ground(math.radians(angle), 0.94)
         with m.at(x, y, z, turn=angle + 90, tilt=18):
             m.box(0.04, 0.28, 0.07, "#d9922f")
-    for angle, up, tint in ((-120, 0.55, RUBBER), (-60, 0.4, "#3f7fd0"), (-90, 0.25, "#4fae4a")):
+    for angle, up, tint in ((-105, 0.55, RUBBER), (-75, 0.4, "#3f7fd0"), (-135, 0.25, "#4fae4a")):
         x, y, z = ground(math.radians(angle), up)
         with m.at(x, y, z, turn=angle + 90, tilt=38):
             m.ring(0.13, 0.055, tint)
@@ -116,7 +123,8 @@ def build(m):
         with m.at(x, y, top - 0.02 + (0.1 if i == 2 else 0), lean=lean):
             m.ring(0.12, 0.05, RUBBER)
 
-    for x, y, tint in ((-0.42, 0.06, "#3f7fd0"), (0.06, -0.04, "#4fae4a"), (0.5, 0.12, "#2f3138")):  # how hard each run is
+    # How hard each run is, back from its start and to its left, leaving room in front to sit down on a tube.
+    for x, y, tint in ((-0.55, 0.28, "#3f7fd0"), (-0.15, 0.3, "#4fae4a"), (0.2, 0.33, "#2f3138")):
         with m.at(x, y, top - 0.04, turn=x * 30):
             m.box(0.03, 0.03, 0.2, WOOD)
             with m.at(y=-0.02, z=0.13):
@@ -124,8 +132,8 @@ def build(m):
                 with m.at(y=-0.012, z=0.03):
                     m.box(0.13, 0.02, 0.06, tint)
 
-    # Race banner and a heap of tubes at the bottom.
-    with m.at(-1.75, -1.95, turn=-24):
+    # Race banner and a heap of tubes behind it, in the corner at the bottom, out of the way of the runs.
+    with m.at(-2.0, -2.0, turn=-45):
         for x in (-0.55, 0.55):
             with m.at(x):
                 m.cyl(0.035, 0.72, "#555a66", sides=m.q(12, 6))
@@ -133,11 +141,11 @@ def build(m):
             m.box(1.06, 0.03, 0.36, "#b3121a")
             with m.at(y=-0.015, z=0.18):
                 m.text("SLED RACE", 0.17, "#f4b63a", depth=0.015, bold=0.03, width=0.92)
-    for x, y, z in ((1.35, -2.1, 0), (1.58, -2.2, 0), (1.46, -2.12, 0.1)):
+    for x, y, z in ((-2.12, -2.28, 0), (-2.28, -2.12, 0), (-2.2, -2.2, 0.1)):
         with m.at(x, y, z):
             m.ring(0.12, 0.05, RUBBER)
 
-    for angle, up, size in ((-28, 0.3, 0.62), (-150, 0.4, 0.6), (172, 0.2, 0.7), (35, 0.25, 0.66), (110, 0.35, 0.6)):
+    for angle, up, size in ((-34, 0.3, 0.62), (-150, 0.4, 0.6), (172, 0.2, 0.7), (35, 0.25, 0.66), (110, 0.35, 0.6)):
         x, y, z = ground(math.radians(angle), up)
         with m.at(x * 0.97, y * 0.97, z - 0.08, scale=size):
             pineTree.build(m)

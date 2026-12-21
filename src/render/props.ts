@@ -8,6 +8,7 @@ const matrix = new THREE.Matrix4()
 const position = new THREE.Vector3()
 const rotation = new THREE.Quaternion()
 const scale = new THREE.Vector3()
+const offset = new THREE.Vector3()
 const angles = new THREE.Euler(0, 0, 0, "YXZ")
 
 /** A copy of one thing for every penguin that uses it. Call `clear`, then `add` for each, then `show`. */
@@ -26,11 +27,16 @@ export class PropLayer {
   }
 
   /** Adds one for a penguin. */
-  add({ x, y, z, heading }: Place, { ahead, up, side = 0, turn = 0, tip = 0, size = 1 }: Offset) {
+  add({ x, y, z, heading, tilt }: Place, { ahead, up, side = 0, turn = 0, tip = 0, size = 1 }: Offset) {
     const sin = Math.sin(heading)
     const cos = Math.cos(heading)
-    position.set(x + sin * ahead + cos * side, y + up, z + cos * ahead - sin * side)
-    matrix.compose(position, rotation.setFromEuler(angles.set(0, heading + turn, tip)), scale.setScalar(size))
+    offset.set(sin * ahead + cos * side, up, cos * ahead - sin * side)
+    rotation.setFromEuler(angles.set(0, heading + turn, tip))
+    if (tilt) {
+      offset.applyQuaternion(tilt)
+      rotation.premultiply(tilt)
+    }
+    matrix.compose(position.set(x, y, z).add(offset), rotation, scale.setScalar(size))
     this.mesh.setMatrixAt(this.mesh.count++, matrix)
   }
 

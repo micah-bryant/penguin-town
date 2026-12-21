@@ -54,7 +54,7 @@ def mural(m, line, shape, color, layer=1):
         k = min(int(u), len(line) - 2)
         (x1, z1), (x2, z2) = line[k], line[k + 1]
         length = math.hypot(x2 - x1, z2 - z1)
-        lift = 0.007 * layer
+        lift = 0.004 * layer
         return (
             x1 + (x2 - x1) * (u - k) - (z2 - z1) / length * lift,
             y,
@@ -306,8 +306,8 @@ def build(m):
             pineTree.build(m)
     with m.at(-0.25, 1.72):
         m.snow(0.6, 0.36, 0.12, drip=0.01, seed=2, corner=0.5, detail=0.6)
-    with m.at(0.4, -1.7):
-        m.snow(0.5, 0.2, 0.12, drip=0.01, seed=5, corner=0.5, detail=0.5)
+    with m.at(0.16, -1.72):  # beside the way in, between the small pipe and the stairs
+        m.snow(0.28, 0.16, 0.12, drip=0.01, seed=5, corner=0.5, detail=0.5)
 
 
 def statue(m):

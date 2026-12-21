@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import type { Pose } from "../sim/pose"
+import type { Walker } from "../sim/walkers"
 import type { Limb, LimbName } from "./assets"
 import { POSES, STANDING, type Stance } from "./poses"
 
@@ -14,6 +15,35 @@ export interface Place {
   z: number
   /** The direction to face. 0 is toward the front of the map, a quarter turn is to the right. */
   heading: number
+  /** How it leans to stand square on a slope it rides: the turn from straight up to the way the slope faces. */
+  tilt?: THREE.Quaternion | undefined
+}
+
+const UPRIGHT = new THREE.Vector3(0, 1, 0)
+
+/**
+ * The turn from upright to square on the surface, easing from the last step's to the next's. Undefined when upright.
+ * Fills in `normal` with the way the surface faces there, and `tilt` with the turn, rather than make new ones.
+ */
+export function leaning(
+  { fromNormal: from, toNormal: to, progress }: Pick<Walker, "fromNormal" | "toNormal" | "progress">,
+  normal: THREE.Vector3,
+  tilt: THREE.Quaternion,
+): THREE.Quaternion | undefined {
+  normal.set(
+    from.x + (to.x - from.x) * progress,
+    from.y + (to.y - from.y) * progress,
+    from.z + (to.z - from.z) * progress,
+  )
+  if (from.y === 1 && to.y === 1) return undefined
+  return tilt.setFromUnitVectors(UPRIGHT, normal.normalize())
+}
+
+/** Lifts a penguin `height` off the surface it stands on, which faces the way of `normal`, as a board under it does. */
+export function standOn(place: Place, normal: THREE.Vector3, height: number) {
+  place.x += normal.x * height
+  place.y += normal.y * height
+  place.z += normal.z * height
 }
 
 const NAMES = Object.keys(STANDING) as (keyof Stance)[]
@@ -121,7 +151,7 @@ export class PenguinLayer {
   }
 
   /** Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame. */
-  place(i: number, { x, y, z, heading }: Place, pose: Pose, time: number, seconds: number) {
+  place(i: number, { x, y, z, heading, tilt }: Place, pose: Pose, time: number, seconds: number) {
     Object.assign(goal, STANDING)
     POSES[pose](time, goal)
     const now = (this.#now[i] ??= { ...goal, facing: heading + goal.turn })
@@ -131,6 +161,8 @@ export class PenguinLayer {
     now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
 
     compose(whole, x, y, z, 0, now.facing, 0)
+    // Leaning square to a slope about its feet: compose has just left the place, turn and size in these.
+    if (tilt) whole.compose(position, rotation.premultiply(tilt), scale)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
     const santa = this.#santa[i]
     for (const { name, joint, mesh, onlySantas } of this.#limbs) {

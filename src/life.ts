@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import type { Limb, Model } from "./render/assets"
-import { PenguinLayer, type Place } from "./render/penguins"
+import { leaning, PenguinLayer, type Place, standOn } from "./render/penguins"
 import { addSnowball, createBoards, createSnowballs, PropLayer } from "./render/props"
 import { LONGEST_STEP, type View } from "./render/scene"
 import { createSnowfall } from "./render/snowfall"
@@ -58,6 +58,9 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
   /** Where a penguin and its pet are drawn, filled in again for each one rather than made anew every frame. */
   const where: Place = { x: 0, y: 0, z: 0, heading: 0 }
   const petWhere: Place = { x: 0, y: 0, z: 0, heading: 0 }
+  /** The way the surface under a penguin faces, and how it leans to stand square on it, filled in the same way. */
+  const normal = new THREE.Vector3()
+  const tilt = new THREE.Quaternion()
   const trotting = { ahead: 0, up: 0 }
 
   const drawPenguins = (seconds: number) => {
@@ -72,6 +75,7 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       where.y = path * PATH_HEIGHT + THREE.MathUtils.lerp(fromY, toY, progress)
       where.z = fromZ + dz * progress
       where.heading = heading
+      where.tilt = leaning(walker, normal, tilt)
       const step = currentStep(walker)
       const moving = dx !== 0 || dz !== 0 || fromY !== toY
       const pose = rest?.pose ?? (moving ? (step?.gait ?? "walk") : "stand")
@@ -100,7 +104,7 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       return pets.add(place, playful)
     }
     boards.add(place, kind === "surfboard" ? UNDERFOOT_SURFING : UNDERFOOT)
-    place.y += BOARD_HEIGHT
+    standOn(place, normal, BOARD_HEIGHT)
   }
 
   const onIslandChange = () => {

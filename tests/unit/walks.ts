@@ -1,5 +1,5 @@
 import { catalogEntry, type ObjectType } from "../../src/sim/catalog"
-import { type Hangout, hangoutsAt } from "../../src/sim/outdoors"
+import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import type { PlacedObject } from "../../src/sim/state"
 
 // What the tests share to check that penguins keep clear of a model as they walk, stand and sit.
@@ -20,6 +20,11 @@ export interface At {
   z: number
 }
 
+/** Somewhere a penguin rides, and which way the surface it rides faces there, if not straight up. */
+interface Riding extends At {
+  normal?: At | undefined
+}
+
 /** How far apart two points are, looking from above. */
 export const dist = (a: At, b: At) => Math.hypot(a.x - b.x, a.z - b.z)
 
@@ -38,6 +43,38 @@ export function alongTheWay(points: Point[], a: At, b: At, above = UNDERFOOT) {
     return distance < PENGUIN_RADIUS && up > feet + above && up < feet + PENGUIN_HEIGHT
   })
 }
+
+/**
+ * The points that are inside a penguin somewhere on its ride from `a` to `b`, if higher than `above` over its feet.
+ * It leans to stand square on the surface it rides, so it is measured along the way that surface faces, leaning
+ * from the way at `a` to the way at `b`, where `alongTheWay` measures straight up.
+ */
+export function alongTheRide(points: Point[], a: Riding, b: Riding, above = UNDERFOOT) {
+  const [from, to] = [a.normal ?? UP, b.normal ?? UP]
+  const way = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }
+  const length = way.x ** 2 + way.y ** 2 + way.z ** 2 || 1
+  return points.filter(([x, up, z]) => {
+    const along = Math.max(0, Math.min(1, ((x - a.x) * way.x + (up - a.y) * way.y + (z - a.z) * way.z) / length))
+    const [normalX, normalY, normalZ] = [
+      from.x + (to.x - from.x) * along,
+      from.y + (to.y - from.y) * along,
+      from.z + (to.z - from.z) * along,
+    ]
+    const size = Math.hypot(normalX, normalY, normalZ)
+    const [dx, dy, dz] = [x - a.x - way.x * along, up - a.y - way.y * along, z - a.z - way.z * along]
+    const height = (dx * normalX + dy * normalY + dz * normalZ) / size
+    const distance = Math.sqrt(Math.max(0, dx ** 2 + dy ** 2 + dz ** 2 - height ** 2))
+    return distance < PENGUIN_RADIUS && height > above && height < PENGUIN_HEIGHT
+  })
+}
+
+const UP: At = { x: 0, y: 1, z: 0 }
+
+/**
+ * Riding a tube or a skateboard, a penguin leans to stand square on the ramp or slope under it. A surfboard rides flat
+ * water, which faces straight up, so surfers are checked as walkers are.
+ */
+export const riding = ({ gait, gear }: Step) => gait !== undefined && (gear === "tube" || gear === "skateboard")
 
 /** A few of them, rounded, to say where something is in the way. */
 export const shown = (points: Point[]) =>
