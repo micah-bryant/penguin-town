@@ -154,7 +154,8 @@ export function createArcadeMachine<Game extends ArcadeGame>(parts: Parts<Game>)
   let last = 0
   function tick(now: number) {
     if (!isRunning) return
-    game.advance(Math.min((now - last) / 1000, LONGEST_STEP), held)
+    // A frame's time can be a little before the moment the game was started: a game never steps back.
+    game.advance(Math.max(0, Math.min((now - last) / 1000, LONGEST_STEP)), held)
     last = now
     if (game.isOver) pause()
     else {

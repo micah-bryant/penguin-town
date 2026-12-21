@@ -33,32 +33,35 @@ async function newGameWithRandom(machine: Locator, random: number) {
 
 test("Coffee Catch is in the Coffee Shop: bags are caught, and dropped off at the platform", async ({ page }) => {
   const machine = await openMachine(page, "Coffee Catch", "coffeeShop")
-  await expect(machine).toContainText("Lives 3 · Bags 0 of 20")
+  await expect(machine).toContainText("Lives 3 · Bags 0 of 25")
   await machine.getByRole("button", { name: "Start" }).click()
-  await newGameWithRandom(machine, 0.48) // only bags, which land where the penguin starts
+  await newGameWithRandom(machine, 0.45) // only bags, thrown the shortest way, to 71 of 100 across
   const screen = machine.getByRole("application")
   const { width, height } = (await screen.boundingBox())!
   const platform = { x: width * 0.05, y: height / 2 }
+  await screen.hover({ position: { x: width * 0.71, y: height / 2 } })
   await expect(machine).toContainText(/Score [1-9]/)
   await screen.hover({ position: platform }) // the penguin follows to the platform, before its arms are too full
   await expect(async () => {
     await screen.click({ position: platform })
-    await expect(machine).toContainText(/Bags [1-5] of 20/, { timeout: 1000 })
+    await expect(machine).toContainText(/Bags [1-5] of 25/, { timeout: 1000 })
   }).toPass()
   await page.screenshot({ path: "test-results/arcade-coffeeCatch.png" })
 })
 
-test("in Fishing Hole, in the Ski Lodge, the hook goes where the water is pointed at", async ({ page }) => {
+test("in Fishing Hole, in the Ski Lodge, the hook follows the pointer down into the water, and a click above the ice lands the fish", async ({
+  page,
+}) => {
   const machine = await openMachine(page, "Fishing Hole", "skiLodge")
   await machine.getByRole("button", { name: "Start" }).click()
-  await newGameWithRandom(machine, 0) // only fish, at a depth of 31 out of 100
+  await newGameWithRandom(machine, 0) // only fish, at a depth of 24 out of 63
   await expect(machine).toContainText("Worms 3 · Fish 0")
   const screen = machine.getByRole("application")
   const { width, height } = (await screen.boundingBox())!
-  await screen.hover({ position: { x: width / 2, y: height * 0.31 } })
+  await screen.hover({ position: { x: width / 2, y: (height * 24) / 63 } })
   await expect(machine).toContainText("A fish bites!")
   await page.screenshot({ path: "test-results/arcade-fishingHole.png" })
-  await screen.hover({ position: { x: width / 2, y: height * 0.05 } }) // and comes out with the hook
+  await screen.click({ position: { x: width / 2, y: height * 0.05 } }) // lifted out with the hook, and landed
   await expect(machine).toContainText("Worms 3 · Fish 1")
 })
 
