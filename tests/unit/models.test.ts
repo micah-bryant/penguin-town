@@ -48,6 +48,10 @@ test("the penguin has feathers that take its color, and limbs that can move", ()
   expect(nodes.toSorted()).toEqual(["leftFlipper", "leftFoot", "penguin", "rightFlipper", "rightFoot"])
 })
 
+test("the Snow Forts mark the middle of the clock's screen, where the game shows the time", () => {
+  expect(describeModel("snowForts").nodes).toContain("clock-0")
+})
+
 const beyond = (room: RoomName) => (ROOMS[room]!.doors ?? []).map(({ to }) => to)
 
 test("every building has a room, and every other room can be reached from one", () => {

@@ -19,6 +19,8 @@ export interface Limb {
 export interface Model {
   geometry: THREE.BufferGeometry
   materials: THREE.Material[]
+  /** Where the model has a screen that shows the time, if it has one. The screen faces along this place's Z. */
+  clock?: THREE.Matrix4
 }
 
 // Bundled like code, so addresses change with the content and browsers never mix old and new files.
@@ -62,7 +64,13 @@ function partsOf(node: THREE.Object3D): { geometry: THREE.BufferGeometry; materi
 function toModel(scene: THREE.Group): Model {
   const parts = partsOf(scene)
   const shapes = parts.map(({ geometry }) => geometry)
-  return { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
+  const model: Model = { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
+  const clock = scene.getObjectByName("clock-0")
+  if (clock) {
+    clock.updateMatrix()
+    model.clock = clock.matrix
+  }
+  return model
 }
 
 export const loadModel = async (name: string) => toModel(await loadScene(name))

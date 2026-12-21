@@ -98,7 +98,7 @@ def gear(m, r, color):
 
 
 def clock_tower(m):
-    """Bricks at its foot, a screen with the time, and gears and a target at the sides."""
+    """Bricks at its foot, a screen for the time, and gears and a target at the sides."""
     for s in (-1, 1):
         with m.at(s * 0.26):
             m.box(0.26, 0.62, 0.3, BRICK)
@@ -110,8 +110,7 @@ def clock_tower(m):
             m.box(0.6, 0.04, 0.42, "#2c3f50")
             with m.at(0, -0.02, 0.03):
                 m.box(0.54, 0.02, 0.36, "#3f8fa8", material="glow")
-                with m.at(0, -0.02, 0.18):
-                    m.text("4:57", 0.19, "#e8fbff", depth=0.01, width=0.42, material="glow")
+                m.spot("clock", 0, -0.01, 0.18)  # the middle of the screen; the game shows the time there
         with m.at(0, -0.29, 0.18):
             m.box(0.4, 0.04, 0.12, "#3f8fa8")
             with m.at(0, -0.022, 0.06):
