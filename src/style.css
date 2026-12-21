@@ -365,9 +365,10 @@ dialog::backdrop {
   background: rgb(255 255 255 / 20%);
 }
 
-.door.off-doorway:not(:focus-visible) {
-  opacity: 0;
-  pointer-events: none;
+/* A door that can't be on its doorway is a small round marker instead, as near as it can be. */
+.door.off-doorway {
+  border-color: #fff;
+  background: rgb(23 73 122 / 75%);
 }
 
 .door:focus-visible span,

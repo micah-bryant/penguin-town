@@ -65,7 +65,7 @@ export function createRoomDialog(onClose: () => void) {
   /**
    * Where a door's button goes when it can't be on its doorway: around a point of the page, or at the nearest edge if
    * that is out of view. It never goes behind the panel, and moves below or above the doors before it if they are in
-   * the way. There only the keyboard reaches it, which shows it.
+   * the way.
    */
   function placeName(i: number, x: number, y: number) {
     const door = doors[i]!
@@ -132,8 +132,8 @@ export function createRoomDialog(onClose: () => void) {
     },
     /**
      * Makes the doorway itself the button: `size` is how wide it looks on the page, around a point of the page. If the
-     * doorway is out of view, behind the panel or too close to another door, the button goes as near as it can, for the
-     * keyboard only: a finger or the mouse can't find it there, so it doesn't take their taps.
+     * doorway is out of view, behind the panel or too close to another door, the button is a small marker as near as it
+     * can be.
      */
     placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
