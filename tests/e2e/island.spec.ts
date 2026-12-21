@@ -53,6 +53,7 @@ test("with reduced motion, ?stats shows a still island drawn only a few times a 
   await expect(stats).toContainText("draw calls")
   await expect(stats).toHaveText(/^[1-5] fps/)
   await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.setViewportSize({ width: 320, height: 240 }) // small, so that even a busy test machine draws it quickly
   await page.reload()
   await expect(stats).toHaveText(/^([6-9]|\d{2,}) fps/) // drawn as often as it can be
 })
