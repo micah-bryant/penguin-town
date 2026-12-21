@@ -70,13 +70,13 @@ export function bringToLife(island: Island, { scene }: View, penguin: Limb[], ge
       const moving = dx !== 0 || dz !== 0 || fromY !== toY
       const pose = rest?.pose ?? (moving ? (step?.gait ?? "walk") : "stand")
       const time = rest?.time ?? (pose === "walk" ? walked : clock + i)
-      // A penguin walking its own pet plays with that one.
-      if (step?.gear && USED_IN[step.gear] === pose && !(step.gear === "pet" && walker.pet))
-        addGear(step.gear, place, i)
+      const used = step?.gear && USED_IN[step.gear] === pose ? step.gear : undefined
+      if (used) addGear(used, place, i)
       penguins.place(i, place, pose, time, seconds)
       if (rest?.pose === "throw") addSnowball(snowballs, place, rest.time, rest.distance)
       const hop = Math.abs(Math.sin(walked * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
-      if (walker.pet) pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: moving ? hop : 0 })
+      // A penguin's own pet is the one it plays with, in front of it, until its leash brings it back behind.
+      if (walker.pet && used !== "pet") pets.add({ ...walker.pet, y: place.y }, { ahead: 0, up: moving ? hop : 0 })
     }
     penguins.show(walkers.all.length)
     for (const layer of props) layer.show()

@@ -36,7 +36,8 @@ test("penguins have a snowball fight at the Snow Forts", async ({ page }) => {
   // With less motion nothing moves, so each picture shows how the penguins started out.
   const startWith = (luck: number) => page.addInitScript((value) => (Math.random = () => value), luck)
 
-  // At 0.9 a new penguin never starts out at a place, and its tile is near the end of the list: far to the south.
+  // At 0.9 a new penguin never starts out at a place, and its tile is near the end of the free tiles, which run row
+  // by row: in a high z row, past the forts.
   await startWith(0.9)
   await page.goto("")
   const [redEmpty, blueEmpty] = [await around(inRedFort), await around(inBlueFort)]

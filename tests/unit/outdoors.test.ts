@@ -193,14 +193,13 @@ test("a penguin leaving a place waits while another penguin stands in the doorwa
 
 test("a place is entered from its first door that is free, and left out when none is", () => {
   const park = { id: 1, type: "skatePark", x: 10, z: 10, rotation: 0 } as const
+  // The Skate Park's doors, in the order it lists them: in front of the stairs to the half-pipe, then to their right.
+  const [first, second] = ["12,14", "13,14"]
   const doorsWhen = (isOpen: (x: number, z: number) => boolean) =>
     new Set(hangoutsAt([park], isOpen).map(({ door }) => `${door!.x},${door!.z}`))
-  const first = [...doorsWhen(() => true)]
-  expect(first).toHaveLength(1)
-  const second = [...doorsWhen((x, z) => `${x},${z}` !== first[0])]
-  expect(second).toHaveLength(1)
-  expect(second[0]).not.toBe(first[0])
-  expect(hangoutsAt([park], (x, z) => ![...first, ...second].includes(`${x},${z}`))).toEqual([])
+  expect(doorsWhen(() => true)).toEqual(new Set([first]))
+  expect(doorsWhen((x, z) => `${x},${z}` !== first)).toEqual(new Set([second]))
+  expect(hangoutsAt([park], (x, z) => ![first, second].includes(`${x},${z}`))).toEqual([])
 })
 
 test("penguins at a place that can't be walked to stay there, and keep doing what is planned", () => {
@@ -226,7 +225,8 @@ test("penguins out at a place that still stands carry on when the island changes
   walkers.settle(1, [same])
   expect(walkers.all).toHaveLength(1)
   expect(walkers.all[0]).toBe(busy)
-  expect(busy.outing).toEqual({ hangout: same, step: 1 })
+  expect(busy.outing?.hangout).toBe(same)
+  expect(busy.outing?.step).toBe(1)
   expect([busy.toX, busy.toZ, busy.rest]).toEqual([toX, toZ, rest])
 })
 
@@ -244,11 +244,17 @@ test("when a place is taken away, the penguins out there come back to the snow",
 
 test("when a place is taken away, a penguin on its way there strolls on", () => {
   const walkers = new Walkers(SIZE, appeal)
-  walkers.settle(1, [visit("a", DOOR)])
+  // Pets are welcome, so that it sets off even if it has one.
+  const place = visit("a", DOOR, true)
+  walkers.settle(1, [place])
   const [walker] = walkers.all
   advanceUntil(walkers, () => onItsWay(walker!), "the penguin set off")
   walkers.settle(1, [])
   expect(walkers.all).toHaveLength(1)
+  expect(walkers.all[0]).toBe(walker)
+  expect(walker!.outing).toBeUndefined()
+  const tiles = new Set<string>()
+  advanceUntil(walkers, () => tiles.add(`${walker!.toX},${walker!.toZ}`).size > 3, "the penguin walked on")
   expect(walkers.all[0]).toBe(walker)
   expect(walker!.outing).toBeUndefined()
 })
@@ -273,13 +279,15 @@ test("a penguin walking its pet only goes where pets are welcome", () => {
 test("a penguin on its way to a place gives up when the way there is built over", () => {
   const walls = new Set<string>()
   const walkers = new Walkers(SIZE, (x, z) => (walls.has(`${x},${z}`) ? 0 : appeal(x, z)))
-  walkers.settle(1, [visit("a", DOOR)])
+  // Pets are welcome, so that it sets off even if it has one.
+  const place = visit("a", DOOR, true)
+  walkers.settle(1, [place])
   const [walker] = walkers.all
   const onDoor = (x: number, z: number) => x === DOOR.x && z === DOOR.z
   const awayFromDoor = () => !onDoor(walker!.fromX, walker!.fromZ) && !onDoor(walker!.toX, walker!.toZ)
   advanceUntil(walkers, () => onItsWay(walker!) && awayFromDoor(), "the penguin set off, away from the door")
   walls.add(`${DOOR.x},${DOOR.z}`)
-  walkers.settle(1, [visit("a", DOOR)])
+  walkers.settle(1, [visit("a", DOOR, true)])
   for (let i = 0; i < 100 && walker!.outing; i++) walkers.advance(0.1)
   expect(walkers.all).toHaveLength(1)
   expect(walkers.all[0]).toBe(walker)
