@@ -18,6 +18,7 @@ import { createCheckers } from "./ui/checkers"
 import { createChess } from "./ui/chess"
 import { createCoffeeCatch } from "./ui/coffeeCatch"
 import { createColdFeet } from "./ui/coldFeet"
+import { createDarkRoom } from "./ui/darkRoom"
 import { createFishingHole } from "./ui/fishingHole"
 import { createFrostyFour } from "./ui/frostyFour"
 import { createMancala } from "./ui/mancala"
@@ -31,7 +32,7 @@ import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
 
 /** The windows that games are played in. */
-const OPEN_GAME = "dialog.arcade[open], dialog.table-game[open]"
+const OPEN_GAME = "dialog.arcade[open], dialog.table-game[open], dialog.dark-room[open]"
 
 /**
  * Opens the game that another phone invited this one to, when the page was opened from the invitation's link. The link
@@ -74,13 +75,14 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
     frostyFour: createFrostyFour(),
     mancala: createMancala(),
   }
-  const arcade = {
+  const forOne = {
     snowInvaders: createSnowInvaders(),
     starRun: createStarRun(),
     coldFeet: createColdFeet(),
     nutsAndGears: createNutsAndGears(),
     coffeeCatch: createCoffeeCatch(),
     fishingHole: createFishingHole(),
+    aDarkRoom: createDarkRoom(),
   }
   const isTableGame = (game: GameName): game is keyof typeof tableGames => Object.hasOwn(tableGames, game)
   // Whichever way a game window opens or closes, including from an invitation link, the view behind it is told.
@@ -92,7 +94,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),
     onLeave: () => view.start(drawFrame),
-    onPlay: (game) => (isTableGame(game) ? tableGames[game].open() : arcade[game]()),
+    onPlay: (game) => (isTableGame(game) ? tableGames[game].open() : forOne[game]()),
   })
   const showSelected = createInspector({
     onGoInside: goInside,

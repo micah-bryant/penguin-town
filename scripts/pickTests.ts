@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 /** Where the page starts. It sets up every part of the game. */
 export const PAGE = "src/main.ts"
 /** Every test that goes into a building's room. */
-const ROOM_TESTS = ["arcade", "boardGames", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
+const ROOM_TESTS = ["arcade", "boardGames", "darkRoom", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
 /**
  * Only loads the page. Every part of the game starts up with the page, and any error in the browser fails a test, so
  * this runs for any change to the game, whichever part it is in.
@@ -36,6 +36,7 @@ export const PARTS: { files: string[]; tests: string[] }[] = [
   { files: ["src/ui/chess.ts", "src/ui/checkers.ts"], tests: ["boardGames", "twoPhones"] },
   { files: ["src/ui/mancala.ts"], tests: ["mancala", "twoPhones"] },
   { files: ["src/ui/frostyFour.ts"], tests: ["frostyFour"] },
+  { files: ["src/ui/darkRoom.ts"], tests: ["darkRoom"] },
   // pair.html, the page the second phone opens, starts at reply.ts.
   { files: ["src/ui/tableGame.ts", "src/pair/reply.ts"], tests: ["twoPhones"] },
   { files: ["src/inside.ts"], tests: ROOM_TESTS },

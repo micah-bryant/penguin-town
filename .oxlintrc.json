@@ -16,5 +16,6 @@
     "eslint/no-await-in-loop": "off",
     "unicorn/require-post-message-target-origin": "off",
     "vitest/valid-expect": "off"
-  }
+  },
+  "ignorePatterns": ["public/a-dark-room/**"]
 }

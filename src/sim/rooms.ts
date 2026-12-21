@@ -87,6 +87,7 @@ export const GAMES = {
   nutsAndGears: "Nuts & Gears",
   coffeeCatch: "Coffee Catch",
   fishingHole: "Fishing Hole",
+  aDarkRoom: "A Dark Room",
 }
 
 export type GameName = keyof typeof GAMES

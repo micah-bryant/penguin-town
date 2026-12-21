@@ -1,1 +1,4 @@
 package-lock.json
+# A Dark Room, as its authors wrote it, except for Penguin Town's script beside it.
+public/a-dark-room/*
+!public/a-dark-room/penguin-town.js

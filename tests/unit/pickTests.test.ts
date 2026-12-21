@@ -29,7 +29,7 @@ export * from "./cartoon"`,
   "src/ui/new.ts": "",
 }
 const readMadeUp = (file: string) => MADE_UP[file]
-const ROOM_TESTS = ["arcade", "boardGames", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
+const ROOM_TESTS = ["arcade", "boardGames", "darkRoom", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
 
 test.each([
   ["a file only one part imports, over several lines and from ../", "src/sim/coffeeCatch.ts", ["arcade", "island"]],

@@ -45,6 +45,7 @@ def boiler(m):
         for z in (0.08, 0.27):
             with m.at(-0.19, -0.04, z):
                 m.box(0.07, 0.05, 0.05, "#a9aec0")
+    m.spot("aDarkRoom", 0.12, -0.45, 0.45)  # the fire behind the door, where the game begins
     # Brass: a gauge, a valve with a wheel, and steam.
     with m.at(-0.28, -0.22, 0.96):
         m.cyl(0.035, 0.2, BRASS, sides=7)

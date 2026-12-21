@@ -16,6 +16,7 @@ A small browser game: build a snowy penguin island however you like.
 - Two players can share a device, or play on two phones on the same Wi-Fi, for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
 - The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
 - Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.
+- The boiler in the Boiler Room, below the Night Club, has **A Dark Room**, the text adventure by Michael Townsend and Doublespeak Games ([source](https://github.com/doublespeakgames/adarkroom), Mozilla Public License 2.0). Its files in `public/a-dark-room` are its own, unchanged, apart from Penguin Town's `index.html` and `penguin-town.js`, which load them without anything from other sites and keep its saves beside the island. It plays best on a wide screen, or a phone held sideways.
 - It works with a mouse or by touch. `R` rotates and `Esc` cancels.
 
 There is no server. The island is kept in your browser, and you can download it as a file and upload it again.

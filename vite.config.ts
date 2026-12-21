@@ -7,6 +7,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
+  "frame-src 'self'", // A Dark Room, which brings its own policy
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ")
@@ -35,5 +36,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rolldownOptions: { input: ["index.html", "pair.html"] },
   },
+  // A Dark Room's page has no origin in its sandbox, and fetches its sounds as another site would. GitHub Pages allows it.
+  server: { cors: true },
+  preview: { cors: true },
   test: { include: ["tests/unit/**/*.test.ts"] },
 })

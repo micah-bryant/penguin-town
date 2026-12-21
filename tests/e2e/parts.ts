@@ -10,7 +10,10 @@ export const selected = (page: Page) => page.getByRole("region", { name: "Select
 
 /** Puts an island in the browser before the game starts, each time the page loads. */
 export const storeIsland = (page: Page, objects: SavedObject[]) =>
-  page.addInitScript((text) => (localStorage["penguin-town:island"] = text), writeSave(objects))
+  page.addInitScript((text) => {
+    // Init scripts run in every frame, and A Dark Room's sandbox refuses localStorage.
+    if (window === window.top) localStorage["penguin-town:island"] = text
+  }, writeSave(objects))
 
 /** What stands on the island, as the browser keeps it. */
 export const keptObjects = (page: Page): Promise<SavedObject[]> =>

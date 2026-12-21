@@ -766,6 +766,49 @@ dialog::backdrop {
   }
 }
 
+/* A Dark Room: its page, as large as fits, below its name and a way out. */
+.dark-room[open] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(1000px, calc(100vw - 1rem));
+  max-width: none; /* browsers keep dialogs narrower */
+  height: min(900px, calc(100dvh - 1rem)); /* the game's page is 700px tall and starts 10px down, below the title bar */
+  max-height: none;
+}
+
+.dark-room > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.dark-room h2 {
+  margin: 0;
+}
+
+/* Only on a narrow screen held upright, where the game's page, about 700 pixels wide, doesn't fit. */
+.dark-room .sideways {
+  display: none;
+  margin: 0 0 0.5rem;
+}
+
+@media (orientation: portrait) and (width < 700px) {
+  .dark-room .sideways {
+    display: block;
+  }
+}
+
+.dark-room iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #fff; /* the game's own color, while it starts */
+}
+
 /*
  * An arcade machine: its screen is as large as fits beside the rest. --shape is the screen's height for each unit of
  * its width.
