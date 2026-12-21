@@ -10,6 +10,7 @@ export default defineConfig({
   // Software rendering is CPU-heavy; more workers only slow each other down.
   workers: process.env.CI ? 2 : 3,
   fullyParallel: true,
+  reporter: "list", // each test's time, on GitHub too, where the default shows only dots
   timeout: 120_000,
   expect: { timeout: 30_000 },
   use: {
