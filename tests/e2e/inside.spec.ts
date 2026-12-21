@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { catalogEntry, type ObjectType } from "../../src/sim/catalog"
 import type { SavedObject } from "../../src/sim/save"
 import { expect, test, waitForGame } from "./fixtures"
@@ -191,24 +191,29 @@ test("games open from their buttons in the panel, and from the tables and machin
   await expect(page.getByRole("button", { name: "Play Fishing Hole" })).toHaveCount(0) // the lodge's are gone
 })
 
-test("doors stay within reach when the camera moves away from them, and show their names only when pointed at", async ({
-  page,
-}) => {
+test("doors show their names only when pointed at, and when out of view are left to the keyboard", async ({ page }) => {
   await goInside(page, "hotel")
+  const lifts = ["Lift to the spa", "Lift to the roof"].map((name) => page.getByRole("button", { name }))
+  const [spa] = lifts as [Locator, Locator]
+  await expect(spa).toHaveAttribute("style", /width/) // on its doorway, as big as it looks
+  await expect(spa.locator("span")).toHaveCSS("opacity", "0")
+  await spa.hover()
+  await expect(spa.locator("span")).toHaveCSS("opacity", "1")
   await page.mouse.move(640, 400)
   await page.mouse.wheel(0, -5000) // as close as it goes
-  const lifts = ["Lift to the spa", "Lift to the roof"].map((name) => page.getByRole("button", { name }))
   for (const [key, times] of [
     ["ArrowRight", 12],
     ["ArrowUp", 24],
-  ] as const) {
+  ] as const)
     for (let i = 0; i < times; i++) await page.keyboard.press(key)
-    for (const lift of lifts) await lift.click({ trial: true }) // fails if something covers it
+  for (const lift of lifts) {
+    await expect(lift).toHaveClass(/off-doorway/) // out of view
+    await expect(lift).toHaveCSS("pointer-events", "none") // so a tap at the edge doesn't take the lift
+    await expect(lift.locator("span")).toHaveCSS("opacity", "0")
   }
-  await page.mouse.move(0, 0)
-  for (const lift of lifts) await expect(lift.locator("span")).toHaveCSS("opacity", "0")
-  await lifts[0]!.hover()
-  await expect(lifts[0]!.locator("span")).toHaveCSS("opacity", "1")
+  await spa.focus() // the keyboard still reaches it, and it shows itself
+  await expect(spa).toHaveCSS("opacity", "1")
+  await expect(spa.locator("span")).toHaveCSS("opacity", "1")
   await page.screenshot({ path: "test-results/inside-doors.png" })
 })
 

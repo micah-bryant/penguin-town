@@ -365,6 +365,11 @@ dialog::backdrop {
   background: rgb(255 255 255 / 20%);
 }
 
+.door.off-doorway:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .door:focus-visible span,
 .door:hover span {
   opacity: 1;
