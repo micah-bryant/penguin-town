@@ -8,11 +8,12 @@ import math
 
 from holiday import pineTree as christmas_pine
 from holiday.kit import bulbs_along, candy_cane, light_wreath
-from lib import SNOW, SNOW_SHADE
+from lib import SNOW, SNOW_SHADE, inset
 from models.cove import blob, rounded
 from models.dock import (
     BOARDS,
     BOAT,
+    BOAT_Z,
     BUOY_POSTS,
     BUOY_SAG,
     DECK,
@@ -36,7 +37,6 @@ from models.dock import (
     WINDSCREEN_WIDTH,
     drift,
     icicle,
-    inset,
 )
 
 SNOWMAN = (0.16, 1.3)
@@ -85,21 +85,26 @@ POND = [(0.22, 0.24), (0.52, 0.2), (0.74, 0.34), (0.78, 0.62), (0.7, 0.9), (0.5,
 POND += [(-0.14, 0.86), (-0.12, 0.6), (0.04, 0.38)]
 """The ice's edge, counter-clockwise from above: in the open snow between the tubes, the snowman and the picnic table.
 The dock's middle, where penguins meet, is on it, and the way in at the back runs straight across it: penguins walk
-over the ice. Its back edge stays inside the Dock's back edge, where that way comes in at ground level, below the snow."""
+over the ice."""
 POND_ICE, ICE_LIGHT, ICE_LINE = "#cfeaf6", "#e2f4fb", "#eef9fd"
-ICE_TOP, LIP = 0.034, 0.042
-"""The heights of the ice and of the soft lip of snow round it. Both are less than 0.02 over the dock's own snow, at
-GROUND, which penguins may walk over: the decorations test checks that with UNDERFOOT, in tests/unit/walks.ts."""
+ICE_TOP, LIP = 0.01, 0.018
+"""The heights of the ice and of the soft lip of snow round it. Both are less than 0.02 over the island's snow, where
+penguins walk across it: the decorations test checks that with UNDERFOOT, in tests/unit/walks.ts."""
 SHEEN, LINES = ICE_TOP + 0.004, ICE_TOP + 0.008
-"""The lighter middle of the ice and the skate lines, each a little higher than what is under it, as the Cove's water
-is."""
+"""The lighter middle of the ice and the skate lines, each a little higher than what is under it."""
 
 
 def pond(m):
     """Pale blue ice set in a soft white lip of snow, a lighter sheen in its middle, and loops scratched by skates."""
     edge = rounded(POND)[:: m.q(1, 2)]
     rings = [[(x, y, z) for x, y in inset(edge, by)] for by, z in ((-0.12, GROUND - 0.004), (-0.06, LIP), (0.0, ICE_TOP))]
-    m.loft(rings, lambda f: POND_ICE if f.calc_center_median().z < ICE_TOP + 0.001 else (SNOW if f.normal.z > 0.3 else SNOW_SHADE))
+
+    def paint(face):  # ice only across the top; the lip's slopes, inside and out, are snow
+        if face.normal.z > 0.99 and abs(face.calc_center_median().z - ICE_TOP) < 0.001:
+            return POND_ICE
+        return SNOW if face.normal.z > 0.3 else SNOW_SHADE
+
+    m.loft(rings, paint)
     middle = (sum(x for x, _ in edge) / len(edge), sum(y for _, y in edge) / len(edge))
     sheen = [(middle[0] + (x - middle[0]) * 0.45 + 0.05, middle[1] + (y - middle[1]) * 0.35 + 0.06) for x, y in edge]
     blob(m, sheen, SHEEN, ICE_LIGHT)
@@ -183,9 +188,9 @@ def icicles(m, a, b, count):
 def build(m):
     # Snow on the planks of the pier, away from the middle that penguins walk along and the spots they sit on.
     left = PIER_X - PIER_W / 2
-    with m.at(left + 0.14, 0.12, DECK):
+    with m.at(left + 0.14, -0.78, DECK):
         drift(m, 0.24, 0.42, 0.12, 1, sides=m.q(20, 7))
-    with m.at(left + 0.12, -0.34, DECK):
+    with m.at(left + 0.12, -1.1, DECK):
         drift(m, 0.22, 0.22, 0.05, 2, sides=m.q(20, 6))
     # A layer of snow along the pier's front and left edges, as thin as a rug, hanging over them with icicles below.
     front, right, end = PIER_FRONT, PIER_X + PIER_W / 2, PIER_BACK - 0.3
@@ -198,7 +203,7 @@ def build(m):
 
     # Bulbs along the pier's left side, from beside the boat's bow back to the shore, shoreward of where penguins step
     # aboard.
-    back_left = [(x, y) for x, y in PIER_POSTS if x < PIER_X and y > -0.5]
+    back_left = [(x, y) for x, y in PIER_POSTS if x < PIER_X and y > BOAT[1] + 0.2]
     bulbs_along(m, [(x, y, POST_TOP_Z - 0.03) for x, y in back_left], droop=0.06, start=1)
     # And along the ropes between the posts on the shore.
     for posts, droop, start in ((SHORE_POSTS, SHORE_SAG, 0), (BUOY_POSTS, BUOY_SAG, 3)):
@@ -207,11 +212,11 @@ def build(m):
     # Bulbs on the top of the speedboat's windscreen.
     bx, by = BOAT
     windscreen = by + WINDSCREEN - WINDSCREEN_HEIGHT * math.sin(math.radians(WINDSCREEN_TILT))
-    top = GUNWALE + 0.02 + WINDSCREEN_HEIGHT * math.cos(math.radians(WINDSCREEN_TILT))
+    top = BOAT_Z + GUNWALE + 0.02 + WINDSCREEN_HEIGHT * math.cos(math.radians(WINDSCREEN_TILT))
     half = WINDSCREEN_WIDTH / 2
     bulbs_along(m, [(bx - half, windscreen, top), (bx + half, windscreen, top)], droop=0.0, wire=False, spacing=m.q(0.09, 0.11))
     # A wreath on the boat's bow, in front of the windscreen.
-    with m.at(bx, by + 0.42, GUNWALE + 0.08):
+    with m.at(bx, by + 0.42, BOAT_Z + GUNWALE + 0.08):
         light_wreath(m, 0.055)
 
     pond(m)

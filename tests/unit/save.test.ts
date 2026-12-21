@@ -1,12 +1,11 @@
 import { expect, test, vi } from "vitest"
-import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
-import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
-import { readSave, SaveError, writeSave } from "../../src/sim/save"
+import type { ObjectType } from "../../src/sim/catalog"
+import { readSave, type SavedObject, SaveError, writeSave } from "../../src/sim/save"
 import { Island } from "../../src/sim/state"
-import { footprint } from "../../src/sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, suits, tilesUnder } from "../../src/sim/grid"
 
 const igloo = { type: "igloo", x: 12, z: 12, rotation: 0 }
-const save = (changes: object = {}) => JSON.stringify({ version: 3, objects: [igloo], ...changes })
+const save = (changes: object = {}) => JSON.stringify({ version: 4, objects: [igloo], ...changes })
 
 test("an island survives being saved and loaded", () => {
   const island = new Island()
@@ -46,7 +45,7 @@ test.each([
   ["a list", "[]"],
   ["no version", save({ version: undefined })],
   ["an older version", save({ version: 2 })],
-  ["a later version", save({ version: 4 })],
+  ["a later version", save({ version: 5 })],
   ["no objects", save({ objects: undefined })],
   ["objects that aren't a list", save({ objects: { length: 1 } })],
   ["an empty object", save({ objects: [null] })],
@@ -84,23 +83,127 @@ test("ignores extra fields instead of keeping them", () => {
   expect(objects).toEqual([igloo])
 })
 
-test("the classic layout is a valid island with every building and place on it", () => {
-  expect(readSave(writeSave(CLASSIC_LAYOUT))).toEqual(CLASSIC_LAYOUT)
-  const sights = OBJECT_TYPES.filter((type) => catalogEntry(type).kind !== "decoration")
-  expect(new Set(CLASSIC_LAYOUT.map(({ type }) => type).filter((type) => type !== "pineTree"))).toEqual(new Set(sights))
+/** A save from before the island was lowered to the sea, when its format was version 3. */
+const beforeTheBeaches = (objects: object[]) => JSON.stringify({ version: 3, objects })
+
+const placed = (type: ObjectType, x: number, z: number, rotation: Rotation = 0) => ({ type, x, z, rotation })
+
+/** Where the Dock and the Cove stood in the classic layout then, by the old coast and the size they were. */
+const OLD_DOCK = placed("dock", 3, 20, 3)
+const OLD_COVE = placed("cove", 33, 30)
+
+/** The rest of what stood in the classic layout then, but for its trees: the island most old saves will be like. */
+// prettier-ignore
+const OLD_CLASSIC_LAYOUT: SavedObject[] = [
+  placed("lighthouse", 3, 17), placed("sledMountain", 8, 11), placed("skiLodge", 13, 18), placed("phoneOffice", 17, 17),
+  placed("iceRink", 18, 12), placed("sportShop", 22, 12), placed("dojo", 27, 9), placed("snowForts", 21, 17),
+  placed("coffeeShop", 13, 24), placed("nightClub", 17, 23), placed("giftShop", 22, 24), placed("igloo", 14, 29),
+  placed("igloo", 17, 29), placed("igloo", 20, 29), placed("igloo", 15, 32), placed("igloo", 18, 32),
+  placed("hotel", 27, 20), placed("mall", 31, 20), placed("petShop", 27, 25), placed("theater", 30, 26),
+  placed("pizzaParlor", 36, 23), placed("petPark", 27, 13), placed("school", 32, 13), placed("mineShack", 37, 14),
+  placed("skatePark", 38, 18), placed("surfShop", 38, 26), placed("iceberg", 38, 5),
+]
+
+const byType = (a: SavedObject, b: SavedObject) => a.type.localeCompare(b.type)
+
+test("an island from before the beaches keeps its Dock and Cove, moved to the nearest spot on the shore", () => {
+  const objects = readSave(beforeTheBeaches([OLD_DOCK, ...OLD_CLASSIC_LAYOUT, OLD_COVE]))
+  expect(objects.toSorted(byType)).toEqual(
+    [placed("dock", 0, 20, 3), ...OLD_CLASSIC_LAYOUT, placed("cove", 27, 39)].toSorted(byType),
+  )
 })
 
-test("no two buildings touch in the classic layout", () => {
-  const island = new Island()
-  island.load(CLASSIC_LAYOUT)
-  for (const { type, x, z, rotation } of CLASSIC_LAYOUT.filter((each) => each.type !== "pineTree")) {
-    const { width, depth } = footprint(type, rotation)
-    const near = new Set<string>()
-    for (let dz = -1; dz <= depth; dz++)
-      for (let dx = -1; dx <= width; dx++) {
-        const other = island.objectAt(x + dx, z + dz)
-        if (other && other.type !== "pineTree") near.add(`${other.type} ${other.id}`)
-      }
-    expect([...near], type).toHaveLength(1) // only itself
-  }
+/** Whether all four corners of a tile passed a test then, of how far they were beyond the edge of the snow. */
+function cornersThen(x: number, z: number, passes: (beyond: number) => boolean): boolean {
+  return [x, x + 1].every((cornerX) =>
+    [z, z + 1].every((cornerZ) => {
+      const [east, south] = [cornerX - GRID_SIZE / 2, cornerZ - GRID_SIZE / 2]
+      const angle = Math.atan2(south, east)
+      // The coast as it was: the same but for what src/sim/grid.ts now adds in the south-west.
+      const oval = 1 / Math.hypot(Math.cos(angle) / 20, Math.sin(angle) / 17)
+      const bays =
+        0.055 * Math.sin(2 * angle + 0.9) +
+        0.07 * Math.sin(3 * angle - 2.6) +
+        0.05 * Math.sin(5 * angle + 2.1) +
+        0.018 * Math.sin(11 * angle)
+      return passes(Math.hypot(east, south) - oval * (1 + bays))
+    }),
+  )
+}
+const wasLand = (x: number, z: number) => cornersThen(x, z, (beyond) => beyond < -0.5)
+const wasSea = (x: number, z: number) => cornersThen(x, z, (beyond) => beyond > 1.3)
+
+const EVERY_TILE = Array.from({ length: GRID_SIZE ** 2 }, (_, i) => ({
+  x: i % GRID_SIZE,
+  z: Math.floor(i / GRID_SIZE),
+}))
+
+test("everything that was land before the beaches still is, so whatever stood there stays", () => {
+  const paths = EVERY_TILE.filter(({ x, z }) => wasLand(x, z)).map(({ x, z }) => placed("path", x, z))
+  expect(paths).toHaveLength(950)
+  expect(readSave(beforeTheBeaches(paths))).toEqual(paths)
+})
+
+test("wherever the iceberg floated before the beaches, there is still sea, so it stays", () => {
+  const spots = ([0, 1, 2, 3] as const).flatMap((rotation) => {
+    const { width, depth } = footprint("iceberg", rotation)
+    return EVERY_TILE.filter(({ x, z }) => x <= GRID_SIZE - width && z <= GRID_SIZE - depth)
+      .map(({ x, z }) => placed("iceberg", x, z, rotation))
+      .filter((iceberg) =>
+        Array.from(tilesUnder("iceberg", iceberg)).every((tile) =>
+          wasSea(tile % GRID_SIZE, Math.floor(tile / GRID_SIZE)),
+        ),
+      )
+  })
+  expect(spots).toHaveLength(1214)
+  for (const iceberg of spots) expect(readSave(beforeTheBeaches([iceberg]))).toEqual([iceberg])
+})
+
+test("a Dock that faced the land is turned to face the sea", () => {
+  // Keeping its turn, it would face east into the island, and no spot near would do.
+  const turnedInland = { ...OLD_DOCK, rotation: 1 }
+  expect(readSave(beforeTheBeaches([turnedInland]))).toEqual([{ type: "dock", x: 0, z: 20, rotation: 3 }])
+})
+
+test("a Lighthouse that still fits keeps its spot, even when a Dock before it in the file has to move", () => {
+  const lighthouse = placed("lighthouse", 23, 8)
+  // On its own, this Dock would go to 24, 5, whose back row is on the Lighthouse's tiles.
+  const dock = placed("dock", 25, 8, 3)
+  expect(readSave(beforeTheBeaches([dock]))).toEqual([placed("dock", 24, 5, 2)])
+  expect(readSave(beforeTheBeaches([dock, lighthouse]))).toEqual([lighthouse, placed("dock", 25, 5, 2)])
+})
+
+test("two places that both move don't end up on the same tiles", () => {
+  const objects = readSave(beforeTheBeaches([OLD_DOCK, { type: "cove", x: 3, z: 16, rotation: 3 }]))
+  expect(objects).toEqual([
+    { type: "dock", x: 0, z: 20, rotation: 3 },
+    { type: "cove", x: 8, z: 7, rotation: 2 },
+  ])
+  const tiles = objects.flatMap((object) => Array.from(tilesUnder(object.type, object)))
+  expect(new Set(tiles).size).toBe(tiles.length)
+})
+
+test("a Lighthouse that the wider snow has left too far from the sea moves to the coast, turned as it was", () => {
+  // Three tiles in from the edge now, two before.
+  const lighthouse = { type: "lighthouse", x: 7, z: 30, rotation: 1 } as const
+  expect(suits("lighthouse", lighthouse)).toBe(false)
+  expect(readSave(beforeTheBeaches([lighthouse]))).toEqual([{ ...lighthouse, z: 29 }])
+})
+
+test("an island from before the beaches loses its Dock if there is nowhere left on the shore for it", () => {
+  const paths = EVERY_TILE.filter(({ x, z }) => isLand(x, z)).map(({ x, z }) => placed("path", x, z))
+  expect(readSave(beforeTheBeaches([...paths, OLD_DOCK]))).toEqual(paths)
+})
+
+test.each([
+  ["an igloo in the sea", [{ ...igloo, x: 0, z: 0 }]],
+  ["overlapping buildings", [igloo, { ...igloo, x: 13 }]],
+  ["two docks", [OLD_DOCK, { ...OLD_DOCK, z: 30 }]],
+  ["a dock off the map", [{ ...OLD_DOCK, x: 46 }]],
+])("still refuses an island from before the beaches with %s", (_, objects) => {
+  expect(() => readSave(beforeTheBeaches(objects))).toThrow(SaveError)
+})
+
+test("a save made now has to fit as it is: a Dock away from the shore is refused, not moved", () => {
+  expect(() => readSave(save({ objects: [OLD_DOCK] }))).toThrow(SaveError)
 })

@@ -58,6 +58,6 @@ test("the classic layout places everything there can be one of", async ({ page }
   const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
   await expect(built).toHaveCount(OBJECT_TYPES.filter((type) => catalogEntry(type).unique).length)
   await page.screenshot({ path: "test-results/classic-layout.png" })
-  await page.mouse.click(...onScreen(page, 18, 24, 0.4))
+  await page.mouse.click(...onScreen(page, 14, 22, 0.4))
   await expect(selected(page)).toContainText("Night Club")
 })

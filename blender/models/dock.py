@@ -1,10 +1,14 @@
-"""The dock: a wooden pier on snow-capped posts stepping out into a bay, a red and white speedboat tied up beside it, a
-stack of inner tubes and two snowboards in the snow on the shore, and a picnic table and a bench inland."""
+"""The dock: a wooden pier on snow-capped posts running out into the sea, a red and white speedboat tied up beside it,
+a stack of inner tubes and two snowboards in the snow on the shore, and a picnic table and a bench inland.
+
+It stands on the shore: its back row on the island's snow and its front row in the sea itself, at SEA_LEVEL. Its own
+ground is a little headland of the island's beach over the rows between, so it runs into the island's beach wherever
+that falls."""
 
 import math
 
-from lib import SNOW, SNOW_SHADE, curve, sag
-from models.cove import FOAM, ROCK, ROCK_LIGHT, WATER, WATER_LIGHT, blob, rounded
+from lib import SEA_LEVEL, SHORE_TOP, SNOW, SNOW_SHADE, curve, sag, shore
+from models.cove import FOAM, ROCK, ROCK_LIGHT
 
 from models import bench, pineTree
 
@@ -14,79 +18,61 @@ HULL, HULL_SHADE, STRIPE, SEAT, SEAT_DARK, COCKPIT = "#f7f7f4", "#d6dbe4", "#d42
 IRON = "#26282e"
 ICE = "#e8f4fc"
 
-GROUND = 0.03
-"""The top of the snow the dock stands on, where penguins walk."""
-DECK = 0.15
-"""The top of the pier's planks."""
-PIER_X, PIER_W, PIER_FRONT, PIER_BACK = -0.72, 0.72, -1.22, 0.8
-PIER_POSTS = [(PIER_X + s * (PIER_W / 2 - 0.02), y) for y in (PIER_FRONT + 0.05, -0.35, 0.42) for s in (-1, 1)]
+GROUND = SHORE_TOP
+"""The top of the dock's own ground, which penguins walk a little over."""
+DECK = 0.06
+"""The top of the pier's planks, a step up from the snow."""
+PIER_X, PIER_W, PIER_FRONT, PIER_BACK = -0.72, 0.72, -1.95, -0.1
+PIER_POSTS = [(PIER_X + s * (PIER_W / 2 - 0.02), y) for y in (PIER_FRONT + 0.05, -0.85, -0.2) for s in (-1, 1)]
 POST_TOP_Z = DECK + 0.15
-BOAT = (-1.47, -0.66)
-"""The middle of the boat at the water; its bow points back, toward the shore."""
+POST_FOOT = SEA_LEVEL - 0.25
+"""How far down the posts and the bank reach, under the water."""
+BOAT = (-1.47, -1.44)
+"""The middle of the boat, in the sea beside the pier; its bow points back, toward the shore."""
+BOAT_Z = SEA_LEVEL - 0.08
+"""The bottom of the boat's keel, in the water."""
 GUNWALE = 0.21
-"""The top of the hull and of the cockpit floor; the rail round the cockpit stands 0.025 higher."""
+"""The top of the hull and of the cockpit floor over the keel; the rail round the cockpit stands 0.025 higher."""
 CUSHION = 0.04
 """How high the boat's cushions are over its floor: low enough to step over."""
 FRONT_SEATS, BACK_SEAT, WINDSCREEN = -0.05, -0.37, 0.31
 """How far along the boat its seats and the foot of its windscreen are, from its middle toward the bow."""
 WINDSCREEN_TILT, WINDSCREEN_HEIGHT, WINDSCREEN_WIDTH = 30, 0.16, 0.38
 """It leans back toward the stern by the tilt, in degrees."""
-BOLLARDS = ((-1.02, -1.08), (-1.02, -0.24))
+BOLLARDS = ((-1.02, BOAT[1] - 0.42), (-1.02, BOAT[1] + 0.42))
 TUBES = (0.55, -0.16)
-BOARDS = ((1.0, -0.34, -8, 12), (1.27, -0.27, 6, 24))  # x, y, lean and turn of the yellow and the pink
+BOARDS = ((0.88, -0.36, -8, 12), (1.13, -0.3, 6, 24))  # x, y, lean and turn of the yellow and the pink
 TABLE = (1.25, 0.82)
 TABLE_TOP, TABLE_SEAT, TABLE_REACH = 0.38, 0.235, 0.33
 BENCH = (-1.38, 1.12)
 """Facing the shore end of the pier, its seat 0.17 high."""
-SHORE_POSTS, SHORE_SAG = ((0.76, -0.76), (1.27, -0.8), (1.8, -0.78)), 0.05
-BUOY_POSTS, BUOY_SAG = ((-1.85, 0.66), (-1.42, 0.72)), 0.03
+SHORE_POSTS, SHORE_SAG = ((1.3, -0.32), (1.44, 0.0), (1.52, 0.3)), 0.05
+BUOY_POSTS, BUOY_SAG = ((-1.32, 0.1), (-1.17, -0.15)), 0.03
 """Two fences of short posts, with how far the rope between each pair sags."""
 ROPE_HIGH = 0.23
-PINES = ((-1.78, 1.3, 0.45), (1.76, 1.26, 0.5))
+PINES = ((-1.78, 1.3, 0.45), (1.75, 1.8, 0.42))
 
-# The water's edge, counter-clockwise from above: a bay at the front left, running on along the front.
-BAY = [(-1.86, 0.36), (-1.9, -0.5), (-1.84, -1.3), (-1.2, -1.44), (0.0, -1.45), (1.0, -1.45), (1.62, -1.42), (1.84, -1.28)]
-BAY += [(1.86, -1.05), (1.55, -0.88), (0.95, -0.86), (0.45, -0.7), (0.2, -0.32), (0.08, 0.16), (-0.28, 0.46), (-0.9, 0.55), (-1.5, 0.54)]
-
-
-def inset(points, by):
-    """The outline moved `by` inward (outward if negative), each point along the normal of the line between its two
-    neighbours."""
-    result = []
-    for i, (x, y) in enumerate(points):
-        (ax, ay), (bx, by_) = points[i - 1], points[(i + 1) % len(points)]
-        nx, ny = -(by_ - ay), bx - ax  # pointing inward for a counter-clockwise outline
-        length = math.hypot(nx, ny) or 1
-        result.append((x + nx / length * by, y + ny / length * by))
-    return result
+LAND = [(-1.3, -0.2), (-1.0, -0.38), (-0.5, -0.52), (0.15, -0.68), (0.8, -0.72), (1.2, -0.56), (1.42, -0.25)]
+LAND += [(1.55, 0.15), (1.72, 0.55), (1.92, 0.85), (1.97, 1.15), (1.0, 1.2), (0.0, 1.17), (-1.0, 1.21), (-1.97, 1.15)]
+LAND += [(-1.9, 0.85), (-1.65, 0.5), (-1.45, 0.12)]
+"""Points on the edge of the dock's own ground, counter-clockwise from above. In front it stops short of the boat's
+bow; its sides curve in toward the sea, so its bank is under the island's water by the sides of its tiles wherever the
+island's coast runs back across them; at the back it stops just inside the back row, under the island's snow."""
 
 
 def ground(m):
-    """Snow over the whole footprint, and the bay set into it, with a foamy edge."""
-    corner = m.q(10, 4)
-    outline = []
-    for cx, cy, start in ((1.66, -1.16, -90), (1.66, 1.16, 0), (-1.66, 1.16, 90), (-1.66, -1.16, 180)):
-        outline += [
-            (cx + 0.32 * math.cos(math.radians(start + 90 * k / corner)), cy + 0.32 * math.sin(math.radians(start + 90 * k / corner)))
-            for k in range(corner + 1)
-        ]
-    m.loft(
-        [[(x, y, 0) for x, y in outline], [(x * 0.995, y * 0.99, GROUND) for x, y in outline]],
-        lambda f: SNOW if f.normal.z > 0.5 else SNOW_SHADE,
-    )
-    edge = rounded(BAY)
-    for by, z, color in ((0.0, 0.034, FOAM), (0.035, 0.038, WATER_LIGHT), (0.1, 0.042, WATER)):
-        blob(m, inset(edge, by), z, color)
-    # Ripples round the posts and the boat.
-    for x, y in [p for p in PIER_POSTS if p[1] < 0.3] + [(BOAT[0], BOAT[1] - 0.58)]:
-        with m.at(x, y, 0.042):
+    """The dock's own ground over the middle rows, and ripples round what stands in the sea."""
+    shore(m, LAND)
+    for x, y in [p for p in PIER_POSTS if p[1] < -1] + [(BOAT[0] + 0.26, BOAT[1] - 0.2)]:
+        with m.at(x, y, SEA_LEVEL + 0.003):
             m.ring(0.09, 0.004, FOAM)
 
 
-def post(m, x, y, top, size=0.1, icicles=0):
-    """A square wooden post `top` high with a cap of snow, and icicles hanging from the cap."""
+def post(m, x, y, top, size=0.1, icicles=0, foot=0.0):
+    """A square wooden post from `foot` up to `top` with a cap of snow, and icicles hanging from the cap."""
     with m.at(x, y):
-        m.box(size, size, top, POST, bevel=0.012)
+        with m.at(z=foot):
+            m.box(size, size, top - foot, POST, bevel=0.012)
         with m.at(z=top - 0.02):
             m.box(size + 0.006, size + 0.006, 0.02, POST_TOP)
         with m.at(z=top):
@@ -104,14 +90,12 @@ def icicle(m, length):
 
 
 def pier(m):
-    """Planks across two beams, on posts that stand up past the deck, resting on a bank of snow at the shore."""
+    """Planks across two beams, on posts that stand in the sea and up past the deck, its end resting on the snow."""
     length = PIER_BACK - PIER_FRONT
     middle = (PIER_BACK + PIER_FRONT) / 2
-    with m.at(PIER_X, 0.82, GROUND - 0.01):  # the bank of snow its end rests on, behind the water's edge
-        drift(m, 0.74, 0.32, DECK - 0.05, sides=m.q(20, 10))
     for s in (-1, 1):
-        with m.at(PIER_X + s * (PIER_W / 2 - 0.05), middle, DECK - 0.1):
-            m.box(0.06, length, 0.075, BEAM)
+        with m.at(PIER_X + s * (PIER_W / 2 - 0.05), middle - 0.03, DECK - 0.1):
+            m.box(0.06, length - 0.06, 0.075, BEAM)
     with m.at(PIER_X, PIER_FRONT + 0.05, DECK - 0.12):
         m.box(PIER_W, 0.06, 0.08, BEAM)
     count = round(length / 0.12)
@@ -121,16 +105,17 @@ def pier(m):
             m.box(PIER_W + 0.02, step - 0.014, 0.026, (PLANK, PLANK_DARK)[k % 2])
     for k, (x, y) in enumerate(PIER_POSTS):
         front = y < PIER_FRONT + 0.1
-        post(m, x, y, POST_TOP_Z + (0.03 if front else 0), 0.11 if front else 0.09, icicles=3 if front else (1 if k < 4 else 0))
-    # A crate at the back, with snow on its lid.
-    with m.at(PIER_X - 0.2, 0.58, DECK, turn=8):
+        top = POST_TOP_Z + (0.03 if front else 0)
+        post(m, x, y, top, 0.11 if front else 0.09, icicles=3 if front else (1 if k < 4 else 0), foot=POST_FOOT)
+    # A crate at the shore end, with snow on its lid.
+    with m.at(PIER_X - 0.2, PIER_BACK - 0.35, DECK, turn=8):
         m.box(0.17, 0.17, 0.15, "#b98a4e", bevel=0.01)
         for s in (-1, 1):
             with m.at(0, -0.087, 0.075, lean=s * 45):
                 m.box(0.2, 0.006, 0.025, "#8c6232")
         with m.at(z=0.15):
             m.snow(0.17, 0.17, 0.05, drip=0.03, seed=2, corner=0.4, detail=0.6)
-    with m.at(PIER_X - 0.2, 0.4, DECK - 0.005):  # and a low drift on the planks before it, by the edge
+    with m.at(PIER_X - 0.2, PIER_BACK - 0.6, DECK - 0.005):  # and a low drift on the planks before it, by the edge
         drift(m, 0.2, 0.14, 0.045, seed=3, sides=m.q(20, 10))
     # Bollards along the boat's side, a coil of rope by one.
     for x, y in BOLLARDS:
@@ -321,12 +306,12 @@ def rock(m, r, seed):
 def build(m):
     ground(m)
     pier(m)
-    with m.at(*BOAT):
+    with m.at(*BOAT, BOAT_Z):
         boat(m)
-    # Ropes from the bollards to the boat's cleats.
+    # Ropes from the bollards down to the boat's cleats.
     for (x, y), end in zip(BOLLARDS, (-0.42, 0.42)):
-        tie = (BOAT[0] + 0.215, BOAT[1] + end * 0.95, GUNWALE + 0.03)
-        low = ((x + tie[0]) / 2, (y + tie[1]) / 2, DECK - 0.05)
+        tie = (BOAT[0] + 0.215, BOAT[1] + end * 0.95, BOAT_Z + GUNWALE + 0.03)
+        low = ((x + tie[0]) / 2, (y + tie[1]) / 2, tie[2] - 0.05)
         m.tube(curve([(x, y, DECK + 0.06), low, tie], m.q(8, 5)), m.q(0.011, 0.015), ROPE, sides=m.q(6, 4))
     with m.at(*TUBES):
         tube_stack(m)
@@ -343,17 +328,9 @@ def build(m):
     rope_posts(m, BUOY_POSTS, BUOY_SAG)
     with m.at(BUOY_POSTS[1][0], BUOY_POSTS[1][1] - 0.045, 0.16):
         lifebuoy(m)
-    # Rocks along the water's edge, as on the original's shore.
-    for x, y, r in (
-        (-1.76, 0.5, 0.15),
-        (-1.6, 0.58, 0.1),
-        (0.26, -0.6, 0.13),
-        (0.38, -0.78, 0.09),
-        (1.8, -0.88, 0.11),
-        (1.0, -0.84, 0.08),
-        (-1.8, -1.3, 0.11),
-    ):
-        with m.at(x, y, -0.02):
+    # Rocks at the water's edge, as on the original's shore.
+    for x, y, r in ((0.1, -1.0, 0.24), (0.42, -1.15, 0.15), (0.85, -1.15, 0.22), (1.45, -0.85, 0.18), (-1.7, -0.5, 0.2)):
+        with m.at(x, y, SEA_LEVEL - 0.1):
             rock(m, r, seed=x * 5 + y)
     for x, y, size in PINES:
         with m.at(x, y, scale=size):

@@ -55,6 +55,21 @@ test("builds, turns, moves and removes using only taps", async ({ page }) => {
   await expectTile(page, 25, 25, undefined)
 })
 
+test("a Dock tapped near the coast slides to the shore, turned to face the sea", async ({ page }) => {
+  await build(page).getByRole("button", { name: "Dock" }).tap()
+  await expect(placing(page).getByRole("button", { name: "Rotate" })).toBeHidden()
+  const place = placing(page).getByRole("button", { name: "Place" })
+  await tapTile(page, 22, 22) // far from the sea
+  await expect(place).toBeDisabled()
+  const south = { x: 25, z: 39, rotation: 0 } // further out than the tap, and facing south
+  await tapTile(page, 26, 37)
+  await expect(place).toBeEnabled()
+  await page.screenshot({ path: "test-results/touch-dock.png" })
+  await place.tap()
+  await expect(placing(page)).toBeHidden() // there can only be one
+  expect(await keptObjects(page)).toEqual([{ type: "dock", ...south }])
+})
+
 test("a tap alone builds nothing until it is confirmed", async ({ page }) => {
   const igloo = build(page).getByRole("button", { name: "Igloo" })
   await igloo.tap()

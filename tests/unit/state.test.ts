@@ -118,5 +118,5 @@ test("a lighthouse can't be moved away from the sea", () => {
   island.load([{ type: "lighthouse", x: 4, z: 15, rotation: 0 }])
   const { id } = island.objectAt(4, 15)!
   expect(island.move(id, at(15, 15))).toBe(false)
-  expect(island.move(id, at(4, 16))).toBe(true)
+  expect(island.move(id, at(3, 16))).toBe(true)
 })

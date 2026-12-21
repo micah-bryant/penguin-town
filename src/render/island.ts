@@ -1,26 +1,47 @@
 import * as THREE from "three"
-import { coastRadius } from "../sim/grid"
+import { coastRadius, SEA_LEVEL } from "../sim/grid"
 
 const OUTLINE_POINTS = 192
-const SNOW_RINGS = 14
-const SEA_LEVEL = -1.7
+const SNOW_RINGS = 9
 
 const SNOW = new THREE.Color(0xf4faff)
 const SNOW_SHADE = new THREE.Color(0xdcedf9)
 
-/** Cross-section of the coast, from the snow edge down to below the waterline. */
-const COAST_RINGS = [
-  { out: 0, y: 0, color: 0xf4faff },
-  { out: 0.5, y: -0.25, color: 0xeaf6ff },
-  { out: 0.7, y: -0.9, color: 0xbfe3f7 },
-  { out: 1.1, y: -1.5, color: 0x8ccbee },
-  { out: 1.9, y: -2.4, color: 0x5fb0df },
+interface Ring {
+  /** How far beyond the edge of the snow, or from the middle of the island if `round`. */
+  out: number
+  y: number
+  /** Left out where it is snow, which has its own shade everywhere. */
+  color?: number
+  round?: true
+}
+
+/**
+ * Cross-section of the beach, from the snow edge down to below the water, which it goes under 0.4 out. Tiles of the
+ * sea start 0.5 out (SEA_START in src/sim/grid.ts), so they are in the water all over.
+ */
+const COAST_RINGS: Ring[] = [
+  { out: 0, y: 0 },
+  { out: 0.12, y: -0.03, color: 0xf3efe4 },
+  { out: 0.4, y: SEA_LEVEL, color: 0xe6dcc6 },
+  { out: 0.9, y: SEA_LEVEL - 0.4, color: 0xd2c6ad },
+]
+/**
+ * The water, pale where it is shallow by the beach and deeper further out, then the open sea to the horizon. It starts
+ * under the beach, so there is no gap between them.
+ */
+const SEA_RINGS: Ring[] = [
+  { out: 0.2, y: SEA_LEVEL, color: 0x9fe3f2 },
+  { out: 0.9, y: SEA_LEVEL, color: 0x8bd8ef },
+  { out: 2.6, y: SEA_LEVEL, color: 0x5cbbe6 },
+  { out: 5, y: SEA_LEVEL, color: 0x3f9fd8 },
+  { out: 400, y: SEA_LEVEL, color: 0x3f9fd8, round: true },
 ]
 
-/** Soft drifts: 0 is bright snow, 1 is the deepest shade. */
-function driftShade(x: number, z: number): number {
+/** Colors the snow at a point, with soft drifts of shade. */
+function shadeSnow(color: THREE.Color, x: number, z: number): THREE.Color {
   const waves = Math.sin(x * 0.45 + Math.sin(z * 0.3) * 1.6) + Math.sin(z * 0.6 + Math.sin(x * 0.25) * 2)
-  return THREE.MathUtils.smoothstep(waves, -0.4, 2)
+  return color.lerpColors(SNOW, SNOW_SHADE, THREE.MathUtils.smoothstep(waves, -0.4, 2))
 }
 
 function createSnow(): THREE.Mesh {
@@ -34,7 +55,7 @@ function createSnow(): THREE.Mesh {
     const x = position.getX(i) * radius
     const z = position.getZ(i) * radius
     position.setXYZ(i, x, 0, z)
-    color.lerpColors(SNOW, SNOW_SHADE, driftShade(x, z)).toArray(colors, i * 3)
+    shadeSnow(color, x, z).toArray(colors, i * 3)
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3))
   const snow = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }))
@@ -42,28 +63,33 @@ function createSnow(): THREE.Mesh {
   return snow
 }
 
-function createCoast(): THREE.Mesh {
+/** Bands that follow the coastline all the way round, from one ring to the next. */
+function createRings(rings: readonly Ring[]): THREE.Mesh {
   const positions: number[] = []
   const colors: number[] = []
   const color = new THREE.Color()
 
-  const vertex = (index: number, ring: (typeof COAST_RINGS)[number]) => {
+  const vertex = (index: number, ring: Ring) => {
     const angle = (index / OUTLINE_POINTS) * Math.PI * 2
-    const radius = coastRadius(angle) + ring.out
-    positions.push(Math.cos(angle) * radius, ring.y, Math.sin(angle) * radius)
-    color.set(ring.color).toArray(colors, colors.length)
+    const radius = ring.round ? ring.out : coastRadius(angle) + ring.out
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
+    positions.push(x, ring.y, z)
+    if (ring.color === undefined) shadeSnow(color, x, z)
+    else color.set(ring.color)
+    color.toArray(colors, colors.length)
   }
 
   for (let i = 0; i < OUTLINE_POINTS; i++) {
-    for (let r = 1; r < COAST_RINGS.length; r++) {
-      const upper = COAST_RINGS[r - 1]!
-      const lower = COAST_RINGS[r]!
-      vertex(i, upper)
-      vertex(i + 1, upper)
-      vertex(i + 1, lower)
-      vertex(i, upper)
-      vertex(i + 1, lower)
-      vertex(i, lower)
+    for (let r = 1; r < rings.length; r++) {
+      const inner = rings[r - 1]!
+      const outer = rings[r]!
+      vertex(i, inner)
+      vertex(i + 1, inner)
+      vertex(i + 1, outer)
+      vertex(i, inner)
+      vertex(i + 1, outer)
+      vertex(i, outer)
     }
   }
 
@@ -74,15 +100,6 @@ function createCoast(): THREE.Mesh {
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }))
 }
 
-function createSea(): THREE.Mesh {
-  const sea = new THREE.Mesh(
-    new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: 0x3f9fd8 }),
-  )
-  sea.position.y = SEA_LEVEL
-  return sea
-}
-
 export function createIsland(): THREE.Group {
-  return new THREE.Group().add(createSnow(), createCoast(), createSea())
+  return new THREE.Group().add(createSnow(), createRings(COAST_RINGS), createRings(SEA_RINGS))
 }

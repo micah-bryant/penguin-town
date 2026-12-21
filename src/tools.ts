@@ -1,9 +1,19 @@
 import { MOUSE, TOUCH } from "three"
 import type { MapControls } from "three/addons/controls/MapControls.js"
 import type { ObjectLayer } from "./render/objects"
-import { type Picker, type PlacementGuide, snapToGrid } from "./render/placement"
+import type { Picker, PlacementGuide } from "./render/placement"
 import { catalogEntry, type ObjectType } from "./sim/catalog"
-import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, tilesBetween, turn, type Point } from "./sim/grid"
+import {
+  GRID_SIZE,
+  isOnMap,
+  middleOf,
+  type Point,
+  type Rotation,
+  type Spot,
+  spotAimedAt,
+  tilesBetween,
+  turn,
+} from "./sim/grid"
 import type { Island, PlacedObject } from "./sim/state"
 
 /** A press that travels further than this many pixels is a drag, not a click. */
@@ -82,12 +92,13 @@ export class Tools {
     const object = this.#parts.island.get(id)
     if (!object) return
     this.#rotation = object.rotation
-    const { width, depth } = footprint(object.type, object.rotation)
-    this.#aim = { x: object.x + width / 2, z: object.z + depth / 2 }
+    this.#aim = middleOf(object.type, object)
     this.#enter({ kind: "move", id, type: object.type })
   }
 
+  /** Turns what is in hand. What stands on the shore is turned to face the sea instead. */
   rotate() {
+    if (this.#mode.kind === "select" || catalogEntry(this.#mode.type).at === "shore") return
     this.#rotation = turn(this.#rotation)
     this.refresh()
   }
@@ -147,9 +158,10 @@ export class Tools {
   #target(): { spot: Spot; allowed: boolean } | undefined {
     const mode = this.#mode
     if (mode.kind === "select" || !this.#aim || !this.#aimedAtIsland(this.#aim)) return undefined
-    const spot = snapToGrid(mode.type, this.#rotation, this.#aim)
-    const allowed = this.#parts.island.canPlace(mode.type, spot, mode.kind === "move" ? mode.id : undefined)
-    return { spot, allowed }
+    const movingId = mode.kind === "move" ? mode.id : undefined
+    return spotAimedAt(mode.type, this.#rotation, this.#aim, (spot) =>
+      this.#parts.island.canPlace(mode.type, spot, movingId),
+    )
   }
 
   #aimedAtIsland({ x, z }: Point): boolean {
@@ -266,7 +278,7 @@ export class Tools {
     // The click missed every model, but may still be on a tile that one covers.
     const point = picker.ground(event.clientX, event.clientY)
     const tile: Spot = { x: Math.floor(point?.x ?? -1), z: Math.floor(point?.z ?? -1), rotation: 0 }
-    const object = isLand(tile.x, tile.z) ? island.objectAt(tile.x, tile.z) : undefined
+    const object = isOnMap(tile.x, tile.z) ? island.objectAt(tile.x, tile.z) : undefined
     this.#enter({ kind: "select", id: object?.id })
   }
 

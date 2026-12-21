@@ -1,20 +1,15 @@
 """The cove at Christmas, after the original's Cove at its 2008 Christmas Party (garland with a red bow along the fire's
 edge, a candy cane by the fire, strings of big bulbs) and in 2012 (a Santa hat on a statue, baubles hung about):
 bulbs under the edges of the lifeguard hut's roof, garland along the front of the log before the fire, a candy cane by
-the fire, a swag of garland on the right of the deck's railing, a Santa hat left on the lifeguard's chair, and gold
-stars on the pines. The surf shack has a decoration of its own."""
+the fire, a swag of garland along the deck's railing, a Santa hat left on the lifeguard's chair, and gold
+stars on the pines."""
 
 import math
 
 from holiday.kit import DARK_GREEN, GREEN, RED, bow, candy_cane, light_string, sag, santa_hat, star
+from models.cove import CHAIR, DECK, DECK_FLOOR, DECK_RAIL, FIRE, HUT, LOGS, PINES
 
-# Where the base script puts its pieces, from blender/models/cove.py.
-FIRE = (-1.2, -0.45)
-FRONT_LOG = (-0.12, -0.5, -22, 0.6)  # where it lies from the fire, its turn, and its length
-HUT = (0.36, 0.92)
-CHAIR = (-0.42, 0.72, 10)
-DECK = (1.42, 0.1)
-PINES = ((-1.7, 1.2, 0.6), (-1.76, -1.12, 0.42), (-0.36, 1.26, 0.5))
+FRONT_LOG = LOGS[2]
 PINE_TOP = 1.25  # the top of a pine of size 1, from blender/holiday/pineTree.py
 
 
@@ -41,27 +36,25 @@ def build(m):
     with m.at(fx + lx, fy + ly, turn=turn):
         # On its front face, away from the fire, as a penguin sits on its top.
         face, z = -0.095, 0.09
-        # It stops short of the log's right end, which the walk past the fire comes near; the bow is on the left.
-        rope(m, [(-length * 0.42, face, z), (length * 0.25, face, z)], 0.026, 0.0, m.q(8, 3))
+        # Only on its left half: a penguin comes up to the log from the front to sit right of its middle.
+        rope(m, [(-length * 0.42, face, z), (-length * 0.1, face, z)], 0.026, 0.0, m.q(8, 3))
         for k in range(m.q(5, 3)):
-            with m.at(-length * 0.3 + length * 0.5 * k / (m.q(5, 3) - 1), face - 0.025, z - 0.025):
+            with m.at(-length * 0.34 + length * 0.22 * k / (m.q(5, 3) - 1), face - 0.025, z - 0.025):
                 m.ball(0.022, (RED, "#f6c431", "#2f7fe6")[k % 3], sides=m.q(10, 5))
         with m.at(-length * 0.42, face - 0.03, z + 0.01):
             bow(m, 0.13)
     # A candy cane stuck in the snow beside the fire.
-    # Outside the fire's stones, clear of the walk past it, hooked away from the flames.
-    with m.at(fx + 0.4, fy, turn=-90):
+    # Outside the fire's stones, clear of the walk past it, turned so its hook shows from the front and the side.
+    with m.at(fx + 0.4, fy, turn=-45):
         candy_cane(m, 0.42, 0.022, steps=m.q(40, 12), stripe=m.q(3, 2), sides=m.q(10, 5))
 
     # Swags of garland between the posts of the deck's railing, which stand round its front at 0.45.
     dx, dy = DECK
-    posts = [(dx + 0.45 * math.cos(a), dy + 0.45 * math.sin(a), 0.12 + 0.17) for a in (math.radians(195 + 37.5 * k) for k in range(5))]
-    # Only on the right: penguins step onto the deck past the first posts and stand at the rail by the middle one.
-    rope(m, posts[3:], 0.022, 0.06, m.q(6, 3))
-    for k, (px, py, pz) in enumerate(posts):
-        if k >= 3:
-            with m.at(px, py, pz + 0.01):
-                m.ball(0.028, RED, sides=m.q(10, 5))
+    posts = [(dx + 0.45 * math.cos(a), dy + 0.45 * math.sin(a), DECK_FLOOR + 0.17) for a in DECK_RAIL]
+    rope(m, posts, 0.022, 0.06, m.q(6, 3))
+    for px, py, pz in posts:
+        with m.at(px, py, pz + 0.01):
+            m.ball(0.028, RED, sides=m.q(10, 5))
 
     # A Santa hat hung on the top of the lifeguard chair's back.
     cx, cy, turn = CHAIR

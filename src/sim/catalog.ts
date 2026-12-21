@@ -9,8 +9,11 @@ export interface CatalogEntry {
   paintable?: true
   /** An island can only have one. */
   unique?: true
-  /** Where it has to stand: on land near the coast, or in the sea. Anything else can stand anywhere on land. */
-  at?: "coast" | "sea"
+  /**
+   * Where it has to stand: on land near the coast, in the sea, or on the shore, with its back row on land and its front
+   * row in the sea. Anything else can stand anywhere on land.
+   */
+  at?: "coast" | "sea" | "shore"
 }
 
 /** A building there can only be one of. */
@@ -50,8 +53,8 @@ const CATALOG = {
   lighthouse: landmark("Lighthouse", [2, 2], "coast"),
   snowForts: place("Snow Forts", [3, 4]),
   petPark: place("Pet Park", [4, 4]),
-  cove: place("Cove", [4, 3], "coast"),
-  dock: place("Dock", [4, 3], "coast"),
+  cove: place("Cove", [4, 4], "shore"),
+  dock: place("Dock", [4, 4], "shore"),
   skatePark: place("Skate Park", [4, 4]),
   iceberg: place("Iceberg", [5, 4], "sea"),
   path: { ...decoration("Path"), paintable: true },

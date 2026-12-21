@@ -198,3 +198,39 @@ test("the iceberg only goes in the sea", async ({ page }) => {
   await page.mouse.click(...inTheWater)
   await expect(selected(page)).toContainText("Iceberg")
 })
+
+test("the Dock turns its water to the sea and slides to the nearest spot on the shore, placed or moved", async ({
+  page,
+}) => {
+  await menuItem(page, "Dock").click()
+  const placing = page.getByRole("region", { name: "Placing" })
+  await expect(placing).toContainText("on the shore")
+  await expect(placing.getByRole("button", { name: "Rotate" })).toBeHidden() // the coast decides
+
+  // Far from the sea it can't go, and R doesn't turn it: shown again in the same spot after R, it looks the same.
+  const [x, y] = onScreen(page, 22, 22)
+  const ghost = () => page.screenshot({ clip: { x: x - 150, y: y - 120, width: 300, height: 240 } })
+  await page.mouse.move(x, y)
+  const unturned = await settledPicture(ghost)
+  await page.keyboard.press("r")
+  await page.mouse.move(...onScreen(page, 25, 22))
+  const aside = await settledPicture(ghost, unturned)
+  await page.mouse.move(x, y)
+  expect((await settledPicture(ghost, aside)).equals(unturned)).toBe(true)
+  await page.mouse.click(x, y)
+  await expect(menuItem(page, "Dock")).not.toContainText("built")
+
+  // By the west coast, two tiles in from the sand: it slides out to the shore and turns to the west.
+  const west = { x: 0, z: 21, rotation: 3 }
+  await page.mouse.click(...onScreen(page, 4, 23))
+  await expect(menuItem(page, "Dock")).toContainText("built")
+  expect(await keptObjects(page)).toEqual([{ type: "dock", ...west }])
+  await page.screenshot({ path: "test-results/building-dock.png" })
+
+  await clickTile(page, 3, 22) // its back row, on the snow
+  await selected(page).getByRole("button", { name: "Move", exact: true }).click()
+  const north = { x: 23, z: 5, rotation: 2 }
+  await clickTile(page, 24.5, 8) // clearly nearer that spot than the next one along
+  await expect(selected(page)).toContainText("Dock")
+  expect(await keptObjects(page)).toEqual([{ type: "dock", ...north }])
+})

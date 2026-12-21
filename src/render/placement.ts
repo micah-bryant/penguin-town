@@ -1,15 +1,15 @@
 import * as THREE from "three"
 import { catalogEntry, type ObjectType } from "../sim/catalog"
-import { footprint, GRID_SIZE, isLand, type Rotation, type Spot, type Point } from "../sim/grid"
+import { footprint, GRID_SIZE, isLand, type Point, SEA_LEVEL, type Spot } from "../sim/grid"
 import type { Model } from "./assets"
-import { centerOf, facing } from "./objects"
+import { centerOf, standAt } from "./objects"
 
 const ALLOWED = 0x3ecf5b
 const BLOCKED = 0xe8483f
 /** Markers also have to show on top of path tiles. */
 const MARKER_HEIGHT = 0.09
 /** Just above the water. Everything on land stands at 0. */
-export const AFLOAT_HEIGHT = -1.6
+export const AFLOAT_HEIGHT = SEA_LEVEL + 0.1
 const SELECTION_BORDER = 0.15
 
 const isAfloat = (type: ObjectType) => catalogEntry(type).at === "sea"
@@ -46,17 +46,6 @@ export class Picker {
     if (!this.ray(clientX, clientY).ray.intersectPlane(this.#ground, this.#hit)) return undefined
     return { x: this.#hit.x + GRID_SIZE / 2, z: this.#hit.z + GRID_SIZE / 2 }
   }
-}
-
-/** The first tile of a row of `size` tiles, centered on `value` as closely as possible and kept on the map. */
-function snap(value: number, size: number): number {
-  return THREE.MathUtils.clamp(Math.round(value - size / 2), 0, GRID_SIZE - size)
-}
-
-/** Centers a footprint on a point, snapped to tiles and kept on the map. */
-export function snapToGrid(type: ObjectType, rotation: Rotation, point: Point): Spot {
-  const { width, depth } = footprint(type, rotation)
-  return { x: snap(point.x, width), z: snap(point.z, depth), rotation }
 }
 
 /** The outline of every tile on land. */
@@ -107,8 +96,7 @@ export class PlacementGuide {
     const color = allowed ? ALLOWED : BLOCKED
     this.#ghost.geometry = this.#models[type].geometry
     this.#ghost.material.color.set(color)
-    centerOf(type, spot, this.#ghost.position)
-    facing(spot.rotation, this.#ghost.quaternion)
+    standAt(type, spot, this.#ghost)
     this.#pad.material.color.set(color)
     this.#frame(this.#pad, type, spot)
     this.#ghost.visible = this.#pad.visible = true

@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest"
 import { catalogEntry, OBJECT_TYPES, type ObjectType } from "../../src/sim/catalog"
 import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
-import { footprint, GRID_SIZE, isLand, type Rotation } from "../../src/sim/grid"
+import { footprint, GRID_SIZE, isLand, type Rotation, spotsThatSuit } from "../../src/sim/grid"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import { Island } from "../../src/sim/state"
 import { CROWD, LONGEST_TRIP, PET_DISTANCE, PLAY_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
@@ -79,6 +79,21 @@ test("whichever way a place is turned, penguins come in next to it and keep to i
   }
 })
 
+test.each(OBJECT_TYPES.filter((type) => catalogEntry(type).at === "shore"))(
+  "wherever the %s fits on the shore, penguins come in to it from the land",
+  (type) => {
+    const spots = spotsThatSuit(type)
+    expect(spots.length).toBeGreaterThan(10)
+    for (const spot of spots) {
+      const island = new Island()
+      island.place(type, spot)
+      const hangouts = hangoutsAt(island.objects, openOn(island))
+      expect(hangouts.length, JSON.stringify(spot)).toBeGreaterThan(2)
+      for (const { door } of hangouts) expect(isLand(door!.x, door!.z)).toBe(true)
+    }
+  },
+)
+
 /** How far above its feet a penguin may brush its own model, such as the boat's cushions it steps over or a bank of
  * snow. */
 const SCUFF = 0.05
@@ -87,9 +102,6 @@ const SCUFF = 0.05
  * and no higher than the seat plus SCUFF is let through.
  */
 const SEAT = 0.2
-
-/** The places whose penguins still walk through bits of their own models, until their walks are put right. */
-const NOT_YET: ObjectType[] = ["cove"]
 
 /** Every step a penguin takes at a place that goes through its model, with a few of the points it goes through. */
 function throughItsModel(type: ObjectType) {
@@ -116,14 +128,9 @@ function throughItsModel(type: ObjectType) {
   return Object.fromEntries(blocked)
 }
 
-test.each(OBJECT_TYPES.filter((type) => !NOT_YET.includes(type) && hangoutsByEveryWay(atTheMiddle(type)).length > 0))(
+test.each(OBJECT_TYPES.filter((type) => hangoutsByEveryWay(atTheMiddle(type)).length > 0))(
   "penguins at the %s walk round its own model, not through it",
   (type) => expect(throughItsModel(type)).toEqual({}),
-)
-
-// When one of these is put right, this fails until it comes off the list.
-test.fails.each(NOT_YET)("penguins at the %s walk round its own model, not through it, not yet", (type) =>
-  expect(throughItsModel(type)).toEqual({}),
 )
 
 /** Where a thrown snowball comes down. */

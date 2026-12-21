@@ -32,7 +32,8 @@ def block(m, a1, a2, u1, u2, seed):
 
     rows = [ring(RADIUS * 0.97, 0), ring(outer - 0.02, 0)]
     rows.append(ring(outer, m.q(0.025, 0.035)))
-    m.loft(rows, lambda f: WHITE if f.normal.z > 0.45 else (BLUE if (seed % 3) else "#e3eefb"))
+    # Open at the back, which is inside the dome: nobody can see it, and an island can hold a hundred igloos.
+    m.loft(rows, lambda f: WHITE if f.normal.z > 0.45 else (BLUE if (seed % 3) else "#e3eefb"), open_ends=(True, False))
 
 
 def build(m):

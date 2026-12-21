@@ -20,6 +20,29 @@ MATERIALS = ("body", "glow", "tint", "glass")
 
 SNOW = "#f6faff"
 SNOW_SHADE = "#cfdcf2"
+SEA_LEVEL = -0.3
+"""The top of the sea, SEA_LEVEL in src/sim/grid.ts: the island's snow is at 0."""
+
+
+def coast_height(out):
+    """The height of the island's beach so far out from the edge of its snow."""
+    for (a, za, _), (b, zb, _) in itertools.pairwise(BEACH):
+        if out <= b:
+            return za + (zb - za) * max(0, out - a) / (b - a)
+    return BEACH[-1][1]
+
+
+ISLAND_SNOW = "#eef6fd"
+"""The island's own snow, as src/render/island.ts colours it on average, between its brightest and its drifts' shade."""
+BEACH = ((0.0, 0.0, "#f4faff"), (0.12, -0.03, "#f3efe4"), (0.4, SEA_LEVEL, "#e6dcc6"), (0.9, SEA_LEVEL - 0.4, "#d2c6ad"))
+"""The island's beach, from its snow down into the sea: how far out from the edge of the snow, how high, and the colour.
+Keep it in step with COAST_RINGS in src/render/island.ts, so that a shore place's own beach matches the island's."""
+SHORE_TOP = -0.006
+"""The top of a shore place's own ground: a little under the island's snow, so that wherever the island's snow is
+there, it shows, and the place's ground shows only where it reaches out past the island's snow over its beach."""
+SHORE_BANK = tuple((out, coast_height(out + 0.024)) for out in (0.096, 0.376, 0.47))
+"""How far out from the edge of a shore place's own ground each ring of its bank is, and how high. The bank is the
+island's beach from where that has come down to SHORE_TOP, 0.024 out from the snow, with a ring wherever that has one."""
 GLASS = "#93d3e8"
 
 
@@ -81,16 +104,17 @@ class Model:
             self.limbs.append((name, self.bm, self._matrix @ Vector((x, y, z))))
             self.bm = body
 
-    def _commit(self, part, color, material="body", smooth=False):
-        """Colors a finished part and adds it. `color` is a hex string or a function of a face."""
+    def _commit(self, part, color, material="body", smooth=False, blend=False):
+        """Colors a finished part and adds it. `color` is a hex string or a function of a face, or with `blend` a
+        function of a corner's point, so that colours blend across each face from one corner to the next."""
         part.normal_update()
         layer = part.loops.layers.color.new("Color")
         for face in part.faces:
-            shade = rgba(color(face) if callable(color) else color)
+            shade = None if blend else rgba(color(face) if callable(color) else color)
             face.material_index = MATERIALS.index(material)
             face.smooth = smooth
             for loop in face.loops:
-                loop[layer] = shade
+                loop[layer] = rgba(color(loop.vert.co)) if blend else shade
         part.transform(self._matrix)
         mesh = bpy.data.meshes.new("part")
         part.to_mesh(mesh)
@@ -407,6 +431,67 @@ def _add_object(name, shape):
 CAPITAL = 0.69
 
 
+def inset(points, by):
+    """The outline moved `by` inward (outward if negative), each point along the normal of the line between its two
+    neighbours."""
+    result = []
+    for i, (x, y) in enumerate(points):
+        (ax, ay), (bx, by_) = points[i - 1], points[(i + 1) % len(points)]
+        nx, ny = -(by_ - ay), bx - ax  # pointing inward for a counter-clockwise outline
+        length = math.hypot(nx, ny) or 1
+        result.append((x + nx / length * by, y + ny / length * by))
+    return result
+
+
+def beach_color(z):
+    """The colour of the island's beach at a height, blended between the heights BEACH gives."""
+    if z >= BEACH[0][1]:
+        return BEACH[0][2]
+    for (_, high, upper), (_, low, lower) in itertools.pairwise(BEACH):
+        if z >= low:
+            t = (high - z) / (high - low)
+            a, b = rgba(upper), rgba(lower)
+            return "#" + "".join(f"{round((a[k] + (b[k] - a[k]) * t) * 255):02x}" for k in range(3))
+    return BEACH[-1][2]
+
+
+def _spline(a, b, c, d, t):
+    """The point `t` of the way from `b` to `c` on the smooth (Catmull-Rom) curve that comes from `a` and goes on to `d`."""
+    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)
+
+
+def loop(points, count):
+    """`count` points round a smooth closed curve through the given ones, in their order."""
+    result = []
+    n = len(points)
+    for k in range(count):
+        t = k / count * n
+        i = int(t)
+        a, b, c, d = (Vector((*points[(i + o) % n], 0)) for o in (-1, 0, 1, 2))
+        p = _spline(a, b, c, d, t - i)
+        result.append((p.x, p.y))
+    return result
+
+
+def shore(m, outline):
+    """A shore place's own ground, shaped like a little headland of the island's beach: flat at SHORE_TOP inside a
+    smooth closed curve through the `outline` points, given counter-clockwise from above, with SHORE_BANK round it.
+
+    Where the place stands, the island's own snow or beach or sea is there too, at heights of its own: whichever is
+    higher shows. So the bank should be under the island's snow (at 0) or water (SEA_LEVEL) by the edge of the place's
+    tiles, wherever the island could have them there: tests/unit/grid.test.ts holds the edge of the island's snow between
+    0.88 behind the place's middle and 0.5 in front of it. It is flattened against that edge where it would go beyond."""
+    half = 2.0  # from the middle of a place of 4 by 4 tiles to its edge
+    edge = loop(outline, m.q(96, 56))
+
+    def ring(out, z):
+        return [(max(-half, min(half, x)), max(-half, min(half, y)), z) for x, y in inset(edge, -out)]
+
+    rings = [ring(out, z) for out, z in reversed(SHORE_BANK)] + [ring(0, SHORE_TOP)]
+    m.loft(rings, lambda point: beach_color(point.z), open_ends=(True, True), smooth=True, blend=True)
+    m.loft([ring(0, SHORE_TOP - 0.005), ring(0, SHORE_TOP)], ISLAND_SNOW, open_ends=(True, False))
+
+
 def sag(points, droop, per_span=6):
     """Points along a wire hung between the given ones, dipping by `droop` in the middle of each span."""
     result = []
@@ -422,16 +507,15 @@ def sag(points, droop, per_span=6):
 
 
 def curve(points, count):
-    """`count` points along a smooth curve (a Catmull-Rom spline) through the given ones."""
+    """`count` points along a smooth curve through the given ones."""
     pts = [Vector(p) for p in points]
     pts = [2 * pts[0] - pts[1], *pts, 2 * pts[-1] - pts[-2]]
     result = []
     for k in range(count):
         t = k / (count - 1) * (len(points) - 1)
         i = min(int(t), len(points) - 2)
-        t -= i
         a, b, c, d = pts[i : i + 4]
-        result.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)))
+        result.append(tuple(_spline(a, b, c, d, t - i)))
     return result
 
 

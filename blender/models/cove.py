@@ -1,18 +1,53 @@
-"""A snowy beach: logs around a fire, a hut for the lifeguard, a deck with a table, and water to surf in."""
+"""A snowy beach: logs around a fire, a hut for the lifeguard, a deck with a table, and the sea to surf in.
+
+It stands on the shore: its back row on the island's snow and its front row in the sea itself, at SEA_LEVEL. Its own
+ground is a little headland of the island's beach over the rows between, so it runs into the island's beach wherever
+that falls. Penguins come in at the back down a low wooden staircase with handrails and lamps."""
 
 import itertools
 import math
 
-from lib import curve
+from lib import SEA_LEVEL, SHORE_TOP, curve, loop, shore
 from models.campfire import flame
 
 from models import pineTree
 
-BEACH, BEACH_LIGHT, PATH = "#d9d9e8", "#f1f0f8", "#b3a894"
+PATH = "#b3a894"
 WOOD, WOOD_DARK, WOOD_LIGHT = "#a5703c", "#7a4f2a", "#d9ae72"
 TEAL, TEAL_DARK = "#4f9c94", "#3a7570"
 ROCK, ROCK_LIGHT = "#4c4e58", "#70737f"
-WATER, WATER_LIGHT, FOAM = "#1c90cc", "#48b8e4", "#c4ecfa"
+FOAM = "#c4ecfa"
+BOARDWALK = 0.045
+"""The top of the staircase's planks, where penguins walk in."""
+LAND = [(-1.2, -0.6), (-0.6, -0.8), (0.1, -0.84), (0.8, -0.76), (1.25, -0.52), (1.45, -0.15), (1.58, 0.25)]
+LAND += [(1.75, 0.6), (1.93, 0.88), (1.97, 1.15), (1.0, 1.2), (0.0, 1.17), (-1.0, 1.21), (-1.97, 1.15), (-1.92, 0.86)]
+LAND += [(-1.72, 0.56), (-1.55, 0.2), (-1.42, -0.25)]
+"""Points on the edge of the cove's own beach, counter-clockwise from above. Its sides curve in toward the sea, so
+its bank is under the island's water by the sides of its tiles wherever the island's coast runs back across them; at
+the back it stops just inside the back row, under the island's snow."""
+FIRE = (-0.75, 0.05)
+LOGS = ((-0.46, 0.24, 50, 0.56), (0.36, 0.42, -32, 0.6), (-0.1, -0.45, 15, 0.6))
+"""Where each log lies from the fire, its turn and its length."""
+HUT, CHAIR, DECK = (0.05, 1.42), (-0.6, 1.42, 10), (1.0, 0.25)
+DECK_CHAIRS, DECK_FLOOR = 0.36, 0.045
+"""How far each chair is from the middle of the round deck, to either side of its table, and the height of the deck
+under its boards: low, for penguins to step up onto from the beach."""
+DECK_RAIL = [math.radians(a) for a in (250, 270, 290)]
+"""Where the posts of the round deck's railing stand round its front, leaving the way open to its chairs."""
+PINES = ((-1.78, 1.8, 0.42), (-0.36, 1.76, 0.5), (1.62, 1.62, 0.5))
+BACK_ROCKS = ((1.5, 1.3, 0.24), (1.78, 0.98, 0.16))
+"""Dark rocks behind the beach on its right, with a pine, as in the original."""
+LIGHTS_POST = (1.5, 0.56)
+"""The post at the back of the round deck that the hut's string of coloured lights hangs to."""
+PATH_X = -1.1
+"""The middle of the staircase in from the back."""
+FLAT = 0.008
+"""How high things lying flat on the beach stand: over the island's snow at 0 wherever it reaches across the cove's own
+ground, by enough not to flicker from far away."""
+UMBRELLA = (-1.58, 0.7)
+"""Out at the side by the chest, where from the front and from the side it hides neither the fire nor the staircase."""
+TOWELS = ((0.0, -0.1, 4, ("#9a4ab0", "#d88ad8")), (0.36, -0.12, 12, ("#2fa85a", "#8fe8c0")))
+"""Where each towel lies on the beach, its turn and its colours."""
 
 
 def blob(m, points, z, color):
@@ -124,7 +159,7 @@ def chair(m):
     for k in range(3):
         with m.at(-0.1 + k * 0.1, 0.14, 0.46, tilt=-12):
             m.box(0.085, 0.025, 0.36 + (0.05 if k == 1 else 0), white)
-    with m.at(-0.16, -0.3, 0.17, tilt=70):
+    with m.at(0, -0.24, 0.17), m.at(tilt=72):  # leaning on its front
         m.ring(
             0.12,
             0.042,
@@ -132,69 +167,34 @@ def chair(m):
         )
 
 
-def stairs(m):
-    """Up a bank of snow to a ledge between rocks, with lamps beside them."""
-    deep, high, count = 0.085, 0.075, 11
-    slope = deep / high
-    m.loft(
-        [[(x, y, z) for x, y in ((-w, 0.1 + z * slope), (w, 0.1 + z * slope), (w, 0.96), (-w, 0.96))] for w, z in ((0.5, 0), (0.4, 0.7))],
-        "#f4f7fc",
-    )
-    for x, y, size in ((-0.46, 0.42, 0.24), (0.47, 0.5, 0.3), (-0.42, 0.62, 0.32)):
-        with m.at(x, y):
-            rock(m, size)
-    for k in range(count):
-        with m.at(0, k * deep, 0.03 + k * high):
-            m.box(0.46, 0.1, 0.035, ("#b98350", "#a5703c")[k % 2])
-            with m.at(0, 0.02, -0.045):
-                m.box(0.46, 0.05, 0.045, "#5e3a22")
-    top = (count - 1) * deep, 0.03 + (count - 1) * high
+def lamp(m):
+    """A lantern on top of a post: a cap over a warm light."""
+    m.box(0.05, 0.05, 0.03, "#5c606a")
+    with m.at(z=0.065):
+        m.ball(0.045, "#ffe89a", sides=6, material="glow")
+    with m.at(z=0.1):
+        m.cyl(0.055, 0.03, "#5c606a", top=0.015, sides=6)
+
+
+def staircase(m):
+    """The way in at the back, after the original's wooden staircase: low planks between side boards, with a handrail
+    on posts down each side, rising toward the back, and a lantern on the posts at each end. Its planks are only a
+    little over the snow, so penguins walk in on the level."""
+    for k in range(9):
+        with m.at(PATH_X + 0.01 * (-1) ** k, 0.98 + k * 0.11):
+            m.box(0.4, 0.1, BOARDWALK, ("#b98350", "#a5703c")[k % 2])
     for s in (-1, 1):
-        for up, r, color in ((0.0, 0.045, WOOD_DARK), (0.2, 0.032, WOOD)):
-            m.tube([(s * 0.26, -0.05, 0.04 + up), (s * 0.26, top[0], top[1] + up)], r, color, sides=4)
-        for k in (0, 5, 10):
-            with m.at(s * 0.26, k * deep, k * high):
-                m.box(0.06, 0.06, 0.26, WOOD)
-    for k in (1, 5, 9):
-        with m.at(0.33, k * deep, k * high):
-            m.tube([(0, 0, 0), (0, 0, 0.56), (-0.04, -0.02, 0.62), (-0.12, -0.04, 0.62), (-0.14, -0.04, 0.57)], 0.016, "#5c606a", sides=4)
-            with m.at(-0.14, -0.04, 0.5):
-                m.ball(0.05, "#ffe89a", sides=6, material="glow")
-                with m.at(z=0.035):
-                    m.cyl(0.06, 0.03, "#5c606a", top=0.02, sides=6)
-
-
-def shack(m):
-    """A bar under a roof of straw on four bamboo posts."""
-    for x in (-0.32, 0.32):
-        for y in (-0.2, 0.2):
-            with m.at(x, y):
-                m.cyl(0.028, 0.82, "#c9b060", sides=5)
-                for z in (0.36, 0.62):
-                    with m.at(z=z):
-                        m.cyl(0.036, 0.025, "#8f7a34", sides=5)
-    with m.at(0, -0.2):
-        m.box(0.68, 0.14, 0.26, "#7a7d86")
-        with m.at(z=0.26):
-            m.box(0.76, 0.2, 0.04, "#e0cc8a")
-            with m.at(0.16, -0.02, 0.04):
-                m.ball(0.05, "#5fa83a", sides=6)
-    with m.at(0, 0.2):
-        m.box(0.6, 0.03, 0.5, "#5a4428")
-    roof = [(0.46, 0.36, 0.74), (0.45, 0.35, 0.82), (0.28, 0.05, 1.18)]
-    m.loft([[(sx * x, sy * y, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, y, z in roof], "#c9a43c")
-    for k in range(7):  # its ragged edge
-        with m.at(-0.39 + k * 0.13, -0.37, 0.66):
-            m.box(0.1, 0.03, 0.12, ("#dcb850", "#a8842c")[k % 2], top=(1.25, 1))
-    with m.at(0, -0.41, 0.8, tilt=90):
-        m.lathe(
-            [(0.21, 0), (0.21, 0.03), (0.17, 0.035), (0, 0.035)],
-            lambda f: "#4f3a1c" if f.calc_center_median().length < 0.15 else "#d9b878",
-            sides=12,
-            squash=0.62,
-        )
-        with m.at(z=0.045), m.at(tilt=-90):
-            m.text("WAVES", 0.1, "#f2c23a", depth=0.01, width=0.28)
+        with m.at(PATH_X + s * 0.22, 1.42):  # no higher than the planks, for penguins to step past their ends
+            m.box(0.04, 0.96, BOARDWALK, WOOD_DARK)
+        x = PATH_X + s * 0.27
+        rail = [(x, y, 0.36 + 0.12 * (y - 1.16) / 0.74) for y in (1.16, 1.53, 1.9)]
+        for px, py, pz in rail:
+            with m.at(px, py):
+                m.box(0.05, 0.05, pz, WOOD)
+        m.tube([(px, py, pz + 0.01) for px, py, pz in rail], 0.018, WOOD_LIGHT, sides=4)
+        for px, py, pz in (rail[0], rail[-1]):
+            with m.at(px, py, pz + 0.02):
+                lamp(m)
 
 
 def umbrella(m):
@@ -230,104 +230,111 @@ def chest(m):
 
 def deck(m):
     """Round, with a table, two red chairs and a drink."""
-    m.cyl(0.5, 0.12, "#7d4a2a", sides=20)
-    with m.at(z=0.12):
+    m.cyl(0.5, DECK_FLOOR, "#7d4a2a", sides=20)
+    with m.at(z=DECK_FLOOR):
         m.cyl(0.47, 0.008, "#a5683a", sides=20)
         m.cyl(0.06, 0.16, WOOD_DARK, sides=6)
         with m.at(z=0.16):
-            m.box(0.34, 0.28, 0.03, "#e6d49a")
+            m.box(0.24, 0.28, 0.03, "#e6d49a")
             with m.at(-0.07, 0.02, 0.03):
                 m.ball(0.05, "#5fa83a", sides=7)
             with m.at(0.08, -0.02, 0.03):
                 m.cyl(0.02, 0.09, "#3fb4a4", top=0.035, sides=7)
-        around = [(0.45 * math.cos(a), 0.45 * math.sin(a)) for a in (math.radians(195 + 37.5 * k) for k in range(5))]
+        around = [(0.45 * math.cos(a), 0.45 * math.sin(a)) for a in DECK_RAIL]
         for x, y in around:
             with m.at(x, y):
                 m.cyl(0.018, 0.16, "#6a6e78", sides=5)
         for (x1, y1), (x2, y2) in itertools.pairwise(around):
             m.tube([(x1, y1, 0.15), ((x1 + x2) * 0.51, (y1 + y2) * 0.51, 0.09), (x2, y2, 0.15)], 0.012, "#d9b878", sides=3)
         for s in (-1, 1):
-            with m.at(s * 0.3, 0, turn=s * -90):
-                for x in (-0.1, 0.1):
-                    with m.at(x, 0.08):
+            with m.at(s * DECK_CHAIRS, 0, turn=s * -90):
+                for x in (-0.1, 0.1):  # set back, clear of a penguin on the seat
+                    with m.at(x, 0.12):
                         m.cyl(0.018, 0.36, "#d9c27a", sides=5)
-                with m.at(z=0.12):
-                    m.box(0.2, 0.17, 0.03, "#c23a3a")
-                with m.at(0, 0.08, 0.22):
+                with m.at(0, 0.02, 0.12):
+                    m.box(0.2, 0.2, 0.03, "#c23a3a")
+                with m.at(0, 0.12, 0.22):
                     m.box(0.18, 0.025, 0.1, "#c23a3a")
 
 
 def build(m):
-    beach = [(-1.88, -0.6), (-1.5, -1.3), (-0.5, -1.46), (0.9, -1.48), (1.75, -1.3), (1.92, -0.5), (1.85, 0.4), (1.2, 0.62), (0.2, 0.52)]
-    beach += [(-0.6, 0.78), (-1.5, 0.66), (-1.86, 0.2)]
-    for grow, z, color in ((1.0, 0.02, BEACH), (0.96, 0.026, BEACH_LIGHT)):
-        blob(m, [(x * grow, y * grow) for x, y in rounded(beach)], z, color)
-    blob(m, rounded([(-1.45, 0.42), (-0.6, 0.16), (0.5, 0.2), (0.95, 0.34), (0.1, 0.5), (-0.6, 0.72), (-1.3, 0.6)]), 0.03, PATH)
-    # The water comes in at the front right, with a rope of floats across.
-    bay = [(-0.35, -1.2), (0.1, -1.4), (0.9, -1.44), (1.6, -1.28), (1.84, -0.75), (1.4, -0.42), (0.85, -0.6), (0.2, -0.72), (-0.2, -0.92)]
-    for grow, z, color in ((1.0, 0.032, FOAM), (0.95, 0.036, WATER_LIGHT), (0.84, 0.04, WATER)):
-        blob(m, [(0.8 + (x - 0.8) * grow, -0.95 + (y + 0.95) * grow) for x, y in rounded(bay)], z, color)
-    floats = curve([(0.05, -1.3, 0.05), (0.8, -1.34, 0.05), (1.5, -1.18, 0.05), (1.72, -0.75, 0.05)], 8)
+    shore(m, LAND)
+    with m.at(z=SHORE_TOP):
+        blob(
+            m,
+            loop([(-1.3, 0.95), (-0.6, 0.72), (0.3, 0.7), (0.6, 0.82), (0.1, 1.02), (-0.6, 1.1), (-1.25, 1.1)], 24),
+            FLAT - SHORE_TOP,
+            PATH,
+        )
+    # A rope of floats across the sea in front, a board floating by it, and rocks at the water's edge.
+    floats = curve([(-0.3, -1.9, 0), (0.6, -1.94, 0), (1.4, -1.86, 0), (1.85, -1.55, 0)], 8)
+    floats = [(x, y, SEA_LEVEL + 0.01) for x, y, _ in floats]
     m.tube(floats, 0.01, "#e8e4d8", sides=3)
     for k, (x, y, z) in enumerate(floats):
         with m.at(x, y, z):
             m.ball(0.035, ("#f4f4f0", "#2f62c8")[k % 2], sides=6)
-    with m.at(0.85, -0.98, 0.042, turn=-24):
+    with m.at(-1.35, -1.45, SEA_LEVEL - 0.01, turn=20):
         surfboard(m, "#f2e23a", "#d9323a")
-    for x, y, r in ((-0.35, -1.2, 0.24), (-0.1, -1.28, 0.17), (1.78, -0.45, 0.17), (-0.2, 1.1, 0.2), (0.96, 1.05, 0.24)):
+    for x, y, r in ((-0.5, -1.22, 0.3), (-0.15, -1.34, 0.2), (1.62, -0.72, 0.22)):
+        with m.at(x, y, SEA_LEVEL - 0.1):
+            rock(m, r)
+    for x, y, r in ((-0.2, 1.6, 0.2), (0.96, 1.55, 0.24)):
         with m.at(x, y):
             rock(m, r)
 
-    with m.at(-1.2, -0.45):
+    with m.at(*FIRE):
         fire(m)
-        for x, y, turn, length in ((-0.46, 0.24, 50, 0.56), (0.36, 0.42, -32, 0.6), (-0.12, -0.5, -22, 0.6)):
+        for x, y, turn, length in LOGS:
             with m.at(x, y, turn=turn):
                 log(m, length)
-    with m.at(0.36, 0.92):
+    with m.at(*HUT):
         hut(m)
-    with m.at(-0.42, 0.72, turn=10):
+    with m.at(*CHAIR[:2], turn=CHAIR[2]):
         chair(m)
-    with m.at(-1.4, 0.1):
+    with m.at(*UMBRELLA, scale=0.8):
         umbrella(m)
-    with m.at(-1.74, 0.5, turn=15):
+    with m.at(-1.72, 1.0, turn=15):
         chest(m)
-    for x, y, turn, colors in ((-0.35, -0.2, 18, ("#9a4ab0", "#d88ad8")), (0.08, -0.22, 14, ("#2fa85a", "#8fe8c0"))):  # towels
-        with m.at(x, y, 0.028, turn=turn):
-            m.sheet([[(-0.15, v, 0), (0.15, v, 0)] for v in (-0.3, 0.3)], colors[0])
+    for x, y, turn, colors in TOWELS:
+        with m.at(x, y, FLAT, turn=turn):
+            m.sheet([[(-0.14, v, 0), (0.14, v, 0)] for v in (-0.27, 0.27)], colors[0])
             for k in range(3):
                 with m.at(-0.05 + 0.08 * (k % 2), -0.18 + k * 0.18, 0.004):
                     m.cyl(0.055, 0.002, colors[1], sides=8)
-    # Boards standing in the snow, a boardwalk, and lights on a string.
-    for x, color, stripe in ((1.03, "#e0301e", "#f9a01b"), (1.22, "#ee6f8e", "#ffffff")):
-        with m.at(x, 0.72, 0.47, tilt=80), m.at(turn=90):
+    # Boards standing in the snow, in colours of their own, not the Surf Shop's; a boardwalk to the deck; and lights on
+    # a string from the hut to a post behind the deck.
+    for x, color, stripe in ((0.82, "#2f8fd8", "#ffffff"), (0.97, "#3fb48a", "#f2e23a")):
+        with m.at(x, 1.45, 0.47, tilt=80), m.at(turn=90):
             surfboard(m, color, stripe, 0.75)
-    for k in range(5):
-        with m.at(0.44 + k * 0.12, 0.08 + 0.02 * (-1) ** k, 0.022, turn=3 * (-1) ** k):
+    for k in range(3):
+        with m.at(0.33 + k * 0.12, 0.64 - 0.03 * k, 0, turn=3 * (-1) ** k - 20):
             m.box(0.105, 0.34, 0.035, (WOOD, "#8f6030")[k % 2])
-    with m.at(1.42, 0.1):
+    with m.at(*DECK):
         deck(m)
-    with m.at(1.48, 0.82):  # the deck goes on below the bar
-        m.box(0.96, 1.16, 0.1, "#7d4a2a")
-        for k in range(6):
-            with m.at(0, -0.48 + k * 0.193, 0.1):
-                m.box(0.94, 0.18, 0.008, ("#a5683a", "#95592f")[k % 2])
-    with m.at(1.52, 1.0, 0.1):
-        shack(m)
-    wire = [(0.9 + 0.5 * t, 0.62, 1.08 - 0.06 * t - 0.5 * t * (1 - t)) for t in (k / 5 for k in range(6))]
+    for x, y, r in BACK_ROCKS:
+        with m.at(x, y):
+            rock(m, r)
+    px, py = LIGHTS_POST
+    with m.at(px, py):
+        m.cyl(0.03, 0.98, WOOD_DARK, sides=5)
+    start = (HUT[0] + 0.6, 1.12, 1.08)
+    wire = [
+        (start[0] + (px - start[0]) * t, start[1] + (py - start[1]) * t, 1.08 - 0.12 * t - 0.4 * t * (1 - t))
+        for t in (k / 5 for k in range(6))
+    ]
     m.tube(wire, 0.01, "#2c2c34", sides=3)
     for k, (x, y, z) in enumerate(wire[1:-1]):
         with m.at(x, y, z - 0.05):
             m.ball(0.045, ("#f04ab0", "#c8f03a", "#3fe0d0", "#a04af0")[k % 4], sides=7, material="glow")
-    with m.at(-0.98, 0.52):
-        stairs(m)
-    for x, y, size in ((-1.7, 1.2, 0.6), (-1.76, -1.12, 0.42), (-0.36, 1.26, 0.5)):
+    staircase(m)
+    for x, y, size in PINES:
         with m.at(x, y, scale=size):
             pineTree.build(m)
-    with m.at(-0.62, -0.36, 0.03):  # a starfish
+    with m.at(-0.32, -0.48, FLAT):  # a starfish
         for k in range(5):
             with m.at(turn=k * 72), m.at(0.035):
                 m.box(0.07, 0.035, 0.015, "#f09a3a", top=(0.6, 0.6))
-    with m.at(0.5, -0.42, 0.03):  # a shell
+    with m.at(0.02, -0.55, FLAT):  # a shell
         fan = [(0.07 * math.cos(a), 0.07 * math.sin(a)) for a in (math.pi * k / 5 for k in range(6))]
         for k, (p, q) in enumerate(itertools.pairwise(fan)):
             blob(m, [(0, -0.03), p, q], 0.02, ("#f6ded0", "#e0b8a4")[k % 2])

@@ -2,58 +2,125 @@ import type { ObjectType } from "./catalog"
 import type { Rotation } from "./grid"
 import type { SavedObject } from "./save"
 
+/**
+ * The small things, as a map with north at the top: ^ is a pine tree, = a path and ! a lamp post. A # is where
+ * something in CLASSIC_LAYOUT below stands, and a dot is left free. The pines stand in clumps on the banks between the
+ * areas, as on the map of the original game, so that the ways between the clumps lead from one area to the next. The
+ * big forest is in the south-east, with a walk through it round the clump in its middle, as in the original's.
+ */
+export const SMALL_THINGS = `
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+........................^.....................
+......................^^^^###^^^..............
+.............^^^^.....^^^^###^^^^........#####
+........^^^..^^.^......^^^###^^^^^.......#####
+......#####^.......#####^.....^^^^^^.....#####
+......#####^.^^.^.######^^...####^^^^....#####
+......#####^^^.^...###.......####^###^^.......
+......########.........####..####.###.^^^.....
+......##########^^.....####..====.###.####....
+...........#####.^.....####...========####....
+.......................####...........####^...
+........^^.^........###........^^..^..####^...
+.......^^^^.........###.....^^..^^.^..^...^...
+...##.^.^^.^^.......###.....########....###...
+...##...^^..^###^^..###...##########....###...
+........^..^^###^^^.....###############...####
+......#...^#######^....!##==========###.^.####
+..........!##===##!.....===============.^^####
+..........=========........=========..!.^.####
+......^...#=======.....^..^...................
+......^^.............^^^^.^^.....^^..^..!.....
+......^^^^............^^^.^^^....^^.^^^.......
+.......^^.......##...##^^^^.^.....^...........
+.......^^^....######.##^^.....^^..............
+........^.....##..##.....^...^^^^^..^^........
+....................##.^^^^^..^^..^.^.........
+...............##.####..^^^^......^^^.........
+..........####.##.##....^^^..^^^.^^^..........
+..........####^.....^^^.^^^^.^^^.^^^..........
+..........####...^..^.^^^^^^^^^^^^^...........
+..........####.........^^.^^..^^^.............
+...........................^.^^^..............
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+..............................................
+`
+const SIGNS: Partial<Record<string, ObjectType>> = { "^": "pineTree", "=": "path", "!": "lampPost" }
+
 const at = (type: ObjectType, x: number, z: number, rotation: Rotation = 0): SavedObject => ({ type, x, z, rotation })
 
-/** The forests that keep the areas apart, as x and z. */
-// prettier-ignore
-const PINE_TREES: readonly [x: number, z: number][] = [
-  // Between the lighthouse, the ski village and the town.
-  [7, 19], [9, 18], [8, 21], [10, 20], [9, 23], [11, 22], [7, 25], [10, 25], [8, 27], [11, 28],
-  // Around the stadium and the dojo.
-  [14, 12], [15, 14], [16, 11], [15, 10], [23, 9], [24, 11], [25, 10], [24, 14], [31, 10], [32, 11], [34, 11],
-  // On both sides of the plaza.
-  [25, 18], [24, 22], [25, 20], [25, 23], [25, 27], [36, 18], [36, 20], [35, 25],
-  // The big one in the south.
-  [23, 28], [24, 30], [26, 29], [28, 30], [30, 30], [25, 32], [27, 31], [29, 32], [31, 31], [31, 33], [23, 33],
-  [24, 34], [26, 35], [28, 34], [30, 35], [27, 37], [22, 32], [22, 36], [24, 36], [29, 36], [32, 34], [26, 33],
-]
+const smallThings = SMALL_THINGS.trim()
+  .split("\n")
+  .flatMap((row, z) =>
+    Array.from(row).flatMap((sign, x) => {
+      const type = SIGNS[sign]
+      return type ? [at(type, x, z)] : []
+    }),
+  )
 
-/** Every building and outdoor place, about where it stood on the map of the original game. */
+/**
+ * Every building and outdoor place, grouped as on the map of the original game and in its outdoor scenes: a few close
+ * together, with their fronts to open ground they share. Fronts face south, where the view starts from, unless turned.
+ */
 export const CLASSIC_LAYOUT: readonly SavedObject[] = [
-  // The beach in the west, the dock south of it turned to face the sea, and the ski village at the foot of the mountain.
-  at("lighthouse", 3, 17),
-  at("dock", 3, 20, 3),
-  at("sledMountain", 8, 11),
-  at("skiLodge", 13, 18),
-  at("phoneOffice", 17, 17),
-  // The stadium, and the dojo up in the hills.
-  at("iceRink", 18, 12),
-  at("sportShop", 22, 12),
-  at("dojo", 27, 9),
-  at("snowForts", 21, 17),
-  // The town, and the igloos south of it.
-  at("coffeeShop", 13, 24),
-  at("nightClub", 17, 23),
-  at("giftShop", 22, 24),
-  at("igloo", 14, 29),
-  at("igloo", 17, 29),
-  at("igloo", 20, 29),
-  at("igloo", 15, 32),
-  at("igloo", 18, 32),
-  // The plaza.
-  at("hotel", 27, 20),
-  at("mall", 31, 20),
-  at("petShop", 27, 25),
-  at("theater", 30, 26),
-  at("pizzaParlor", 36, 23),
-  // North of it.
-  at("petPark", 27, 13),
-  at("school", 32, 13),
-  at("mineShack", 37, 14),
-  // The east coast.
-  at("skatePark", 38, 18),
-  at("surfShop", 38, 26),
-  at("cove", 33, 30),
-  at("iceberg", 38, 5),
-  ...PINE_TREES.map(([x, z]) => at("pineTree", x, z)),
+  // The Beach in the west: the Lighthouse at the water, and open snow with a bench.
+  at("lighthouse", 3, 20),
+  at("bench", 6, 23),
+  // The Dock, facing south down the shore from the Beach, with a broad way to the Town behind it.
+  at("dock", 10, 34),
+  // The Ski Village: the mountain and its lift by the west coast, the Ski Lodge and the Phone Office side by side to its
+  // right, and a clearing in front.
+  at("sledMountain", 6, 11),
+  at("skiLodge", 11, 14),
+  at("phoneOffice", 14, 15),
+  // The stadium, with a bench to watch from and the Sport Shop next to it.
+  at("iceRink", 19, 11),
+  at("bench", 18, 12, 1),
+  at("sportShop", 22, 11),
+  // The Snow Forts, where the ways meet: the Town is to the left, the stadium behind and the Plaza to the right.
+  at("snowForts", 20, 18),
+  // The Town, wall to wall round one pavement. The Night Club stands back a little, so the row curves.
+  at("coffeeShop", 11, 23),
+  at("nightClub", 13, 21),
+  at("giftShop", 16, 23),
+  at("bench", 10, 26, 1),
+  // The igloos, huddled together south of the Town.
+  at("igloo", 16, 29),
+  at("igloo", 14, 30),
+  at("igloo", 18, 30),
+  at("igloo", 21, 29),
+  at("igloo", 20, 32),
+  at("igloo", 15, 33),
+  at("igloo", 18, 33),
+  // The Plaza, one curved row too. The original's had the Theater in the middle, and later the Hotel and the Mall
+  // instead. The Pet Park is up the way to the left of the Pet Shop.
+  at("petPark", 23, 14),
+  at("petShop", 24, 22),
+  at("hotel", 26, 21),
+  at("mall", 28, 20),
+  at("theater", 32, 20),
+  at("pizzaParlor", 36, 22),
+  // The School and the Mine Shack on one yard, the Dojo up behind them, and the Skate Park at the end of the yard, by
+  // the sea with the Iceberg.
+  at("dojo", 26, 8),
+  at("school", 29, 12),
+  at("mineShack", 34, 13),
+  at("skatePark", 38, 15),
+  at("iceberg", 41, 9),
+  // The Cove on the east coast, behind pines that hide it from the Plaza, with its way in from the forest. The Surf Shop
+  // is right beside it and opens onto the same beach, as the original's surf shack did.
+  at("surfShop", 40, 20),
+  at("cove", 42, 22, 1),
+  ...smallThings,
 ]

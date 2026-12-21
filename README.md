@@ -7,12 +7,12 @@ A small browser game: build a snowy penguin island however you like.
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
 - Place shops, igloos, paths and trees anywhere on the island. Everything is free and there from the start: no coins, no goals.
-- Every landmark can be built once. The Surf Shop, the Lighthouse, the Cove and the Dock have to be near the sea, and the Iceberg floats in it.
+- Every landmark can be built once. The Surf Shop and the Lighthouse have to be near the sea, and the Iceberg floats in it. The Cove and the Dock stand on the shore with their front in the sea itself: they turn to face it and slide to the nearest spot on the coast where they fit.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
 - Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, sitting on the end of the Dock's pier or in its speedboat, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.
 - Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Inside, tap a door, stairs or ladder to go through it. Games are played from their buttons at the top, or by tapping the game itself in the room, such as its table or machine. Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
-- **Island menu > Classic layout** places everything where it stood in the original game, with the forests in between.
+- **Island menu > Classic layout** places everything where it stood in the original game, grouped as it was: the Town, the Plaza and the other areas each round their own open ground, pines on the banks between them, and a big forest in the south-east.
 - Two players can share a device, or play on two phones on the same Wi-Fi, for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
 - The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
 - Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.

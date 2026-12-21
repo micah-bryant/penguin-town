@@ -1,13 +1,14 @@
 """Drifts in the sea beside the island: an oval floe with a jagged ridge, and a small submarine alongside.
 
-Its top is well below the island's, and it reaches down below the water."""
+It floats at the sea's height, SEA_LEVEL in src/sim/grid.ts, and reaches down below the water."""
 
 import math
 
 from lib import SNOW
 
 OLIVE, OLIVE_DARK, STEEL, HOSE = "#a39d68", "#7c774c", "#b4b9c2", "#8a2430"
-WATERLINE, TOP = -1.7, -1.2
+WATERLINE = -0.3
+TOP = WATERLINE + 0.5
 CENTER = (-0.42, 0.22)
 
 

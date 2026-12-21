@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
+import { SEA_LEVEL } from "../../src/sim/grid"
 import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
 
@@ -20,6 +21,9 @@ function describeModel(name: string) {
   }
 }
 
+/** The height that floating models reach down to, under the water. */
+const SEA_BOTTOM = SEA_LEVEL - 0.25
+
 test.each(OBJECT_TYPES)(
   "the %s model fits its tiles, stands on the ground or reaches into the sea, and stays light",
   (type) => {
@@ -27,7 +31,11 @@ test.each(OBJECT_TYPES)(
     const model = describeModel(type)
     expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
-    expect(model.bottom).toBeCloseTo(at === "sea" ? -1.95 : 0, 1)
+    // What floats reaches down under the water, and what stands on the shore may.
+    const lowest = at === "sea" || at === "shore" ? SEA_BOTTOM : 0
+    const highest = at === "sea" ? SEA_BOTTOM : 0
+    expect(model.bottom).toBeGreaterThan(lowest - 0.05)
+    expect(model.bottom).toBeLessThan(highest + 0.05)
     expect(model.triangles).toBeLessThanOrEqual({ building: 4400, place: 5500, decoration: 470 }[kind])
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
