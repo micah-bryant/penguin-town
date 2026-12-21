@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
 import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
-import { readGlb } from "./glb"
+import { type Point, readGlb, trianglesOf } from "./glb"
 
 /** Reads the description at the start of a .glb file. */
 function describeModel(name: string) {
@@ -75,6 +75,22 @@ test("at Christmas every penguin has a hat, and Santa's suit moves with the body
   expect(hat.primitives.reduce((sum, { indices }) => sum + gltf.accessors[indices]!.count / 3, 0)).toBeGreaterThan(100)
 })
 
+test("every penguin's Santa hat covers the top of its head", () => {
+  const hat = piecesOf(trianglesOf("holiday/penguin", "holiday/penguin"))
+  // Above the top of the lowest piece, the fur band, the head must be covered by the crown, whose open bottom the band
+  // hides. Lower down, the band rings the head, sitting on it rather than floating above it.
+  const band = hat.toSorted((a, b) => lowest(a) - lowest(b))[0]!
+  const above = Math.max(...band.flat().map(([, up]) => up))
+  // The head's corners and the middles of its faces: where the hat bends, a face can poke out between covered corners.
+  const head = trianglesOf("penguin", "penguin").flatMap((triangle) => triangle.concat([middleOf(triangle)]))
+  const top = head.filter(([, up]) => up > above)
+  expect(top.length).toBeGreaterThan(50)
+  expect(top.filter((point) => !hat.some((piece) => isInside(point, piece)))).toEqual([])
+  // The band sits snug, a little into the head, so some of its corners are inside it.
+  const body = trianglesOf("penguin", "penguin")
+  expect(band.flat().some((point) => isInside(point, body))).toBe(true)
+})
+
 test("the penguin has feathers that take its color, and limbs that can move", () => {
   const { materials, nodes } = describeModel("penguin")
   expect(materials).toContain("tint")
@@ -133,3 +149,65 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(order !== undefined).toBe(planned.includes("order"))
   },
 )
+
+const lowest = (piece: Point[][]) => Math.min(...piece.flat().map(([, up]) => up))
+const keyOf = (point: Point) => point.map((value) => value.toFixed(4)).join()
+const minus = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
+const cross = (p: Point, q: Point): Point => [
+  p[1] * q[2] - p[2] * q[1],
+  p[2] * q[0] - p[0] * q[2],
+  p[0] * q[1] - p[1] * q[0],
+]
+const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+const middleOf = ([a, b, c]: Point[]): Point =>
+  [0, 1, 2].map((axis) => (a![axis]! + b![axis]! + c![axis]!) / 3) as Point
+
+/** A model's separate pieces: triangles that share a corner belong together. */
+function piecesOf(triangles: Point[][]): Point[][][] {
+  const leader = new Map<string, string>()
+  const find = (k: string): string => (leader.get(k) === k ? k : find(leader.get(k)!))
+  for (const point of triangles.flat()) if (!leader.has(keyOf(point))) leader.set(keyOf(point), keyOf(point))
+  for (const [first, ...rest] of triangles)
+    for (const point of rest) leader.set(find(keyOf(point)), find(keyOf(first!)))
+  const pieces = new Map<string, Point[][]>()
+  for (const triangle of triangles) {
+    const piece = find(keyOf(triangle[0]!))
+    if (pieces.has(piece)) pieces.get(piece)!.push(triangle)
+    else pieces.set(piece, [triangle])
+  }
+  return [...pieces.values()]
+}
+
+/** Some directions for rays, all upward and none along an axis, as the models' edges often are. */
+const RAYS: Point[] = [
+  [0.3, 1, 0.2],
+  [0.9, 0.5, 0.1],
+  [-0.7, 0.6, 0.6],
+  [0.1, 0.45, -0.9],
+  [-0.2, 1, -0.3],
+]
+
+/**
+ * Whether a point is inside a piece: a ray from inside crosses its surface an odd number of times. That holds for a
+ * piece open at the bottom, such as the hat's crown (left open where the band hides it, and the web models drop faces
+ * that point straight down), as long as the point is above the opening, as every ray points upward and none can leave
+ * through it. A few rays vote, in case one grazes an edge or passes through a small hole.
+ */
+function isInside(point: Point, piece: Point[][]) {
+  const odd = RAYS.filter((ray) => piece.filter((triangle) => crosses(point, ray, triangle)).length % 2 === 1)
+  return odd.length > RAYS.length / 2
+}
+
+/** Whether a ray from a point crosses a triangle (Möller and Trumbore's test). */
+function crosses(from: Point, ray: Point, [a, b, c]: Point[]) {
+  const side1 = minus(b!, a!)
+  const side2 = minus(c!, a!)
+  const p = cross(ray, side2)
+  const det = dot(side1, p)
+  if (Math.abs(det) < 1e-12) return false
+  const s = minus(from, a!)
+  const u = dot(s, p) / det
+  const q = cross(s, side1)
+  const v = dot(ray, q) / det
+  return u >= 0 && v >= 0 && u + v <= 1 && dot(side2, q) / det > 0
+}

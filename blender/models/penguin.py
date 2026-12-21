@@ -35,11 +35,15 @@ def radius_at(shape, z):
     return shape[-1][0]
 
 
+def outline(m):
+    """The body's outline at this quality, as (radius, height) from the bottom up."""
+    return [(r, z) for r, z, _ in curve([(r, z, 0) for r, z in BODY_SHAPE], m.q(32, 9))]
+
+
 def build(m):
     with m.at(scale=HEIGHT):
-        shape = curve([(r, z, 0) for r, z in BODY_SHAPE], m.q(32, 9))
         sides = m.q(48, 14)
-        m.lathe([(0, 0.065), *((r, z) for r, z, _ in shape), (0, 0.997)], BODY, sides=sides, squash=SQUASH, material="tint")
+        m.lathe([(0, 0.065), *outline(m), (0, 0.997)], BODY, sides=sides, squash=SQUASH, material="tint")
         belly(m)
 
         for side in (-1, 1):
@@ -64,7 +68,7 @@ def belly(m):
     """A white patch lying on the body, narrow under the beak and widest low down."""
     rows = curve([(0.2, 0.08, 0), (0.63, 0.14, 0), (0.72, 0.27, 0), (0.61, 0.42, 0), (0.46, 0.56, 0), (0.4, 0.68, 0)], m.q(30, 7))
     columns = m.q(24, 6)
-    shape = [(r, z) for r, z, _ in curve([(r, z, 0) for r, z in BODY_SHAPE], m.q(32, 9))]
+    shape = outline(m)
 
     def ring(half_angle, z, lift):
         r = radius_at(shape, z) + lift
@@ -76,14 +80,23 @@ def belly(m):
 
 def flipper(m, side):
     """Grows out of the shoulder and hangs out to the side, flat and pointed."""
+    m.loft([flipper_ring(m, side, *line) for line in flipper_line(m)], BODY, smooth=True, material="tint")
+
+
+def flipper_line(m):
+    """Points along the middle of the left flipper at this quality, from the shoulder to the tip, as (x, y, z, half
+    width, half thickness): it is wide from front to back and thin across."""
     path = curve([(0.12, 0, 0.77), (0.3, -0.01, 0.66), (0.43, -0.03, 0.5), (0.51, -0.05, 0.33)], m.q(16, 5))
     widths = curve([(0.08, 0.07, 0), (0.135, 0.06, 0), (0.12, 0.045, 0), (0.012, 0.01, 0)], len(path))
+    return [(x, y, z, wide, thick) for (x, y, z), (wide, thick, _) in zip(path, widths)]
+
+
+def flipper_ring(m, side, x, y, z, wide, thick):
+    """The flipper's outline around a point of flipper_line, on the left (side 1) or the right (side -1), in the order
+    Model.loft takes."""
     count = m.q(20, 6)
-    rings = []
-    for (x, y, z), (wide, thick, _) in zip(path, widths):
-        ring = []
-        for k in range(count):
-            a = 2 * math.pi * k / count
-            ring.append((side * (x + thick * math.cos(a) * 0.8), y + wide * math.sin(a), z + thick * math.cos(a) * 0.6))
-        rings.append(ring if side < 0 else ring[::-1])
-    m.loft(rings, BODY, smooth=True, material="tint")
+    ring = []
+    for k in range(count):
+        a = 2 * math.pi * k / count
+        ring.append((side * (x + thick * math.cos(a) * 0.8), y + wide * math.sin(a), z + thick * math.cos(a) * 0.6))
+    return ring if side < 0 else ring[::-1]

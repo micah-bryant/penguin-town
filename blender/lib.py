@@ -122,10 +122,11 @@ class Model:
             bmesh.ops.bevel(part, geom=part.edges[:], offset=bevel, segments=self.q(3, 1), affect="EDGES", profile=0.5)
         self._commit(part, color, **kw)
 
-    def loft(self, rings, color, **kw):
+    def loft(self, rings, color, open_ends=(False, False), **kw):
         """Joins rings of points into a solid, like skin over ribs.
 
         List each ring counter-clockwise as seen from the last ring's end. A ring of one point makes a tip.
+        `open_ends` leaves out the face across the first or the last ring, where it would be hidden inside something.
         """
         part = bmesh.new()
         rings = [[part.verts.new(p) for p in ring] for ring in rings]
@@ -135,12 +136,17 @@ class Model:
                 j = (i + 1) % count
                 corners = [low[i % len(low)], low[j % len(low)], high[j % len(high)], high[i % len(high)]]
                 part.faces.new(list(dict.fromkeys(corners)))
+        # Made, then removed if asked, so that the inside-out check below sees a closed solid.
+        ends = []
         if len(rings[0]) > 1:
-            part.faces.new(rings[0][::-1])
+            ends.append((part.faces.new(rings[0][::-1]), open_ends[0]))
         if len(rings[-1]) > 1:
-            part.faces.new(rings[-1])
+            ends.append((part.faces.new(rings[-1]), open_ends[1]))
         if part.calc_volume(signed=True) < -1e-9:
             raise ValueError("this loft is inside out: list its rings the other way around")
+        for face, leave_out in ends:
+            if leave_out:
+                part.faces.remove(face)
         self._commit(part, color, **kw)
 
     def sheet(self, rows, color, **kw):
