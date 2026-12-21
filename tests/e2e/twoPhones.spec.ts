@@ -8,6 +8,9 @@ import { onScreen } from "./tiles"
 // the microphone. (A phone on Wi-Fi, which has a way out, is told them anyway.) So both windows may use it, though the
 // game never asks for it.
 
+// Each test draws two whole pages at once, which on a slow machine takes up to twice the usual time limit.
+test.slow()
+
 /** A second phone, which fails the test on any error in its browser, as the first one's page does. */
 async function otherPhone(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL, permissions: ["microphone"] })
