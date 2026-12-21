@@ -15,6 +15,25 @@ export const LONGEST_STEP = 0.5
 
 const SKY = 0xbfe6f8
 const MAX_PIXEL_RATIO = 2
+/**
+ * Pictures a second of whatever is behind an open game. It is only glimpsed round the edges, so a few are enough, and
+ * the game and a phone's battery get the rest.
+ */
+const BEHIND_A_GAME = 10
+/**
+ * With reduced motion nothing moves by itself, so a still view is drawn again at once after any input, and otherwise
+ * only this many times a second, to catch the rest: the clock's minute, or an island loaded from a file or changed in
+ * another tab.
+ */
+const STILL_REDRAWS = 4
+/** Input that may change what is shown, such as a picked building or the preview under the pointer. */
+const INPUT = ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup"] as const
+
+let isBehindAGame = false
+/** Makes every view draw less often while a game is open in front of it, and as often as it can again when none is. */
+export function setBehindAGame(isBehind: boolean) {
+  isBehindAGame = isBehind
+}
 
 interface ViewOptions {
   /** How far from the middle the point being looked at can move. Shadows reach half as far again. */
@@ -95,6 +114,12 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   const controls = createControls(camera, canvas, options)
   controls.target.set(...START_VIEW.target)
 
+  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches // read once, as the rest of the game does
+  let hasInput = true
+  const noteInput = () => (hasInput = true)
+  for (const type of INPUT) window.addEventListener(type, noteInput, { passive: true })
+  controls.addEventListener("change", noteInput)
+
   new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = canvas
     if (width === 0 || height === 0) return
@@ -112,8 +137,12 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     renderer,
     start(update) {
       let last = performance.now()
+      hasInput = true // the first picture is drawn at once
       renderer.setAnimationLoop(() => {
         const now = performance.now()
+        if (isBehindAGame && now - last < 1000 / BEHIND_A_GAME) return
+        if (isStill && !hasInput && now - last < 1000 / STILL_REDRAWS) return
+        hasInput = false
         update((now - last) / 1000)
         last = now
         controls.update()

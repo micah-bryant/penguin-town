@@ -6,7 +6,7 @@ import { type Limb, loadModel, loadObjectModels, loadPenguin, type Model } from 
 import { createIsland } from "./render/island"
 import { ObjectLayer } from "./render/objects"
 import { Picker, PlacementGuide } from "./render/placement"
-import { createView, type View } from "./render/scene"
+import { createView, setBehindAGame, type View } from "./render/scene"
 import type { ObjectType } from "./sim/catalog"
 import type { GameName } from "./sim/rooms"
 import { GRID_SIZE } from "./sim/grid"
@@ -29,6 +29,9 @@ import { createIslandMenu } from "./ui/islandMenu"
 import { createNotice } from "./ui/notice"
 import { createPlaceBar } from "./ui/placeBar"
 import { createStats } from "./ui/stats"
+
+/** The windows that games are played in. */
+const OPEN_GAME = "dialog.arcade[open], dialog.table-game[open]"
 
 /**
  * Opens the game that another phone invited this one to, when the page was opened from the invitation's link. The link
@@ -80,6 +83,11 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
     fishingHole: createFishingHole(),
   }
   const isTableGame = (game: GameName): game is keyof typeof tableGames => Object.hasOwn(tableGames, game)
+  // Whichever way a game window opens or closes, including from an invitation link, the view behind it is told.
+  new MutationObserver(() => setBehindAGame(document.querySelector(OPEN_GAME) !== null)).observe(document.body, {
+    subtree: true,
+    attributeFilter: ["open"],
+  })
   joinFromLink(tableGames)
   const goInside = createVisits(penguin, {
     onEnter: () => view.stop(),

@@ -32,6 +32,7 @@ export class Picker {
   ray(clientX: number, clientY: number): THREE.Raycaster {
     const box = this.#canvas.getBoundingClientRect()
     this.#pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2)
+    this.#camera.updateMatrixWorld() // the view may not have been drawn since the camera last moved
     this.#raycaster.setFromCamera(this.#pointer, this.#camera)
     return this.#raycaster
   }

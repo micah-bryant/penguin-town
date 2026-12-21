@@ -47,9 +47,14 @@ test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) =>
   await settledView(page, "keys-pan", start)
 })
 
-test("?stats shows drawing speed", async ({ page }) => {
-  await page.goto("?stats")
-  await expect(page.locator(".stats")).toContainText("draw calls")
+test("with reduced motion, ?stats shows a still island drawn only a few times a second", async ({ page }) => {
+  await page.goto("?stats") // the tests run with reduced motion
+  const stats = page.locator(".stats")
+  await expect(stats).toContainText("draw calls")
+  await expect(stats).toHaveText(/^[1-5] fps/)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.reload()
+  await expect(stats).toHaveText(/^([6-9]|\d{2,}) fps/) // drawn as often as it can be
 })
 
 test("explains the problem when WebGL is missing", async ({ context }) => {

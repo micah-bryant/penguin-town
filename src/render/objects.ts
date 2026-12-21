@@ -67,6 +67,7 @@ export class ObjectLayer {
 
   /** The nearest object along a line of sight. */
   hit(raycaster: THREE.Raycaster): number | undefined {
+    this.group.updateMatrixWorld() // objects placed since the view was last drawn are hit too
     const [nearest] = raycaster.intersectObjects(this.group.children, false)
     return nearest && this.#ids.get(nearest.object)?.[nearest.instanceId!]
   }

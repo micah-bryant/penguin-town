@@ -6,14 +6,14 @@ export function createStats(renderer: WebGLRenderer): (seconds: number) => void 
   box.className = "stats"
   document.body.append(box)
 
-  let frames = 0
+  let counted = renderer.info.render.frame
   let elapsed = 0
   return (seconds) => {
-    frames++
     elapsed += seconds
     if (elapsed < 0.5) return
-    const { calls, triangles } = renderer.info.render
-    box.textContent = `${Math.round(frames / elapsed)} fps | ${calls} draw calls | ${triangles} triangles`
-    frames = elapsed = 0
+    const { frame, calls, triangles } = renderer.info.render // `frame` counts real draws, so a view that skips drawing shows a lower rate
+    box.textContent = `${Math.round((frame - counted) / elapsed)} fps | ${calls} draw calls | ${triangles} triangles`
+    counted = frame
+    elapsed = 0
   }
 }
