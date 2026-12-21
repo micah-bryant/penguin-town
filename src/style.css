@@ -360,7 +360,7 @@ dialog::backdrop {
 }
 
 .door:focus-visible,
-.door:not(.away):hover {
+.door:hover {
   border-color: #fff;
   background: rgb(255 255 255 / 20%);
 }
@@ -368,22 +368,6 @@ dialog::backdrop {
 .door:focus-visible span,
 .door:hover span {
   opacity: 1;
-}
-
-.door.away {
-  padding: 0.4rem 0.8rem;
-  border-color: #fff;
-  border-radius: 1.5rem;
-  background: #17497a;
-}
-
-.door.away span {
-  position: static;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 1;
-  translate: none;
 }
 
 .table-game {

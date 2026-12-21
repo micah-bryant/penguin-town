@@ -119,7 +119,7 @@ export function createRoomDialog(onClose: () => void) {
           door.tabIndex = -1
           door.setAttribute("aria-hidden", "true")
         }
-        const words = document.createElement("span") // shown when pointed at, or when the doorway is out of reach
+        const words = document.createElement("span") // shown only when pointed at, or reached with the keyboard
         words.textContent = label
         door.append(words)
         return door
@@ -131,8 +131,7 @@ export function createRoomDialog(onClose: () => void) {
     },
     /**
      * Makes the doorway itself the button: `size` is how wide it looks on the page, around a point of the page. If the
-     * doorway is out of view, behind the panel or too close to another door, the button shows the door's name
-     * instead, as near as it can.
+     * doorway is out of view, behind the panel or too close to another door, the button stays as near as it can.
      */
     placeDoor(i: number, x: number, y: number, size: number) {
       const door = doors[i]!
@@ -156,7 +155,6 @@ export function createRoomDialog(onClose: () => void) {
         placed[i] = { x: -Infinity, y: -Infinity, halfWidth: 0, halfHeight: 0 } // in nobody's way
         return
       }
-      door.classList.toggle("away", !isOnDoorway)
       // The name shows beside the edge of the page it is near, rather than past it.
       door.classList.toggle("name-start", left < NAME_ROOM.side)
       door.classList.toggle("name-end", left > width - NAME_ROOM.side)

@@ -191,7 +191,9 @@ test("games open from their buttons in the panel, and from the tables and machin
   await expect(page.getByRole("button", { name: "Play Fishing Hole" })).toHaveCount(0) // the lodge's are gone
 })
 
-test("doors stay within reach when the camera moves away from them", async ({ page }) => {
+test("doors stay within reach when the camera moves away from them, and show their names only when pointed at", async ({
+  page,
+}) => {
   await goInside(page, "hotel")
   await page.mouse.move(640, 400)
   await page.mouse.wheel(0, -5000) // as close as it goes
@@ -203,6 +205,10 @@ test("doors stay within reach when the camera moves away from them", async ({ pa
     for (let i = 0; i < times; i++) await page.keyboard.press(key)
     for (const lift of lifts) await lift.click({ trial: true }) // fails if something covers it
   }
+  await page.mouse.move(0, 0)
+  for (const lift of lifts) await expect(lift.locator("span")).toHaveCSS("opacity", "0")
+  await lifts[0]!.hover()
+  await expect(lifts[0]!.locator("span")).toHaveCSS("opacity", "1")
   await page.screenshot({ path: "test-results/inside-doors.png" })
 })
 
