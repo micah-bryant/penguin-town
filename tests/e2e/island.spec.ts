@@ -3,32 +3,51 @@ import { START_VIEW } from "../../src/render/scene"
 import { catalogEntry } from "../../src/sim/catalog"
 import { TOWN } from "../../src/sim/town"
 import { expect, test } from "./fixtures"
-import { settledPicture, stopTime } from "./parts"
 import { onScreen } from "./tiles"
 
-const settledView = (page: Page, name: string, before?: Buffer) =>
-  settledPicture(() => page.locator("#view").screenshot({ path: `test-results/island-${name}.png` }), before)
+/**
+ * Opens the page and stops its clock, so that it only draws when `view` lets it go on. Else a machine without a graphics
+ * chip would be drawing all the time, and each picture of the page would wait for that.
+ */
+async function open(page: Page) {
+  await page.clock.install({ time: "2026-12-20T12:00:00" })
+  await page.goto("")
+  await page.clock.pauseAt("2026-12-20T13:00:00")
+}
+
+/** The island once the page has had time to draw what was done last. */
+async function view(page: Page, name: string) {
+  await page.clock.runFor(300)
+  return page.locator("#view").screenshot({ path: `test-results/island-${name}.png` })
+}
+
+/** The same, waiting until it no longer looks as before, since a turn of the wheel can take a while to arrive. */
+async function changedView(page: Page, name: string, before: Buffer) {
+  let now = before
+  await expect.poll(async () => (now = await view(page, name)).equals(before)).toBe(false)
+  return now
+}
 
 test("zooms and pans", async ({ page }) => {
-  await page.goto("")
-  const start = await settledView(page, "start")
+  await open(page)
+  const start = await view(page, "start")
   await page.mouse.move(640, 360)
   await page.mouse.wheel(0, -600)
-  const zoomed = await settledView(page, "zoomed", start)
+  const zoomed = await changedView(page, "zoomed", start)
   await page.mouse.down()
   await page.mouse.move(400, 300, { steps: 5 })
   await page.mouse.up()
-  await settledView(page, "panned", zoomed)
+  await changedView(page, "panned", zoomed)
 })
 
 test("the camera tilts, but stops above the ground", async ({ page }) => {
-  await page.goto("")
-  const start = await settledView(page, "tilt-start")
+  await open(page)
+  const start = await view(page, "tilt-start")
   await page.mouse.move(640, 600)
   await page.mouse.down({ button: "right" })
   await page.mouse.move(640, 10, { steps: 5 }) // far past the limit
   await page.mouse.up({ button: "right" })
-  await settledView(page, "lowest", start)
+  await changedView(page, "lowest", start)
   // The building nearest the viewer is only here on the screen if the camera stopped 76 degrees from straight up.
   const [, up, back] = START_VIEW.position
   const [, , middle] = START_VIEW.target
@@ -37,23 +56,27 @@ test("the camera tilts, but stops above the ground", async ({ page }) => {
   const lowest = [0, distance * Math.cos(limit), middle + distance * Math.sin(limit)] as const
   const nearest = TOWN.filter(({ type }) => catalogEntry(type).kind === "building").toSorted((a, b) => b.z - a.z)[0]!
   await page.mouse.move(...onScreen(page, nearest.x, nearest.z, 0.5, { ...START_VIEW, position: lowest }))
+  await page.clock.runFor(300) // it looks what the mouse is over with the next picture
   await expect(page.locator("#view")).toHaveAttribute("title", catalogEntry(nearest.type).name)
 })
 
 test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) => {
-  await stopTime(page)
-  await page.goto("")
-  const start = await settledView(page, "keys-start")
+  await open(page)
+  const start = await view(page, "keys-start")
   await page.keyboard.press("Alt+ArrowUp")
-  expect((await settledView(page, "keys-alt")).equals(start)).toBe(true)
+  expect((await view(page, "keys-alt")).equals(start)).toBe(true)
   await page.keyboard.press("ArrowUp")
-  await settledView(page, "keys-pan", start)
+  await changedView(page, "keys-pan", start)
 })
 
 test("with reduced motion, ?stats shows a still island drawn only a few times a second", async ({ page }) => {
-  // The page's own clock goes on only as told, so how fast this machine draws makes no difference.
+  // The page's own clock goes on only as told, so how fast this machine is makes no difference. What is drawn doesn't
+  // matter here, only how often, so the drawing itself is left out.
   await page.clock.install({ time: "2026-12-20T12:00:00" })
-  await page.setViewportSize({ width: 320, height: 240 })
+  await page.addInitScript(() => {
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
+      Object.assign(WebGL2RenderingContext.prototype, { [name]: () => {} })
+  })
   const stats = page.locator(".stats")
   await page.goto("?stats") // the tests run with reduced motion
   await page.clock.pauseAt("2026-12-20T13:00:00")

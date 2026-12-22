@@ -11,8 +11,9 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 3,
   fullyParallel: true,
   reporter: "list", // each test's time, on GitHub too, where the default shows only dots
-  timeout: 120_000,
-  expect: { timeout: 30_000 },
+  // Only for a page that hangs: machines without a graphics chip, as GitHub's are, take seconds to draw one picture.
+  timeout: 300_000,
+  expect: { timeout: 60_000 },
   use: {
     baseURL: url,
     trace: "retain-on-failure",
