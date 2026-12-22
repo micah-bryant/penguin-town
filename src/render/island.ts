@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { coastRadius, SEA_LEVEL } from "../sim/grid"
+import { BEACH, coastRadius, SEA_LEVEL } from "../sim/coast"
 
 const OUTLINE_POINTS = 192
 const SNOW_RINGS = 9
@@ -12,20 +12,13 @@ interface Ring {
   out: number
   y: number
   /** Left out where it is snow, which has its own shade everywhere. */
-  color?: number
+  color?: number | undefined
   round?: true
 }
 
-/**
- * Cross-section of the beach, from the snow edge down to below the water, which it goes under 0.4 out. Tiles of the
- * sea start 0.5 out (SEA_START in src/sim/grid.ts), so they are in the water all over.
- */
-const COAST_RINGS: Ring[] = [
-  { out: 0, y: 0 },
-  { out: 0.12, y: -0.03, color: 0xf3efe4 },
-  { out: 0.4, y: SEA_LEVEL, color: 0xe6dcc6 },
-  { out: 0.9, y: SEA_LEVEL - 0.4, color: 0xd2c6ad },
-]
+/** From the snow, over the sand, to the sand under water. */
+const BEACH_COLORS = [undefined, 0xf3efe4, 0xe6dcc6, 0xd2c6ad]
+const COAST_RINGS = BEACH.map(([out, y], i): Ring => ({ out, y, color: BEACH_COLORS[i] }))
 /**
  * The water, pale where it is shallow by the beach and deeper further out, then the open sea to the horizon. It starts
  * under the beach, so there is no gap between them.

@@ -30,7 +30,16 @@ def build(m):
         m.box(W, D, 0.098, BANK)
 
     # In and out through the hut. The line passes the top of the runs, then goes down the steps and along the foot.
-    m.aisle((1.5, 1.25, TOP), (1.5, 0.75, TOP), (0.2, 0.3, TOP), (2.0, 0.45, TOP + 0.04), (2.95, -0.75, 0.06), (2.5, -1.95), (-2.6, -1.95))
+    m.aisle(
+        (1.5, 1.3, TOP),
+        (1.5, 1.25, TOP),
+        (1.5, 0.75, TOP),
+        (0.2, 0.3, TOP),
+        (2.0, 0.45, TOP + 0.04),
+        (2.95, -0.75, 0.06),
+        (2.5, -1.95),
+        (-2.6, -1.95),
+    )
 
     # The hill: snow on top, shaded at the sides.
     around = [360 * k / 36 for k in range(36)]

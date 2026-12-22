@@ -16,7 +16,9 @@ export class PropLayer {
   readonly mesh: THREE.InstancedMesh
 
   constructor({ geometry, materials }: Model, most: number) {
-    this.mesh = new THREE.InstancedMesh(geometry, materials, most)
+    // Three.js draws nothing of a shape that isn't divided into parts when it gets a list, even a list of one.
+    const [first] = materials
+    this.mesh = new THREE.InstancedMesh(geometry, geometry.groups.length > 0 ? materials : first, most)
     this.mesh.castShadow = true
     this.mesh.frustumCulled = false
     this.mesh.count = 0
@@ -50,12 +52,48 @@ export function createSnowballs(most: number): PropLayer {
   return new PropLayer({ geometry: new THREE.SphereGeometry(0.05, 10, 8), materials: [material] }, most)
 }
 
-/** Boards to stand on: small for skating, and larger for surfing. */
-export function createBoards(most: number): PropLayer {
-  const material = new THREE.MeshLambertMaterial({ color: 0xf2c43a })
-  const geometry = new THREE.SphereGeometry(1, 12, 6).scale(0.075, 0.015, 0.2).translate(0, 0.015, 0)
-  return new PropLayer({ geometry, materials: [material] }, most)
+/** The colors of pets, like those on the posts at the Pet Park. */
+const PET_COLORS = [0x3f8fe0, 0xe8485a, 0x3fae4a, 0xf2c62f, 0x8a5ae0, 0xf08a35, 0xee78b8, 0x33343c, 0xf2f4f8].map(
+  (color) => new THREE.Color(color),
+)
+
+/** Pets, each with fur of its own color. The fur is a part of the model without colors, and the face the rest of it. */
+export class PetLayer {
+  readonly #parts: PropLayer[]
+
+  constructor({ geometry, materials }: Model, most: number) {
+    this.#parts = geometry.groups.map(({ start, count, materialIndex }) => {
+      const part = new THREE.BufferGeometry().setIndex(geometry.index)
+      for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute)
+      part.setDrawRange(start, count)
+      return new PropLayer({ geometry: part, materials: [materials[materialIndex!]!] }, most)
+    })
+    for (const { mesh } of this.#parts) if (hasFur(mesh)) mesh.setColorAt(0, PET_COLORS[0]!) // makes room for the colors
+  }
+
+  get meshes(): THREE.InstancedMesh[] {
+    return this.#parts.map(({ mesh }) => mesh)
+  }
+
+  clear() {
+    for (const part of this.#parts) part.clear()
+  }
+
+  /** `color` is the number of one of the colors. */
+  add(place: Place, at: Offset, color: number) {
+    for (const part of this.#parts) {
+      if (part.mesh.instanceColor) part.mesh.setColorAt(part.mesh.count, PET_COLORS[color % PET_COLORS.length]!)
+      part.add(place, at)
+    }
+  }
+
+  show() {
+    for (const { mesh } of this.#parts) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    for (const part of this.#parts) part.show()
+  }
 }
+
+const hasFur = ({ material }: THREE.InstancedMesh) => !(material as THREE.Material).vertexColors
 
 /** Adds the ball of a penguin that has been throwing for `time` seconds at something `distance` away. */
 export function addSnowball(balls: PropLayer, thrower: Place, time: number, distance: number) {

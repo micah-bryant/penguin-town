@@ -1,25 +1,18 @@
 import type { Locator, Page } from "@playwright/test"
-import { type SavedObject, writeSave } from "../../src/sim/save"
 import { expect } from "./fixtures"
 
-// What several test files use: parts of the page, and ways to set up or look at the island.
+// What several test files use: parts of the page, and ways to go around in it.
 
-export const menuItem = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Build" }).getByRole("button", { name })
-export const selected = (page: Page) => page.getByRole("region", { name: "Selected" })
-
-/** Puts an island in the browser before the game starts, each time the page loads. */
-export const storeIsland = (page: Page, objects: SavedObject[]) =>
-  page.addInitScript((text) => {
-    // Init scripts run in every frame, and A Dark Room's sandbox refuses localStorage.
-    if (window === window.top) localStorage["penguin-town:island"] = text
-  }, writeSave(objects))
-
-/** What stands on the island, as the browser keeps it. */
-export const keptObjects = (page: Page): Promise<SavedObject[]> =>
-  page.evaluate(() => JSON.parse(localStorage["penguin-town:island"]).objects)
+/** Goes into a building from the list of them. It doesn't wait for the room to arrive. */
+export async function goInside(page: Page, building: string) {
+  await page.getByRole("button", { name: "Buildings" }).click()
+  await page.getByRole("dialog", { name: "Go inside" }).getByRole("button", { name: building, exact: true }).click()
+}
 
 export const room = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true })
+
+/** Stops the time on this device, for tests that compare pictures of the island: the Snow Forts' clock shows it. */
+export const stopTime = (page: Page) => page.clock.setFixedTime("2026-12-20T16:57:00")
 
 /** The colors of the two players of a table game, as the browser gives them. */
 export const STAR_COLOR = "rgb(255, 133, 82)"

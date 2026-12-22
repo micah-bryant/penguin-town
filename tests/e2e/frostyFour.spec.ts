@@ -1,16 +1,13 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expectInReach, room, selected, STAR_COLOR, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { expectInReach, goInside, room, STAR_COLOR } from "./parts"
 
 const board = (page: Page) => room(page, "Frosty Four")
 const column = (page: Page, number: number) => board(page).getByRole("button", { name: `Column ${number},` })
 
 async function openBoard(page: Page) {
-  await storeIsland(page, [{ type: "skiLodge", x: 21, z: 21, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 22, 22, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "Ski Lodge")
   await page.getByRole("button", { name: "Play Frosty Four" }).click()
 }
 
@@ -69,7 +66,6 @@ test("a game played with the keyboard ends at New game, and Escape only closes t
   await expect(room(page, "Ski Lodge")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(room(page, "Ski Lodge")).toBeHidden()
-  await expect(selected(page)).toContainText("Ski Lodge") // neither Escape reached the island
 })
 
 for (const [width, height] of [

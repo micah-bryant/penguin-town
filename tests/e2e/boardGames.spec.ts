@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expectInReach, MOON_COLOR, room, selected, STAR_COLOR, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { expectInReach, goInside, MOON_COLOR, room, STAR_COLOR } from "./parts"
 
 // Chess and checkers, on the tables in the Coffee Shop.
 
@@ -11,10 +10,8 @@ const squareOf = (page: Page, game: Name, name: string) =>
   room(page, game).getByRole("button", { name: new RegExp(`^${name}:`) })
 
 async function openBoard(page: Page, game: Name) {
-  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 22.5, 22.5, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "Coffee Shop")
   await page.getByRole("button", { name: `Play ${game}` }).click()
 }
 

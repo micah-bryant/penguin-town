@@ -1,6 +1,6 @@
 """Drifts in the sea beside the island: an oval floe with a jagged ridge, and a small submarine alongside.
 
-It floats at the sea's height, SEA_LEVEL in src/sim/grid.ts, and reaches down below the water."""
+It floats at the sea's height, SEA_LEVEL in src/sim/coast.ts, and reaches down below the water."""
 
 import math
 
@@ -8,8 +8,11 @@ from lib import SNOW
 
 OLIVE, OLIVE_DARK, STEEL, HOSE = "#a39d68", "#7c774c", "#b4b9c2", "#8a2430"
 WATERLINE = -0.3
-TOP = WATERLINE + 0.5
-CENTER = (-0.42, 0.22)
+TOP = WATERLINE + 0.6
+CENTER = (-0.7, 0.0)
+HALF_W, HALF_D = 2.75, 2.35
+SUBMARINE = (3.0, 1.8, 1.35)
+"""Where it floats, and its size."""
 
 
 def outline(grow=1.0, wave=1.0):
@@ -19,7 +22,7 @@ def outline(grow=1.0, wave=1.0):
         a = math.tau * k / 48
         notches = sum(math.exp(-(((a - math.radians(at)) / 0.1) ** 2)) for at in (22, 158, 188))
         r = grow + wave * (0.035 * math.sin(7 * a + 1) + 0.02 * math.sin(13 * a) + 0.035 * math.sin(4 * a + 2) - 0.13 * notches)
-        points.append((CENTER[0] + 1.74 * r * math.cos(a), CENTER[1] + 1.36 * r * math.sin(a)))
+        points.append((CENTER[0] + HALF_W * r * math.cos(a), CENTER[1] + HALF_D * r * math.sin(a)))
     return points
 
 
@@ -28,11 +31,15 @@ def side(face):
     return ("#dfe5ec", "#cbd3dd", "#d6dde6", "#bdc6d2")[int(math.atan2(middle.y, middle.x) * 5 + 20) % 4]
 
 
+RIDGE = 1.62
+"""How many times larger the ridge stands than it is written below."""
+
+
 def ridge(m):
-    """A jagged crest at the back left, steep and gray in front, running out gently to the right."""
-    crest = [(-1.85, 0), (-1.66, 0.42), (-1.45, 0.8), (-1.2, 0.66), (-0.92, 0.74), (-0.55, 0.36), (-0.1, 0.16), (0.5, 0)]
-    front = (0.5, 0.36, 0.3, 0.42, 0.38, 0.62, 0.85, 1.1)
-    back = (0.7, 1.0, 1.15, 1.3, 1.4, 1.45, 1.5, 1.35)
+    """A jagged crest at the back left of the origin, steep and gray in front, running out gently to the right."""
+    crest = [(-1.43, 0), (-1.24, 0.42), (-1.03, 0.8), (-0.78, 0.66), (-0.5, 0.74), (-0.13, 0.36), (0.32, 0.16), (0.92, 0)]
+    front = (0.28, 0.14, 0.08, 0.2, 0.16, 0.4, 0.63, 0.88)
+    back = (0.48, 0.78, 0.93, 1.08, 1.18, 1.23, 1.28, 1.13)
     rows = [
         [(x, y, 0) for (x, _), y in zip(crest, front, strict=True)],
         [(x + 0.07 * (-1) ** k, f + (b - f) * 0.2, z * 0.6) for k, ((x, z), f, b) in enumerate(zip(crest, front, back, strict=True))],
@@ -70,14 +77,15 @@ def submarine(m):
 
 
 def build(m):
-    for grow, up, color in ((1.08, 0.03, "#6fd0ee"), (1.04, 0.06, "#3f9cc4")):
+    for grow, up, color in ((1.07, 0.03, "#6fd0ee"), (1.035, 0.06, "#3f9cc4")):
         m.loft([[(x, y, WATERLINE + z) for x, y in outline(grow)] for z in (0, up)], color)
     rings = [(0.97, WATERLINE - 0.25, 1.8), (1.0, TOP - 0.06, 1)]
     m.loft([[(x, y, z) for x, y in outline(grow, wave)] for grow, z, wave in rings], side)
     m.loft([[(x, y, z) for x, y in outline(grow)] for grow, z in ((1.0, TOP - 0.06), (0.985, TOP))], SNOW)
-    with m.at(z=TOP):
+    with m.at(CENTER[0], CENTER[1], TOP - 0.03, scale=RIDGE):  # a little sunk, so its flat ends stay hidden
         ridge(m)
-    for start, end, grow in ((24, 28, 1.17), (30, 35, 1.22), (37, 40, 1.16)):  # ripples that follow its edge
-        m.tube([(x, y, WATERLINE + 0.02) for x, y in outline(grow)[start:end]], 0.018, "#c8eefa", sides=3)
-    with m.at(1.84, 1.2, WATERLINE, scale=1.25):
+    for start, end, grow in ((25, 29, 1.13), (30, 35, 1.16), (37, 40, 1.12)):  # ripples that follow its edge
+        m.tube([(x, y, WATERLINE + 0.02) for x, y in outline(grow)[start:end]], 0.028, "#c8eefa", sides=3)
+    x, y, size = SUBMARINE
+    with m.at(x, y, WATERLINE, scale=size):
         submarine(m)

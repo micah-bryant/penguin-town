@@ -1,6 +1,6 @@
-import { catalogEntry, type ObjectType } from "../../src/sim/catalog"
+import type { ThingType } from "../../src/sim/catalog"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
-import type { PlacedObject } from "../../src/sim/state"
+import type { Play, PlaySpot, Thing } from "../../src/sim/layout"
 
 // What the tests share to check that penguins keep clear of a model as they walk, stand and sit.
 
@@ -71,10 +71,11 @@ export function alongTheRide(points: Point[], a: Riding, b: Riding, above = UNDE
 const UP: At = { x: 0, y: 1, z: 0 }
 
 /**
- * Riding a tube or a skateboard, a penguin leans to stand square on the ramp or slope under it. A surfboard rides flat
+ * Riding a tube or a skateboard, or on its belly, a penguin leans to stand square on the ramp or slope under it. A surfboard rides flat
  * water, which faces straight up, so surfers are checked as walkers are.
  */
-export const riding = ({ gait, gear }: Step) => gait !== undefined && (gear === "tube" || gear === "skateboard")
+export const riding = ({ gait, gear }: Step) =>
+  gait === "belly" || (gait !== undefined && (gear === "tube" || gear === "skateboard"))
 
 /** A few of them, rounded, to say where something is in the way. */
 export const shown = (points: Point[]) =>
@@ -83,27 +84,47 @@ export const shown = (points: Point[]) =>
 /** The points of a model in the way from `a` to `b`, a few at most. */
 export const inTheWay = (model: Point[], a: At, b: At, above = UNDERFOOT) => shown(alongTheWay(model, a, b, above))
 
-/** A place standing with its middle at 0, where its model's is: then the island's x and z are the model's. */
-export function atTheMiddle(type: ObjectType): PlacedObject {
-  const { width, depth } = catalogEntry(type)
-  return { id: 1, type, x: 0.5 - width / 2, z: 0.5 - depth / 2, rotation: 0 }
+/** A place standing in the middle of the island, unturned: then the island's x and z are its model's. */
+export const atTheMiddle = <T extends ThingType | Play>(type: T) => ({ type, x: 0, z: 0, turn: 0, size: 1 })
+
+/**
+ * Everything penguins do at a place, coming in by each of its ways in turn. A place is entered by the first of its ways
+ * that is open, so each time the ways tried so far are closed.
+ */
+export function hangoutsByEveryWay(thing: Thing | PlaySpot): Hangout[] {
+  const closed = new Set<string>()
+  const all: Hangout[] = []
+  for (;;) {
+    const hangouts = hangoutsAt(
+      [thing],
+      straightFrom((x, z) => !closed.has(`${x},${z}`)),
+    )
+    const [first] = hangouts
+    if (!first || all.some(({ steps }) => JSON.stringify(steps) === JSON.stringify(first.steps))) return all
+    // The same way from another tile next to its door is no other way: only the first step onto the place tells.
+    if (!all.some(({ steps }) => JSON.stringify(steps[0]) === JSON.stringify(first.steps[0]))) all.push(...hangouts)
+    if (!first.door) return all
+    closed.add(`${first.door.x},${first.door.z}`)
+  }
 }
 
-/** The tiles of an object's ways in, in order. With every tile closed, hangoutsAt asks about each way's tile in turn,
- * which lists them all. */
-export function waysInto(object: PlacedObject) {
-  const tiles: { x: number; z: number }[] = []
-  hangoutsAt([object], (x, z) => (tiles.push({ x, z }), false))
-  return tiles
-}
+/** A way to a point straight from the nearest tile that is open, for things that nothing is in the way of. */
+export const straightFrom =
+  (isOpen: (x: number, z: number) => boolean) =>
+  (point: { x: number; z: number }): [{ x: number; z: number }] | undefined => {
+    const away = [-2, -1, 0, 1, 2]
+    const near = away.flatMap((dx) => away.map((dz) => ({ x: Math.round(point.x) + dx, z: Math.round(point.z) + dz })))
+    const far = ({ x, z }: { x: number; z: number }) => Math.hypot(x - point.x, z - point.z)
+    const [nearest] = near.filter(({ x, z }) => isOpen(x, z)).toSorted((a, b) => far(a) - far(b))
+    return nearest && [nearest]
+  }
 
-/** Everything penguins do at an object, coming in by each of its ways in turn: a place is entered by the first of its
- * ways that is open, so each is opened by itself. */
-export function hangoutsByEveryWay(object: PlacedObject): Hangout[] {
-  const tiles = waysInto(object)
-  if (tiles.length === 0) return hangoutsAt([object], () => true)
-  return tiles.flatMap((tile) => hangoutsAt([object], (x, z) => x === tile.x && z === tile.z))
-}
+/** Everything there is to do at some things that stand alone. */
+export const doingAt = (...things: (Thing | PlaySpot)[]) =>
+  hangoutsAt(
+    things,
+    straightFrom(() => true),
+  )
 
 /** The steps a penguin goes along, ending where it began if it never leaves; the door's tile, outside, is left off. */
 export const pathOf = ({ steps, door }: Hangout) => (door ? steps.slice(0, -1) : [...steps, steps[0]!])

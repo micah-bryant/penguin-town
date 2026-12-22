@@ -1,4 +1,4 @@
-import type { Pose } from "../sim/pose"
+import { type Pose, RALLY } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -32,6 +32,13 @@ const THROW_SECONDS = 3
 const SCOOP = 0.5
 const RELEASE = 1.05
 const LANDING = 1.6
+/** How steeply a snowball goes up when it has to clear a wall. */
+const LOB = 1.3
+
+/** Seconds between waves in the stands. */
+const CHEER = 7
+/** Seconds between bites of the fish, and when it bites. */
+const FISHING = { every: 9, bite: 6 }
 
 const clamp = (share: number) => Math.min(1, Math.max(0, share))
 
@@ -54,6 +61,27 @@ function sit(stance: Stance) {
   stance.leftStep = stance.rightStep = 0.1
   stance.leftToes = stance.rightToes = 1.2
   stance.leftOut = stance.rightOut = 0.15
+}
+
+/** How far the rod is pulled up, 0 to 1. */
+export const pulling = (time: number) => clamp((time % FISHING.every) - FISHING.bite)
+
+/** How far a spade is up with its load, 0 to 1. */
+export const digging = (time: number) => during(time % 1.8, 0.5, 1.6)
+
+/** Lying on its belly, its feet up behind it and its head raised a little to see where it is going. */
+function lie(stance: Stance) {
+  stance.bow = 1.3
+  stance.lift = 0.12
+  stance.leftStep = stance.rightStep = 0.09
+  stance.leftToes = stance.rightToes = 2.2
+}
+
+/** Lying on its back, its feet in the air. */
+function lieBack(stance: Stance) {
+  stance.bow = -1.48
+  stance.lift = 0.13
+  stance.leftToes = stance.rightToes = 1.35
 }
 
 /** One flipper up beside the head, wagging. */
@@ -130,15 +158,20 @@ export function maracasAt(time: number): Offset[] {
   }))
 }
 
-/** Where the snowball of a throw is: in the snow, up in the flipper, on its way, or a puff where it lands. */
-export function snowballAt(time: number, distance: number): Offset | undefined {
+/**
+ * Where the snowball of a throw is: in the snow, up in the flipper, on its way, or a puff where it hits. One aimed at a
+ * height of its own, `hitUp` above the thrower's feet, goes up high first, over the walls of the Snow Forts.
+ */
+export function snowballAt(time: number, distance: number, hitUp?: number): Offset | undefined {
   const t = time % THROW_SECONDS
   if (t < SCOOP || t > LANDING + 0.25) return undefined
   if (t < 0.7) return { ahead: 0.33, up: 0.06, side: 0.16 }
   if (t < RELEASE) return { ahead: -0.06, up: 0.5, side: 0.26 }
   const way = (t - RELEASE) / (LANDING - RELEASE)
-  if (way < 1) return { ahead: distance * way, up: 0.5 - way * 0.25 + 1.6 * way * (1 - way), side: 0.26 * (1 - way) }
-  return { ahead: distance, up: 0.25, size: 1.8 * (1 - (t - LANDING) / 0.25) }
+  const end = hitUp ?? 0.25
+  const arc = (hitUp === undefined ? 1.6 : LOB * distance) * way * (1 - way)
+  if (way < 1) return { ahead: distance * way, up: 0.5 + way * (end - 0.5) + arc, side: 0.26 * (1 - way) }
+  return { ahead: distance, up: end, size: 1.8 * (1 - (t - LANDING) / 0.25) }
 }
 
 /**
@@ -149,6 +182,26 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   stand() {},
   walk: (tiles, stance) => waddle(tiles * STEPS_PER_TILE, stance),
   sit: (_, stance) => sit(stance),
+  steer(time, stance) {
+    sit(stance)
+    // Its flippers on the wheel, turning it a little to and fro.
+    const turn = Math.sin(time * 1.3) * 0.18
+    stance.leftForward = 1.15 + turn
+    stance.rightForward = 1.15 - turn
+    stance.leftOut = stance.rightOut = -0.2
+    stance.bow = 0.06
+  },
+  tow(time, stance) {
+    sit(stance)
+    // Leaning back and holding on, with a cheer now and then.
+    const cheer = during(time % 5, 3, 4.6)
+    stance.bow = -0.16
+    stance.lean = Math.sin(time * 2.3) * 0.08
+    stance.leftForward = 0.9 * (1 - cheer)
+    stance.rightForward = 0.9
+    stance.leftOut = 0.35 + cheer * (1.75 + Math.sin(time * 14) * 0.25)
+    stance.rightOut = 0.35
+  },
   wave(time, stance) {
     stance.leftOut = wave(time % 4, 0, 1.5)
   },
@@ -242,6 +295,153 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.lean = push * 0.16
     stance.leftStep = push * 0.08
     stance.rightStep = -push * 0.08
+    stance.leftOut = stance.rightOut = 0.35
+  },
+  /** Sliding down a slope, flippers out like wings. */
+  belly(time, stance) {
+    lie(stance)
+    stance.leftOut = stance.rightOut = 0.75 + Math.sin(time * 5) * 0.12
+  },
+  swim(time, stance) {
+    lie(stance)
+    stance.lift = -0.03
+    const kick = Math.sin(time * 14) * 0.15
+    stance.leftToes += kick
+    stance.rightToes -= kick
+    stance.leftOut = stance.rightOut = 0.8 + Math.sin(time * 5) * 0.65
+    stance.lean = Math.sin(time * 2.5) * 0.08
+  },
+  /** Shaking the water off. */
+  shiver(time, stance) {
+    stance.lean = Math.sin(time * 26) * 0.16
+    stance.turn = Math.sin(time * 26 + 1) * 0.2
+    stance.leftOut = stance.rightOut = 0.5
+  },
+  /** Making a snow angel: flippers up and down in the snow. */
+  angel(time, stance) {
+    lieBack(stance)
+    stance.leftOut = stance.rightOut = 0.95 - Math.cos(time * 4) * 0.75
+    stance.leftStep = Math.sin(time * 4) * 0.03
+    stance.rightStep = -stance.leftStep
+  },
+  nap(time, stance) {
+    lieBack(stance)
+    stance.leftOut = stance.rightOut = 0.3
+    stance.stretch = Math.sin(time * 1.6) * 0.03
+  },
+  /** Rolling a snowball along in front of it. */
+  push(time, stance) {
+    waddle(time * 1.8, stance)
+    stance.bow = 0.42
+    stance.leftForward = 1 + Math.sin(time * 11) * 0.25
+    stance.rightForward = 1 - Math.sin(time * 11) * 0.25
+  },
+  lift(time, stance) {
+    stance.bow = 0.4 - clamp(time) * 0.45
+    stance.leftForward = stance.rightForward = 0.9 + clamp(time) * 0.9
+  },
+  /** Patting something as tall as itself into shape. */
+  decorate(time, stance) {
+    stance.lift = during(time % 1.6, 0, 0.4) * 0.05
+    stance.leftForward = 1.9 + Math.sin(time * 8) * 0.25
+    stance.rightForward = 1.9 - Math.sin(time * 8) * 0.25
+  },
+  /** Holding a fishing rod, and pulling it up when there is a fish on it. */
+  fish(time, stance) {
+    const pull = pulling(time)
+    stance.bow = 0.08 - pull * 0.3
+    stance.leftForward = stance.rightForward = 0.95 + pull * 0.7
+    stance.leftOut = stance.rightOut = -0.35
+  },
+  /** One foot before the other along something narrow. */
+  balance(time, stance) {
+    waddle(time * 1.1, stance)
+    stance.lean = Math.sin(time * 3.1) * 0.13
+    stance.leftOut = 1.35 + Math.sin(time * 3.1) * 0.35
+    stance.rightOut = 1.35 - Math.sin(time * 3.1) * 0.35
+  },
+  /** In the air. */
+  hop(_, stance) {
+    stance.leftOut = stance.rightOut = 1.3
+    stance.leftToes = stance.rightToes = 0.5
+  },
+  /** Hitting a volleyball each time a rally comes round to it, which is at 0. */
+  volley(time, stance) {
+    const since = ((time % RALLY) + RALLY) % RALLY
+    const hit = Math.max(0, 1 - Math.min(since, RALLY - since) / 0.35)
+    stance.lift = hit * 0.12
+    stance.bow = 0.1 - hit * 0.15
+    stance.leftForward = stance.rightForward = 0.8 + hit * 1.4
+    stance.leftOut = stance.rightOut = 0.1
+  },
+  /** Sitting in the stands, and up with both flippers in the air as the wave comes by. */
+  cheer(time, stance) {
+    const up = during(((time % CHEER) + CHEER) % CHEER, 0, 1.1)
+    sit(stance)
+    stance.lift += up * 0.12
+    stance.leftToes = stance.rightToes = 1.2 * (1 - up)
+    stance.leftStep = stance.rightStep = 0.1 * (1 - up)
+    stance.leftOut = stance.rightOut = 0.15 + up * 2.1
+  },
+  /** Talking away, a flipper going. */
+  talk(time, stance) {
+    stance.bow = 0.12 + Math.sin(time * 7) * 0.05
+    stance.leftForward = 0.6 + Math.sin(time * 3) * 0.6
+    stance.rightOut = 0.3 + Math.max(0, Math.sin(time * 1.3)) * 0.9
+    stance.lean = Math.sin(time * 2.1) * 0.06
+  },
+  /** Showing visitors round with a flag held up, pointing here and there. */
+  guide(time, stance) {
+    stance.leftOut = 2.1 + Math.sin(time * 6) * 0.15
+    const t = time % 6
+    stance.rightForward = during(t, 0, 2.5) * 1.5
+    stance.rightOut = during(t, 3, 5.5) * 1.6
+    stance.turn = during(t, 3, 5.5) * -0.5
+  },
+  /** Eating on its feet. */
+  snack(time, stance) {
+    const bite = during(time % 2.2, 0, 1)
+    stance.leftForward = 0.85 + bite * 0.95
+    stance.leftOut = -0.35
+    stance.bow = bite * 0.06
+  },
+  /** Holding a stick into a fire. */
+  toast(time, stance) {
+    sit(stance)
+    stance.bow = 0.1
+    stance.leftForward = 0.95 + Math.sin(time * 1.4) * 0.08
+    stance.leftOut = -0.2
+  },
+  read(time, stance) {
+    sit(stance)
+    stance.bow = 0.12
+    stance.leftForward = 0.85 + during(time % 6, 0, 0.7) * 0.5
+    stance.rightForward = 0.85
+    stance.leftOut = stance.rightOut = -0.3
+  },
+  /** Lying back in a deck chair. */
+  recline(time, stance) {
+    sit(stance)
+    stance.bow = -0.62 + Math.sin(time * 1.4) * 0.02
+    stance.leftOut = stance.rightOut = 0.55
+  },
+  /** Digging with a spade: down into the ground, and up with a load. */
+  dig(time, stance) {
+    const load = digging(time)
+    stance.bow = 0.55 - load * 0.6
+    stance.leftForward = stance.rightForward = 0.75 + load * 0.75
+    stance.leftOut = stance.rightOut = -0.25
+  },
+  wash(time, stance) {
+    stance.bow = 0.5
+    stance.leftForward = 0.85 + Math.sin(time * 9) * 0.3
+    stance.rightForward = 0.85 - Math.sin(time * 9) * 0.3
+    stance.leftOut = stance.rightOut = -0.15
+    stance.lean = Math.sin(time * 4.5) * 0.07
+  },
+  /** Looking round to all sides. */
+  peek(time, stance) {
+    stance.turn = Math.sin(time * 1.5) * 1.3
     stance.leftOut = stance.rightOut = 0.35
   },
 }

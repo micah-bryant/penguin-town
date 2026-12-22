@@ -1,7 +1,6 @@
 import type { Browser, Page } from "@playwright/test"
 import { expect, test, waitForGame } from "./fixtures"
-import { arrivedIn, room, selected, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { arrivedIn, goInside, room } from "./parts"
 
 // Two phones on the same Wi-Fi, played by two browser windows that share nothing but the network: they really connect,
 // directly. The tests run without the internet, and then a browser only tells a page its addresses if the page may use
@@ -62,10 +61,8 @@ const storeX = async (page: Page, player: "Star" | "Moon") =>
 
 async function goIntoCoffeeShop(page: Page, upstairs = false) {
   await page.context().grantPermissions(["microphone"])
-  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 22.5, 22.5, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "Coffee Shop")
   if (!upstairs) return
   await page.getByRole("button", { name: "Go upstairs" }).click()
   await arrivedIn(page, "Book Room")

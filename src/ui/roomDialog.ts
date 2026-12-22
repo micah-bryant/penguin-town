@@ -39,7 +39,8 @@ export function createRoomDialog(onClose: () => void, extras: readonly HTMLEleme
   panel.className = "panel"
   const status = document.createElement("p")
   status.setAttribute("role", "status")
-  const back = createButton("Back to the island", () => dialog.close())
+  const close = () => dialog.close()
+  const back = createButton("Back to the island", close)
   panel.append(back, ...extras, title, status)
   dialog.append(canvas, panel)
 
@@ -95,6 +96,7 @@ export function createRoomDialog(onClose: () => void, extras: readonly HTMLEleme
   return {
     canvas,
     keys: dialog,
+    close,
     open() {
       forget() // it measures nothing while closed
       dialog.showModal()

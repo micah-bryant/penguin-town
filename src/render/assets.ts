@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CHRISTMAS } from "../christmas"
-import { OBJECT_TYPES, type ObjectType } from "../sim/catalog"
+import { THING_TYPES, type ThingType } from "../sim/catalog"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import type { Point, RoomPlan } from "../sim/visitors"
 
@@ -130,8 +130,19 @@ export interface Room {
   plan: RoomPlan
   /** Where the ways to other rooms are, for the player. */
   doors: Point[]
+  /** The doorway that penguins come in by. */
+  entrance: Point
   /** What the player can tap to play a game, such as a table or an arcade machine. */
   games: (Point & { game: GameName })[]
+}
+
+/** How high the middle of a doorway is. */
+const DOORWAY_MIDDLE = 0.8
+
+/** The aisle starts out of sight outside, and its second and third points are on either side of the doorway. */
+export function entranceOf({ aisle }: Pick<RoomPlan, "aisle">): Point {
+  const [, outside, inside] = aisle as [Point, Point, Point]
+  return { x: (outside.x + inside.x) / 2, y: inside.y + DOORWAY_MIDDLE, z: (outside.z + inside.z) / 2 }
 }
 
 export async function loadRoom(room: RoomName): Promise<Room> {
@@ -160,11 +171,11 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       })
     }
   }
-  return { model: toModel(scene), plan, doors, games }
+  return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }
 }
 
-/** Everything that can be placed on the island. Rejects if any file can't be fetched. */
-export async function loadObjectModels(): Promise<Record<ObjectType, Model>> {
-  const models = await Promise.all(OBJECT_TYPES.map(loadModel))
-  return Object.fromEntries(OBJECT_TYPES.map((type, i) => [type, models[i]])) as Record<ObjectType, Model>
+/** Everything that stands on the island. Rejects if any file can't be fetched. */
+export async function loadTownModels(): Promise<Record<ThingType, Model>> {
+  const models = await Promise.all(THING_TYPES.map(loadModel))
+  return Object.fromEntries(THING_TYPES.map((type, i) => [type, models[i]])) as Record<ThingType, Model>
 }

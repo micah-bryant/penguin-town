@@ -4,8 +4,17 @@ import { PenguinLayer } from "./render/penguins"
 import { maracasAt, rocking } from "./render/poses"
 import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
-import type { ObjectType } from "./sim/catalog"
-import { activityEntry, type GameName, GAMES, type Item, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
+import type { ThingType } from "./sim/catalog"
+import {
+  activityEntry,
+  type GameName,
+  GAMES,
+  hasFrontDoor,
+  type Item,
+  type RoomName,
+  ROOMS,
+  roomTitle,
+} from "./sim/rooms"
 import { type Point, type Visitor, Visitors } from "./sim/visitors"
 import { createRoomDialog } from "./ui/roomDialog"
 
@@ -220,16 +229,19 @@ export function createVisits(
       const [arrived, ready] = await Promise.all([loading, stage ?? setStage()])
       if (visit !== thisVisit) return
       onArrive(name)
-      const { model, plan, doors: doorways, games } = arrived
+      const { model, plan, doors: doorways, entrance, games } = arrived
       const { view } = ready
       clearStage()
       if (kept && kept.room !== arrived) kept.room.model.geometry.dispose()
       kept = { name, room: arrived }
+      // The front door of a building leads outside. The way into any other room is one of its doors already.
+      const isAtFrontDoor = hasFrontDoor(name)
       const ways = [
         ...doors.map(({ to, label }) => ({ label, go: () => void show(to) })),
+        ...(isAtFrontDoor ? [{ label: "Go outside", go: dialog.close }] : []),
         ...games.map(({ game }) => ({ label: `Play ${GAMES[game]}`, go: () => onPlay(game), isInPanel: true })),
       ]
-      const places = [...doorways, ...games]
+      const places = [...doorways, ...(isAtFrontDoor ? [entrance] : []), ...games]
       dialog.describe(roomTitle(name), ways)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
@@ -249,7 +261,7 @@ export function createVisits(
     }
   }
 
-  return (type: ObjectType) => {
+  return (type: ThingType) => {
     onEnter()
     dialog.describe(roomTitle(type))
     dialog.open()

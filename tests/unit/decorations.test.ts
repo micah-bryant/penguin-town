@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { expect, test } from "vitest"
-import { OBJECT_TYPES } from "../../src/sim/catalog"
+import { THING_TYPES } from "../../src/sim/catalog"
 import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { readGlb, edgePointsOf } from "./glb"
 import { type At, alongTheWay, atTheMiddle, dist, hangoutsByEveryWay, inTheWay, pathOf, shown, STEP } from "./walks"
@@ -12,7 +12,7 @@ const RUG = 0.05
 /** A decoration this near furniture that penguins already walk through, in tiles, adds nothing to it. */
 const BESIDE = 0.2
 
-const PLACES = OBJECT_TYPES.filter((type) => existsSync(`src/models/holiday/${type}.glb`))
+const PLACES = THING_TYPES.filter((type) => existsSync(`src/models/holiday/${type}.glb`))
 
 test.each(PLACES)("penguins at the %s never walk into its Christmas decorations", (type) => {
   const surface = edgePointsOf(`holiday/${type}`, STEP)

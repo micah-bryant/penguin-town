@@ -7,9 +7,10 @@ import math
 
 from holiday.kit import GREEN, RED, bulbs_along, light_bow, light_tree
 from lib import SNOW
-from models.iceRink import HALF_D, outline
+from models.iceRink import GATE as POSTS
+from models.iceRink import HALF_D, RAIL, outline
 
-GATE = 0.25  # half the width the garland leaves open over each gate, past the gate's posts at 0.2
+GATE = POSTS + 0.05  # half the width the garland leaves open over each gate, past the gate's posts
 
 
 def halves(grow, z, count):
@@ -62,20 +63,20 @@ def snowman(m):
 
 
 def build(m):
-    count = m.q(96, 24)
-    # Along the rail on top of the boards (models/iceRink.py: the rail runs from -0.02 to 0.08 out, its top at 0.4),
+    count = m.q(96, 28)
+    # Along the rail on top of the boards (models/iceRink.py: the rail runs from -0.02 to 0.08 out, its top at RAIL),
     # with bulbs standing on it. It keeps to the rail's inner half, so it stays out of the way of penguins walking past
     # the front of the rink.
-    for k, (run, lights) in enumerate(zip(halves(0.0, 0.43, count), halves(0.0, 0.52, count))):
-        m.tube(run, 0.03, GREEN, sides=m.q(8, 4))
-        bulbs_along(m, lights, droop=0, start=3 * k, wire=False)
+    for k, (run, lights) in enumerate(zip(halves(0.0, RAIL + 0.04, count), halves(0.0, RAIL + 0.15, count))):
+        m.tube(run, 0.04, GREEN, sides=m.q(8, 4))
+        bulbs_along(m, lights, droop=0, spacing=m.q(0.18, 0.26), size=1.5, start=3 * k, wire=False)
 
     # Lamp posts in the snow at two corners of the deck, their bows turned away from the rink.
-    for x, y, facing in ((-1.3, -1.28, -45), (1.3, 1.28, 135)):
-        with m.at(x, y, 0.05):
+    for x, y, facing in ((-2.6, -2.14, -45), (2.6, 2.14, 135)):
+        with m.at(x, y, 0.08, scale=1.35):
             lamp_post(m, facing)
     # The tree in the back left corner, the snowman in the front right, both clear of the boards.
-    with m.at(-1.24, 1.21, 0.05):
-        light_tree(m, 0.72, garland=m.full)
-    with m.at(1.3, -1.28, 0.1, turn=45):
+    with m.at(-2.5, 2.02, 0.05):
+        light_tree(m, 1.15, garland=m.full)
+    with m.at(2.6, -2.14, 0.12, turn=45, scale=1.3):
         snowman(m)

@@ -7,7 +7,7 @@ export const START_VIEW = {
   near: 1,
   far: 500,
   position: [0, 38, 49.5],
-  target: [0, 0, 3], // a little south of the middle, so that the build menu doesn't cover the coast
+  target: [0, 0, 3], // a little south of the middle, which is nearer and looks larger
 } as const
 
 /** Longer frames, as after a hidden tab, count as this many seconds, so nothing leaps away. */
@@ -22,11 +22,10 @@ const MAX_PIXEL_RATIO = 2
 const BEHIND_A_GAME = 10
 /**
  * With reduced motion nothing moves by itself, so a still view is drawn again at once after any input, and otherwise
- * only this many times a second, to catch the rest: the clock's minute, or an island loaded from a file or changed in
- * another tab.
+ * only this many times a second, to catch the rest, such as the clock's minute.
  */
 const STILL_REDRAWS = 4
-/** Input that may change what is shown, such as a picked building or the preview under the pointer. */
+/** Input that may change what is shown, by moving the view. */
 const INPUT = ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup"] as const
 
 let isBehindAGame = false

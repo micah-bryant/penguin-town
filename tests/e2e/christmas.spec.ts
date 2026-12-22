@@ -1,12 +1,8 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, room, selected, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { arrivedIn, goInside, room } from "./parts"
 
 // Christmas is decided by the date, so these tests choose it in the address instead.
-
-const NIGHT_CLUB = { type: "nightClub", x: 21, z: 21, rotation: 0 } as const
-const COFFEE_SHOP = { type: "coffeeShop", x: 21, z: 21, rotation: 0 } as const
 
 /** Which Christmas decorations and songs the page asked for, by file name. */
 let fetched: string[]
@@ -69,24 +65,18 @@ const loudness = (page: Page) => page.evaluate(() => (window as unknown as { lou
 const mixersRunning = (page: Page) =>
   page.evaluate(() => (window as unknown as { mixersRunning(): boolean[] }).mixersRunning())
 
-async function goInside(page: Page) {
-  await page.mouse.click(...onScreen(page, 21, 21, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
-}
-
 test("outside Christmas there is no music and nothing Christmassy is downloaded", async ({ page }) => {
   await page.goto("?christmas=off")
   await page.keyboard.press("Shift")
-  await expect(page.getByRole("button", { name: "Island menu" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Buildings" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Mute music" })).toHaveCount(0)
   expect(fetched.filter((file) => file === "penguin.glb")).toHaveLength(1) // and not its Christmas decoration
   expect(fetched.filter((file) => file.endsWith(".mp3"))).toEqual([])
-  await page.getByRole("button", { name: "Island menu" }).click()
+  await page.getByRole("button", { name: "Buildings" }).click()
   await expect(page.getByText("Christmas music")).toHaveCount(0)
 })
 
 test("at Christmas the decorations come, and the music starts with the first key or tap", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await page.goto("?christmas=on")
   // A model and its decoration have the same file name, in two folders. The game waits for both before it starts.
   expect(fetched.filter((file) => file === "penguin.glb")).toHaveLength(2)
@@ -100,7 +90,7 @@ test("at Christmas the decorations come, and the music starts with the first key
 
 test("every song is credited, with its license", async ({ page }) => {
   await page.goto("?christmas=on")
-  await page.getByRole("button", { name: "Island menu" }).click()
+  await page.getByRole("button", { name: "Buildings" }).click()
   await page.getByText("Christmas music").click()
   const credits = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^CC BY/ }) })
   await expect(credits).toHaveCount(BRIGHT.length + CALM.length)
@@ -152,7 +142,6 @@ test("after a phone pauses the music's mixer, as when the page is hidden, the ne
 })
 
 test("muting and the volume are the same on the island and in rooms, and muting is remembered", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await page.goto("?christmas=on")
   await mute(page).click()
   await expect(mute(page)).toHaveAttribute("aria-pressed", "true")
@@ -161,7 +150,7 @@ test("muting and the volume are the same on the island and in rooms, and muting 
   await page.reload()
   await page.keyboard.press("Shift")
   await expect(mute(page)).toHaveAttribute("aria-pressed", "true")
-  await goInside(page)
+  await goInside(page, "Night Club")
   await arrivedIn(page, "Night Club")
   const roomMute = room(page, "Night Club").getByRole("button", { name: "Mute music" })
   await expect(roomMute).toHaveAttribute("aria-pressed", "true")
@@ -177,12 +166,11 @@ test("muting and the volume are the same on the island and in rooms, and muting 
 test("the Coffee Shop plays the calm songs, upstairs too, and the island's song goes on afterwards", async ({
   page,
 }) => {
-  await storeIsland(page, [COFFEE_SHOP])
   await page.goto("?christmas=on")
   await page.keyboard.press("Shift")
   await expectPlaying(page, BRIGHT)
   const [islandSong] = await playing(page)
-  await goInside(page)
+  await goInside(page, "Coffee Shop")
   await arrivedIn(page, "Coffee Shop")
   await expectPlaying(page, CALM)
   expect(await playing(page)).toHaveLength(1)
@@ -195,13 +183,12 @@ test("the Coffee Shop plays the calm songs, upstairs too, and the island's song 
 })
 
 test("the music waits while A Dark Room is open, as it has sounds of its own", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await page.addInitScript(() => {
     if (window === window.top)
       localStorage["penguin-town:a-dark-room:gameState"] ??= '{"playStats":{"audioAlertShown":true}}'
   })
   await page.goto("?christmas=on")
-  await goInside(page)
+  await goInside(page, "Night Club")
   await page.getByRole("button", { name: "A hollow speaker?" }).click()
   await arrivedIn(page, "Boiler Room")
   await expectPlaying(page, BRIGHT)

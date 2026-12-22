@@ -1,0 +1,227 @@
+import type { ThingType } from "./catalog"
+import type { Play, PlaySpot, Thing } from "./layout"
+import type { PetHome, PetStop } from "./pets"
+import type { Pose } from "./pose"
+
+// How what penguins do out on the island is written down, and the small steps it is put together from.
+
+/**
+ * What a penguin has with it out at a place: a tube to slide on, a chair of the lift to sit in, or a board under its
+ * feet. It carries a skateboard while it walks, and puts it down in front of it to sit.
+ */
+export type Gear = "tube" | "chair" | "skateboard" | "surfboard"
+
+/** In tiles on the island, with the height. */
+export interface Point3 {
+  x: number
+  y: number
+  z: number
+}
+
+/** Where a penguin goes next at a place, and what it does once there. */
+export interface Step extends Point3 {
+  /** How it moves there, when not walking, and how many tiles a second. */
+  gait?: Pose | undefined
+  speed?: number | undefined
+  gear?: Gear | undefined
+  /** The way the surface faces there, one tile long; left out when straight up. Riders stand square to it. */
+  normal?: Direction | undefined
+  /** Whether its pet rides there in its lap, instead of trotting along behind. Until it sits down, its pet waits. */
+  lap?: true | undefined
+  /** How large the snowball is that it has rolled there, from side to side. It grows on the way. */
+  ball?: number | undefined
+  /** How much of what it leaves behind there is from then on: see Trace. */
+  mark?: number | undefined
+  stay?: Stay | undefined
+}
+
+export type Direction = Point3
+
+export interface Stay {
+  pose: Pose
+  seconds: number
+  heading: number
+  /** How far away what it throws a snowball at is. */
+  aim?: number | undefined
+  /** How high above the thrower's feet the snowball hits. */
+  aimUp?: number | undefined
+  /** Where its pet goes meanwhile. */
+  pet?: PetStop[] | undefined
+  /** It is out of sight, inside something. */
+  hidden?: true | undefined
+  /** For what several do in time with each other: how many seconds behind the walkers' clock it is with its pose. */
+  offset?: number | undefined
+  /** What it is that the other one of a pair does, by the key of that. */
+  partner?: string | undefined
+  /** The color of what it eats, reads or digs up. */
+  color?: number | undefined
+  /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
+  aboard?: "wheel" | "stern" | "tube" | undefined
+}
+
+/** What a penguin leaves in the snow for a while: an angel, or a snowman, as far as it is made. */
+export interface Trace {
+  kind: "angel" | "snowman"
+  place: Point3 & { heading: number }
+  /** Nothing at 0, then ball by ball for a snowman, which has its face at 4. */
+  stage: number
+  /** Seconds since the penguin went. */
+  age: number
+}
+
+/** One thing to do at an outdoor place, for one penguin at a time. */
+export interface Hangout {
+  /** No two are the same. */
+  key: string
+  /** The tile it is entered from, or none for a place that can't be walked to, which penguins never leave. */
+  door?: { x: number; z: number } | undefined
+  /** From the door back to it, ending on it. Without a door, they go round and round. */
+  steps: Step[]
+  /** Whether a penguin walking its pet may come too. */
+  pets: boolean
+  /** The pet that lives there, to do it with for a penguin that brings none of its own. */
+  pet?: Resident | undefined
+  /** What is left behind there, and where. */
+  trace?: Pick<Trace, "kind" | "place"> | undefined
+}
+
+export interface Resident {
+  home: PetHome
+  /** The steps at which it joins the penguin and leaves it again, both in the same spot. */
+  meet: number
+  part: number
+}
+
+// Plans are written as in each place's Blender script, blender/models/<name>.py: x to the right, y toward the
+// back, and the height. So a point can be checked against the model.
+export type Point = readonly [x: number, y: number, up?: number]
+export type Plan = Omit<Step, "x" | "y" | "z" | "normal" | "stay"> & {
+  at: Point
+  normal?: Point
+  stay?: Omit<Stay, "heading" | "pet" | "partner"> & {
+    look: Point
+    pet?: PetPlan[] | undefined
+    /** The number of the other one's visit. */
+    partner?: number
+  }
+}
+/** A point on a pet's way, and how fast it slides there if it doesn't hop. */
+export type PetPlan = readonly [at: Point, slide?: number]
+
+export interface Visit {
+  /** How to get there from the middle of the place, and back again unless `back` says otherwise. */
+  way?: Plan[]
+  doing: Plan[]
+  back?: Plan[]
+  /** The pet that waits by it to join in: where it lives, facing a point, and where it meets the penguin if not at `hub`. */
+  pet?: { home: Point; look: Point; meet?: Point }
+  trace?: { kind: Trace["kind"]; at: Point; look: Point }
+}
+
+export interface PlacePlan {
+  /**
+   * The ways in to `hub`, best first, each by some points. At a building or place, each starts from a door: a point just
+   * outside, from which penguins step onto its ground. None for a place that can't be walked to: they are already there.
+   */
+  ways: { door?: Point; via: Point[] }[]
+  /** An open spot in the middle that every visit starts from. */
+  hub: Point
+  /** How penguins get from its edge to `hub` and back, when not walking. */
+  ride?: Omit<Plan, "at">
+  visits: Visit[]
+}
+
+/** What there is to do at each type of thing. */
+export type Plans = Partial<Record<ThingType | Play, PlacePlan>>
+
+/** Turns points of a place's plan into points on the island, as the place is turned and placed. */
+export function islandPoints({ x, z, turn }: Thing | PlaySpot) {
+  const angle = (turn * Math.PI) / 180
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  return ([right, back, up = 0]: Point) => {
+    const front = -back
+    return { x: x + right * cos + front * sin, y: up, z: z - right * sin + front * cos }
+  }
+}
+
+export const walk = (...at: Point): Plan => ({ at })
+
+/** Stays to do something, facing a point. A snowball is thrown at that point. */
+export function stayAt(at: Point, pose: Pose, seconds: number, look: Point): Plan {
+  const aim = pose === "throw" ? Math.hypot(look[0] - at[0], look[1] - at[1]) : undefined
+  const aimUp = pose === "throw" && look[2] !== undefined ? look[2] - (at[2] ?? 0) : undefined
+  return { at, stay: { pose, seconds, look, aim, aimUp } }
+}
+
+/**
+ * Plays with its pet. A penguin turns to face its pet for that, and `pet` is where that is: behind it, where it trotted
+ * after it, or the last point of the pet's own `route`.
+ */
+export const playAt = (at: Point, seconds: number, pet: Point, route?: PetPlan[]): Plan =>
+  withPet(stayAt(at, "pet", seconds, pet), route)
+
+/** Sits in the boat, or on the tube behind it. */
+export const aboard = ({ at, stay }: Plan, part: Stay["aboard"]): Plan => ({ at, stay: { ...stay!, aboard: part } })
+
+/** Takes the pet along in the penguin's lap. */
+export const inItsLap = (plan: Plan): Plan => ({ ...plan, lap: true })
+
+/** Sends the pet somewhere while the penguin stays. */
+export const withPet = ({ at, stay }: Plan, pet?: PetPlan[]): Plan => ({ at, stay: { ...stay!, pet } })
+
+/** Moves along points in a way other than walking. */
+export const glide = (points: Point[], gait: Pose, speed: number, gear?: Gear): Plan[] =>
+  points.map((at) => ({ at, gait, speed, gear }))
+
+/** A point on a surface, and which way the surface faces there. */
+export interface Spot {
+  at: Point
+  normal: Point
+}
+
+/** The way from one point to another. */
+export const towards = ([x, y, up]: Vector, [toX, toY, toUp]: Vector): Vector => [toX - x, toY - y, toUp - up]
+
+export type Vector = readonly [x: number, y: number, up: number]
+
+/** The points of a leap from one point to another, `high` over the straight line between them in its middle. */
+export function arc(from: Point, to: Point, high: number, count = 5): Point[] {
+  return Array.from({ length: count }, (_, k) => {
+    const share = (k + 1) / count
+    const between = (axis: 0 | 1 | 2) => (from[axis] ?? 0) + ((to[axis] ?? 0) - (from[axis] ?? 0)) * share
+    return [between(0), between(1), between(2) + high * 4 * share * (1 - share)]
+  })
+}
+
+/** A hop up onto something, or down from it. */
+export const hopTo = (from: Point, to: Point, high = 0.18): Plan[] => glide(arc(from, to, high), "hop", 1.8)
+
+/** About how long a penguin lying on its belly is. */
+const LONG = 0.4
+
+/**
+ * Along points on its belly, square to the way its body lies: from its feet to where its head is, further along. The
+ * speeds are for each leg in turn, and the last one for all that are left.
+ */
+export function onItsBelly(from: Point, points: Point[], gait: "belly" | "swim", speeds: number[]): Plan[] {
+  const all = [from, ...points]
+  return points.map((at, i) => {
+    let [k, left] = [i + 1, LONG]
+    let [head, last]: [Point, Point] = [at, at]
+    while (left > 0 && k + 1 < all.length) {
+      const next = all[++k]!
+      const far = Math.hypot(next[0] - last[0], next[1] - last[1], (next[2] ?? 0) - (last[2] ?? 0))
+      const share = Math.min(1, left / (far || 1))
+      const mix = (axis: 0 | 1 | 2) => (last[axis] ?? 0) + ((next[axis] ?? 0) - (last[axis] ?? 0)) * share
+      head = [mix(0), mix(1), mix(2)]
+      last = next
+      left -= far
+    }
+    const [x, y, up] = towards([at[0], at[1], at[2] ?? 0], [head[0], head[1], head[2] ?? 0])
+    const flat = Math.hypot(x, y)
+    const length = Math.hypot(flat, up)
+    const normal: Point =
+      flat > 1e-6 ? [(-x / flat) * (up / length), (-y / flat) * (up / length), flat / length] : [0, 0, 1]
+    return { at, normal, gait, speed: speeds[Math.min(i, speeds.length - 1)]! }
+  })
+}

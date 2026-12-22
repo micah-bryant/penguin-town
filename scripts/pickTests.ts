@@ -8,7 +8,18 @@ import { fileURLToPath } from "node:url"
 /** Where the page starts. It sets up every part of the game. */
 export const PAGE = "src/main.ts"
 /** Every test that goes into a building's room. */
-const ROOM_TESTS = ["arcade", "boardGames", "darkRoom", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
+const ROOM_TESTS = [
+  "arcade",
+  "boardGames",
+  "christmas",
+  "darkRoom",
+  "doorways",
+  "frostyFour",
+  "inside",
+  "mancala",
+  "touch",
+  "twoPhones",
+]
 /**
  * Only loads the page. Every part of the game starts up with the page, and any error in the browser fails a test, so
  * this runs for any change to the game, whichever part it is in.
@@ -40,10 +51,11 @@ export const PARTS: { files: string[]; tests: string[] }[] = [
   // pair.html, the page the second phone opens, starts at reply.ts.
   { files: ["src/ui/tableGame.ts", "src/pair/reply.ts"], tests: ["twoPhones"] },
   { files: ["src/inside.ts"], tests: ROOM_TESTS },
-  { files: ["src/life.ts"], tests: ["life"] },
-  { files: ["src/ui/buildMenu.ts", "src/ui/placeBar.ts"], tests: ["building", "frostyFour", "saves", "touch"] },
-  { files: ["src/ui/islandMenu.ts"], tests: ["life", "saves", "touch"] },
-  { files: ["src/ui/stats.ts"], tests: ["island"] },
+  { files: ["src/life.ts"], tests: ["life", "models"] },
+  { files: ["src/ui/doorways.ts"], tests: ["doorways", "island", "touch"] },
+  // The tests go into rooms by the list of buildings.
+  { files: ["src/ui/islandMenu.ts"], tests: ROOM_TESTS },
+  { files: ["src/ui/stats.ts"], tests: ["island", "models"] },
 ]
 /** Files the browser tests never see. */
 const UNSEEN = [/^tests\/unit\//, /^blender\//, /\.md$/, /^\.gitignore$/, /^LICENSE$/, /^scripts\/python\.sh$/]

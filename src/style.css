@@ -125,48 +125,11 @@ body {
   outline-offset: 1px;
 }
 
-.build-menu {
-  right: 0;
-  bottom: calc(0.6rem + env(safe-area-inset-bottom));
-  left: 0;
-  display: flex;
-  gap: 0.4rem;
-  width: fit-content;
-  max-width: calc(100vw - 2.4rem - env(safe-area-inset-left) - env(safe-area-inset-right));
-  margin: 0 auto;
-  overflow-x: auto;
-  overscroll-behavior: contain;
-}
-
-.build-menu button {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  touch-action: pan-x;
-  font-size: 0.85rem;
-}
-
-.build-menu small {
-  font-weight: normal;
-  opacity: 0.75;
-}
-
-.inspector {
-  top: calc(0.6rem + env(safe-area-inset-top));
-  right: calc(0.6rem + env(safe-area-inset-right));
-  width: 17rem;
-}
-
-.inspector h2 {
-  margin: 0 0 0.6rem;
-  font-size: 1.15rem;
-}
-
 .corner {
   top: calc(0.6rem + env(safe-area-inset-top));
   left: calc(0.6rem + env(safe-area-inset-left));
+  display: flex;
+  gap: 0.4rem;
 }
 
 .actions {
@@ -223,42 +186,6 @@ body {
   font-size: 1rem;
 }
 
-.place-bar {
-  right: 0;
-  bottom: calc(6.4rem + env(safe-area-inset-bottom));
-  left: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: calc(100vw - 2.4rem);
-  margin: 0 auto;
-}
-
-.place-bar p {
-  margin: 0 0.4rem;
-  font-weight: bold;
-}
-
-.notice {
-  top: calc(0.6rem + env(safe-area-inset-top));
-  right: 0;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
-  width: fit-content;
-  max-width: min(26rem, calc(100vw - 3.5rem));
-  margin: 0 auto;
-}
-
-.notice p {
-  margin: 0;
-}
-
 .island-menu {
   box-sizing: border-box;
   width: min(26rem, calc(100vw - 1.5rem));
@@ -276,15 +203,6 @@ dialog::backdrop {
 
 .island-menu p {
   margin: 0.5rem 0 0.8rem;
-}
-
-.island-menu .problem {
-  color: #ffe08a;
-  font-weight: bold;
-}
-
-.island-menu .problem:empty {
-  display: none;
 }
 
 .room {
@@ -916,36 +834,5 @@ dialog::backdrop {
   .arcade .pad {
     grid-area: 2 / 2;
     align-self: end;
-  }
-}
-
-/* Small screens: the placing controls take the build menu's place, so the island stays visible. */
-@media (max-width: 600px), (max-height: 500px) {
-  .place-bar {
-    bottom: calc(0.6rem + env(safe-area-inset-bottom));
-  }
-
-  .place-bar p {
-    width: 100%;
-    text-align: center;
-  }
-
-  body:has(.place-bar:not([hidden])) .build-menu {
-    display: none;
-  }
-}
-
-/* Too narrow for the selection panel beside the Island menu, so it takes the menu's place as well. */
-@media (max-width: 600px) {
-  .inspector {
-    top: auto;
-    right: 0;
-    bottom: calc(0.6rem + env(safe-area-inset-bottom));
-    left: 0;
-    margin: 0 auto;
-  }
-
-  body:has(.inspector:not([hidden])) .build-menu {
-    display: none;
   }
 }

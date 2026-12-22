@@ -2,8 +2,10 @@ import { expect, type Page, test as base } from "@playwright/test"
 
 /** The page counts as loaded before the models have arrived, so this waits for the game itself. */
 export async function waitForGame(page: Page) {
-  await page.getByText("Building the island").waitFor({ state: "hidden" })
+  await page.getByText("Getting the island ready").waitFor({ state: "hidden" })
   await expect(page.locator("#status")).toBeHidden() // still showing means it couldn't start
+  // Only the first picture turns the camera to where the view starts, and a test can press before that.
+  await page.evaluate(() => new Promise(requestAnimationFrame))
 }
 
 /**

@@ -39,7 +39,7 @@ def bleachers(m):
 
 def build(m):
     f.floor(m, ("#7a563a", "#6a4930"), tile=0.4, planks=True)
-    m.aisle((0.35, 2.9, -0.4), (0.35, 1.95), (-2.3, 1.3), (2.3, 1.15), (0, 1.15))
+    m.aisle((0.35, 3, -0.4), (0.35, 2.9, -0.4), (0.35, 1.95), (-2.3, 1.3), (2.3, 1.15), (0, 1.15))
     m.spot("start", 0, 1.0, 0.016)
 
     # Snowy banks behind, with trees.

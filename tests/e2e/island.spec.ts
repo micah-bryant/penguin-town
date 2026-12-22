@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test"
 import { START_VIEW } from "../../src/render/scene"
+import { catalogEntry } from "../../src/sim/catalog"
+import { TOWN } from "../../src/sim/town"
 import { expect, test } from "./fixtures"
-import { selected, settledPicture, storeIsland } from "./parts"
+import { settledPicture, stopTime } from "./parts"
 import { onScreen } from "./tiles"
 
 const settledView = (page: Page, name: string, before?: Buffer) =>
@@ -20,7 +22,6 @@ test("zooms and pans", async ({ page }) => {
 })
 
 test("the camera tilts, but stops above the ground", async ({ page }) => {
-  await storeIsland(page, [{ type: "igloo", x: 27, z: 27, rotation: 0 }])
   await page.goto("")
   const start = await settledView(page, "tilt-start")
   await page.mouse.move(640, 600)
@@ -28,17 +29,19 @@ test("the camera tilts, but stops above the ground", async ({ page }) => {
   await page.mouse.move(640, 10, { steps: 5 }) // far past the limit
   await page.mouse.up({ button: "right" })
   await settledView(page, "lowest", start)
-  // The igloo is only here on the screen if the camera stopped 76 degrees from straight up.
+  // The building nearest the viewer is only here on the screen if the camera stopped 76 degrees from straight up.
   const [, up, back] = START_VIEW.position
   const [, , middle] = START_VIEW.target
   const distance = Math.hypot(up, back - middle)
   const limit = (76 * Math.PI) / 180
   const lowest = [0, distance * Math.cos(limit), middle + distance * Math.sin(limit)] as const
-  await page.mouse.click(...onScreen(page, 27.5, 27.5, 0.5, lowest))
-  await expect(selected(page)).toContainText("Igloo")
+  const nearest = TOWN.filter(({ type }) => catalogEntry(type).kind === "building").toSorted((a, b) => b.z - a.z)[0]!
+  await page.mouse.move(...onScreen(page, nearest.x, nearest.z, 0.5, { ...START_VIEW, position: lowest }))
+  await expect(page.locator("#view")).toHaveAttribute("title", catalogEntry(nearest.type).name)
 })
 
 test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) => {
+  await stopTime(page)
   await page.goto("")
   const start = await settledView(page, "keys-start")
   await page.keyboard.press("Alt+ArrowUp")
@@ -48,14 +51,20 @@ test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) =>
 })
 
 test("with reduced motion, ?stats shows a still island drawn only a few times a second", async ({ page }) => {
-  await page.goto("?stats") // the tests run with reduced motion
+  // The page's own clock goes on only as told, so how fast this machine draws makes no difference.
+  await page.clock.install({ time: "2026-12-20T12:00:00" })
+  await page.setViewportSize({ width: 320, height: 240 })
   const stats = page.locator(".stats")
-  await expect(stats).toContainText("draw calls")
-  await expect(stats).toHaveText(/^[1-5] fps/)
+  await page.goto("?stats") // the tests run with reduced motion
+  await page.clock.pauseAt("2026-12-20T13:00:00")
+  await page.clock.runFor(2000)
+  await expect(stats).toHaveText(/^4 fps .* draw calls/)
+  await page.clock.resume()
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await page.setViewportSize({ width: 320, height: 240 }) // small, so that even a busy test machine draws it quickly
   await page.reload()
-  await expect(stats).toHaveText(/^([6-9]|\d{2,}) fps/) // drawn as often as it can be
+  await page.clock.pauseAt("2026-12-20T15:00:00")
+  await page.clock.runFor(1500)
+  await expect(stats).toHaveText(/^6\d fps/) // as often as the screen shows a picture
 })
 
 test("explains the problem when WebGL is missing", async ({ context }) => {

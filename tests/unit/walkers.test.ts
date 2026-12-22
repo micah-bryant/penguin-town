@@ -1,5 +1,8 @@
-import { expect, test, vi } from "vitest"
-import { PET_DISTANCE, Walkers } from "../../src/sim/walkers"
+import { beforeEach, expect, test, vi } from "vitest"
+import { PET_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
+import { seedChance } from "./luck"
+
+beforeEach(seedChance)
 
 const SIZE = 6
 
@@ -10,15 +13,17 @@ function field(...blocked: string[]) {
   return { walls, walkers: new Walkers(SIZE, appeal) }
 }
 
-test("penguins keep to free tiles, one step at a time, and never head for the same one", () => {
+test("penguins keep to free tiles, one step at a time, and only share one while they pass each other", () => {
   const { walls, walkers } = field("2,2", "2,3", "4,1")
   walkers.settle(12)
   expect(walkers.all).toHaveLength(12)
   let steps = 0
+  const shared: number[] = []
   for (let i = 0; i < 2000; i++) {
     walkers.advance(0.1)
-    const goals = walkers.all.map(({ toX, toZ }) => `${toX},${toZ}`)
-    expect(new Set(goals).size).toBe(goals.length)
+    for (const [k, one] of walkers.all.entries())
+      for (const other of walkers.all.slice(k + 1).filter(({ toX, toZ }) => toX === one.toX && toZ === one.toZ))
+        shared.push(Math.cos(one.heading - other.heading))
     for (const { fromX, fromZ, toX, toZ, progress } of walkers.all) {
       const distance = Math.abs(toX - fromX) + Math.abs(toZ - fromZ)
       expect(distance).toBeLessThanOrEqual(1)
@@ -28,6 +33,36 @@ test("penguins keep to free tiles, one step at a time, and never head for the sa
     }
   }
   expect(steps).toBeGreaterThan(0)
+  expect(shared.length).toBeGreaterThan(0)
+  // They come from opposite sides.
+  for (const cosine of shared) expect(cosine).toBeLessThan(-0.9)
+})
+
+/** Where a penguin walking along the X axis is. */
+const place = ({ fromX, toX, progress, asideX, asideZ }: Walker) => ({
+  x: fromX + (toX - fromX) * progress + asideX,
+  z: asideZ,
+})
+
+test("two penguins in a lane as wide as one get past each other, each keeping to its right", () => {
+  const LONG = 9
+  const lane = new Walkers(LONG, (x, z) => (z === 0 && x >= 0 && x < LONG ? 1 : 0))
+  vi.spyOn(Math, "random").mockReturnValue(0.9) // no pet, and straight on
+  lane.settle(2)
+  const [east, west] = lane.all as [Walker, Walker]
+  const start = { fromZ: 0, toZ: 0, progress: 0, rest: undefined }
+  Object.assign(east, start, { fromX: 1, toX: 2, heading: Math.PI / 2 })
+  Object.assign(west, start, { fromX: 7, toX: 6, heading: -Math.PI / 2 })
+  let nearest = Infinity
+  for (let i = 0; i < 200 && place(east).x < place(west).x + 1; i++) {
+    lane.advance(0.05)
+    const [a, b] = [place(east), place(west)]
+    if (Math.abs(a.x - b.x) < 0.1) nearest = Math.min(nearest, a.z - b.z)
+  }
+  seedChance()
+  expect(place(east).x).toBeGreaterThan(place(west).x)
+  expect(nearest).toBeGreaterThan(0.28) // the one going east on the south side, its right
+  expect(nearest).toBeLessThan(0.4)
 })
 
 test("penguins stop to do things, and snowballs are thrown at a penguin in reach", () => {
@@ -54,26 +89,13 @@ test("penguins stop to do things, and snowballs are thrown at a penguin in reach
   expect([...seen].toSorted()).toEqual(["dance", "sit", "stand", "throw", "wave"])
 })
 
-test("only penguins that are built over move, and the others keep their number", () => {
-  const { walls, walkers } = field()
-  walkers.settle(10)
-  const before = [...walkers.all]
-  const built = [before[2]!, before[6]!]
-  for (const { toX, toZ } of built) walls.add(`${toX},${toZ}`)
-  walkers.settle(10)
-  expect(walkers.all).toHaveLength(10)
-  for (const { toX, toZ } of walkers.all) expect(walls.has(`${toX},${toZ}`)).toBe(false)
-  for (const [i, walker] of before.entries()) expect(walkers.all[i] === walker).toBe(!built.includes(walker))
-})
-
 test("as many penguins come as there is room for", () => {
   const everywhere = Array.from({ length: SIZE * SIZE }, (_, i) => `${i % SIZE},${Math.floor(i / SIZE)}`)
-  const { walls, walkers } = field(...everywhere.slice(2))
-  walkers.settle(8)
-  expect(walkers.all).toHaveLength(2)
-  for (const tile of everywhere) walls.add(tile)
-  walkers.settle(8)
-  expect(walkers.all).toHaveLength(0)
+  for (const room of [2, 0]) {
+    const { walkers } = field(...everywhere.slice(room))
+    walkers.settle(8)
+    expect(walkers.all).toHaveLength(room)
+  }
 })
 
 test("a long wait, as in a hidden tab, moves each penguin one step at most", () => {
@@ -91,13 +113,13 @@ test("a long wait, as in a hidden tab, moves each penguin one step at most", () 
 
 test("one penguin in fifty has a pet, which keeps up with it without leaping", () => {
   const { walkers } = field()
-  const luck = vi.spyOn(Math, "random").mockReturnValue(0.0201)
+  vi.spyOn(Math, "random").mockReturnValue(0.0201)
   walkers.settle(1)
   expect(walkers.all[0]!.pet).toBeUndefined()
   walkers.all = []
-  luck.mockReturnValue(0.0199)
+  vi.mocked(Math.random).mockReturnValue(0.0199)
   walkers.settle(1)
-  luck.mockRestore()
+  seedChance()
 
   const [walker] = walkers.all
   const pet = walker!.pet!

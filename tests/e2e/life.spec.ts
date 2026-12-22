@@ -1,63 +1,60 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
-import { selected, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { stopTime } from "./parts"
+import { goToFrontOf, onScreen, onThing, standing } from "./tiles"
 
-/** Open snow, away from the panels. */
-const snowPicture = (page: Page) => page.screenshot({ clip: { x: 380, y: 420, width: 520, height: 120 } })
+/** Open sea in the south-east corner, where only falling snow can change the picture. */
+const seaPicture = (page: Page) => page.screenshot({ clip: { x: 1060, y: 590, width: 210, height: 120 } })
 
 test("snow falls over the island", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await page.goto("") // an empty island, without penguins, so only snow can change the picture
+  await page.goto("")
   await page.screenshot({ path: "test-results/life.png" })
-  const before = await snowPicture(page)
-  await expect.poll(async () => (await snowPicture(page)).equals(before)).toBe(false)
+  const before = await seaPicture(page)
+  await expect.poll(async () => (await seaPicture(page)).equals(before)).toBe(false)
 })
 
 test("nothing moves by itself when the player prefers less motion", async ({ page }) => {
-  await page.clock.install()
-  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }]) // brings penguins
+  await page.clock.install({ time: "2026-12-20T12:00:00" })
   await page.goto("")
-  await page.clock.fastForward(100) // enough to draw the first picture
+  await page.clock.pauseAt("2026-12-20T13:00:00") // so that the Snow Forts' clock stays at one minute
+  await page.clock.fastForward(1000) // enough to draw the first picture
   const before = await page.screenshot()
   await page.clock.fastForward(10_000)
   expect((await page.screenshot()).equals(before)).toBe(true)
 })
 
 test("penguins have a snowball fight at the Snow Forts", async ({ page }) => {
-  await storeIsland(page, [{ type: "snowForts", x: 22, z: 23, rotation: 0 }])
-  // Where a penguin stands in each fort, as `snowForts` in src/sim/outdoors.ts has them: the forts' middle is at
-  // 23, 24.5, and the plan's y runs toward the back. Seen from about the height of its head.
-  const inRedFort = onScreen(page, 23 - 0.7, 24.5 + 1.05, 0.4)
-  const inBlueFort = onScreen(page, 23 - 0.04, 24.5 - 0.68, 0.4)
-  const around = ([x, y]: [number, number], path?: string) =>
-    page.screenshot({ clip: { x: x - 14, y: y - 14, width: 28, height: 28 }, path })
-  // With less motion nothing moves, so each picture shows how the penguins started out.
-  const startWith = (luck: number) => page.addInitScript((value) => (Math.random = () => value), luck)
+  await stopTime(page)
+  const forts = standing("snowForts")
+  /**
+   * Pictures of the two spots where penguins stand in each fort, as `snowForts` in src/sim/plans/snow.ts has them. In the
+   * blue one, only their heads show above the wall.
+   */
+  const inForts = async (name: string) => {
+    const camera = await goToFrontOf(page, forts, 0, -0.5)
+    await page.screenshot({ path: `test-results/snowball-fight-${name}.png` })
+    const between = (right: number, back: number, up: number) => {
+      const [x, y] = onScreen(page, ...onThing(forts, right, back), up, camera)
+      return page.screenshot({ clip: { x: x - 90, y: y - 25, width: 180, height: 50 } })
+    }
+    return { red: await between(-0.48, -2.1, 0.4), blue: await between(0.43, 1.03, 0.4) }
+  }
 
-  // At 0.9 a new penguin never starts out at a place, and its tile is near the end of the free tiles, which run row
-  // by row: in a high z row, past the forts.
-  await startWith(0.9)
+  // With less motion nothing moves, so each picture shows how the penguins started out. At 0.9 a new penguin never
+  // starts out at a place that it can walk to, and its tile is near the end of the free tiles, which run row by row: in
+  // the south, past the forts.
+  await page.addInitScript(() => (Math.random = () => 0.9))
   await page.goto("")
-  const [redEmpty, blueEmpty] = [await around(inRedFort), await around(inBlueFort)]
-  // At 0.3 each of the three starts out at a fort: in the second free visit of the five, the second of the four left
-  // and the first of the three left. That is two in the red fort and one in the blue, part way through a throw.
-  await startWith(0.3)
+  const empty = await inForts("empty")
+  // Below 0.5 each starts out at a place, as long as there are spots left. These numbers are spread evenly, and there
+  // are many more penguins than spots, so the forts are never missed.
+  await page.addInitScript(() => {
+    let draws = 0
+    Math.random = () => (++draws * 0.618034) % 0.5
+  })
   await page.reload()
-  expect((await around(inRedFort, "test-results/snowball-fight-red.png")).equals(redEmpty)).toBe(false)
-  expect((await around(inBlueFort, "test-results/snowball-fight-blue.png")).equals(blueEmpty)).toBe(false)
-})
-
-test("the classic layout places everything there can be one of", async ({ page }) => {
-  await page.goto("")
-  await page.getByRole("button", { name: "Island menu" }).click()
-  await page.getByRole("button", { name: "Classic layout: place everything" }).click()
-  await page.getByRole("button", { name: "Replace my island" }).click()
-  await expect(page.getByRole("dialog")).toBeHidden()
-  const built = page.getByRole("navigation", { name: "Build" }).getByRole("button").filter({ hasText: "built" })
-  await expect(built).toHaveCount(OBJECT_TYPES.filter((type) => catalogEntry(type).unique).length)
-  await page.screenshot({ path: "test-results/classic-layout.png" })
-  await page.mouse.click(...onScreen(page, 14, 22, 0.4))
-  await expect(selected(page)).toContainText("Night Club")
+  const taken = await inForts("taken")
+  expect(taken.red.equals(empty.red)).toBe(false)
+  expect(taken.blue.equals(empty.blue)).toBe(false)
 })

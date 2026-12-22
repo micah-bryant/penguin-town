@@ -1,120 +1,152 @@
 import * as THREE from "three"
 import type { Limb, Model } from "./render/assets"
+import { BoatLayer } from "./render/boat"
+import { addHeld, addRolled, addSnowball, addSurfboard, addTrace, addVolleyball, Bits } from "./render/held"
 import { leaning, PenguinLayer, type Place, standOn } from "./render/penguins"
-import { addSnowball, createBoards, createSnowballs, PropLayer } from "./render/props"
+import { snowballAt } from "./render/poses"
+import { PetLayer, PropLayer } from "./render/props"
 import { LONGEST_STEP, type View } from "./render/scene"
 import { createSnowfall } from "./render/snowfall"
-import { catalogEntry } from "./sim/catalog"
-import { GRID_SIZE, isLand } from "./sim/grid"
+import { RIDE_SECONDS } from "./sim/boat"
 import { type Gear, hangoutsAt } from "./sim/outdoors"
+import type { Pet } from "./sim/pets"
 import type { Pose } from "./sim/pose"
-import type { Island } from "./sim/state"
-import { currentStep, PLAY_DISTANCE, Walkers } from "./sim/walkers"
+import { PLAY_SPOTS } from "./sim/layout"
+import { isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
+import { currentStep, TRACE, type Walker, Walkers } from "./sim/walkers"
 
-const MAX_PENGUINS = 90
-/** How many penguins each building and outdoor place brings to the island. */
-const PENGUINS_PER_SIGHT = 3
-/** How much better than snow a path is to walk on. */
-const PATH_APPEAL = 4
-const PATH_HEIGHT = 0.055
-/** How high pets hop, and how often per tile. */
+const PENGUINS = 140
+/** How far penguins stroll from the middle of the island: past every coast. */
+const REACH = 28
+/** How much better than snow the ways and pavements are to walk on. */
+const WAY_APPEAL = 4
+/** More pets than can be about: one for each penguin, and the few that live at the Pet Park. */
+const MOST_PETS = PENGUINS + 10
+/** Room for this many balls, sticks and boxes each, more than are ever drawn at once. */
+const MOST_BITS = 600
+/** How high pets hop. */
 const HOP_HEIGHT = 0.07
-const HOPS_PER_TILE = 3
-/** Pets played with at the Pet Park hop up and down in front of the penguin. Its height is set for each one. */
-const playful = { ahead: PLAY_DISTANCE, up: 0, turn: Math.PI }
-const HOPS_PER_SECOND = 2.2
-/** Where gear goes, seen from the penguin. */
-const UNDERNEATH = { ahead: 0, up: -0.02 }
+/** Where gear goes, seen from the penguin. The tube is as big as those lying about on Sled Mountain. */
+const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
+const CHAIR = { ahead: -0.04, up: 0 }
 const UNDERFOOT = { ahead: 0, up: 0 }
-const UNDERFOOT_SURFING = { ahead: 0, up: 0, size: 2 }
-/** How high a board lifts the penguin standing on it. */
-const BOARD_HEIGHT = 0.035
-/** Gear is only out while the penguin uses it: sitting on the tube, standing on the board, petting the pet. */
-const USED_IN: Record<Gear, Pose> = { tube: "sit", skateboard: "board", surfboard: "board", pet: "pet" }
+/** On edge under the left flipper, with its wheels to the body. */
+const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
+/** On the ground in front of the bench at the Skate Park, whose seat is that high. */
+const AT_ITS_FEET = { ahead: 0.36, up: -0.24, turn: Math.PI / 2 }
+/** How high a skateboard and a surfboard lift the penguin standing on them. */
+export const SKATEBOARD_HEIGHT = 0.055
+const SURFBOARD_HEIGHT = 0.06
+/** What penguins have with them that is a model of its own. */
+export type GearModels = Record<"pet" | "tube" | "chair" | "skateboard" | "speedboat", Model>
+/** Gear is only out while the penguin uses it, except for the skateboard, which it carries when not on it. */
+const USED_IN: Record<Exclude<Gear, "skateboard">, Pose> = { tube: "sit", chair: "sit", surfboard: "board" }
+
+/** How large the snowball is that a penguin pushes, having been as large as the last step says before. */
+const ballNow = ({ outing, progress, rest }: Walker, across: number) => {
+  const before = outing!.hangout.steps[outing!.step - 1]?.ball ?? 0.08
+  return rest ? across : before + (across - before) * progress
+}
 
 /**
  * Everything that only makes the island feel alive: strolling penguins and their pets, and falling snow.
  * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
  */
-export function bringToLife(island: Island, { scene }: View, penguin: Limb[], gear: { pet: Model; tube: Model }) {
-  const isPath = (x: number, z: number) =>
-    Number.isInteger(x) && Number.isInteger(z) && island.objectAt(x, z)?.type === "path"
+export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) {
+  const appeals = new Map<string, number>()
+  /** Worked out once for each tile, since nothing on the island ever changes. */
   const appeal = (x: number, z: number) => {
-    if (isPath(x, z)) return PATH_APPEAL
-    return isLand(x, z) && !island.objectAt(x, z) ? 1 : 0
+    const tile = `${x},${z}`
+    let known = appeals.get(tile)
+    if (known === undefined) appeals.set(tile, (known = isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0))
+    return known
   }
-  const walkers = new Walkers(GRID_SIZE, appeal)
-  const penguins = new PenguinLayer(penguin, MAX_PENGUINS)
-  penguins.group.position.set(0.5 - GRID_SIZE / 2, 0, 0.5 - GRID_SIZE / 2) // so penguins can be placed by tile number
-  const snowballs = createSnowballs(MAX_PENGUINS)
-  const pets = new PropLayer(gear.pet, MAX_PENGUINS)
-  const tubes = new PropLayer(gear.tube, MAX_PENGUINS)
-  const boards = createBoards(MAX_PENGUINS)
-  const props = [snowballs, pets, tubes, boards]
-  penguins.group.add(...props.map(({ mesh }) => mesh))
+  const walkers = new Walkers(REACH, appeal)
+  const penguins = new PenguinLayer(penguin, PENGUINS)
+  const bits = new Bits(MOST_BITS)
+  const pets = new PetLayer(gear.pet, MOST_PETS)
+  const boat = new BoatLayer(
+    gear.speedboat,
+    TOWN.find(({ type }) => type === "dock")!,
+  )
+  const tubes = new PropLayer(gear.tube, PENGUINS + 1) // and the one behind the boat
+  const chairs = new PropLayer(gear.chair, PENGUINS)
+  const skateboards = new PropLayer(gear.skateboard, PENGUINS)
+  const props = [bits, pets, tubes, chairs, skateboards]
+  penguins.group.add(...bits.meshes, ...pets.meshes, boat.mesh, tubes.mesh, chairs.mesh, skateboards.mesh)
   scene.add(penguins.group)
-  /** Seconds since the start, which keeps gliding penguins and playful pets moving. */
+  /** Seconds since the start, which keeps gliding penguins moving. */
   let clock = 0
-  /** Where a penguin and its pet are drawn, filled in again for each one rather than made anew every frame. */
+  /** Where a penguin is drawn, filled in again for each one rather than made anew every frame. */
   const where: Place = { x: 0, y: 0, z: 0, heading: 0 }
-  const petWhere: Place = { x: 0, y: 0, z: 0, heading: 0 }
   /** The way the surface under a penguin faces, and how it leans to stand square on it, filled in the same way. */
   const normal = new THREE.Vector3()
   const tilt = new THREE.Quaternion()
-  const trotting = { ahead: 0, up: 0 }
+  /** How high a pet is over the place it is at, filled in the same way. */
+  const hopping = { ahead: 0, up: 0 }
+  const addPet = (pet: Pet) => {
+    hopping.up = Math.abs(Math.sin(pet.hops * Math.PI)) * HOP_HEIGHT
+    pets.add(pet, hopping, pet.color)
+  }
 
   const drawPenguins = (seconds: number) => {
     clock += seconds
     for (const layer of props) layer.clear()
+    boat.draw(bits, tubes, walkers.sailing)
+    for (const pet of walkers.residents.values()) addPet(pet)
+    for (const trace of walkers.traces.values())
+      addTrace(bits, trace, Math.min(1, (TRACE.lasts - trace.age) / TRACE.melts))
     for (const [i, walker] of walkers.all.entries()) {
-      const { fromX, fromY, fromZ, toX, toY, toZ, progress, walked, heading, rest } = walker
+      const { fromX, fromY, fromZ, toX, toY, toZ, progress, walked, heading, rest, pet } = walker
       const dx = toX - fromX
       const dz = toZ - fromZ
-      const path = THREE.MathUtils.lerp(Number(isPath(fromX, fromZ)), Number(isPath(toX, toZ)), progress)
-      where.x = fromX + dx * progress
-      where.y = path * PATH_HEIGHT + THREE.MathUtils.lerp(fromY, toY, progress)
-      where.z = fromZ + dz * progress
+      where.x = fromX + dx * progress + walker.asideX
+      where.y = THREE.MathUtils.lerp(fromY, toY, progress)
+      where.z = fromZ + dz * progress + walker.asideZ
       where.heading = heading
       where.tilt = leaning(walker, normal, tilt)
       const step = currentStep(walker)
       const moving = dx !== 0 || dz !== 0 || fromY !== toY
       const pose = rest?.pose ?? (moving ? (step?.gait ?? "walk") : "stand")
-      const time = rest?.time ?? (pose === "walk" ? walked : clock + i)
-      const used = step?.gear && USED_IN[step.gear] === pose ? step.gear : undefined
-      if (used) addGear(used, where, i)
+      const stay = rest && step?.stay
+      if (stay?.aboard) boat.carry(where, stay.aboard)
+      const beat = stay?.offset === undefined ? undefined : walkers.clock - stay.offset
+      const time = beat ?? rest?.time ?? (pose === "walk" ? walked : clock + i)
+      if (step?.gear) addGear(step.gear, pose)
       penguins.place(i, where, pose, time, seconds)
-      if (rest?.pose === "throw") addSnowball(snowballs, where, rest.time, rest.distance)
-      const hop = Math.abs(Math.sin(walked * Math.PI * HOPS_PER_TILE)) * HOP_HEIGHT
-      // While a penguin plays with its own pet, that pet is drawn as the playing one, in front of it.
-      if (walker.pet && used !== "pet") {
-        Object.assign(petWhere, walker.pet).y = where.y
-        trotting.up = moving ? hop : 0
-        pets.add(petWhere, trotting)
-      }
+      addHeld(bits, pose, time, where, stay?.color)
+      if (step?.ball) addRolled(bits, pose, time, where, ballNow(walker, step.ball))
+      if (pose === "throw") addSnowball(bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
+      if (stay?.partner !== undefined) addVolleyball(bits, where, rest!.time, beat!, partnerOf(walker, stay.partner))
+      if (pet && !pet.home) addPet(pet) // the others are drawn above, wherever they are
     }
     penguins.show(walkers.all.length)
     for (const layer of props) layer.show()
   }
 
-  /** Adds what a penguin uses, and stands it on top when that is a board. */
-  const addGear = (kind: Gear, place: Place, i: number) => {
-    if (kind === "tube") return tubes.add(place, UNDERNEATH)
-    if (kind === "pet") {
-      playful.up = Math.abs(Math.sin((clock + i) * Math.PI * HOPS_PER_SECOND)) * HOP_HEIGHT
-      return pets.add(place, playful)
-    }
-    boards.add(place, kind === "surfboard" ? UNDERFOOT_SURFING : UNDERFOOT)
-    standOn(place, normal, BOARD_HEIGHT)
+  /** The other one of a pair, if it is there too. */
+  const partnerOf = ({ toX, toZ }: Walker, key: string) => {
+    const other = walkers.all.find(({ outing, rest }) => outing?.hangout.key === key && rest?.pose === "volley")
+    return other && { distance: Math.hypot(other.toX - toX, other.toZ - toZ), there: other.rest!.time }
   }
 
-  const onIslandChange = () => {
-    const sights = [...island.objects].filter(({ type }) => catalogEntry(type).kind !== "decoration")
-    const hangouts = hangoutsAt(island.objects, (x, z) => appeal(x, z) > 0)
-    walkers.settle(Math.min(MAX_PENGUINS, sights.length * PENGUINS_PER_SIGHT), hangouts)
-    drawPenguins(0)
+  /** Adds what the penguin being drawn has with it, and stands it on top when that is a board under its feet. */
+  const addGear = (kind: Gear, pose: Pose) => {
+    if (kind === "skateboard") {
+      if (pose === "walk") return skateboards.add(where, UNDER_ARM)
+      if (pose === "sit") return skateboards.add(where, AT_ITS_FEET)
+      skateboards.add(where, UNDERFOOT)
+      return standOn(where, normal, SKATEBOARD_HEIGHT)
+    }
+    if (pose !== USED_IN[kind]) return
+    if (kind === "tube") return tubes.add(where, TUBE)
+    if (kind === "chair") return chairs.add(where, CHAIR)
+    addSurfboard(bits, where)
+    standOn(where, normal, SURFBOARD_HEIGHT)
   }
-  island.onChange(onIslandChange)
-  onIslandChange()
+
+  walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS)
+  drawPenguins(0)
 
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {}
 

@@ -1,101 +1,61 @@
-import { expect, test, vi } from "vitest"
-import { catalogEntry, OBJECT_TYPES, type ObjectType } from "../../src/sim/catalog"
-import { CLASSIC_LAYOUT } from "../../src/sim/classicLayout"
-import { footprint, GRID_SIZE, isLand, type Rotation, spotsThatSuit } from "../../src/sim/grid"
+import { beforeEach, expect, test, vi } from "vitest"
+import { rideAt } from "../../src/sim/boat"
+import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
-import { Island } from "../../src/sim/state"
-import { CROWD, LONGEST_TRIP, PET_DISTANCE, PLAY_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
+import { seenFrom } from "../../src/sim/shapes"
+import { CROWD, LONGEST_TRIP, PET_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
 import { edgePointsOf } from "./glb"
+import { seedChance } from "./luck"
 import {
   alongTheRide,
   alongTheWay,
   atTheMiddle,
+  doingAt,
   riding,
   hangoutsByEveryWay,
   pathOf,
   shown,
   STEP,
-  waysInto,
+  straightFrom,
 } from "./walks"
 
-/** Every outdoor place, and the buildings that are outdoor spots too. */
-const PLACES = [...OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "place"), "iceRink", "sledMountain"]
+beforeEach(seedChance)
 
-function classicIsland() {
-  const island = new Island()
-  island.load(CLASSIC_LAYOUT)
-  return island
-}
+/** Every type of thing that penguins do something at. */
+const PLACES = THING_TYPES.filter((type) => doingAt(atTheMiddle(type)).length > 0)
 
-/** Free land, as penguins see it. */
-const openOn = (island: Island) => (x: number, z: number) => isLand(x, z) && !island.objectAt(x, z)
+test("penguins do something at every outdoor place, at the rink and the mountain, and at much that stands about", () => {
+  const places = THING_TYPES.filter((type) => catalogEntry(type).kind === "place")
+  expect(PLACES).toEqual(expect.arrayContaining([...places, "iceRink", "sledMountain"]))
+  expect(PLACES.filter((type) => catalogEntry(type).kind === "prop").length).toBeGreaterThanOrEqual(20)
+})
 
-test("in the classic layout, penguins can walk to every outdoor place, and the iceberg has penguins that stay", () => {
-  const island = classicIsland()
-  const hangouts = hangoutsAt(island.objects, openOn(island))
-  const at = (type: string) => hangouts.filter(({ key }) => key.startsWith(`${type}@`))
-  for (const type of PLACES) expect(at(type).length, type).toBeGreaterThan(2)
-  const onIceberg = at("iceberg")
-  expect(onIceberg.map(({ door }) => door)).toEqual(onIceberg.map(() => undefined))
-  for (const { door, steps } of hangouts.filter((hangout) => !onIceberg.includes(hangout))) {
-    expect(openOn(island)(door!.x, door!.z)).toBe(true)
-    expect(steps.at(-1)).toMatchObject({ x: door!.x, y: 0, z: door!.z }) // back out where it came in
-  }
+/** How far from something that stands about penguins go for what they do there. A place they don't leave. */
+const reachOf = (type: ThingType) => (catalogEntry(type).kind === "prop" ? 1.3 : 0)
 
-  const walkers = new Walkers(GRID_SIZE, (x, z) => Number(openOn(island)(x, z)))
-  walkers.settle(60, hangouts)
-  const stranded = walkers.all.filter(({ outing }) => outing && onIceberg.includes(outing.hangout))
-  expect(stranded).toHaveLength(onIceberg.length)
-  for (let i = 0; i < 3000; i++) walkers.advance(0.1)
-  for (const walker of stranded) {
-    expect(walkers.all).toContain(walker)
-    expect(onIceberg).toContain(walker.outing?.hangout)
+test.each(PLACES)("however the %s is turned, penguins come in next to it and keep to it until they leave", (type) => {
+  const { width, depth } = catalogEntry(type)
+  for (const turn of [0, 35, 90, 200]) {
+    const thing = { type, x: 10, z: -4, turn, size: 1 }
+    const outside = ({ x, z }: { x: number; z: number }) => {
+      const [right, front] = seenFrom(thing, [x, z])
+      return Math.max(Math.abs(right) - width / 2, Math.abs(front) - depth / 2)
+    }
+    // Only tiles that aren't on the place are open.
+    const hangouts = hangoutsAt(
+      [thing],
+      straightFrom((x, z) => outside({ x, z }) > 0),
+    )
+    for (const door of hangouts.flatMap((hangout) => hangout.door ?? []))
+      expect(outside(door), `turned ${turn}`).toBeLessThan(1.5 + reachOf(type))
+    for (const step of hangouts.flatMap(({ door, steps }) => (door ? steps.slice(0, -1) : steps)))
+      expect(outside(step), `turned ${turn}`).toBeLessThan(reachOf(type) + 1e-6)
   }
 })
 
-test("whichever way a place is turned, penguins come in next to it and keep to it until they leave", () => {
-  for (const type of OBJECT_TYPES.filter((each) => catalogEntry(each).kind !== "decoration")) {
-    for (const rotation of [0, 1, 2, 3] as Rotation[]) {
-      const object = { id: 1, type, x: 10, z: 10, rotation }
-      const { width, depth } = footprint(type, rotation)
-      const isOn = ({ x, z }: { x: number; z: number }) => x > 9.4 && x < 9.6 + width && z > 9.4 && z < 9.6 + depth
-      const doors = waysInto(object)
-      const tiles = new Set(doors.map(({ x, z }) => `${x},${z}`))
-      expect(tiles.size, `${type} turned ${rotation}: two ways share a tile`).toBe(doors.length)
-      for (const door of doors) expect(isOn(door), `${type} turned ${rotation}`).toBe(false)
-      const hangouts = hangoutsByEveryWay(object)
-      for (const { door, steps } of hangouts) {
-        if (!door) continue
-        const sides = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]
-        expect(sides.some(([dx, dz]) => isOn({ x: door.x + dx!, z: door.z + dz! }))).toBe(true)
-        for (const step of steps.slice(0, -1)) expect(isOn(step), `${type} turned ${rotation}`).toBe(true)
-      }
-    }
-  }
-})
-
-test.each(OBJECT_TYPES.filter((type) => catalogEntry(type).at === "shore"))(
-  "wherever the %s fits on the shore, penguins come in to it from the land",
-  (type) => {
-    const spots = spotsThatSuit(type)
-    expect(spots.length).toBeGreaterThan(10)
-    for (const spot of spots) {
-      const island = new Island()
-      island.place(type, spot)
-      const hangouts = hangoutsAt(island.objects, openOn(island))
-      expect(hangouts.length, JSON.stringify(spot)).toBeGreaterThan(2)
-      for (const { door } of hangouts) expect(isLand(door!.x, door!.z)).toBe(true)
-    }
-  },
-)
-
-/** How far above its feet a penguin may brush its own model, such as the boat's cushions it steps over or a bank of
- * snow. */
+/**
+ * How far above its feet a penguin may brush its own model, such as the boat's cushions it steps over or a bank of snow.
+ */
 const SCUFF = 0.05
 /**
  * A penguin climbs onto a seat and off it. On those steps, anything within this distance of the seat (seen from above)
@@ -103,23 +63,44 @@ const SCUFF = 0.05
  */
 const SEAT = 0.2
 
-/** Every step a penguin takes at a place that goes through its model, with a few of the points it goes through. */
-function throughItsModel(type: ObjectType) {
+/** How high over the seat it may brush what is there: in a deck chair, it lies back into the cloth. */
+const brushed = ({ stay }: Step) => (stay?.pose === "recline" ? 0.3 : SCUFF)
+/** How a penguin holds itself on a seat. */
+const SITTING = new Set(["sit", "toast", "read", "recline", "cheer", "steer", "tow"])
+
+/** The points of a place's model, and at the Dock those of the boat that lies there too. */
+function pointsOf(type: ThingType) {
   const model = edgePointsOf(type, STEP)
+  if (type !== "dock") return model
+  const { boat } = rideAt(atTheMiddle("dock"))
+  expect(Math.cos(boat.heading)).toBeCloseTo(-1, 3) // its bow to the shore, so everything of it is turned halfway round
+  const moored = edgePointsOf("speedboat", STEP).map(([x, up, z]): (typeof model)[number] => [
+    boat.x - x,
+    boat.y + up,
+    boat.z - z,
+  ])
+  return [...model, ...moored]
+}
+
+/** Every step a penguin takes at a place that goes through its model, with a few of the points it goes through. */
+function throughItsModel(type: ThingType) {
+  const model = pointsOf(type)
   const blocked = new Map<string, number[][]>()
   const checked = new Set<string>() // rides go to and fro along the same legs many times
   for (const hangout of hangoutsByEveryWay(atTheMiddle(type))) {
     const path = pathOf(hangout)
     for (const [i, a] of path.slice(0, -1).entries()) {
       const b = path[i + 1]!
+      // Not into the dark of the cave, or down the manhole.
+      if (a.stay?.hidden || b.stay?.hidden || (type === "manhole" && Math.min(a.y, b.y) < -0.1)) continue
       const leg = JSON.stringify([a, b])
       if (checked.has(leg)) continue
       checked.add(leg)
-      const seats = [a, b].filter(({ stay }) => stay?.pose === "sit")
+      const seats = [a, b].filter(({ stay }) => stay && SITTING.has(stay.pose))
       const inside = riding(b) ? alongTheRide(model, a, b, SCUFF) : alongTheWay(model, a, b, SCUFF)
       const at = shown(
         inside.filter(([x, up, z]) =>
-          seats.every((seat) => Math.hypot(x - seat.x, z - seat.z) > SEAT || up > seat.y + SCUFF),
+          seats.every((seat) => Math.hypot(x - seat.x, z - seat.z) > SEAT || up > seat.y + brushed(seat)),
         ),
       )
       if (at.length > 0) blocked.set(`(${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`, at)
@@ -128,10 +109,20 @@ function throughItsModel(type: ObjectType) {
   return Object.fromEntries(blocked)
 }
 
-test.each(OBJECT_TYPES.filter((type) => hangoutsByEveryWay(atTheMiddle(type)).length > 0))(
-  "penguins at the %s walk round its own model, not through it",
-  (type) => expect(throughItsModel(type)).toEqual({}),
+test.each(PLACES)("penguins at the %s walk round its own model, not through it", (type) =>
+  expect(throughItsModel(type)).toEqual({}),
 )
+
+/** The steps at which a penguin is hidden at something. */
+const hiddenIn = (type: ThingType) =>
+  doingAt(atTheMiddle(type)).flatMap(({ steps }) => steps.filter(({ stay }) => stay?.hidden))
+
+test("whoever is hidden is out of sight: deep in the cave, or under the ground", () => {
+  expect(THING_TYPES.filter((type) => hiddenIn(type).length > 0).toSorted()).toEqual(["forestCave", "manhole"])
+  const front = catalogEntry("forestCave").depth / 2
+  for (const { z } of hiddenIn("forestCave")) expect(z).toBeLessThan(front - 1.5)
+  for (const { y } of hiddenIn("manhole")) expect(y).toBeLessThan(-0.46) // as deep as a penguin is tall
+})
 
 /** Where a thrown snowball comes down. */
 const landing = ({ x, z, stay }: Step) => ({
@@ -140,11 +131,8 @@ const landing = ({ x, z, stay }: Step) => ({
 })
 
 test("at the Snow Forts, the two forts throw snowballs at each other", () => {
-  const island = new Island()
-  island.place("snowForts", { x: 20, z: 20, rotation: 3 })
-  const throws = hangoutsAt(island.objects, openOn(island)).flatMap(({ steps }) =>
-    steps.filter(({ stay }) => stay?.pose === "throw"),
-  )
+  const forts = { ...atTheMiddle("snowForts"), turn: 30 }
+  const throws = doingAt(forts).flatMap(({ steps }) => steps.filter(({ stay }) => stay?.pose === "throw"))
   const hitsAnother = throws.filter((thrower) =>
     throws.some(
       (other) => other !== thrower && Math.hypot(landing(thrower).x - other.x, landing(thrower).z - other.z) < 0.01,
@@ -180,9 +168,9 @@ function advanceUntil(walkers: Walkers, happened: () => boolean, what: string) {
 
 /** One penguin, started out busy at the place, as a new one is when luck has it. */
 function busyAtPlace(walkers: Walkers, hangout: Hangout): Walker {
-  const luck = vi.spyOn(Math, "random").mockReturnValue(0.3)
+  vi.spyOn(Math, "random").mockReturnValue(0.3)
   walkers.settle(1, [hangout])
-  luck.mockRestore()
+  seedChance()
   const [walker] = walkers.all
   expect(walker!.outing).toEqual({ hangout, step: 1 })
   return walker!
@@ -263,14 +251,14 @@ test("a penguin leaving a place waits while another penguin stands in the doorwa
 })
 
 test("a place is entered from its first door that is free, and left out when none is", () => {
-  const park = { id: 1, type: "skatePark", x: 10, z: 10, rotation: 0 } as const
-  // The Skate Park's doors, in the order it lists them: in front of the stairs to the deck, then to their right.
-  const [first, second] = ["12,14", "13,14"]
-  const doorsWhen = (isOpen: (x: number, z: number) => boolean) =>
-    new Set(hangoutsAt([park], isOpen).map(({ door }) => `${door!.x},${door!.z}`))
-  expect(doorsWhen(() => true)).toEqual(new Set([first]))
-  expect(doorsWhen((x, z) => `${x},${z}` !== first)).toEqual(new Set([second]))
-  expect(hangoutsAt([park], (x, z) => ![first, second].includes(`${x},${z}`))).toEqual([])
+  const park = atTheMiddle("skatePark")
+  const doorWhen = (isOpen: (x: number, z: number) => boolean) => hangoutsAt([park], straightFrom(isOpen))[0]?.door
+  // Its doors, in the order it lists them, are in front of the stairs to the deck, half a tile and then one and a half
+  // to the right of its middle.
+  expect(doorWhen((x, z) => z === 4 && x === 0)).toEqual({ x: 0, z: 4 })
+  expect(doorWhen((x, z) => z === 4 && x === 2)).toEqual({ x: 2, z: 4 })
+  expect(doorWhen((x, z) => z === 4 && (x === 0 || x === 2))).toEqual({ x: 0, z: 4 })
+  expect(doorWhen(() => false)).toBeUndefined()
 })
 
 test("penguins at a place that can't be walked to stay there, and keep doing what is planned", () => {
@@ -288,100 +276,65 @@ test("penguins at a place that can't be walked to stay there, and keep doing wha
   expect(pets).toBeGreaterThan(5)
 })
 
-test("penguins out at a place that still stands carry on when the island changes elsewhere", () => {
+/** One penguin strolling on the snow with a pet of its own, and what there is to do. */
+function withPet(hangouts: Hangout[]) {
+  vi.spyOn(Math, "random").mockReturnValue(0.01) // it has a pet
+  const alone = new Walkers(SIZE, appeal)
+  alone.settle(1)
+  seedChance()
   const walkers = new Walkers(SIZE, appeal)
-  const busy = busyAtPlace(walkers, visit("a", DOOR))
-  const { toX, toZ, rest } = busy
-  const same = visit("a", DOOR) // made again, as each change of the island does
-  walkers.settle(1, [same])
-  expect(walkers.all).toHaveLength(1)
-  expect(walkers.all[0]).toBe(busy)
-  expect(busy.outing?.hangout).toBe(same)
-  expect(busy.outing?.step).toBe(1)
-  expect([busy.toX, busy.toZ, busy.rest]).toEqual([toX, toZ, rest])
-})
-
-test("when a place is taken away, the penguins out there come back to the snow", () => {
-  const walkers = new Walkers(SIZE, appeal)
-  walkers.settle(3, [visit("iceberg")])
-  expect(walkers.all.some(({ outing }) => outing)).toBe(true)
-  walkers.settle(3, [])
-  expect(walkers.all).toHaveLength(3)
-  for (const { outing, toX, toZ } of walkers.all) {
-    expect(outing).toBeUndefined()
-    expect(appeal(toX, toZ)).toBe(1)
-  }
-})
-
-test("when a place is taken away, a penguin on its way there strolls on", () => {
-  const walkers = new Walkers(SIZE, appeal)
-  // Pets are welcome, so that it sets off even if it has one.
-  const place = visit("a", DOOR, true)
-  walkers.settle(1, [place])
-  const [walker] = walkers.all
-  advanceUntil(walkers, () => onItsWay(walker!), "the penguin set off")
-  walkers.settle(1, [])
-  expect(walkers.all).toHaveLength(1)
-  expect(walkers.all[0]).toBe(walker)
-  expect(walker!.outing).toBeUndefined()
-  const tiles = new Set<string>()
-  advanceUntil(walkers, () => tiles.add(`${walker!.toX},${walker!.toZ}`).size > 3, "the penguin walked on")
-  expect(walkers.all[0]).toBe(walker)
-  expect(walker!.outing).toBeUndefined()
-})
+  walkers.settle(0, hangouts)
+  const [owner] = alone.all as [Walker]
+  expect(owner.pet).toBeDefined()
+  walkers.all.push(owner)
+  return { walkers, owner }
+}
 
 test("a penguin walking its pet only goes where pets are welcome", () => {
-  const walkers = new Walkers(SIZE, appeal)
-  const luck = vi.spyOn(Math, "random").mockReturnValue(0.01) // has a pet, and starts out on the snow
-  walkers.settle(1)
-  luck.mockRestore()
-  const [owner] = walkers.all
-  expect(owner!.pet).toBeDefined()
+  const { walkers, owner } = withPet([visit("pets", DOOR, true), visit("no pets", DOOR)])
   const places = new Set<string>()
   for (let round = 0; round < 40; round++) {
-    walkers.settle(1, [visit("pets", DOOR, true), visit("no pets", DOOR)])
-    advanceUntil(walkers, () => owner!.outing !== undefined, "the penguin set off")
-    places.add(owner!.outing!.hangout.key)
-    owner!.outing = undefined
+    advanceUntil(walkers, () => owner.outing !== undefined, "the penguin set off")
+    places.add(owner.outing!.hangout.key)
+    owner.outing = undefined
   }
   expect([...places]).toEqual(["pets"])
 })
 
-test("a penguin walking its pet plays with that pet in front of it, and leads it on from there", () => {
-  const walkers = new Walkers(SIZE, appeal)
-  const luck = vi.spyOn(Math, "random").mockReturnValue(0.01) // has a pet, and starts out on the snow
-  walkers.settle(1)
-  luck.mockRestore()
-  const [owner] = walkers.all
-  walkers.settle(1, [visit("pets", DOOR, true)])
-  advanceUntil(walkers, () => owner!.rest?.pose === "pet", "the penguin played with its pet")
-  const { x, z, heading } = owner!.pet!
-  expect(x - owner!.fromX).toBeCloseTo(0, 5) // the spot faces along z, so the pet is straight in front
-  expect(z - owner!.fromZ).toBeCloseTo(PLAY_DISTANCE, 5)
-  expect(heading).toBeCloseTo(Math.PI, 5) // facing the penguin
-  advanceUntil(walkers, () => owner!.rest === undefined && owner!.progress > 0, "the penguin walked on")
-  const pet = owner!.pet!
+test("a penguin walking its pet turns round to play with it, and leads it on from there", () => {
+  const { walkers, owner } = withPet([visit("pets", DOOR, true)])
+  advanceUntil(walkers, () => owner.rest?.pose === "pet", "the penguin played with its pet")
+  for (let i = 0; i < 10; i++) walkers.advance(0.1)
+  const { x, z, heading } = owner.pet!
+  const [dx, dz] = [x - owner.fromX, z - owner.fromZ]
+  expect(Math.hypot(dx, dz)).toBeCloseTo(PET_DISTANCE, 1)
+  expect(owner.heading).toBeCloseTo(Math.atan2(dx, dz), 5)
+  expect(Math.cos(heading - Math.atan2(-dx, -dz))).toBeCloseTo(1, 5) // facing the penguin
+  advanceUntil(walkers, () => owner.rest === undefined && owner.progress > 0, "the penguin walked on")
+  const pet = owner.pet!
   const distance = Math.hypot(
-    pet.x - (owner!.fromX + (owner!.toX - owner!.fromX) * owner!.progress),
-    pet.z - (owner!.fromZ + (owner!.toZ - owner!.fromZ) * owner!.progress),
+    pet.x - (owner.fromX + (owner.toX - owner.fromX) * owner.progress),
+    pet.z - (owner.fromZ + (owner.toZ - owner.fromZ) * owner.progress),
   )
   expect(distance).toBeLessThanOrEqual(PET_DISTANCE + 1e-9) // led on its leash, not left behind
 })
 
-test("a penguin on its way to a place gives up when the way there is built over", () => {
-  const walls = new Set<string>()
-  const walkers = new Walkers(SIZE, (x, z) => (walls.has(`${x},${z}`) ? 0 : appeal(x, z)))
-  // Pets are welcome, so that it sets off even if it has one.
-  const place = visit("a", DOOR, true)
-  walkers.settle(1, [place])
-  const [walker] = walkers.all
-  const onDoor = (x: number, z: number) => x === DOOR.x && z === DOOR.z
-  const awayFromDoor = () => !onDoor(walker!.fromX, walker!.fromZ) && !onDoor(walker!.toX, walker!.toZ)
-  advanceUntil(walkers, () => onItsWay(walker!) && awayFromDoor(), "the penguin set off, away from the door")
-  walls.add(`${DOOR.x},${DOOR.z}`)
-  walkers.settle(1, [visit("a", DOOR, true)])
-  for (let i = 0; i < 100 && walker!.outing; i++) walkers.advance(0.1)
-  expect(walkers.all).toHaveLength(1)
-  expect(walkers.all[0]).toBe(walker)
-  expect(walker!.outing).toBeUndefined()
+test("two penguins that are done at once by the same door both get away from it", () => {
+  const walkers = new Walkers(SIZE, appeal)
+  // Each stands closer to the door than penguins strolling by would come to them, as at the volleyball net.
+  const near = (key: string, x: number): Hangout => {
+    const { door, steps } = visit(key, DOOR)
+    return { key, door, pets: false, steps: [{ ...steps[1]!, x, y: 0, z: DOOR.z + 0.4 }, ...steps.slice(2)] }
+  }
+  const [left, right] = [near("left", DOOR.x - 0.1), near("right", DOOR.x + 0.1)]
+  vi.spyOn(Math, "random").mockReturnValue(0.3) // both start out there
+  walkers.settle(2, [left, right])
+  seedChance()
+  expect(walkers.all.map(({ outing }) => outing?.hangout.key).toSorted()).toEqual(["left", "right"])
+  const gone = new Set<Walker>()
+  for (let i = 0; i < 200; i++) {
+    walkers.advance(0.1)
+    for (const walker of walkers.all) if (!walker.outing) gone.add(walker)
+  }
+  expect(gone.size).toBe(2)
 })

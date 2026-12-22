@@ -7,7 +7,8 @@ export function clockText(time: Date): string {
 
 /** The model's color for the lettering, which shows on screen as written, like the models' colors. */
 const COLOR = "#e8fbff"
-/** The lettering's picture, in dots, and how many dots make a tile. The screen is 0.54 by 0.36 tiles. */
+/** The lettering's picture, in dots, and how many dots make a tile. The screen is 0.54 by 0.36 tiles, before
+ * the model enlarges it and the lettering with it. */
 const [PICTURE_WIDTH, PICTURE_HEIGHT, DOTS_PER_TILE] = [256, 160, 512]
 /** In tiles: the height of the digits, as the model had it, and the most the time may take across the screen. */
 const [CAPITAL, WIDEST] = [0.19, 0.46]
@@ -35,9 +36,9 @@ export class ClockScreens {
     this.#material = new THREE.MeshBasicMaterial({ map: this.#texture, transparent: true, depthWrite: false })
   }
 
-  /** Room for `count` screens, each placed by the same matrix as the model it belongs to. */
-  mesh(count: number): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(this.#geometry, this.#material, count)
+  /** The screen, to be placed as the model it belongs to is. */
+  mesh(): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.#geometry, this.#material)
     mesh.onBeforeRender = () => this.#show(Date.now())
     return mesh
   }

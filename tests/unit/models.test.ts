@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { expect, test } from "vitest"
-import { catalogEntry, OBJECT_TYPES } from "../../src/sim/catalog"
-import { SEA_LEVEL } from "../../src/sim/grid"
+import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
+import { SEA_LEVEL } from "../../src/sim/coast"
 import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
 
@@ -21,22 +21,33 @@ function describeModel(name: string) {
   }
 }
 
+/** Trees that penguins walk under take less ground than their crowns, which reach this far. */
+const CROWNS: Partial<Record<ThingType, { width: number; depth: number }>> = {
+  oakTree: { width: 2.85, depth: 2.15 },
+  tallPine: { width: 1.55, depth: 1.55 },
+}
+/** Props that there are dozens of. */
+const MANY = new Set(["pineTree", "lampPost", "bench"])
 /** The height that floating models reach down to, under the water. */
 const SEA_BOTTOM = SEA_LEVEL - 0.25
 
-test.each(OBJECT_TYPES)(
-  "the %s model fits its tiles, stands on the ground or reaches into the sea, and stays light",
+test.each(THING_TYPES)(
+  "the %s model fits its ground, stands on the ground or reaches into the sea, and stays light",
   (type) => {
-    const { kind, width, depth, at } = catalogEntry(type)
+    const { kind } = catalogEntry(type)
+    const { width, depth } = CROWNS[type] ?? catalogEntry(type)
     const model = describeModel(type)
     expect(model.reachX).toBeLessThanOrEqual(width / 2 + 0.005)
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
-    // What floats reaches down under the water, and what stands on the shore may.
-    const lowest = at === "sea" || at === "shore" ? SEA_BOTTOM : 0
-    const highest = at === "sea" ? SEA_BOTTOM : 0
+    // What is in the sea reaches down under the water, and what stands on the shore may.
+    const inTheSea = type === "iceberg" || type === "dojoIsle"
+    const lowest = inTheSea || ["dock", "cove", "beachRocks"].includes(type) ? SEA_BOTTOM : 0
+    const highest = inTheSea ? SEA_BOTTOM : 0
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
-    expect(model.triangles).toBeLessThanOrEqual({ building: 4400, place: 5500, decoration: 470 }[kind])
+    expect(model.triangles).toBeLessThanOrEqual(
+      MANY.has(type) ? 470 : { building: 4400, place: 5500, prop: 1500 }[kind],
+    )
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
 )
@@ -47,7 +58,7 @@ const DECORATED = readdirSync("src/models/holiday", { recursive: true, encoding:
   .map((file) => file.replace(/\.glb$/, "").replaceAll("\\", "/"))
 
 test("every building, place and room is decorated for Christmas", () => {
-  const buildings = OBJECT_TYPES.filter((type) => catalogEntry(type).kind !== "decoration")
+  const buildings = THING_TYPES.filter((type) => catalogEntry(type).kind !== "prop")
   const rooms = Object.keys(ROOMS).map((room) => `rooms/${room}`)
   expect(DECORATED).toEqual(expect.arrayContaining([...buildings, ...rooms, "penguin"]))
 })
@@ -64,10 +75,10 @@ test.each(DECORATED)("the Christmas decoration of %s goes with a model and stays
   expect(nodes.filter((node) => /^[a-zA-Z]+-\d+$/.test(node))).toEqual([])
 })
 
-test.each(OBJECT_TYPES.filter((type) => DECORATED.includes(type)))(
+test.each(THING_TYPES.filter((type) => DECORATED.includes(type)))(
   "the Christmas decoration of the %s stays on its tiles, so it can't poke into a neighbour",
   (type) => {
-    const { width, depth } = catalogEntry(type)
+    const { width, depth } = CROWNS[type] ?? catalogEntry(type)
     const { reachX, reachZ } = describeModel(`holiday/${type}`)
     expect(reachX).toBeLessThanOrEqual(width / 2 + 0.005)
     expect(reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
@@ -112,7 +123,7 @@ test("the Snow Forts mark the middle of the clock's screen, where the game shows
 const beyond = (room: RoomName) => (ROOMS[room]!.doors ?? []).map(({ to }) => to)
 
 test("every building has a room, and every other room can be reached from one", () => {
-  const buildings = OBJECT_TYPES.filter((type) => catalogEntry(type).kind === "building")
+  const buildings = THING_TYPES.filter((type) => catalogEntry(type).kind === "building")
   const reached = new Set<RoomName>(buildings)
   for (const room of reached) for (const next of beyond(room)) reached.add(next)
   expect([...reached].toSorted()).toEqual(Object.keys(ROOMS).toSorted())

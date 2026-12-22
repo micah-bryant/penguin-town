@@ -7,13 +7,13 @@ import { PAGE, PARTS, pickTests, readProject } from "../../scripts/pickTests"
 const MADE_UP: Record<string, string> = {
   "src/main.ts": `import "./style.css"
 import { createView } from "./render/scene"
-import { ObjectLayer } from "./render/objects"
+import { createTown } from "./render/town"
 import { createCoffeeCatch } from "./ui/coffeeCatch"
 import { createChess } from "./ui/chess"
 import { createVisits } from "./inside"
 import { createStats } from "./ui/stats"`,
   "src/render/scene.ts": "",
-  "src/render/objects.ts": `import { ClockScreens } from "./clock"
+  "src/render/town.ts": `import { ClockScreens } from "./clock"
 import { createStats } from "../ui/stats"`,
   "src/render/clock.ts": "",
   "src/ui/coffeeCatch.ts": `import {
@@ -29,7 +29,18 @@ export * from "./cartoon"`,
   "src/ui/new.ts": "",
 }
 const readMadeUp = (file: string) => MADE_UP[file]
-const ROOM_TESTS = ["arcade", "boardGames", "darkRoom", "frostyFour", "inside", "mancala", "touch", "twoPhones"]
+const ROOM_TESTS = [
+  "arcade",
+  "boardGames",
+  "christmas",
+  "darkRoom",
+  "doorways",
+  "frostyFour",
+  "inside",
+  "mancala",
+  "touch",
+  "twoPhones",
+]
 
 test.each([
   ["a file only one part imports, over several lines and from ../", "src/sim/coffeeCatch.ts", ["arcade", "island"]],
@@ -41,7 +52,7 @@ test.each([
   ],
   ["a room's model", "src/models/rooms/coffeeShop.glb", ROOM_TESTS],
   ["a browser test", "tests/e2e/clock.spec.ts", ["clock"]],
-  ["a unit test", "tests/unit/grid.test.ts", []],
+  ["a unit test", "tests/unit/shapes.test.ts", []],
   ["a Blender script", "blender/models/igloo.py", []],
   ["notes", "README.md", []],
 ])("a change to %s runs only the tests it needs (%s)", (_, file, tests) => {

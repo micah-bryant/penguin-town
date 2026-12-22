@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, expectInReach, room, selected, STAR_COLOR, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { arrivedIn, expectInReach, goInside, room, STAR_COLOR } from "./parts"
 
 const board = (page: Page) => room(page, "Mancala")
 const cup = (page: Page, player: "Star" | "Moon", number: number) =>
@@ -9,10 +8,8 @@ const cup = (page: Page, player: "Star" | "Moon", number: number) =>
 const store = (page: Page, player: "Star" | "Moon") => board(page).getByRole("img", { name: `${player}'s store` })
 
 async function openBoard(page: Page) {
-  await storeIsland(page, [{ type: "coffeeShop", x: 22, z: 22, rotation: 0 }])
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 22.5, 22.5, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "Coffee Shop")
   await page.getByRole("button", { name: "Go upstairs" }).click()
   await arrivedIn(page, "Book Room")
   await page.getByRole("button", { name: "Play Mancala" }).click()

@@ -1,11 +1,8 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, keptObjects, room, selected, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { arrivedIn, goInside, room } from "./parts"
 
 // A Dark Room, by Doublespeak Games, at the boiler below the Night Club: its own files, in a sandbox.
-
-const NIGHT_CLUB = { type: "nightClub", x: 21, z: 21, rotation: 0 } as const
 
 /** A Dark Room asks a new player about sound after 3 seconds, over whatever is open: the tests have been asked. */
 const answerSound = (page: Page) =>
@@ -16,8 +13,7 @@ const answerSound = (page: Page) =>
 
 /** Goes down to the Boiler Room and opens the game from the button at the top, or from the boiler's fire. */
 async function openGame(page: Page, from: "button" | "boiler" = "button") {
-  await page.mouse.click(...onScreen(page, 21, 21, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
+  await goInside(page, "Night Club")
   await page.getByRole("button", { name: "A hollow speaker?" }).click()
   await arrivedIn(page, "Boiler Room")
   if (from === "button") await page.getByRole("button", { name: "Play A Dark Room" }).click()
@@ -54,7 +50,6 @@ test("the game starts in the dark, keeps its fire through a reload, and asks for
   page.on("request", (request) => {
     if (new URL(request.url()).origin !== new URL(baseURL!).origin) elsewhere.push(request.url())
   })
-  await storeIsland(page, [NIGHT_CLUB])
   await answerSound(page)
   await page.goto("")
   let game = await openGame(page, "boiler")
@@ -72,7 +67,9 @@ test("the game starts in the dark, keeps its fire through a reload, and asks for
 })
 
 test("the game's page can't reach Penguin Town, and restarting it clears only its own saves", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
+  await page.addInitScript(() => {
+    if (window === window.top) localStorage["penguin-town:music-volume"] = "0.3"
+  })
   await answerSound(page)
   await page.goto("")
   const game = await openGame(page)
@@ -96,12 +93,11 @@ test("the game's page can't reach Penguin Town, and restarting it clears only it
   await game.getByText("yes", { exact: true }).click()
   await expect(game.getByText("light fire")).toBeVisible() // a new game, after the page reloads itself
   await expect.poll(() => savedFire(page)).toBe(0) // dead
-  expect(await keptObjects(page)).toEqual([NIGHT_CLUB]) // the island is still there
+  expect(await page.evaluate(() => localStorage["penguin-town:music-volume"])).toBe("0.3") // Penguin Town's own
   expect(await keptGameKeys(page)).toEqual(["penguin-town:a-dark-room:gameState"])
 })
 
 test("the game is in the language it was last played in", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await answerSound(page)
   await page.addInitScript(() => {
     if (window === window.top) localStorage["penguin-town:a-dark-room:lang"] = "fr"
@@ -112,7 +108,6 @@ test("the game is in the language it was last played in", async ({ page }) => {
 })
 
 test("sounds the player turned on pause while the game is closed, as the island has none", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await page.goto("")
   const game = await openGame(page)
   await game.getByText("enable audio").click() // the game's question, 3 seconds into a new game
@@ -127,7 +122,6 @@ test("sounds the player turned on pause while the game is closed, as the island 
 })
 
 test("a save copied out of the game and pasted back in brings that game back", async ({ page }) => {
-  await storeIsland(page, [NIGHT_CLUB])
   await answerSound(page)
   await page.goto("")
   const game = await openGame(page)

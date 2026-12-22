@@ -1,0 +1,47 @@
+import * as THREE from "three"
+import { vi } from "vitest"
+import { bringToLife } from "../../src/life"
+import type { Limb, Model } from "../../src/render/assets"
+import type { View } from "../../src/render/scene"
+
+// The living island as src/life.ts draws it, without a browser. A test that uses this has to replace the snowfall,
+// which needs one: vi.mock("../../src/render/snowfall", ...).
+
+/** An empty shape. */
+const model = (): Model => ({ geometry: new THREE.BufferGeometry(), materials: [new THREE.MeshBasicMaterial()] })
+
+/** Where each of the things drawn stands. */
+export const drawn = (mesh: THREE.InstancedMesh) =>
+  Array.from({ length: mesh.count }, (_, i) => {
+    const matrix = new THREE.Matrix4()
+    mesh.getMatrixAt(i, matrix)
+    return new THREE.Vector3().setFromMatrixPosition(matrix)
+  })
+
+/** Brings the island to life with penguins of one part. `advance` goes on by so many seconds. */
+export function startLife() {
+  vi.stubGlobal("matchMedia", () => ({ matches: false }))
+  const pet = new THREE.BoxGeometry() // whose sides are its parts
+  const gear = {
+    pet: { geometry: pet, materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()) },
+    tube: model(),
+    chair: model(),
+    skateboard: model(),
+    speedboat: model(),
+  }
+  const { geometry, materials } = model()
+  const body: Limb = { name: "penguin", joint: new THREE.Vector3(), geometry, material: materials[0]! }
+  const scene = new THREE.Scene()
+  const advance = bringToLife({ scene } as View, [body], gear)
+  const crowd = scene.children[0]!.children as THREE.InstancedMesh[]
+  const gearMesh = (kind: Exclude<keyof typeof gear, "pet">) =>
+    crowd.find((mesh) => mesh.geometry === gear[kind].geometry)!
+  return {
+    advance,
+    penguins: crowd[0]!,
+    gearMesh,
+    pets: crowd.find((mesh) => mesh.geometry.index === pet.index)!,
+    /** The balls, sticks and boxes that small things are made of. */
+    bits: crowd.filter(({ geometry: { type } }) => /^(Sphere|Cylinder|Box)Geometry$/.test(type)),
+  }
+}

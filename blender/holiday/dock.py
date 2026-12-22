@@ -1,24 +1,21 @@
 """The dock at Christmas, after the original's Dock at its 2008 Christmas Party: a frozen pond to skate on, with a rim
 of snow and skate lines scratched into it, heaps of snow on the pier with icicles along its edge, hot cocoa on the table
 (an urn, a stack of cups and mugs), and a snowman in a blue scarf lifting his top hat with a stick arm. Strings of big
-bulbs hang along the rope fences, on the pier's left side and along the top of the speedboat's windscreen, a wreath
-stands on its bow, a candy cane by the snowboards, and the pines have bulbs and stars."""
+bulbs hang along the rope fences and on the pier's left side, a candy cane stands by the snowboards, and the pines have
+bulbs and stars. The speedboat's are in blender/holiday/speedboat.py."""
 
 import math
 
 from holiday import pineTree as christmas_pine
-from holiday.kit import bulbs_along, candy_cane, light_wreath
+from holiday.kit import bulbs_along, candy_cane
 from lib import SNOW, SNOW_SHADE, inset
 from models.cove import blob, rounded
 from models.dock import (
-    BOARDS,
     BOAT,
-    BOAT_Z,
     BUOY_POSTS,
     BUOY_SAG,
     DECK,
     GROUND,
-    GUNWALE,
     PIER_BACK,
     PIER_FRONT,
     PIER_POSTS,
@@ -31,15 +28,13 @@ from models.dock import (
     SHORE_SAG,
     TABLE,
     TABLE_TOP,
-    WINDSCREEN,
-    WINDSCREEN_HEIGHT,
-    WINDSCREEN_TILT,
-    WINDSCREEN_WIDTH,
     drift,
     icicle,
 )
 
-SNOWMAN = (0.16, 1.3)
+SNOWMAN = (-0.38, 2.3)
+BULB = 1.4
+"""The size of the bulbs on the strings, for the kit's."""
 COAL, STICK, SCARF, SCARF_DARK = "#26282e", "#6b4a32", "#2f8fe0", "#1f6db8"
 STEEL, STEEL_DARK = "#c9ced6", "#8d939e"
 COCOA = "#6b3a1e"
@@ -81,8 +76,8 @@ def scarf_tail(m):
     m.loft(rings, SCARF_DARK)
 
 
-POND = [(0.22, 0.24), (0.52, 0.2), (0.74, 0.34), (0.78, 0.62), (0.7, 0.9), (0.5, 0.98), (0.27, 1.04), (0.02, 1.04)]
-POND += [(-0.14, 0.86), (-0.12, 0.6), (0.04, 0.38)]
+POND = [(-0.35, 0.22), (0.15, 0.2), (0.75, 0.3), (1.15, 0.3), (1.32, 0.46), (1.08, 0.6), (0.7, 0.74), (0.66, 1.25)]
+POND += [(0.72, 1.65), (0.42, 1.9), (-0.1, 1.88), (-0.55, 1.62), (-0.78, 1.15), (-0.72, 0.6)]
 """The ice's edge, counter-clockwise from above: in the open snow between the tubes, the snowman and the picnic table.
 The dock's middle, where penguins meet, is on it, and the way in at the back runs straight across it: penguins walk
 over the ice."""
@@ -97,7 +92,7 @@ SHEEN, LINES = ICE_TOP + 0.004, ICE_TOP + 0.008
 def pond(m):
     """Pale blue ice set in a soft white lip of snow, a lighter sheen in its middle, and loops scratched by skates."""
     edge = rounded(POND)[:: m.q(1, 2)]
-    rings = [[(x, y, z) for x, y in inset(edge, by)] for by, z in ((-0.12, GROUND - 0.004), (-0.06, LIP), (0.0, ICE_TOP))]
+    rings = [[(x, y, z) for x, y in inset(edge, by)] for by, z in ((-0.14, GROUND - 0.004), (-0.07, LIP), (0.0, ICE_TOP))]
 
     def paint(face):  # ice only across the top; the lip's slopes, inside and out, are snow
         if face.normal.z > 0.99 and abs(face.calc_center_median().z - ICE_TOP) < 0.001:
@@ -110,10 +105,10 @@ def pond(m):
     blob(m, sheen, SHEEN, ICE_LIGHT)
     # Skate lines, near white: a loop, a figure of eight and two open curves, each somewhere else on the ice.
     for cx, cy, rx, ry, turn, start, end, eight in (
-        (0.42, 0.7, 0.26, 0.17, 20, 0, 360, False),
-        (0.24, 0.5, 0.16, 0.09, -35, 0, 360, True),
-        (0.5, 0.42, 0.18, 0.12, 10, 200, 340, False),
-        (0.18, 0.84, 0.2, 0.12, -15, 30, 220, False),
+        (0.14, 1.2, 0.42, 0.28, 20, 0, 360, False),
+        (-0.22, 0.75, 0.3, 0.17, -35, 0, 360, True),
+        (0.6, 0.58, 0.32, 0.16, 10, 200, 340, False),
+        (-0.05, 1.5, 0.36, 0.22, -15, 30, 220, False),
     ):
         a, closed = math.radians(turn), end - start == 360
         count = m.q(48, 12) * (end - start) // 360
@@ -122,7 +117,7 @@ def pond(m):
             t = math.radians(start + (end - start) * k / count)
             x, y = rx * math.sin(t), ry * (math.sin(2 * t) if eight else math.cos(t))
             path.append((cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)))
-        ribbon(m, path, 0.008, LINES, ICE_LINE, closed)
+        ribbon(m, path, 0.013, LINES, ICE_LINE, closed)
 
 
 def ribbon(m, path, width, z, color, closed):
@@ -140,8 +135,8 @@ def ribbon(m, path, width, z, color, closed):
 
 
 def cocoa(m):
-    """On the picnic table: an urn of hot cocoa at one end, a stack of paper cups and three mugs."""
-    with m.at(0.28, 0.05, TABLE_TOP):
+    """An urn of hot cocoa, a stack of paper cups and three mugs, for the top of a table."""
+    with m.at(0.28, 0.05):
         m.cyl(0.065, 0.02, STEEL_DARK, sides=m.q(16, 6))
         with m.at(z=0.02):
             m.cyl(0.055, 0.16, STEEL, sides=m.q(16, 6))
@@ -152,13 +147,13 @@ def cocoa(m):
         with m.at(0, -0.055, 0.05, tilt=90):
             m.cyl(0.012, 0.04, COAL, sides=m.q(8, 4))
         handle(m, (0, 0.055, 0.17), (0, 0.055, 0.09), 0.03, 0.008, COAL)
-    cups = m.q(6, 1)  # one tall cup on the web
-    with m.at(0.12, 0.08, TABLE_TOP):  # cups stacked one inside the next
+    cups = m.q(6, 3)
+    with m.at(0.12, 0.08):  # cups stacked one inside the next
         for k in range(cups):
             with m.at(z=0.22 * k / cups):
                 m.cyl(0.03, 0.22 / cups + 0.004, "#f4f4f0", top=0.036, sides=m.q(12, 6))
     for x, y in ((-0.2, -0.1), (0.03, -0.11), (0.0, 0.1)):
-        with m.at(x, y, TABLE_TOP):
+        with m.at(x, y):
             m.cyl(0.03, 0.06, "#f4f4f0", sides=m.q(12, 5))
             with m.at(z=0.052):
                 m.cyl(0.025, 0.009, COCOA, sides=m.q(12, 5))
@@ -181,52 +176,41 @@ def icicles(m, a, b, count):
     """Icicles hanging under an edge of the pier's planks, from a to b."""
     for k in range(count):
         t = (k + 0.5) / count
-        with m.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, DECK - 0.02):
-            icicle(m, 0.05 + 0.035 * ((k * 7) % 3) / 2)
+        with m.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, DECK - 0.03):
+            icicle(m, 0.075 + 0.055 * ((k * 7) % 3) / 2)
 
 
 def build(m):
     # Snow on the planks of the pier, away from the middle that penguins walk along and the spots they sit on.
     left = PIER_X - PIER_W / 2
-    with m.at(left + 0.14, -0.78, DECK):
-        drift(m, 0.24, 0.42, 0.12, 1, sides=m.q(20, 7))
-    with m.at(left + 0.12, -1.1, DECK):
-        drift(m, 0.22, 0.22, 0.05, 2, sides=m.q(20, 6))
+    with m.at(left + 0.2, -1.0, DECK):
+        drift(m, 0.36, 0.55, 0.18, 1, sides=m.q(20, 8))
+    with m.at(left + 0.18, -1.47, DECK):
+        drift(m, 0.32, 0.34, 0.08, 2, sides=m.q(20, 8))
     # A layer of snow along the pier's front and left edges, as thin as a rug, hanging over them with icicles below.
-    front, right, end = PIER_FRONT, PIER_X + PIER_W / 2, PIER_BACK - 0.3
-    with m.at(PIER_X, front + 0.05, DECK):
-        m.snow(PIER_W + 0.03, 0.12, 0.014, drip=0.04, seed=3, corner=0.3)
-    with m.at(left + 0.06, (front + end) / 2, DECK):
-        m.snow(0.14, end - front + 0.02, 0.014, drip=0.04, seed=4, corner=0.3)
-    icicles(m, (left, front - 0.02), (right, front - 0.02), m.q(9, 5))
-    icicles(m, (left - 0.01, front), (left - 0.01, end), m.q(12, 6))
+    front, right, end = PIER_FRONT, PIER_X + PIER_W / 2, PIER_BACK - 0.45
+    with m.at(PIER_X, front + 0.075, DECK):
+        m.snow(PIER_W + 0.03, 0.18, 0.014, drip=0.06, seed=3, corner=0.3)
+    with m.at(left + 0.075, (front + end) / 2, DECK):
+        m.snow(0.2, end - front + 0.02, 0.014, drip=0.06, seed=4, corner=0.3)
+    icicles(m, (left, front - 0.025), (right, front - 0.025), m.q(10, 6))
+    icicles(m, (left - 0.03, front), (left - 0.03, end), m.q(13, 7))
 
     # Bulbs along the pier's left side, from beside the boat's bow back to the shore, shoreward of where penguins step
     # aboard.
-    back_left = [(x, y) for x, y in PIER_POSTS if x < PIER_X and y > BOAT[1] + 0.2]
-    bulbs_along(m, [(x, y, POST_TOP_Z - 0.03) for x, y in back_left], droop=0.06, start=1)
+    back_left = [(x, y) for x, y in PIER_POSTS if x < PIER_X and y > BOAT[1] + 0.4]
+    bulbs_along(m, [(x, y, POST_TOP_Z - 0.04) for x, y in back_left], droop=0.08, start=1, size=BULB)
     # And along the ropes between the posts on the shore.
     for posts, droop, start in ((SHORE_POSTS, SHORE_SAG, 0), (BUOY_POSTS, BUOY_SAG, 3)):
-        bulbs_along(m, [(x, y, ROPE_HIGH) for x, y in posts], droop=droop, start=start, wire=False)
-
-    # Bulbs on the top of the speedboat's windscreen.
-    bx, by = BOAT
-    windscreen = by + WINDSCREEN - WINDSCREEN_HEIGHT * math.sin(math.radians(WINDSCREEN_TILT))
-    top = BOAT_Z + GUNWALE + 0.02 + WINDSCREEN_HEIGHT * math.cos(math.radians(WINDSCREEN_TILT))
-    half = WINDSCREEN_WIDTH / 2
-    bulbs_along(m, [(bx - half, windscreen, top), (bx + half, windscreen, top)], droop=0.0, wire=False, spacing=m.q(0.09, 0.11))
-    # A wreath on the boat's bow, in front of the windscreen.
-    with m.at(bx, by + 0.42, BOAT_Z + GUNWALE + 0.08):
-        light_wreath(m, 0.055)
+        bulbs_along(m, [(x, y, ROPE_HIGH) for x, y in posts], droop=droop, start=start, size=BULB, wire=False)
 
     pond(m)
-    with m.at(*TABLE):
+    with m.at(*TABLE, TABLE_TOP, scale=1.6):
         cocoa(m)
-    with m.at(*SNOWMAN, turn=-10):
+    with m.at(*SNOWMAN, turn=-10, scale=1.3):
         snowman(m)
-    x, y, _, _ = BOARDS[0]
-    with m.at(x - 0.22, y - 0.08):  # between the tubes and the boards, away from the walk to the shore
-        candy_cane(m, 0.34, 0.018, hook_to=1, steps=m.q(36, 8), stripe=m.q(3, 2), sides=m.q(10, 4))
+    with m.at(1.1, -0.74):  # between the tubes and the boards, by the water
+        candy_cane(m, 0.54, 0.029, hook_to=1, steps=m.q(36, 10), stripe=m.q(3, 2), sides=m.q(10, 4))
     for x, y, size in PINES:
         with m.at(x, y, scale=size):
             christmas_pine.build(m)

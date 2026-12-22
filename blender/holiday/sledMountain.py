@@ -8,7 +8,7 @@ import math
 from holiday.kit import BULBS, GOLD, GREEN, PINE_TIERS, RED, WHITE, bulbs_along, gable_edge, hanging_bulb, light_present, light_wreath, star
 from lib import SNOW
 from mathutils import Vector
-from models.sledMountain import HEIGHT, ground, lift_cables
+from models.sledMountain import HEIGHT, HUT, HUT_SCALE, PINES, ground, lift_cables
 
 TOP = HEIGHT + 0.05  # as `top` in models/sledMountain.py
 
@@ -28,58 +28,56 @@ def striped_pole(m, h, r):
         low, high = h * i / bands, h * (i + 1) / bands
         m.loft([ring(max(low, slant)), ring(min(high, h - slant))], RED if i % 2 == 0 else WHITE, smooth=True)
     with m.at(z=h + r * 1.3):
-        m.ball(r * 2.2, GOLD, sides=m.q(20, 7))
+        m.ball(r * 1.8, GOLD, sides=m.q(20, 7))
         with m.at(z=r * 1.4):
-            m.lathe([(r * 2.0, 0), (r * 1.6, r * 0.9), (0, r * 1.5)], SNOW, sides=m.q(20, 7))
+            m.lathe([(r * 1.6, 0), (r * 1.3, r * 0.7), (0, r * 1.2)], SNOW, sides=m.q(20, 7))
 
 
 def build(m):
     # The pole and a present on the summit, clear of the signs, the tubes, the hut and the way penguins walk from the
-    # chairlift to the top of the runs (sledRuns in src/sim/outdoors.ts).
-    with m.at(-0.3, 0.52, TOP - 0.06):
-        striped_pole(m, 0.82, 0.042)
+    # chairlift to the top of the runs (sledRuns in src/sim/plans/snow.ts).
+    with m.at(-0.6, 0.95, TOP - 0.06):
+        striped_pole(m, 1.35, 0.075)
         # Blank yellow arms near the top, as on the reference's signpost.
-        for z, turn, reach in ((0.72, 25, 0.2), (0.66, 145, 0.18), (0.6, -70, 0.16)):
+        for z, turn, reach in ((1.16, 25, 0.42), (1.02, 145, 0.4), (0.88, -70, 0.36)):
             with m.at(0, 0, z, turn=turn):
-                arrow = [(0.03, -0.03), (reach, -0.03), (reach + 0.035, 0), (reach, 0.03), (0.03, 0.03)]
-                with m.at(y=-0.01):
-                    m.slab(arrow, 0.02, "#e8c75a", back_face=True)
-    with m.at(-0.45, 0.43, TOP - 0.04, turn=15):
-        light_present(m, 0.16, GREEN, RED)
+                arrow = [(0.05, -0.07), (reach, -0.07), (reach + 0.08, 0), (reach, 0.07), (0.05, 0.07)]
+                with m.at(y=-0.02):
+                    m.slab(arrow, 0.04, "#e8c75a", back_face=True)
+    with m.at(-0.3, 1.1, TOP - 0.04, turn=15):
+        light_present(m, 0.25, GREEN, RED)
 
     # The hut: bulbs under the front and back of its roof, a wreath on its gable.
-    with m.at(0.06, 0.92, TOP - 0.02, turn=-8):
-        # The front string stops halfway down, above the heads of penguins walking past from the chairlift.
-        for y, start, share in ((-0.304, 0, 0.5), (0.304, 3, 0.97)):
-            gable_edge(m, 0.5, 0.24, 0.1, y, 0.5, start, share)
+    with m.at(*HUT, TOP - 0.02, turn=-8, scale=HUT_SCALE):
+        for y, start in ((-0.304, 0), (0.304, 3)):
+            gable_edge(m, 0.5, 0.24, 0.1, y, 0.5, start)
         with m.at(0, -0.245, 0.61):
-            light_wreath(m, 0.05)
+            light_wreath(m, 0.06)
 
     # Bulbs along the chairlift, only on the cable coming down: penguins ride up under the other one.
     _, (a, b) = lift_cables()
-    # Seated on top of the cable (0.014 thick), short of the wheel at the bottom, and stopping before the cable passes
+    # Seated on top of the cable (0.018 thick), short of the wheel at the bottom, and stopping before the cable passes
     # low over the summit, where penguins walk from the chairlift to the runs. A bulb hangs from its top, which is
     # m.q(2.7, 2.95) of its radius above its bottom.
-    size = 1.4
-    up = Vector((0, 0, 0.012 + 0.022 * size * m.q(2.7, 2.95)))
+    size = 2.0
+    up = Vector((0, 0, 0.016 + 0.022 * size * m.q(2.7, 2.95)))
     middle = (a + b) / 2 - Vector((0, 0, 0.05))
     cable = [a.lerp(middle, 0.12), middle, middle.lerp(b, 0.56)]
-    bulbs_along(m, [p + up for p in cable], droop=0, spacing=m.q(0.11, 0.15), size=size, wire=False)
+    bulbs_along(m, [p + up for p in cable], droop=0, spacing=m.q(0.15, 0.21), size=size, wire=False)
 
     # Bulbs and a star on each pine tree down the slopes (placed as in models/sledMountain.py).
-    for n, (angle, up, size) in enumerate(((-34, 0.3, 0.62), (-150, 0.4, 0.6), (172, 0.2, 0.7), (35, 0.25, 0.66), (110, 0.35, 0.6))):
+    for n, (angle, up, size) in enumerate(PINES):
         x, y, z = ground(math.radians(angle), up)
-        with m.at(x * 0.97, y * 0.97, z - 0.08, scale=size):
+        with m.at(x * 0.97, y * 0.97, z - 0.1, scale=size):
             for i, (height, r) in enumerate(PINE_TIERS):
                 count = m.q(10, 2)
                 for k in range(count):
                     a = 2 * math.pi * (k + 0.5 * i + 0.3 * n) / count
                     with m.at(r * 0.86 * math.cos(a), r * 0.86 * math.sin(a), height + 0.06):
                         hanging_bulb(m, BULBS[(k + 2 * i + n) % len(BULBS)], 1.3)
-            if n != 0:  # the first stands under the chairlift, where a star would catch the riders
-                with m.at(0, 0, 1.27):
-                    star(m, 0.1)
+            with m.at(0, 0, 1.27):
+                star(m, 0.1)
 
-    # A present beside the heap of tubes at the bottom, behind the race banner.
-    with m.at(-1.86, -2.3, 0, turn=20):
-        light_present(m, 0.16, RED, GOLD)
+    # A present beside the heap of tubes at the bottom, in front of the race banner.
+    with m.at(-2.36, -3.3, 0, turn=-35):
+        light_present(m, 0.24, RED, GOLD)

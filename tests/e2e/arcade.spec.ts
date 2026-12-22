@@ -1,18 +1,15 @@
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { arrivedIn, room, selected, storeIsland } from "./parts"
-import { onScreen } from "./tiles"
+import { arrivedIn, goInside, room } from "./parts"
 
 // The arcade machines in the Dance Lounge, the Coffee Shop and the Ski Lodge. Their rules have unit tests; these are
 // about the machine around them.
 
 /** Goes to a machine in the Dance Lounge, or in the ground floor of another building, and opens it. */
-async function openMachine(page: Page, name: string, building: "nightClub" | "coffeeShop" | "skiLodge" = "nightClub") {
-  await storeIsland(page, [{ type: building, x: 21, z: 21, rotation: 0 }])
+async function openMachine(page: Page, name: string, building = "Night Club") {
   await page.goto("")
-  await page.mouse.click(...onScreen(page, 21, 21, 0.4))
-  await selected(page).getByRole("button", { name: "Go inside" }).click()
-  if (building === "nightClub") {
+  await goInside(page, building)
+  if (building === "Night Club") {
     await page.getByRole("button", { name: "Go upstairs" }).click()
     await arrivedIn(page, "Dance Lounge")
     await page.screenshot({ path: "test-results/arcade-room.png" })
@@ -32,7 +29,7 @@ async function newGameWithRandom(machine: Locator, random: number) {
 }
 
 test("Coffee Catch is in the Coffee Shop: bags are caught, and dropped off at the platform", async ({ page }) => {
-  const machine = await openMachine(page, "Coffee Catch", "coffeeShop")
+  const machine = await openMachine(page, "Coffee Catch", "Coffee Shop")
   await expect(machine).toContainText("Lives 3 · Bags 0 of 25")
   await machine.getByRole("button", { name: "Start" }).click()
   await newGameWithRandom(machine, 0.45) // only bags, thrown the shortest way, to 71 of 100 across
@@ -52,7 +49,7 @@ test("Coffee Catch is in the Coffee Shop: bags are caught, and dropped off at th
 test("in Fishing Hole, in the Ski Lodge, the hook follows the pointer down into the water, and a click above the ice lands the fish", async ({
   page,
 }) => {
-  const machine = await openMachine(page, "Fishing Hole", "skiLodge")
+  const machine = await openMachine(page, "Fishing Hole", "Ski Lodge")
   await machine.getByRole("button", { name: "Start" }).click()
   await newGameWithRandom(machine, 0) // only fish, at a depth of 24 out of 63
   await expect(machine).toContainText("Worms 3 · Fish 0")

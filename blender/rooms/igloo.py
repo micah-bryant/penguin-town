@@ -81,7 +81,7 @@ def build(m):
     with m.at(z=-0.1):
         rim = [(RX * 1.06 * math.cos(a), RY * 1.06 * math.sin(a)) for a in (2 * math.pi * k / 36 for k in range(36))]
         m.loft([[(x, y, z) for x, y in rim] for z in (0, 0.098)], "#c9cbe0")
-    m.aisle((-2.55, 1.5), (-1.85, 1.07), (-1.2, 0.75), (-0.75, 0.05), (0.5, -0.35), (-0.1, -0.8))
+    m.aisle((-2.6, 1.53), (-2.55, 1.5), (-1.85, 1.07), (-1.2, 0.75), (-0.75, 0.05), (0.5, -0.35), (-0.1, -0.8))
     dome(m)
     with m.at(-2.1, 1.21, turn=DOOR_TURN):
         way_in(m)

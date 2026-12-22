@@ -1,74 +1,109 @@
-export interface CatalogEntry {
+interface CatalogEntry {
   name: string
-  /** Only buildings can be entered. Places are outdoors. */
-  kind: "building" | "place" | "decoration"
-  /** Footprint in tiles when not rotated; the front faces the +depth side. */
+  /** Only buildings can be entered. Places are outdoors, and penguins go there. Props are scenery. */
+  kind: "building" | "place" | "prop"
+  /** How much ground it takes when not turned, in tiles, with its Christmas decorations; the front faces the +depth side. */
   width: number
   depth: number
-  /** Holding the button and dragging lays a trail of these. */
-  paintable?: true
-  /** An island can only have one. */
-  unique?: true
-  /**
-   * Where it has to stand: on land near the coast, in the sea, or on the shore, with its back row on land and its front
-   * row in the sea. Anything else can stand anywhere on land.
-   */
-  at?: "coast" | "sea" | "shore"
+  /** How wide the way is that leads through its middle, from front to back, if there is one. */
+  gap?: number
+  /** It lies flat on the ground, so penguins walk over it. */
+  flat?: true
+  /** It stands on the ground under the snow of a bank, not on top of that. */
+  inBank?: true
 }
 
-/** A building there can only be one of. */
-function landmark(name: string, [width, depth]: [number, number], at?: CatalogEntry["at"]): CatalogEntry {
-  return { name, kind: "building", width, depth, unique: true, at }
-}
+const building = (name: string, width: number, depth: number): CatalogEntry => ({
+  name,
+  kind: "building",
+  width,
+  depth,
+})
+const place = (name: string, width: number, depth: number): CatalogEntry => ({ name, kind: "place", width, depth })
+const prop = (name: string, width: number, depth: number): CatalogEntry => ({ name, kind: "prop", width, depth })
 
-/** Somewhere outdoors that penguins like to go. There can only be one of each. */
-function place(name: string, size: [number, number], at?: CatalogEntry["at"]): CatalogEntry {
-  return { ...landmark(name, size, at), kind: "place" }
-}
+const gate = (name: string, width: number, depth: number, gap: number): CatalogEntry => ({
+  ...prop(name, width, depth),
+  gap,
+})
 
-function decoration(name: string): CatalogEntry {
-  return { name, kind: "decoration", width: 1, depth: 1 }
-}
-
-/** Everything that can be placed on the island. */
+/** Everything that stands on the island. Each has a model of the same name. */
 const CATALOG = {
-  coffeeShop: landmark("Coffee Shop", [2, 2]),
-  pizzaParlor: landmark("Pizza Parlor", [3, 2]),
-  surfShop: landmark("Surf Shop", [3, 2], "coast"),
-  giftShop: landmark("Gift Shop", [2, 2]),
-  sportShop: landmark("Sport Shop", [2, 2]),
-  mineShack: landmark("Mine Shack", [3, 3]),
-  petShop: landmark("Pet Shop", [2, 2]),
-  phoneOffice: landmark("Phone Office", [2, 2]),
-  nightClub: landmark("Night Club", [3, 3]),
-  hotel: landmark("Hotel", [2, 2]),
-  skiLodge: landmark("Ski Lodge", [3, 3]),
-  mall: landmark("Mall", [4, 3]),
-  theater: landmark("Theater", [4, 3]),
-  igloo: { name: "Igloo", kind: "building", width: 2, depth: 2 },
-  iceRink: landmark("Ice Rink", [3, 3]),
-  school: landmark("School", [4, 3]),
-  dojo: landmark("Dojo", [3, 3]),
-  sledMountain: landmark("Sled Mountain", [5, 5]),
-  lighthouse: landmark("Lighthouse", [2, 2], "coast"),
-  snowForts: place("Snow Forts", [3, 4]),
-  petPark: place("Pet Park", [4, 4]),
-  cove: place("Cove", [4, 4], "shore"),
-  dock: place("Dock", [4, 4], "shore"),
-  skatePark: place("Skate Park", [4, 4]),
-  iceberg: place("Iceberg", [5, 4], "sea"),
-  path: { ...decoration("Path"), paintable: true },
-  pineTree: decoration("Pine Tree"),
-  lampPost: decoration("Lamp Post"),
-  bench: decoration("Bench"),
-  snowman: decoration("Snowman"),
-  campfire: decoration("Campfire"),
+  coffeeShop: building("Coffee Shop", 1.95, 1.9),
+  pizzaParlor: building("Pizza Parlor", 3, 1.95),
+  surfShop: building("Surf Shop", 2.95, 1.95),
+  giftShop: building("Gift Shop", 2, 1.9),
+  sportShop: building("Sport Shop", 2, 2),
+  mineShack: building("Mine Shack", 2.5, 2.75),
+  petShop: building("Pet Shop", 2, 1.95),
+  phoneOffice: building("Phone Office", 1.75, 2),
+  nightClub: building("Night Club", 2.8, 2.95),
+  hotel: building("Hotel", 2, 2),
+  skiLodge: building("Ski Lodge", 2.6, 3),
+  mall: building("Mall", 3.3, 2.85),
+  theater: building("Theater", 3.55, 3),
+  igloo: building("Igloo", 1.75, 2),
+  iceRink: building("Ice Rink", 6, 5),
+  school: building("School", 4, 2.8),
+  dojo: building("Dojo", 3, 3),
+  sledMountain: building("Sled Mountain", 7, 7),
+  lighthouse: building("Lighthouse", 1.9, 1.9),
+  snowForts: place("Snow Forts", 5, 6),
+  petPark: place("Pet Park", 6, 6),
+  cove: place("Cove", 6, 6),
+  dock: place("Dock", 6, 6),
+  skatePark: place("Skate Park", 6, 6),
+  iceberg: place("Iceberg", 8, 6),
+  dojoIsle: place("Dojo Courtyard", 8.5, 12.1),
+  pineTree: prop("Pine Tree", 0.95, 0.95),
+  lampPost: prop("Lamp Post", 0.45, 0.45),
+  bench: prop("Bench", 0.9, 0.7),
+  snowman: prop("Snowman", 0.9, 0.6),
+  campfire: prop("Campfire", 0.85, 1),
+  // Everywhere.
+  arrowSign: prop("Sign", 0.45, 0.3),
+  bush: prop("Bush", 0.7, 0.65),
+  boulder: prop("Boulder", 1.05, 0.85),
+  rockPile: prop("Rocks", 1, 0.75),
+  // In the Town, the Plaza, the Ski Village and the stadium.
+  planter: prop("Planter", 1.1, 1.2),
+  manhole: { ...prop("Manhole", 0.55, 0.55), flat: true },
+  toursBooth: prop("Tours", 1.1, 0.95),
+  villageGate: gate("Village Gate", 1.85, 0.45, 1),
+  woodRail: prop("Rail", 1.5, 0.25),
+  stadiumBooth: prop("Stadium Booth", 2.35, 1.35),
+  snackStand: prop("Snack Stand", 1.4, 1),
+  bleachers: prop("Stands", 2.45, 1.15),
+  fishDogCart: prop("Fish Bun Cart", 0.95, 0.85),
+  // In the forest and on the Beach.
+  snowSlide: { ...prop("Snow Slide", 1.5, 3), inBank: true },
+  tallPine: prop("Tall Pine", 0.5, 0.5), // its trunk: penguins walk under its boughs
+  stump: prop("Stump", 0.85, 0.85),
+  fallenLog: prop("Fallen Log", 1.8, 0.6),
+  forestCave: prop("Cave", 4.5, 2.65),
+  logSteps: gate("Log Steps", 1.4, 1.4, 1.1),
+  beachChair: prop("Deck Chair", 0.55, 0.8),
+  bucket: prop("Bucket and Spade", 0.6, 0.45),
+  beachRocks: prop("Sea Rocks", 1.6, 1),
+  driftwood: prop("Driftwood", 1.45, 0.9),
+  // Round the School and the Mine Shack.
+  schoolGate: gate("School Gate", 1.7, 0.5, 0.78),
+  ironFence: prop("Iron Fence", 1.5, 0.2),
+  oakTree: prop("Oak Tree", 0.9, 0.9), // its trunk: penguins walk under its crown
+  volleyball: prop("Volleyball Net", 2, 0.9),
+  picnicBlanket: prop("Picnic Blanket", 1.55, 0.95),
+  vegetableGarden: prop("Vegetable Garden", 1.55, 1),
+  washtub: prop("Washtub", 0.7, 0.7),
+  mineLantern: prop("Lantern", 0.95, 0.4),
+  stairRail: prop("Handrail", 0.15, 0.85),
 } satisfies Record<string, CatalogEntry>
 
-export type ObjectType = keyof typeof CATALOG
+export type ThingType = keyof typeof CATALOG
 
-export const OBJECT_TYPES = Object.keys(CATALOG) as ObjectType[]
+export const isThing = (type: string): type is ThingType => type in CATALOG
 
-export function catalogEntry(type: ObjectType): CatalogEntry {
+export const THING_TYPES = Object.keys(CATALOG) as ThingType[]
+
+export function catalogEntry(type: ThingType): CatalogEntry {
   return CATALOG[type]
 }

@@ -60,15 +60,6 @@ def bulb_at(m, r, color):
         m.lathe([(0, -r * 1.6), (r * 1.15, 0), (0, r * 1.6)], color, sides=4, material="glow")
 
 
-def lights_around(m, w, d, z, droop=0.04, spacing=0.11, bulb=0.022, start=0):
-    """Light strings hung along the edges of a w by d rectangle at height z, around the origin: a roof's eaves."""
-    corners = [(-w / 2, -d / 2, z), (w / 2, -d / 2, z), (w / 2, d / 2, z), (-w / 2, d / 2, z), (-w / 2, -d / 2, z)]
-    for k, (a, b) in enumerate(itertools.pairwise(corners)):
-        spans = max(1, round(Vector(a).__sub__(Vector(b)).length / 0.45))
-        points = [tuple(Vector(a).lerp(Vector(b), s / spans)) for s in range(spans + 1)]
-        light_string(m, points, droop, spacing, bulb, start=start + k * 3)
-
-
 def bow(m, size, color=RED, shade=DARK_RED):
     """A ribbon bow facing -Y: two loops, a knot and two tails. `size` is its width."""
     for side in (-1, 1):

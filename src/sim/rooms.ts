@@ -1,4 +1,4 @@
-import { catalogEntry, type ObjectType } from "./catalog"
+import { catalogEntry, type ThingType } from "./catalog"
 import type { Pose } from "./pose"
 
 export type Item = "pizza" | "mug" | "tube" | "guitar" | "tuba" | "maracas"
@@ -67,7 +67,7 @@ export type HiddenRoom =
   "beacon" | "bookRoom" | "attic" | "commandRoom" | "danceLounge" | "boilerRoom" | "spa" | "rooftop" | "undergroundPool"
 
 /** The room behind a building's front door has the building's own name. */
-export type RoomName = ObjectType | HiddenRoom
+export type RoomName = ThingType | HiddenRoom
 
 /** A way to another room, with the words on its button. */
 export interface Door {
@@ -102,7 +102,7 @@ interface RoomEntry {
 }
 
 /** What goes on inside each room. Every building has one. */
-export const ROOMS: Partial<Record<ObjectType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
+export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
     order: "☕",
     doors: [{ to: "bookRoom", label: "Go upstairs" }],
@@ -346,6 +346,9 @@ const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
   undergroundPool: "Underground Pool",
 }
 
+/** Whether a room is the one behind a building's front door, rather than reached from inside another. */
+export const hasFrontDoor = (room: RoomName) => !(room in HIDDEN_ROOM_TITLES)
+
 export function roomTitle(room: RoomName): string {
-  return room in HIDDEN_ROOM_TITLES ? HIDDEN_ROOM_TITLES[room as HiddenRoom] : catalogEntry(room as ObjectType).name
+  return room in HIDDEN_ROOM_TITLES ? HIDDEN_ROOM_TITLES[room as HiddenRoom] : catalogEntry(room as ThingType).name
 }

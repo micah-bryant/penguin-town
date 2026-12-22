@@ -1,0 +1,276 @@
+import { BERTH, HITCH, TUBE_PLACE } from "../boat"
+import { SEA_LEVEL } from "../coast"
+import { aboard, glide, hopTo, type Plans, type Point, stayAt, type Visit, walk } from "../plan"
+
+// The Cove, the Dock, the Dojo's rock and the Iceberg.
+
+/** The top of the Iceberg, TOP in blender/models/iceberg.py. */
+const ICEBERG = SEA_LEVEL + 0.6
+
+/**
+ * Heights from blender/models/cove.py, to keep in step with it: beach the island's snow, path BOARDWALK on the
+ * staircase at the back, log the top of a log (twice LOG), deck the boards of the round deck (DECK_FLOOR), chair the seats of its chairs (that + DECK_SEAT), and hop just under
+ * that, for where a penguin is beside a chair as it hops up onto it.
+ */
+const COVE = { beach: 0, path: 0.045, log: 0.2, deck: 0.1, hop: 0.26, chair: 0.3 }
+
+/** From the Cove's middle up past the towels and behind the logs round the fire, to the foot of its staircase. */
+const UP_THE_BEACH: Point[] = [
+  [-0.12, 0.2, COVE.beach],
+  [-0.08, 0.6, COVE.beach],
+  [-0.35, 1.05, COVE.beach],
+  [-1.2, 1.45, COVE.beach],
+]
+const UP_THE_COVE = UP_THE_BEACH.map((at) => walk(...at))
+
+/** From the Cove's middle past the towels to the boardwalk in front of the hut's steps. */
+const TO_THE_BOARDWALK = [...UP_THE_COVE.slice(0, 2), walk(0.35, 0.85, COVE.beach)]
+
+/** Then up it onto the round deck. */
+const ONTO_THE_DECK = [...TO_THE_BOARDWALK, walk(1.08, 0.68, COVE.deck), walk(1.35, 0.82, COVE.deck)]
+
+/**
+ * Heights from blender/models/dock.py, to keep in step with it: snow the island's, pier DECK, picnicSeat TABLE_SEAT,
+ * bench the bench model's 0.235 seat at the Dock's 1.05 scale. Those of the boat are from blender/models/speedboat.py,
+ * over its keel: boatSide GUNWALE, boatFloor FLOOR, and boatSeat that + CUSHION.
+ */
+const DOCK = {
+  snow: 0,
+  pier: 0.08,
+  boatSide: -0.08,
+  boatFloor: -0.195,
+  boatSeat: -0.075,
+  picnicSeat: 0.26,
+  bench: 0.247,
+}
+
+/** From the Dock's middle onto the shore end of its pier. */
+const UP_ONTO_PIER = [walk(-1.18, 0.15, DOCK.snow), walk(-1.18, -0.35, DOCK.pier)]
+
+/** Then out along the planks over the sea. */
+const ONTO_PIER = [...UP_ONTO_PIER, walk(-1.18, -1.865, DOCK.pier)]
+
+/** Off the pier's edge, over the side of the speedboat beside it, and down onto its floor. */
+const intoBoat = (x: number, y: number) => [
+  walk(-1.8, y, DOCK.pier),
+  walk(-1.95, y, DOCK.boatSide),
+  walk(x, y, DOCK.boatFloor),
+]
+
+/** Where a penguin steps off the pier onto the tube on the water beside it, and where it sits then. */
+const [OFF_PIER, ON_TUBE]: [Point, Point] = [
+  [-0.92, -2.52, DOCK.pier],
+  [TUBE_PLACE[0], TUBE_PLACE[1], SEA_LEVEL + 0.02],
+]
+
+/**
+ * Heights from blender/models/dojoIsle.py, to keep in step with it: shore and foot the ends of the walkway (`deck`),
+ * court COURT, garden the snow round its pond (TOP).
+ */
+const ISLE = { shore: 0.03, foot: 0.25, court: 1.03, garden: 1 }
+
+/** Sitting on the stone before the Dojo and facing it, in a row at `y`, coming in behind that row. */
+const meditating = (x: number, y: number): Visit => ({
+  way: [walk(0, y - 0.35, ISLE.court), walk(x, y - 0.35, ISLE.court)],
+  doing: [stayAt([x, y, ISLE.court], "sit", 40, [x, 3])],
+})
+
+export const SHORE: Plans = {
+  // Sitting around the campfire, lying in the sun, surfing, and a drink on the deck.
+  cove: {
+    ways: [{ door: [-1.5, 3.5], via: [[-1.6, 2.9, COVE.path], [-1.6, 1.8, COVE.path], ...UP_THE_BEACH.toReversed()] }],
+    hub: [-0.3, -0.3, COVE.beach],
+    visits: [
+      {
+        way: [...UP_THE_COVE, walk(-1.95, 1.15, COVE.beach), walk(-2.3, 0.75, COVE.beach)],
+        doing: [stayAt([-2.12, 0.5, COVE.log], "sit", 30, [-1.4, 0.1])],
+      },
+      {
+        way: [...UP_THE_COVE.slice(0, 3), walk(-0.62, 1.05, COVE.beach)],
+        doing: [stayAt([-0.8, 0.76, COVE.log], "sit", 30, [-1.4, 0.1])],
+      },
+      {
+        way: [walk(-0.8, -0.82, COVE.beach), walk(-1.35, -0.93, COVE.beach)],
+        doing: [stayAt([-1.41, -0.57, COVE.log], "sit", 30, [-1.4, 0.1])],
+      },
+      { doing: [stayAt([0.15, 0, COVE.beach], "doze", 30, [0.15, -1])] },
+      { doing: [stayAt([0.7, -0.02, COVE.beach], "sit", 25, [0.7, -1])] },
+      {
+        // Down the beach on a board and out over the waves, in and out again, then in on a wave and up the beach.
+        way: [walk(0.3, -0.6, COVE.beach)],
+        doing: [
+          stayAt([0.45, -0.82, COVE.beach], "stand", 1, [1, -2]),
+          ...glide(
+            [
+              [0.52, -1.06, -0.03],
+              [0.72, -1.36, -0.2],
+              [1.5, -2.05, SEA_LEVEL],
+            ],
+            "board",
+            1,
+            "surfboard",
+          ),
+          ...glide([[0.35, -2.1, SEA_LEVEL]], "board", 1.6, "surfboard"),
+          ...glide([[1.75, -2.35, SEA_LEVEL]], "board", 0.6, "surfboard"),
+          ...glide([[0.4, -1.9, SEA_LEVEL]], "board", 1.6, "surfboard"),
+          ...glide(
+            [
+              [0.5, -1.55, SEA_LEVEL],
+              [0.5, -1.33, -0.2],
+              [0.48, -1.06, -0.03],
+              [0.45, -0.82, COVE.beach],
+            ],
+            "board",
+            1,
+            "surfboard",
+          ),
+        ],
+      },
+      {
+        way: [...ONTO_THE_DECK, walk(1.35, 0.63, COVE.hop)],
+        doing: [stayAt([1.35, 0.35, COVE.chair], "sit", 30, [2.55, 0.35])],
+      },
+      {
+        way: [...ONTO_THE_DECK, walk(1.95, 0.95, COVE.deck), walk(2.55, 0.82, COVE.deck), walk(2.55, 0.63, COVE.hop)],
+        doing: [stayAt([2.55, 0.35, COVE.chair], "sit", 30, [1.35, 0.35])],
+      },
+      {
+        // By the surfboards, looking out to sea.
+        way: [...TO_THE_BOARDWALK, walk(0.85, 0.85, 0.09), walk(1.1, 1.15, COVE.beach)],
+        doing: [stayAt([1.42, 1.5, COVE.beach], "stand", 12, [1.42, -2])],
+      },
+    ],
+  },
+  // Sitting on the end of the pier, going out in the speedboat and on the tube behind it, looking out over the water, and
+  // resting on the shore.
+  dock: {
+    ways: [
+      {
+        door: [0.5, 3.5],
+        via: [
+          [0.5, 2.6, DOCK.snow],
+          [0.5, 1.4, DOCK.snow],
+        ],
+      },
+      {
+        door: [3.5, 2.5],
+        via: [
+          [2.6, 2.65, DOCK.snow],
+          [0.6, 2.6, DOCK.snow],
+          [0.5, 1.4, DOCK.snow],
+        ],
+      },
+    ],
+    hub: [0.3, 0.5, DOCK.snow],
+    visits: [
+      { way: ONTO_PIER, doing: [stayAt([-1.25, -2.83, DOCK.pier], "sit", 30, [-1.25, -4])] },
+      {
+        way: [...UP_ONTO_PIER, walk(-1.18, -1.55, DOCK.pier)],
+        doing: [
+          stayAt([-0.85, -1.55, DOCK.pier], "stand", 8, [1, -1.55]),
+          stayAt([-0.85, -1.55, DOCK.pier], "wave", 2, [1, -1.55]),
+        ],
+      },
+      {
+        way: [...ONTO_PIER, walk(-0.95, -2.08, DOCK.pier)],
+        doing: [stayAt([-0.78, -2.08, DOCK.pier], "sit", 30, [1, -2.08])],
+      },
+      // At the wheel: the driver comes aboard in front of the front seats, and steps back onto the cushion.
+      {
+        way: [...ONTO_PIER, ...intoBoat(-2.45, -1.865)],
+        doing: [aboard(stayAt([-2.45, -2.07, DOCK.boatSeat], "steer", 70, [-2.45, 1]), "wheel")],
+      },
+      // On the cushions at the stern, by the gap behind the front seats.
+      {
+        way: [...ONTO_PIER, walk(-1.18, -2.485, DOCK.pier), ...intoBoat(-2.28, -2.485)],
+        doing: [aboard(stayAt([-2.28, -2.695, DOCK.boatSeat], "sit", 30, [-2.28, 1]), "stern")],
+      },
+      // On the tube that the boat pulls, facing where its rope is tied.
+      {
+        way: [...ONTO_PIER, walk(-1.18, -2.52, DOCK.pier), walk(...OFF_PIER)],
+        doing: [
+          ...hopTo(OFF_PIER, ON_TUBE),
+          aboard(stayAt(ON_TUBE, "tow", 70, [BERTH[0], BERTH[1] - HITCH]), "tube"),
+          ...hopTo(ON_TUBE, OFF_PIER, 0.3),
+        ],
+      },
+      { way: [walk(1.2, 0.45, DOCK.snow)], doing: [stayAt([1.2, 0.8, DOCK.picnicSeat], "sit", 30, [1.2, 2])] },
+      {
+        way: [walk(0.55, 0.6, DOCK.snow), walk(0.55, 2.15, DOCK.snow), walk(1.7, 2.15, DOCK.snow)],
+        doing: [stayAt([1.7, 1.8, DOCK.picnicSeat], "sit", 30, [1.7, 0])],
+      },
+      {
+        way: [walk(-0.3, 1.45, DOCK.snow), walk(-1.7, 1.45, DOCK.snow)],
+        doing: [stayAt([-2.07, 1.45, DOCK.bench], "sit", 30, [0, 1.45])],
+      },
+      {
+        way: [walk(-0.05, 0.1, DOCK.snow)],
+        doing: [
+          stayAt([-0.15, -0.55, DOCK.snow], "stand", 6, [-0.15, -2]),
+          stayAt([-0.15, -0.55, DOCK.snow], "wave", 2, [-0.15, -2]),
+        ],
+      },
+    ],
+  },
+  // Over the walkway and up the steps to sit in rows before the Dojo, stand at its door, or look at the water.
+  dojoIsle: {
+    ways: [
+      {
+        door: [0, -6.7],
+        via: [
+          [0, -5, ISLE.shore],
+          [0, -2.4, ISLE.foot],
+          [0, -1.3, ISLE.court],
+        ],
+      },
+    ],
+    hub: [0, -0.9, ISLE.court],
+    visits: [
+      meditating(-0.5, 0.85),
+      meditating(0.5, 0.85),
+      meditating(-1.05, 0.85),
+      meditating(1.05, 0.85),
+      meditating(-0.78, 0.15),
+      meditating(0.78, 0.15),
+      { doing: [stayAt([0, 1.6, ISLE.court], "stand", 12, [0, 3])] },
+      {
+        // Past the end of the garden's low edge, to the pond.
+        way: [walk(-1, -0.8, ISLE.court), walk(-1.75, -0.8, ISLE.garden)],
+        doing: [stayAt([-2.2, -0.78, ISLE.garden], "stand", 15, [-2.35, 0.4])],
+      },
+      {
+        // Where a stone of the walkway's edge is gone.
+        way: [walk(0, -1.3, ISLE.court), walk(0, -2.4, ISLE.foot), walk(0, -4.1, 0.11)],
+        doing: [stayAt([0.5, -4.12, 0.11], "stand", 15, [3, -4.12])],
+      },
+    ],
+  },
+  // Out in the sea, so the penguins there stay and dance, as everyone did to try to tip the iceberg over.
+  iceberg: {
+    ways: [],
+    hub: [0, 0],
+    visits: [
+      {
+        doing: [
+          stayAt([-2.0, -0.95, ICEBERG], "dance", 24, [-2.0, -4]),
+          stayAt([-2.0, -0.95, ICEBERG], "wave", 2, [-2.0, -4]),
+          stayAt([-1.4, -0.55, ICEBERG], "stand", 4, [0, -4]),
+        ],
+      },
+      {
+        doing: [
+          stayAt([-0.65, -1.3, ICEBERG], "dance", 16, [-0.65, -4]),
+          stayAt([-0.65, -1.3, ICEBERG], "sit", 10, [-0.65, -4]),
+          stayAt([-0.65, -1.3, ICEBERG], "stand", 3, [-0.65, -4]),
+        ],
+      },
+      {
+        doing: [
+          stayAt([0.7, -0.85, ICEBERG], "wave", 2, [0.7, -4]),
+          stayAt([0.7, -0.85, ICEBERG], "dance", 24, [0.7, -4]),
+          stayAt([1.2, -0.25, ICEBERG], "stand", 5, [0, -4]),
+        ],
+      },
+    ],
+  },
+}

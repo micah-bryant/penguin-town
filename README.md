@@ -1,26 +1,26 @@
 # Penguin Town
 
-A small browser game: build a snowy penguin island however you like.
+A small browser game: a snowy penguin island to look around in, with a room inside every building.
 
 **Play:** https://micah-bryant.github.io/penguin-town/
 
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
-- Place shops, igloos, paths and trees anywhere on the island. Everything is free and there from the start: no coins, no goals.
-- Every landmark can be built once. The Surf Shop and the Lighthouse have to be near the sea, and the Iceberg floats in it. The Cove and the Dock stand on the shore with their front in the sea itself: they turn to face it and slide to the nearest spot on the coast where they fit.
+- The whole town is there from the start, and stays as it is: there is nothing to build, buy or save, and no goals. Drag to look around, and scroll or pinch to come closer.
+- Everything stands about where it did in the original game, grouped as it was: the Town, the Plaza and the other areas each round their own open ground, with ways of trodden snow between them.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
-- Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, sitting on the end of the Dock's pier or in its speedboat, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.
-- Select a building and choose **Go inside** to watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
+- Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, sitting on the end of the Dock's pier or going out in its speedboat with one on a tube behind it, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.
+- In between, they slide down banks of snow on their bellies, swim, fish, make snow angels and snowmen, balance along a log, go into the cave and pop up out of a manhole. They play volleyball, do the wave in the stands, queue for snacks, toast marshmallows, read, nap, dig, wash, and follow the guide of a tour.
+- Click or tap a building to go inside, or pick one from the **Buildings** list at the top left, and watch penguins order pizza, dance, skate, play in the Lighthouse band or slide down the sled hill.
 - Inside, tap a door, stairs or ladder to go through it. Games are played from their buttons at the top, or by tapping the game itself in the room, such as its table or machine. Some buildings have more inside: climb to the top of the Lighthouse, the Book Room above the Coffee Shop, the attic of the Ski Lodge and the lounge above the Night Club, or take the Hotel's lift to its spa and rooftop pool. The mine, the Night Club and the Phone Office are hiding something too.
-- **Island menu > Classic layout** places everything where it stood in the original game, grouped as it was: the Town, the Plaza and the other areas each round their own open ground, pines on the banks between them, and a big forest in the south-east.
 - Two players can share a device, or play on two phones on the same Wi-Fi, for a table game: **Chess** or **Checkers** in the Coffee Shop, **Mancala** in the Book Room above it, or **Frosty Four** in the Ski Lodge.
 - The Dance Lounge above the Night Club has four arcade machines: **Snow Invaders**, **Star Run**, **Cold Feet** and **Nuts & Gears**. The rules of Snow Invaders follow Dave Kerr's [Space Invaders](https://github.com/dwmkerr/spaceinvaders) (MIT license).
 - Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.
-- The boiler in the Boiler Room, below the Night Club, has **A Dark Room**, the text adventure by Michael Townsend and Doublespeak Games ([source](https://github.com/doublespeakgames/adarkroom), Mozilla Public License 2.0). Its files in `public/a-dark-room` are its own, unchanged, apart from Penguin Town's `index.html` and `penguin-town.js`, which load them without anything from other sites and keep its saves beside the island. It plays best on a wide screen, or a phone held sideways.
-- It works with a mouse or by touch. `R` rotates and `Esc` cancels.
-- **Christmas**, from 1 to 30 December: every building, place and room is decorated as in the original's Christmas parties, every penguin wears a Santa hat, and one in fifty is Santa himself, with his suit and sack. Christmas songs play everywhere, calm ones in the Coffee Shop and the Book Room above it, and wait while A Dark Room is open. **Mute music** and a volume slider are at the top. The songs are played by Kevin MacLeod ([incompetech.com](https://incompetech.com)), from Wikimedia Commons, under Creative Commons Attribution licenses: each song's license and source are listed in **Island menu > Christmas music**. Add `?christmas=on` or `?christmas=off` to the address to see the island with or without it on any day.
+- The boiler in the Boiler Room, below the Night Club, has **A Dark Room**, the text adventure by Michael Townsend and Doublespeak Games ([source](https://github.com/doublespeakgames/adarkroom), Mozilla Public License 2.0). Its files in `public/a-dark-room` are its own, unchanged, apart from Penguin Town's `index.html` and `penguin-town.js`, which load them without anything from other sites and keep its saves in your browser. It plays best on a wide screen, or a phone held sideways.
+- It works with a mouse, by touch or with the keyboard. The arrow keys move the view, and `Esc` leaves a room.
+- **Christmas**, from 1 to 30 December: every building, place and room is decorated as in the original's Christmas parties, every penguin wears a Santa hat, and one in fifty is Santa himself, with his suit and sack. Christmas songs play everywhere, calm ones in the Coffee Shop and the Book Room above it, and wait while A Dark Room is open. **Mute music** and a volume slider are at the top. The songs are played by Kevin MacLeod ([incompetech.com](https://incompetech.com)), from Wikimedia Commons, under Creative Commons Attribution licenses: each song's license and source are listed in **Buildings > Christmas music**. Add `?christmas=on` or `?christmas=off` to the address to see the island with or without it on any day.
 
-There is no server. The island is kept in your browser, and you can download it as a file and upload it again.
+There is no server. Your browser only keeps how loud the music is, whether it is muted, and your game of A Dark Room.
 
 I built this purely for my own entertainment. It is a fan project, not for profit and not connected to Disney or Club Penguin. All models are made from scratch, and no original files are included.
 
@@ -43,7 +43,7 @@ decides which. A change to something every part of the game uses runs them all, 
 
 | Folder                      | What is in it                                                             |
 | --------------------------- | ------------------------------------------------------------------------- |
-| `src/sim/`                  | The rules: catalog, map, rooms, saves. No drawing and no page code.       |
+| `src/sim/`                  | The rules: the town, its coast, rooms, games. No drawing, no page code.   |
 | `src/render/`               | Everything drawn with Three.js.                                           |
 | `src/ui/`                   | Panels and buttons, in plain DOM.                                         |
 | `src/models/`               | The finished models, made by the scripts below.                           |
@@ -51,7 +51,7 @@ decides which. A change to something every part of the game uses runs them all, 
 | `blender/`                  | Python scripts that build the models.                                     |
 | `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                          |
 
-`src/main.ts` connects the parts, `src/tools.ts` handles placing and selecting, `src/life.ts` runs the penguins and the snow, `src/inside.ts` shows the rooms, and `src/autosave.ts` keeps the island in the browser.
+`src/main.ts` connects the parts, `src/life.ts` runs the penguins and the snow, and `src/inside.ts` shows the rooms. `src/sim/layout.ts` lists everything that stands on the island: where, which way it faces and how large.
 
 The models are small (under 0.7 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
 
@@ -60,6 +60,6 @@ The models are small (under 0.7 MB each), so they are stored in plain git. Git L
 1. Write `blender/models/<name>.py`. One unit is one tile, and the front faces -Y.
 2. Build just that model with Blender 5.2, since rebuilding others changes their files without changing how they look:
    `blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>`
-3. Add its entry to `src/sim/catalog.ts`. The unit tests check its size, position and triangle count.
-4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `m.spot("eat")` marks a place where a penguin can eat, and `m.aisle(...)` is the line penguins walk along, starting outside the door. Skating and sliding also need `m.spot("start")`, where the glide begins. A room that leads to others lists them as `doors` there, and an `m.spot("door")` marks each, in the same order. Outdoor places (`place` in the catalog) have no room. What penguins do outside at a place or building, as at the Snow Forts or round the Ice Rink, is in `src/sim/outdoors.ts`, written in the coordinates of its model script. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.
+3. Add its entry to `src/sim/catalog.ts`, and say where it stands in `src/sim/layout.ts`. The unit tests check its size, position and triangle count.
+4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `m.spot("eat")` marks a place where a penguin can eat, and `m.aisle(...)` is the line penguins walk along, starting outside the door. Skating and sliding also need `m.spot("start")`, where the glide begins. A room that leads to others lists them as `doors` there, and an `m.spot("door")` marks each, in the same order. Outdoor places (`place` in the catalog) have no room. What penguins do outside at a place or building, as at the Snow Forts or round the Ice Rink, is in `src/sim/plans/`, written in the coordinates of its model script. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.
 5. For Christmas, `blender/holiday/<name>.py` (and `blender/holiday/rooms/<name>.py` for its room) builds the decorations, in the same coordinates as the model; the shared pieces, such as wreaths and strings of lights, are in `blender/holiday/kit.py`. Build it as `holiday/<name>`. At Christmas the game adds it to the model it decorates.

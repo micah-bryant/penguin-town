@@ -3,16 +3,15 @@ import { expect, test } from "vitest"
 import type { Limb } from "../../src/render/assets"
 import { leaning, PenguinLayer, standOn } from "../../src/render/penguins"
 import { PropLayer } from "../../src/render/props"
-import type { Rotation } from "../../src/sim/grid"
-import { type Direction, type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
+import { type Direction, type Hangout, type Step } from "../../src/sim/outdoors"
 import { Walkers } from "../../src/sim/walkers"
 import { trianglesOf } from "./glb"
-import { atTheMiddle, hangoutsByEveryWay, pathOf, riding } from "./walks"
+import { atTheMiddle, doingAt, hangoutsByEveryWay, pathOf, riding } from "./walks"
 
 // Penguins riding a tube or a board lean to stand square on the ramp or slope under them.
 
 const UP: Direction = { x: 0, y: 1, z: 0 }
-const PLACES = ["skatePark", "sledMountain"] as const
+const PLACES = ["skatePark", "sledMountain", "snowSlide"] as const
 const vector = ({ x, y, z }: Direction) => new THREE.Vector3(x, y, z)
 
 /** How far a rider may be off the surface it rides, either way. */
@@ -54,17 +53,17 @@ test.each(PLACES)("riders at the %s keep to the surface they ride, neither sinki
 })
 
 test.each(PLACES)("the way the surface faces turns with the %s", (type) => {
-  const normals = (rotation: Rotation) =>
-    hangoutsAt([{ id: 1, type, x: 10, z: 10, rotation }], () => true).flatMap(({ steps }) =>
+  const normals = (turn: number) =>
+    doingAt({ type, x: 10, z: 10, turn, size: 1 }).flatMap(({ steps }) =>
       steps.flatMap(({ normal }) => (normal ? [vector(normal)] : [])),
     )
   const unturned = normals(0)
   expect(unturned.length).toBeGreaterThan(0)
-  for (const rotation of [1, 2, 3] as const) {
-    const turned = normals(rotation)
+  for (const turn of [30, 90, 200]) {
+    const turned = normals(turn)
     expect(turned).toHaveLength(unturned.length)
     for (const [i, normal] of turned.entries()) {
-      const expected = unturned[i]!.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (rotation * Math.PI) / 2)
+      const expected = unturned[i]!.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (turn * Math.PI) / 180)
       expect(normal.distanceTo(expected)).toBeLessThan(1e-9)
     }
   }

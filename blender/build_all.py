@@ -16,13 +16,17 @@ from lib import Model  # noqa: E402
 
 OUTPUT = {"web": HERE.parent / "src" / "models", "full": HERE / "full"}
 
+PIECES = {"holiday/kit", "stonePet", "torii", "holiday/torii", "waterfallCliff"}
+"""Scripts that others build with, whose own models the game doesn't use."""
+
 
 def model_names():
     """Every script: those in models/ by file name, those in rooms/ as "rooms/<file name>", and the Christmas
-    decorations for either in holiday/ as "holiday/<its name>"."""
+    decorations for either in holiday/ as "holiday/<its name>". Without those that are only pieces of others."""
     rooms = [f"rooms/{path.stem}" for path in (HERE / "rooms").glob("*.py")]
     holiday = [f"holiday/{path.relative_to(HERE / 'holiday').with_suffix('').as_posix()}" for path in (HERE / "holiday").rglob("*.py")]
-    return sorted([path.stem for path in (HERE / "models").glob("*.py")] + rooms + [n for n in holiday if n != "holiday/kit"])
+    models = [path.stem for path in (HERE / "models").glob("*.py")]
+    return sorted(name for name in models + rooms + holiday if name not in PIECES)
 
 
 ROOM_SCALE = 1.55

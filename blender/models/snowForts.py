@@ -10,6 +10,13 @@ SHADE, HOLLOW = "#c9d8ee", "#8fa4c8"
 BRICK, PLASTER, ROOF = "#a8523f", "#e8d5b4", "#8f3a3a"
 STEEL = "#7d828e"
 
+# Where the pieces stand, as (x, y, size): each is written below at size 1.
+TOWER, TOWER_TURN = (1.12, 2.08, 1.4), -6
+BLUE_FORT = (0.6, 0.42, 1.38)
+RED_FORT = (-0.6, -1.42, 1.5)
+SNOW_PETS = (1.72, -2.15, 1.5)
+PINES = ((-1.8, 2.2, 1.2), (-0.75, 2.5, 0.8), (2.1, 2.55, 0.75))
+
 
 def snowy(face):
     return SNOW if face.normal.z > 0.3 else "#e6eefa" if face.normal.y < -0.3 else SHADE
@@ -191,29 +198,29 @@ def sign(m, way):
 
 
 def build(m):
-    with m.at(0.72, 1.44, turn=-6):
-        clock_tower(m)
-    with m.at(0.42, 0.28):
-        blue_fort(m)
-    with m.at(-0.42, -0.95):
-        red_fort(m)
-    for x, y, z in ((0, 0, 0), (0.12, 0.02, 0), (0.06, -0.1, 0), (-0.06, -0.1, 0), (0.06, -0.03, 0.1), (-0.22, -0.12, 0)):
-        with m.at(-0.45 + x, -1.72 + y, 0.055 + z):
-            m.ball(0.06, SNOW, sides=6)
-    with m.at(1.1, -1.45):
-        snow_pets(m)
-    for x, y, size in ((-1.1, 1.5, 0.78), (-0.5, 1.68, 0.5), (1.28, 1.72, 0.48)):
+    for piece, (x, y, size), turn in (
+        (clock_tower, TOWER, TOWER_TURN),
+        (blue_fort, BLUE_FORT, 0),
+        (red_fort, RED_FORT, 0),
+        (snow_pets, SNOW_PETS, 0),
+    ):
+        with m.at(x, y, turn=turn, scale=size):
+            piece(m)
+    for x, y, z in ((0, 0, 0), (0.18, 0.03, 0), (0.09, -0.15, 0), (-0.09, -0.15, 0), (0.09, -0.04, 0.14), (-0.33, -0.12, 0)):
+        with m.at(-0.7 + x, -2.6 + y, 0.08 + z):
+            m.ball(0.09, SNOW, sides=6)
+    for x, y, size in PINES:
         with m.at(x, y, scale=size):
             pineTree.build(m)
-    for x, y, r in ((-0.85, 1.12, 0.14), (-0.72, 1.2, 0.1), (1.34, 0.5, 0.12)):
+    for x, y, r in ((-1.35, 1.65, 0.21), (-1.13, 1.78, 0.15), (2.25, 0.85, 0.18)):
         with m.at(x, y):
             rock(m, r)
-    for x, y, way in ((-1.15, 0.95, -1), (1.3, 0.92, 1)):
-        with m.at(x, y):
+    for x, y, way in ((-1.9, 1.35, -1), (2.15, 1.35, 1)):
+        with m.at(x, y, scale=1.5):
             sign(m, way)
-    with m.at(-0.55, 1.15):
-        m.bush(0.4, 0.2, 0.18, "#5d9478", "#eef6f4", seed=2)
-    with m.at(-1.22, -1.5, turn=24):  # a log with snow on it
+    with m.at(-0.75, 1.75):
+        m.bush(0.6, 0.3, 0.27, "#5d9478", "#eef6f4", seed=2)
+    with m.at(-2.0, -2.25, turn=24, scale=1.5):  # a log with snow on it
         m.tube([(0, -0.28, 0.12), (0, 0.28, 0.12)], 0.12, "#a8683a", sides=8)
         with m.at(0, -0.281, 0.12), m.at(tilt=90):
             m.cyl(0.095, 0.006, "#d9ae72", sides=8)
