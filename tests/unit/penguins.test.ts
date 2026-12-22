@@ -20,7 +20,7 @@ test("only the penguins that are Santa wear his suit, and the suit is drawn once
   const where = { x: 0, y: 0, z: 0, heading: 0 }
   const position = new THREE.Matrix4()
   for (let i = 0; i < 4; i++) layer.place(i, { ...where, x: i }, "stand", 0, 0)
-  layer.show(4)
+  layer.show()
   expect(body!.count).toBe(4)
   expect(suit!.count).toBe(2)
   // Each Santa's suit is where he is.
@@ -28,30 +28,55 @@ test("only the penguins that are Santa wear his suit, and the suit is drawn once
     suit!.getMatrixAt(slot, position)
     expect(new THREE.Vector3().setFromMatrixPosition(position).x).toBeCloseTo(penguin)
   }
-  layer.show(2)
-  expect(suit!.count).toBe(1)
 })
 
-test("hiding a Santa hides his suit, and hiding anyone else leaves it alone", () => {
-  // Penguin 1 is Santa.
-  const draws = [0.5, 0.01, 0.5]
-  const layer = new PenguinLayer([limb("penguin"), limb("santa")], 3, () => draws.shift()!)
-  const [, suit] = layer.group.children as THREE.InstancedMesh[]
-  for (let i = 0; i < 3; i++) layer.place(i, { x: i, y: 0, z: 0, heading: 0 }, "stand", 0, 0)
-  const size = () => {
-    const matrix = new THREE.Matrix4()
-    suit!.getMatrixAt(0, matrix)
-    return new THREE.Vector3().setFromMatrixScale(matrix).length()
+/** The feathers, which have no color yet. */
+const plain = { ...limb("penguin"), material: new THREE.MeshBasicMaterial() }
+
+test("only penguins in view are drawn, each in its own color", () => {
+  const layer = new PenguinLayer([plain], 3, () => 1)
+  const [body] = layer.group.children as THREE.InstancedMesh[]
+  const draw = (inView: boolean[]) => {
+    layer.clear()
+    for (const [i, isSeen] of inView.entries()) layer.place(i, { x: i, y: 0, z: 0, heading: 0 }, "stand", 0, 1, isSeen)
+    layer.show()
+    return Array.from({ length: body!.count }, (_, slot) => {
+      const [matrix, color] = [new THREE.Matrix4(), new THREE.Color()]
+      body!.getMatrixAt(slot, matrix)
+      body!.getColorAt(slot, color)
+      return { x: new THREE.Vector3().setFromMatrixPosition(matrix).x, color: color.getHex() }
+    })
   }
-  layer.hide(2)
-  expect(size()).toBeGreaterThan(0)
-  layer.hide(1)
-  expect(size()).toBe(0)
+  const all = draw([true, true, true])
+  expect(all.map(({ x }) => x)).toEqual([0, 1, 2])
+  expect(new Set(all.map(({ color }) => color)).size).toBe(3)
+  expect(draw([false, true, true])).toEqual(all.slice(1))
+  expect(draw([true, true, true])).toEqual(all)
 })
 
 test("with no Santa, no suit is drawn", () => {
   const layer = new PenguinLayer([limb("penguin"), limb("santa")], 5, () => 1)
   const [, suit] = layer.group.children as THREE.InstancedMesh[]
-  layer.show(5)
+  for (let i = 0; i < 5; i++) layer.place(i, { x: i, y: 0, z: 0, heading: 0 }, "stand", 0, 0)
+  layer.show()
   expect(suit!.count).toBe(0)
+})
+
+test("a penguin out of view goes on turning, and forgets how it stood when others come in its place", () => {
+  const layer = new PenguinLayer([plain], 1, () => 1)
+  const [body] = layer.group.children as THREE.InstancedMesh[]
+  /** Which way it faces so long after it was told to face another way. */
+  const facing = (heading: number, seconds: number, isSeen = true) => {
+    layer.clear()
+    layer.place(0, { x: 0, y: 0, z: 0, heading }, "stand", 0, seconds, isSeen)
+    const matrix = new THREE.Matrix4()
+    body!.getMatrixAt(0, matrix)
+    return new THREE.Euler().setFromRotationMatrix(matrix, "YXZ").y
+  }
+  expect(facing(0, 1)).toBeCloseTo(0)
+  facing(1, 1, false)
+  expect(facing(1, 0)).toBeCloseTo(1)
+  expect(facing(-1, 0)).toBeCloseTo(1) // no time to turn
+  layer.forget()
+  expect(facing(-1, 0)).toBeCloseTo(-1)
 })

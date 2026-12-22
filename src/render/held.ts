@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { SEA_LEVEL } from "../sim/coast"
 import type { Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
+import { send } from "./instances"
 import type { Place } from "./penguins"
 import { digging, type Offset, pulling } from "./poses"
 
@@ -91,11 +92,7 @@ export class Bits {
   }
 
   show() {
-    for (const form of ["ball", "stick", "box"] as const) {
-      const mesh = this.#meshes[form]
-      if (mesh.count === 0) continue // with none to draw, there is nothing to send
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true
-    }
+    for (const mesh of this.meshes) send(mesh)
   }
 }
 
@@ -162,25 +159,15 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
     bits.add("ball", time % 12 < 8 ? PAPER : 0xd9a05a, 0.1, 0.27, 0.5, 0.075, 0.075, 0.1)
   },
   read(bits, time, _, color = 0x3a70b5) {
+    // Open toward its face: the far edge is higher than the near one, and the outer edges are higher than the spine.
+    const tipped = -0.75
     for (const side of [-1, 1]) {
-      bits.add("box", color, side * 0.075, 0.2, 0.25, 0.15, 0.012, 0.2, 0.75, 0, side * -0.25)
-      bits.add("box", PAPER, side * 0.072, 0.212, 0.242, 0.135, 0.012, 0.18, 0.75, 0, side * -0.25)
+      bits.add("box", color, side * 0.075, 0.2, 0.25, 0.15, 0.012, 0.2, tipped, 0, side * 0.25)
+      bits.add("box", PAPER, side * 0.072, 0.212, 0.242, 0.135, 0.012, 0.18, tipped, 0, side * 0.25)
     }
-    const turning = Math.min(1, (time % 6) / 0.7)
-    if (turning < 1)
-      bits.add(
-        "box",
-        PAPER,
-        Math.cos(turning * Math.PI) * 0.06,
-        0.25,
-        0.23,
-        0.13,
-        0.006,
-        0.17,
-        0.75,
-        0,
-        turning * Math.PI,
-      )
+    const turning = Math.min(1, (time % 6) / 0.7) * Math.PI
+    if (turning < Math.PI)
+      bits.add("box", PAPER, Math.cos(turning) * 0.06, 0.25, 0.23, 0.13, 0.006, 0.17, tipped, 0, turning)
   },
   dig(bits, time, _, color = SHADE) {
     const load = digging(time)

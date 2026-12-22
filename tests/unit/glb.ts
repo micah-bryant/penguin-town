@@ -5,6 +5,7 @@ export interface Gltf {
   accessors: {
     count: number
     componentType: number
+    type: string
     min?: number[]
     max?: number[]
     bufferView?: number

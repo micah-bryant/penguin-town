@@ -38,6 +38,10 @@ scripts/python.sh --fix                            # lint and format the Blender
 
 Add `?stats` to the address to see frame rate and draw calls.
 
+`scripts/box.sh --phone npm run phone` measures the built game as an ordinary phone would find it: on a slower
+processor, a slow mobile network and with less memory. It prints how long it takes to start, and what each picture
+costs beside what is healthy. A container has no graphics chip, so only a real phone shows how smooth it is.
+
 On GitHub, each change runs only the browser tests it can affect, split over four machines; `scripts/pickTests.ts`
 decides which. A change to something every part of the game uses runs them all, and so does a weekly run.
 

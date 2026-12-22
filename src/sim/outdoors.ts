@@ -40,13 +40,8 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
     const plan = PLANS[thing.type]
     if (!plan) continue
     const toIsland = islandPoints(thing)
-    const ways = plan.ways.map(({ door, via }) => {
-      const edge = door ? [edgeAt(thing.type, door)] : []
-      const points = [...edge, ...via, plan.hub]
-      return { edge, points, there: wayTo(toIsland(points[0]!), thing) }
-    })
-    const way = ways.find(({ there }) => there !== undefined)
-    if (ways.length > 0 && !way) continue
+    const way = wayIn(plan, thing, toIsland, wayTo)
+    if (plan.ways.length > 0 && !way) continue
     const number = met.get(thing.type) ?? 0
     met.set(thing.type, number + 1)
     const keyOf = (visit: number) => `${thing.type}:${visit}${number > 0 ? `:${number}` : ""}`
@@ -71,6 +66,22 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
     }
   }
   return hangouts
+}
+
+/** The first way into something that penguins can get to, with the points it goes by. */
+function wayIn(
+  { ways, hub }: NonNullable<Plans[keyof Plans]>,
+  thing: Thing | PlaySpot,
+  toIsland: ReturnType<typeof islandPoints>,
+  wayTo: WayTo,
+) {
+  for (const { door, via } of ways) {
+    const edge = door ? [edgeAt(thing.type, door)] : []
+    const points = [...edge, ...via, hub]
+    const there = wayTo(toIsland(points[0]!), thing)
+    if (there) return { edge, points, there }
+  }
+  return undefined
 }
 
 /** The point on the edge of something's ground nearest to a point outside it. */

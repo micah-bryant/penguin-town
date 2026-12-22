@@ -12,6 +12,7 @@ import bpy
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
+from compact import compact  # noqa: E402
 from lib import Model  # noqa: E402
 
 OUTPUT = {"web": HERE.parent / "src" / "models", "full": HERE / "full"}
@@ -72,4 +73,5 @@ if __name__ == "__main__":
             export_texcoords=False,
             export_vertex_color="MATERIAL",
         )
+        compact(path)
         print(f"MODEL {name}: {triangles()} triangles")

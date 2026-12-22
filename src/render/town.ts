@@ -17,18 +17,16 @@ function placeOf({ type, x, z, turn, size, up }: Thing): THREE.Matrix4 {
   )
 }
 
-/** The part of a shape that is drawn with one of its materials. */
+/** The part of a shape drawn with one material. The model lists that part's corners together, so only those are copied. */
 function part(geometry: THREE.BufferGeometry, { start, count }: { start: number; count: number }) {
-  const piece = geometry.toNonIndexed()
-  for (const name of Object.keys(piece.attributes)) {
-    if (!["position", "normal", "color"].includes(name)) piece.deleteAttribute(name)
-    else {
-      const { array, itemSize, normalized } = piece.getAttribute(name) as THREE.BufferAttribute
-      const share = array.slice(start * itemSize, (start + count) * itemSize)
-      piece.setAttribute(name, new THREE.BufferAttribute(share, itemSize, normalized))
-    }
+  const index = Array.from(geometry.index!.array.subarray(start, start + count))
+  let [first, last] = [Infinity, 0]
+  for (const corner of index) [first, last] = [Math.min(first, corner), Math.max(last, corner)]
+  const piece = new THREE.BufferGeometry().setIndex(index.map((corner) => corner - first))
+  for (const name of ["position", "normal", "color"]) {
+    const { array, itemSize } = geometry.getAttribute(name) as THREE.BufferAttribute
+    piece.setAttribute(name, new THREE.BufferAttribute(array.slice(first * itemSize, (last + 1) * itemSize), itemSize))
   }
-  piece.clearGroups()
   return piece
 }
 

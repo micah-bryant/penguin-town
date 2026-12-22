@@ -25,12 +25,14 @@ export function distanceTo(footprint: Footprint, spot: Spot): number {
   return Math.hypot(Math.max(0, Math.abs(right) - width / 2), Math.max(0, Math.abs(front) - depth / 2))
 }
 
-/** Whether a point is inside a closed outline. */
+/** Whether a point is inside a closed outline. Asked a great many times as the game starts, so it creates no arrays. */
 export function isInside(outline: readonly Spot[], [x, z]: Spot): boolean {
   let inside = false
-  for (const [i, [x1, z1]] of outline.entries()) {
-    const [x2, z2] = outline[(i + 1) % outline.length]!
-    if (z1 > z !== z2 > z && x < x1 + ((z - z1) / (z2 - z1)) * (x2 - x1)) inside = !inside
+  let from = outline.at(-1)!
+  for (const to of outline) {
+    if (from[1] > z !== to[1] > z && x < from[0] + ((z - from[1]) / (to[1] - from[1])) * (to[0] - from[0]))
+      inside = !inside
+    from = to
   }
   return inside
 }

@@ -5,7 +5,7 @@ import { bringToLife, type GearModels } from "./life"
 import { type Limb, loadModel, loadTownModels, loadPenguin, type Model } from "./render/assets"
 import { createGround } from "./render/ground"
 import { createIsland } from "./render/island"
-import { createView, setBehindAGame, type View } from "./render/scene"
+import { createView, ISLAND_SHADOWS, setBehindAGame, type View } from "./render/scene"
 import { createPicker, createTown } from "./render/town"
 import type { ThingType } from "./sim/catalog"
 import type { GameName } from "./sim/rooms"
@@ -108,7 +108,7 @@ async function start() {
   let problem = "It needs a browser with WebGL 2 turned on."
   try {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
-    const view = createView(canvas, { reach: REACH, shadowSize: 2048, distances: [8, 95], keys: window })
+    const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 95], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
     const [models, penguin, pet, tube, chair, skateboard, speedboat] = await Promise.all([
       loadTownModels(),

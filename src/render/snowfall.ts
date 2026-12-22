@@ -6,17 +6,21 @@ const WIDTH = 100
 const HEIGHT = 26
 const FALL_SPEED = 1.8
 
-/** A soft round dot, drawn here so there is no image to download. */
-function flakeTexture(): THREE.Texture {
-  const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 32
-  const context = canvas.getContext("2d")!
-  const glow = context.createRadialGradient(16, 16, 2, 16, 16, 16)
-  glow.addColorStop(0, "rgba(255,255,255,1)")
-  glow.addColorStop(1, "rgba(255,255,255,0)")
-  context.fillStyle = glow
-  context.fillRect(0, 0, 32, 32)
-  return new THREE.CanvasTexture(canvas)
+/**
+ * A soft round dot, so there is no image to download. It isn't drawn on a canvas, because browsers on iPhones speckle
+ * what comes from those, so that sites can't tell one phone from another by it.
+ */
+export function flakeTexture(): THREE.DataTexture {
+  const size = 32
+  const dots = new Uint8Array(size * size * 4).fill(255)
+  for (let i = 0; i < size * size; i++) {
+    const fromMiddle = Math.hypot((i % size) + 0.5 - size / 2, Math.floor(i / size) + 0.5 - size / 2)
+    dots[i * 4 + 3] = 255 * THREE.MathUtils.clamp((size / 2 - fromMiddle) / 14, 0, 1)
+  }
+  const texture = new THREE.DataTexture(dots, size, size)
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
 }
 
 /** Light snow. Returns what to add to the scene and a function that moves it along. */

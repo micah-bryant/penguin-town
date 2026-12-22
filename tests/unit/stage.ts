@@ -18,9 +18,15 @@ export const drawn = (mesh: THREE.InstancedMesh) =>
     return new THREE.Vector3().setFromMatrixPosition(matrix)
   })
 
-/** Brings the island to life with penguins of one part. `advance` goes on by so many seconds. */
-export function startLife() {
-  vi.stubGlobal("matchMedia", () => ({ matches: false }))
+/** Sees all of the island. */
+export const EVERYTHING = new THREE.OrthographicCamera(-60, 60, 60, -60, -60, 60)
+
+/**
+ * Brings the island to life with penguins of one part, for a camera, and for a player who does or doesn't want less
+ * motion. `advance` goes on by so many seconds.
+ */
+export function startLife(camera: THREE.Camera = EVERYTHING, wantsLessMotion = false) {
+  vi.stubGlobal("matchMedia", () => ({ matches: wantsLessMotion }))
   const pet = new THREE.BoxGeometry() // whose sides are its parts
   const gear = {
     pet: { geometry: pet, materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()) },
@@ -32,7 +38,7 @@ export function startLife() {
   const { geometry, materials } = model()
   const body: Limb = { name: "penguin", joint: new THREE.Vector3(), geometry, material: materials[0]! }
   const scene = new THREE.Scene()
-  const advance = bringToLife({ scene } as View, [body], gear)
+  const advance = bringToLife({ scene, camera } as View, [body], gear)
   const crowd = scene.children[0]!.children as THREE.InstancedMesh[]
   const gearMesh = (kind: Exclude<keyof typeof gear, "pet">) =>
     crowd.find((mesh) => mesh.geometry === gear[kind].geometry)!

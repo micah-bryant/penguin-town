@@ -60,3 +60,37 @@ test("what penguins hold, throw and leave in the snow is drawn", () => {
   }
   expect([...unseen].map(({ name }) => name)).toEqual([])
 })
+
+/** Sees from above what is up to 5 tiles from a point so far east of the middle. */
+function lookFromAbove(east: number, camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0, 60)) {
+  camera.position.set(east, 30, 0)
+  camera.lookAt(east, 0, 0)
+  camera.updateMatrixWorld()
+  return camera
+}
+
+/** The penguins drawn while a camera is over the middle of the island, and then after it has gone east. */
+const watch = (camera?: THREE.OrthographicCamera) => {
+  seedChance()
+  const { advance, penguins } = startLife(camera)
+  return [0, 10].map((east) => {
+    if (camera) lookFromAbove(east, camera)
+    advance(0.1)
+    return { east, places: drawn(penguins) }
+  })
+}
+
+test("every penguin in view is drawn, also once the view has moved on, and few others are", () => {
+  const everyone = watch()
+  for (const [i, { east, places }] of watch(lookFromAbove(0)).entries()) {
+    const awayBy = ({ x, z }: THREE.Vector3) => Math.max(Math.abs(x - east), Math.abs(z))
+    const inView = everyone[i]!.places.filter((at) => awayBy(at) < 5.3)
+    expect(inView.length).toBeGreaterThan(0)
+    expect(places, `round ${east}`).toEqual(expect.arrayContaining(inView))
+    for (const at of places) expect(awayBy(at)).toBeLessThan(7.1)
+  }
+})
+
+test("when nothing moves all penguins are drawn, as that is only done once", () => {
+  expect(startLife(lookFromAbove(0), true).penguins.count).toBe(140)
+})

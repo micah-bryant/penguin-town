@@ -230,3 +230,25 @@ function crosses(from: Point, ray: Point, [a, b, c]: Point[]) {
   const v = dot(ray, q) / det
   return u >= 0 && v >= 0 && u + v <= 1 && dot(side2, q) / det > 0
 }
+
+test("the numbers in all models are rounded, as blender/compact.py does, so that they download quickly", () => {
+  const steps = { POSITION: 16384, NORMAL: 128, COLOR_0: 4096 } as const
+  const files = readdirSync("src/models", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".glb"))
+  expect(files.length).toBeGreaterThan(150)
+  const unrounded = files.filter((file) => {
+    const { gltf, data } = readGlb(file.replace(".glb", ""))
+    return gltf.meshes.some(({ primitives }) =>
+      primitives.some(({ attributes }) =>
+        Object.entries(attributes).some(([name, i]) => {
+          const { bufferView, count, type } = gltf.accessors[i]!
+          const start = gltf.bufferViews[bufferView!]!.byteOffset ?? 0
+          const numbers = count * (type === "VEC4" ? 4 : 3)
+          for (let k = 0; k < numbers; k++)
+            if ((data.readFloatLE(start + k * 4) * steps[name as keyof typeof steps]) % 1 !== 0) return true
+          return false
+        }),
+      ),
+    )
+  })
+  expect(unrounded).toEqual([])
+})

@@ -120,6 +120,17 @@ test("the volume is remembered, and sets how loud the songs play", async ({ page
   await expect.poll(() => loudness(page)).toEqual([expect.closeTo(0.25, 2)])
 })
 
+test("while the music is muted its mixer rests, and goes on when it is unmuted", async ({ page }) => {
+  await page.goto("?christmas=on")
+  await page.keyboard.press("Shift")
+  await expect.poll(() => mixersRunning(page)).toEqual([true])
+  await mute(page).click()
+  await expect.poll(() => mixersRunning(page)).toEqual([false])
+  await mute(page).click()
+  await expect.poll(() => mixersRunning(page)).toEqual([true])
+  await expectPlaying(page, BRIGHT)
+})
+
 test("turning the volume while muted unmutes the music", async ({ page }) => {
   await page.goto("?christmas=on")
   await mute(page).click()

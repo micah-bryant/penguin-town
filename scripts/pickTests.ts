@@ -58,7 +58,14 @@ export const PARTS: { files: string[]; tests: string[] }[] = [
   { files: ["src/ui/stats.ts"], tests: ["island", "models"] },
 ]
 /** Files the browser tests never see. */
-const UNSEEN = [/^tests\/unit\//, /^blender\//, /\.md$/, /^\.gitignore$/, /^LICENSE$/, /^scripts\/python\.sh$/]
+const UNSEEN = [
+  /^tests\/unit\//,
+  /^blender\//,
+  /\.md$/,
+  /^\.gitignore$/,
+  /^LICENSE$/,
+  /^scripts\/(python\.sh|phone\.ts)$/,
+]
 
 /**
  * The source files a source file imports, by their paths from the top of the project. Only quoted paths that start

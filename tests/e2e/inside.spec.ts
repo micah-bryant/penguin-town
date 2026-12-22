@@ -7,7 +7,7 @@ const picture = (page: Page) => page.screenshot({ clip: { x: 340, y: 120, width:
 
 /** Starts the game, goes into a building and waits for its room. */
 async function visit(page: Page, building: string) {
-  await page.goto("")
+  await page.goto("?christmas=off")
   await waitForGame(page)
   await goInside(page, building)
   await arrivedIn(page, building)
@@ -15,11 +15,16 @@ async function visit(page: Page, building: string) {
 
 test("penguins order inside the Pizza Parlor", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
+  // Numbers spread evenly, and the same every time.
+  await page.addInitScript(() => {
+    let draws = 0
+    Math.random = () => (++draws * 0.618034) % 1
+  })
   await visit(page, "Pizza Parlor")
 
   const inside = room(page, "Pizza Parlor")
   await expect(inside.getByRole("img", { name: "Penguins inside the Pizza Parlor" })).toBeVisible()
-  await expect(inside.locator(".bubble:visible", { hasText: "🍕" }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(inside.locator(".bubble:visible", { hasText: "🍕" }).first()).toBeVisible()
   await page.screenshot({ path: "test-results/inside-pizza.png" })
   const before = await picture(page)
   await expect.poll(async () => (await picture(page)).equals(before)).toBe(false)
@@ -110,7 +115,7 @@ test("doors move with the room when the page changes size", async ({ page }) => 
 
 test("a room that doesn't download says so, and opens on the next try", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
-  await page.goto("")
+  await page.goto("?christmas=off")
   await waitForGame(page)
   await page.route("**/igloo*.glb", (route) => route.abort()) // the outside has arrived by now
   await goInside(page, "Igloo")

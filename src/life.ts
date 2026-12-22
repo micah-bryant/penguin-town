@@ -52,7 +52,7 @@ const ballNow = ({ outing, progress, rest }: Walker, across: number) => {
  * Everything that only makes the island feel alive: strolling penguins and their pets, and falling snow.
  * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
  */
-export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) {
+export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: GearModels) {
   const appeals = new Map<string, number>()
   /** Worked out once for each tile. */
   const appeal = (x: number, z: number) => {
@@ -72,9 +72,16 @@ export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) 
   const tubes = new PropLayer(gear.tube, PENGUINS + 1) // and the one behind the boat
   const chairs = new PropLayer(gear.chair, PENGUINS)
   const skateboards = new PropLayer(gear.skateboard, PENGUINS)
-  const props = [bits, pets, tubes, chairs, skateboards]
+  const layers = [penguins, bits, pets, tubes, chairs, skateboards]
   penguins.group.add(...bits.meshes, ...pets.meshes, boat.mesh, tubes.mesh, chairs.mesh, skateboards.mesh)
   scene.add(penguins.group)
+  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches
+  /** What the camera sees. */
+  const sight = new THREE.Frustum()
+  const seen = new THREE.Matrix4()
+  const at = new THREE.Vector3()
+  /** The space round the penguin being drawn, its shadow included. */
+  const around = new THREE.Sphere()
   /** Seconds since the start, which keeps gliding penguins moving. */
   let clock = 0
   /** Where a penguin is drawn, filled in again for each one rather than made anew every frame. */
@@ -91,7 +98,9 @@ export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) 
 
   const drawPenguins = (seconds: number) => {
     clock += seconds
-    for (const layer of props) layer.clear()
+    for (const layer of layers) layer.clear()
+    if (!isStill)
+      sight.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     boat.draw(bits, tubes, walkers.sailing)
     for (const pet of walkers.residents.values()) addPet(pet)
     for (const trace of walkers.traces.values())
@@ -113,15 +122,16 @@ export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) 
       const beat = stay?.offset === undefined ? undefined : walkers.clock - stay.offset
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : clock + i)
       if (step?.gear) addGear(step.gear, pose)
-      penguins.place(i, where, pose, time, seconds)
+      around.set(at.set(where.x, where.y, where.z), 1.5 + 1.3 * where.y) // the higher up, the farther off its shadow falls
+      // When nothing moves they are all drawn once, wherever the view goes after that.
+      penguins.place(i, where, pose, time, seconds, isStill || sight.intersectsSphere(around))
       addHeld(bits, pose, time, where, stay?.color)
       if (step?.ball) addRolled(bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw") addSnowball(bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
       if (stay?.partner !== undefined) addVolleyball(bits, where, rest!.time, beat!, partnerOf(walker, stay.partner))
       if (pet && !pet.home) addPet(pet) // the others are drawn above, wherever they are
     }
-    penguins.show(walkers.all.length)
-    for (const layer of props) layer.show()
+    for (const layer of layers) layer.show()
   }
 
   /** The other one of a pair, if it is there too. */
@@ -148,7 +158,7 @@ export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) 
   walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS)
   drawPenguins(0)
 
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {}
+  if (isStill) return () => {}
 
   const { snow, fall } = createSnowfall()
   scene.add(snow)

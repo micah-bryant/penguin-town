@@ -13,7 +13,8 @@
     "typecheck": "tsc",
     "typecheck:python": "pyright",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "phone": "tsc && vite build --logLevel warn && node scripts/phone.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

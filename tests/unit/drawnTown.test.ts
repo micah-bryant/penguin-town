@@ -9,7 +9,8 @@ import { heightAt, TOWN } from "../../src/sim/town"
 function madeUp(): Model {
   const geometry = new THREE.BufferGeometry()
   const corners = [0, 0, 0, 1, 1, 1].flatMap((up) => [0, up, up])
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(corners, 3))
+  for (const name of ["position", "normal", "color"])
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(corners, 3))
   geometry.setIndex([0, 1, 2, 3, 4, 5])
   geometry.addGroup(0, 3, 0)
   geometry.addGroup(3, 3, 1)
@@ -24,16 +25,18 @@ test("everything is drawn where it stands, facing its way, as large as it is, an
   const meshes = createTown(models).children as THREE.Mesh[]
   /** Where one part of each thing of a type is drawn. */
   const drawn = (material: THREE.Material) => {
-    const { array } = meshes.find((mesh) => mesh.material === material)!.geometry.getAttribute("position")
-    return Array.from({ length: array.length / 9 }, (_, i) => Array.from(array.slice(i * 9, i * 9 + 3)))
+    const { index, attributes } = meshes.find((mesh) => mesh.material === material)!.geometry
+    const corner = (i: number) => new THREE.Vector3().fromBufferAttribute(attributes.position!, index!.getX(i))
+    return Array.from({ length: index!.count }, (_, i) => corner(i).toArray())
   }
   for (const type of THING_TYPES) {
     const [middles, fronts]: [number[][], number[][]] = [[], []]
     for (const { x, z, turn, size, up } of TOWN.filter((thing) => thing.type === type)) {
       const angle = (turn * Math.PI) / 180
       const ground = up ?? (catalogEntry(type).inBank ? 0 : heightAt(x, z))
-      middles.push([x, ground, z])
-      fronts.push([x + Math.sin(angle) * size, ground + size, z + Math.cos(angle) * size])
+      // Each part is a triangle whose three corners are at one point.
+      for (let k = 0; k < 3; k++) middles.push([x, ground, z])
+      for (let k = 0; k < 3; k++) fronts.push([x + Math.sin(angle) * size, ground + size, z + Math.cos(angle) * size])
     }
     const [middle, front] = models[type].materials
     expect(drawn(middle!), `the middle of each ${type}`).toEqual(near(middles))

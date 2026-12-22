@@ -183,15 +183,18 @@ export function createChristmasMusic(): ChristmasMusic {
     })
   }
 
+  const isWanted = () => awake && !muted && !held && !document.hidden
+
   function update() {
+    if (!isWanted()) void mixer?.context.suspend() // so that a phone can let its loudspeaker sleep
     for (const of of ["bright", "calm"] as const) {
       const player = players[of]
-      const shouldPlay = awake && !muted && !held && !document.hidden && of === mood
+      const shouldPlay = isWanted() && of === mood
       if (!shouldPlay) player.pause()
       else {
         if (!player.getAttribute("src")) next(of)
         // A phone pauses the mixer while the page is hidden, and may let it go on without another tap.
-        if (mixer?.context.state !== "running") void mixer?.context.resume()
+        void mixer?.context.resume()
         player.play().then(
           () => (started = true),
           () => undefined, // the game is just as good without it
@@ -207,7 +210,7 @@ export function createChristmasMusic(): ChristmasMusic {
   function wakeUp() {
     awake = true
     mixer ??= createMixer(players, loudnessAt(volume))
-    if (mixer?.context.state !== "running") void mixer?.context.resume()
+    if (isWanted()) void mixer?.context.resume()
     if (!started) setTimeout(update) // after the click itself, so that a first click on Mute music never starts a song
   }
   // While capturing, because dialogs keep their keys to themselves.

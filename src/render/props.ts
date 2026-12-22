@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import type { Model } from "./assets"
+import { send } from "./instances"
 import type { Place } from "./penguins"
 import { type Offset, snowballAt } from "./poses"
 
@@ -43,7 +44,7 @@ export class PropLayer {
   }
 
   show() {
-    if (this.mesh.count > 0) this.mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
+    send(this.mesh)
   }
 }
 
@@ -88,7 +89,6 @@ export class PetLayer {
   }
 
   show() {
-    for (const { mesh } of this.#parts) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     for (const part of this.#parts) part.show()
   }
 }

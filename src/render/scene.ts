@@ -21,10 +21,15 @@ const MAX_PIXEL_RATIO = 2
  */
 const BEHIND_A_GAME = 10
 /**
- * With reduced motion nothing moves by itself, so a still view is drawn again at once after any input, and otherwise
- * only this many times a second, to catch the rest, such as the clock's minute.
+ * With reduced motion nothing moves by itself, so a still view is drawn again after any input, and otherwise only after
+ * this many seconds, for the minute on the Snow Forts' clock.
  */
-const STILL_REDRAWS = 4
+const STILL_FOR = 5
+/**
+ * At least this many milliseconds from one picture to the next, so a screen that shows 120 a second gets 60, which is
+ * half the work for a phone. Screens of up to 100 get every one: leaving some of those out would make motion uneven.
+ */
+const SHORTEST_GAP = 9.5
 /** Input that may change what is shown, by moving the view. */
 const INPUT = ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup"] as const
 
@@ -34,11 +39,33 @@ export function setBehindAGame(isBehind: boolean) {
   isBehindAGame = isBehind
 }
 
+/** Whether it is time for the next picture, so many milliseconds after the last. */
+export function isDue(gap: number, { isStill = false, isBehind = false } = {}): boolean {
+  if (isStill) return gap >= 1000 * STILL_FOR
+  return gap >= (isBehind ? 1000 / BEHIND_A_GAME : SHORTEST_GAP)
+}
+
+/** The part of a view where things cast shadows, in tiles from its middle as the sun sees it. Beyond it there are none. */
+interface Shadows {
+  left: number
+  right: number
+  bottom: number
+  top: number
+  /** How many dots the shadow map has for each tile. Fewer make shadows blurrier and take less memory. */
+  sharpness: number
+}
+
+/** Where the sun is, seen from the middle. */
+export const SUN = [-22, 36, 18] as const
+/** How near to the sun and how far from it things cast shadows. */
+export const SUN_REACH = { near: 1, far: 90 }
+/** All that stands on the island or goes about on it, the boat's ride too, fits in this. */
+export const ISLAND_SHADOWS: Shadows = { left: -27, right: 23, bottom: -27, top: 30.5, sharpness: 24.4 }
+
 interface ViewOptions {
-  /** How far from the middle the point being looked at can move. Shadows reach half as far again. */
+  /** How far from the middle the point being looked at can move. */
   reach: number
-  /** How many dots the shadow map has across. Fewer make shadows blurrier and take less memory. */
-  shadowSize: number
+  shadows: Shadows
   /** The closest and farthest the camera can get. */
   distances: readonly [min: number, max: number]
   /** How far the camera can go around to either side, in degrees. All the way if left out. */
@@ -54,24 +81,39 @@ export interface View {
   renderer: THREE.WebGLRenderer
   /** Calls `update` before drawing each frame, with the seconds since the last one. */
   start(update: (seconds: number) => void): void
+  /** Draws again soon, even when nothing moves. Call when something changed that isn't from the player's input. */
+  refresh(): void
   /** Stops drawing, and frees the shadow map, which the next picture makes again. */
   stop(): void
 }
 
-function addLights(scene: THREE.Scene, reach: number, shadowSize: number): THREE.DirectionalLight {
+function addLights(scene: THREE.Scene, { sharpness, ...sides }: Shadows): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6))
 
   const sun = new THREE.DirectionalLight(0xfffaf2, 1.75)
-  sun.position.set(-22, 36, 18)
+  sun.position.set(...SUN)
   sun.castShadow = true
-  sun.shadow.mapSize.set(shadowSize, shadowSize)
-  sun.shadow.normalBias = (1.7 * (2 * reach)) / shadowSize // 1.7 times as far as each dot of the shadow map covers
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 })
+  const [wide, high] = [sides.right - sides.left, sides.top - sides.bottom]
+  sun.shadow.mapSize.set(Math.round(wide * sharpness), Math.round(high * sharpness))
+  sun.shadow.normalBias = 1.7 / sharpness // 1.7 times as far as each dot of the shadow map covers
+  Object.assign(sun.shadow.camera, { ...sides, ...SUN_REACH }).updateProjectionMatrix()
   scene.add(sun)
   return sun
 }
 
-/** Lets go of a light's shadow map, as three.js does when it needs another. The next picture makes it again. */
+/**
+ * Makes a light's shadow map as three.js would, but with 3 bytes a dot instead of 8: two for the distance from the sun,
+ * and one for a color that must exist but is never read.
+ */
+function makeShadowMap({ shadow }: THREE.DirectionalLight) {
+  const { x, y } = shadow.mapSize
+  const depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedShortType)
+  depthTexture.compareFunction = THREE.LessEqualCompare
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter
+  shadow.map = new THREE.WebGLRenderTarget(x, y, { format: THREE.RedFormat, depthTexture })
+}
+
+/** Lets go of a light's shadow map. The next picture makes it again. */
 function freeShadowMap({ shadow }: THREE.DirectionalLight) {
   shadow.map?.depthTexture?.dispose()
   shadow.dispose()
@@ -117,21 +159,28 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
   scene.fog = new THREE.Fog(SKY, 115, 260)
-  const sun = addLights(scene, options.reach * 1.5, options.shadowSize)
+  const sun = addLights(scene, options.shadows)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
   const controls = createControls(camera, canvas, options)
   controls.target.set(...START_VIEW.target)
 
+  const draw = () => {
+    if (!sun.shadow.map) makeShadowMap(sun)
+    renderer.render(scene, camera)
+  }
+
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches // read once, as the rest of the game does
   let hasInput = true
   let isRunning = false
-  const noteInput = () => (hasInput = true)
+  const noteInput = () => void (hasInput = true)
   for (const type of INPUT) window.addEventListener(type, noteInput, { passive: true })
   controls.addEventListener("change", noteInput)
+  canvas.addEventListener("webglcontextrestored", noteInput) // a phone can take the graphics away for a while
 
   new ResizeObserver(() => {
+    noteInput()
     const { clientWidth: width, clientHeight: height } = canvas
     // Hidden, as a room is between visits: its drawing buffer can go until it shows again and is sized here once more.
     if (width === 0 || height === 0) {
@@ -142,7 +191,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera) // resizing clears the canvas, which would flash
+    draw() // resizing clears the canvas, which would flash
     // A stopped view, such as the island while a room is open, keeps no shadow map, even when the phone is turned.
     if (!isRunning) freeShadowMap(sun)
   }).observe(canvas)
@@ -152,19 +201,21 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     camera,
     controls,
     renderer,
+    refresh: noteInput,
     start(update) {
       isRunning = true
       let last = performance.now()
-      hasInput = true // the first picture is drawn at once
-      renderer.setAnimationLoop(() => {
-        const now = performance.now()
-        if (isBehindAGame && now - last < 1000 / BEHIND_A_GAME) return
-        if (isStill && !hasInput && now - last < 1000 / STILL_REDRAWS) return
+      noteInput() // the first picture is drawn at once
+      // `now` is when the browser began this picture. It is steadier than the clock, which also counts the wait to run.
+      renderer.setAnimationLoop((now) => {
+        if (!isDue(now - last, { isStill: isStill && !hasInput, isBehind: isBehindAGame })) return
+        // The camera first, since what is in view and where doors are shown follow from it.
+        controls.update()
+        camera.updateMatrixWorld()
         hasInput = false
         update((now - last) / 1000)
         last = now
-        controls.update()
-        renderer.render(scene, camera)
+        draw()
       })
     },
     stop() {

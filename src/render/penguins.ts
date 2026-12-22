@@ -2,9 +2,12 @@ import * as THREE from "three"
 import type { Pose } from "../sim/pose"
 import type { Walker } from "../sim/walkers"
 import type { Limb, LimbName } from "./assets"
+import { send } from "./instances"
 import { POSES, STANDING, type Stance } from "./poses"
 
-const COLORS = [0x2f55c8, 0xd23b36, 0x2f9a48, 0xf08a28, 0x7d45b5, 0xe870ad, 0x2aa6b8, 0x3b3f4a, 0xe9c22f, 0x8a5a34]
+const FEATHERS = [
+  0x2f55c8, 0xd23b36, 0x2f9a48, 0xf08a28, 0x7d45b5, 0xe870ad, 0x2aa6b8, 0x3b3f4a, 0xe9c22f, 0x8a5a34,
+].map((color) => new THREE.Color(color))
 /** How quickly a penguin turns to face a new way, and moves its limbs to a new pose, per second. */
 const TURN_SPEED = 9
 const LIMB_SPEED = 16
@@ -47,7 +50,6 @@ export function standOn(place: Place, normal: THREE.Vector3, height: number) {
 }
 
 const NAMES = Object.keys(STANDING) as (keyof Stance)[]
-const NO_SIZE = new THREE.Matrix4().makeScale(0, 0, 0)
 const goal: Stance = { ...STANDING }
 const whole = new THREE.Matrix4()
 const body = new THREE.Matrix4()
@@ -109,8 +111,9 @@ const LIMBS: Record<LimbName, (stance: Stance, joint: THREE.Vector3) => void> = 
 const SANTA_CHANCE = 1 / 50
 
 /**
- * Draws a crowd of penguins in a few draw calls. Each keeps its color as long as it keeps its number. At Christmas some
- * numbers are Santa, chosen at the start: the parts of his suit are drawn for those alone, so nobody else pays for them.
+ * Draws a crowd of penguins in a few draw calls. Call `clear`, then `place` for each one to be seen, then `show`. Each
+ * keeps its color as long as it keeps its number. At Christmas some numbers are Santa, chosen at the start: the parts of
+ * his suit are drawn for those alone, so nobody else pays for them.
  */
 export class PenguinLayer {
   readonly group = new THREE.Group()
@@ -118,24 +121,16 @@ export class PenguinLayer {
   readonly #limbs: { name: LimbName; joint: THREE.Vector3; mesh: THREE.InstancedMesh; onlySantas: boolean }[]
   /** Where each one faces and how it holds itself right now, which follows its pose with a slight delay. */
   #now: (Stance & { facing: number })[] = []
-  /** For each penguin that is Santa, his place among the Santas; and for each count of penguins, how many are Santa. */
-  readonly #santa: (number | undefined)[] = []
-  readonly #santasAmong: number[] = [0]
+  readonly #santas = new Set<number>()
 
   /** `random` decides who is Santa. */
   constructor(limbs: readonly Limb[], most: number, random = Math.random) {
-    for (let i = 0, santas = 0; i < most; i++) {
-      if (random() < SANTA_CHANCE) this.#santa[i] = santas++
-      this.#santasAmong.push(santas)
-    }
+    for (let i = 0; i < most; i++) if (random() < SANTA_CHANCE) this.#santas.add(i)
     this.#limbs = limbs.map(({ name, joint, geometry, material }) => {
       const onlySantas = name.startsWith("santa")
-      const mesh = new THREE.InstancedMesh(geometry, material, onlySantas ? this.#santasAmong[most]! : most)
-      if (!material.vertexColors) {
-        // The feathers. The model leaves them uncolored, so each penguin gets its own color.
-        const color = new THREE.Color()
-        for (let i = 0; i < most; i++) mesh.setColorAt(i, color.setHex(COLORS[i % COLORS.length]!))
-      }
+      const mesh = new THREE.InstancedMesh(geometry, material, onlySantas ? this.#santas.size : most)
+      // The model leaves the feathers uncolored, so each penguin gets its own. Setting one makes the list that holds them all.
+      if (!material.vertexColors) mesh.setColorAt(0, FEATHERS[0]!)
       mesh.castShadow = true
       mesh.frustumCulled = false // they roam, so a fixed outline would be wrong
       mesh.count = 0
@@ -144,14 +139,27 @@ export class PenguinLayer {
     this.group.add(...this.#limbs.map(({ mesh }) => mesh))
   }
 
-  /** Takes everyone away, and forgets how they were standing. */
   clear() {
-    this.#now = []
-    this.show(0)
+    for (const { mesh } of this.#limbs) mesh.count = 0
   }
 
-  /** Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame. */
-  place(i: number, { x, y, z, heading, tilt }: Place, pose: Pose, time: number, seconds: number) {
+  /** Forgets how everyone was standing, for when others come in their place. */
+  forget() {
+    this.#now = []
+  }
+
+  /**
+   * Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame.
+   * One that is not `inView` goes on moving, but isn't drawn.
+   */
+  place(
+    i: number,
+    { x, y, z, heading, tilt }: Place,
+    pose: Pose,
+    time: number,
+    seconds: number,
+    inView: boolean = true,
+  ) {
     Object.assign(goal, STANDING)
     POSES[pose](time, goal)
     const now = (this.#now[i] ??= { ...goal, facing: heading + goal.turn })
@@ -159,33 +167,22 @@ export class PenguinLayer {
     for (const name of NAMES) now[name] += (goal[name] - now[name]) * share
     const gap = heading + goal.turn - now.facing
     now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
+    if (!inView) return
 
     compose(whole, x, y, z, 0, now.facing, 0)
     // Leaning square to a slope about its feet: compose has just left the place, turn and size in these.
     if (tilt) whole.compose(position, rotation.premultiply(tilt), scale)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
-    const santa = this.#santa[i]
+    const isSanta = this.#santas.has(i)
     for (const { name, joint, mesh, onlySantas } of this.#limbs) {
-      const at = onlySantas ? santa : i
-      if (at === undefined) continue
+      if (onlySantas && !isSanta) continue
       LIMBS[name](now, joint)
-      mesh.setMatrixAt(at, matrix)
+      if (mesh.instanceColor) mesh.setColorAt(mesh.count, FEATHERS[i % FEATHERS.length]!)
+      mesh.setMatrixAt(mesh.count++, matrix)
     }
   }
 
-  hide(i: number) {
-    const santa = this.#santa[i]
-    for (const { mesh, onlySantas } of this.#limbs) {
-      const at = onlySantas ? santa : i
-      if (at !== undefined) mesh.setMatrixAt(at, NO_SIZE)
-    }
-  }
-
-  /** Call after placing them: draws the first `count`. */
-  show(count: number) {
-    for (const { mesh, onlySantas } of this.#limbs) {
-      mesh.count = onlySantas ? this.#santasAmong[count]! : count
-      if (mesh.count > 0) mesh.instanceMatrix.needsUpdate = true // with none to draw, there is nothing to send
-    }
+  show() {
+    for (const { mesh } of this.#limbs) send(mesh)
   }
 }

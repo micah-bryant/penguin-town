@@ -35,11 +35,15 @@ const THROW_DISTANCE = 2.6
 const DOORWAY_REACH = 0.7
 /** How far the player can look around, which is as far as the largest room goes. */
 const REACH = 6.5
+/** Rooms are small, so their shadows can be sharper than the island's. */
+const ROOM_SHADOWS = { left: -9.75, right: 9.75, bottom: -9.75, top: 9.75, sharpness: 52.5 }
 
 interface Stage {
   view: View
   penguins: PenguinLayer
   props: Record<Item | "snowball", PropLayer>
+  /** The penguins and everything they hold. */
+  layers: readonly (PenguinLayer | PropLayer)[]
 }
 
 const DRAW_ITEM: Record<Item, (layer: PropLayer, visitor: Visitor) => void> = {
@@ -124,8 +128,7 @@ export function createVisits(
     if (stage) return stage // made by an earlier visit that ended before this arrived
     const view = createView(dialog.canvas, {
       reach: REACH,
-      // Rooms are small, so even this many dots give sharper shadows than the island has.
-      shadowSize: 1024,
+      shadows: ROOM_SHADOWS,
       distances: [4, 50],
       sideways: 50,
       keys: dialog.keys,
@@ -141,7 +144,7 @@ export function createVisits(
       snowball: createSnowballs(MOST_PENGUINS),
     }
     view.scene.add(penguins.group, ...Object.values(props).map(({ mesh }) => mesh))
-    return (stage = { view, penguins, props })
+    return (stage = { view, penguins, props, layers: [penguins, ...Object.values(props)] })
   }
 
   function drawProps({ props }: Stage, visitor: Visitor) {
@@ -189,19 +192,17 @@ export function createVisits(
   }
 
   function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
-    const { penguins, props } = on
-    for (const prop of Object.values(props)) prop.clear()
+    const { penguins, layers } = on
+    for (const layer of layers) layer.clear()
     for (const [i, visitor] of visitors.all.entries()) {
       const { pose, walked, busyFor, activity } = visitor
-      if (visitor.isOutside) penguins.hide(i)
-      else {
+      if (!visitor.isOutside) {
         penguins.place(i, visitor, pose, activity || pose !== "walk" ? busyFor : walked, seconds)
         drawProps(on, visitor)
       }
       drawBubble(on, i, visitor, order)
     }
-    penguins.show(visitors.all.length)
-    for (const prop of Object.values(props)) prop.show()
+    for (const layer of layers) layer.show()
   }
 
   /** Takes away the room and everybody in it. */
@@ -210,8 +211,8 @@ export function createVisits(
     if (!stage || !room) return
     stage.view.scene.remove(room)
     room = undefined
-    stage.penguins.clear()
-    for (const prop of Object.values(stage.props)) prop.clear()
+    stage.penguins.forget()
+    for (const layer of stage.layers) layer.clear()
   }
 
   // A phone that is turned needs another distance.
@@ -257,7 +258,10 @@ export function createVisits(
       })
     } catch (error) {
       console.error(error)
-      if (visit === thisVisit) dialog.showStatus("The door is stuck. Check your connection and try again.")
+      if (visit === thisVisit) {
+        dialog.showStatus("The door is stuck. Check your connection and try again.")
+        stage?.view.refresh() // the names of the doors make room for that
+      }
     }
   }
 

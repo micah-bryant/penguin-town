@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test"
-import { START_VIEW } from "../../src/render/scene"
+import { START_VIEW, SUN } from "../../src/render/scene"
 import { catalogEntry } from "../../src/sim/catalog"
 import { TOWN } from "../../src/sim/town"
-import { expect, test } from "./fixtures"
+import { expect, test, waitForGame } from "./fixtures"
 import { onScreen } from "./tiles"
 
 /**
@@ -69,25 +69,62 @@ test("arrow keys pan, but Alt+arrow is left to the browser", async ({ page }) =>
   await changedView(page, "keys-pan", start)
 })
 
-test("with reduced motion, ?stats shows a still island drawn only a few times a second", async ({ page }) => {
-  // The page's own clock goes on only as told, so how fast this machine is makes no difference. What is drawn doesn't
-  // matter here, only how often, so the drawing itself is left out.
-  await page.clock.install({ time: "2026-12-20T12:00:00" })
-  await page.addInitScript(() => {
+/** Leaves the drawing itself out, for tests of how often something is drawn. */
+const drawNothing = (page: Page) =>
+  page.addInitScript(() => {
     for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
       Object.assign(WebGL2RenderingContext.prototype, { [name]: () => {} })
   })
+
+test("with reduced motion, ?stats shows a still island drawn only now and then", async ({ page }) => {
+  // The page's own clock goes on only as told, so how fast this machine is makes no difference.
+  await page.clock.install({ time: "2026-12-20T12:00:00" })
+  await drawNothing(page)
   const stats = page.locator(".stats")
   await page.goto("?stats") // the tests run with reduced motion
   await page.clock.pauseAt("2026-12-20T13:00:00")
   await page.clock.runFor(2000)
-  await expect(stats).toHaveText(/^4 fps .* draw calls/)
+  await expect(stats).toHaveText(/^0 fps .* draw calls/)
   await page.clock.resume()
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.reload()
   await page.clock.pauseAt("2026-12-20T15:00:00")
   await page.clock.runFor(1500)
   await expect(stats).toHaveText(/^6\d fps/) // as often as the screen shows a picture
+})
+
+test("behind an open game, the island is drawn only ten times a second", async ({ page }) => {
+  await page.clock.install({ time: "2026-12-20T12:00:00" })
+  await drawNothing(page)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto("?stats#game=chess&join=nothing") // the game opens at once, as from another phone's invitation
+  await expect(page.locator("dialog.table-game[open]")).toBeVisible()
+  await page.clock.pauseAt("2026-12-20T13:00:00")
+  await page.clock.runFor(1500)
+  await expect(page.locator(".stats")).toHaveText(/^(9|10) fps/)
+})
+
+/** How bright a small patch of the page is, from 0 to 255. */
+async function brightness(page: Page, [x, y]: [number, number]) {
+  const picture = await page.screenshot({ clip: { x: Math.round(x) - 1, y: Math.round(y) - 1, width: 3, height: 3 } })
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const context = new OffscreenCanvas(3, 3).getContext("2d")!
+    context.drawImage(await createImageBitmap(new Blob([bytes])), 0, 0)
+    const { data } = context.getImageData(0, 0, 3, 3)
+    return data.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / 27
+  }, picture.toString("base64"))
+}
+
+test("the snow is darker in the Lighthouse's shadow, and bright beyond it", async ({ page }) => {
+  await page.addInitScript(() => (Math.random = () => 0.9)) // which puts no penguins there
+  await page.goto("")
+  const { x, z } = TOWN.find(({ type }) => type === "lighthouse")!
+  /** Where the shadow of a point so high over the Lighthouse's middle falls. */
+  const shadowOf = (up: number) => onScreen(page, x - (SUN[0] / SUN[1]) * up, z - (SUN[2] / SUN[1]) * up)
+  const [shaded, sunny] = [await brightness(page, shadowOf(2.5)), await brightness(page, shadowOf(4))]
+  expect(sunny).toBeGreaterThan(200)
+  expect(shaded).toBeLessThan(sunny * 0.85)
 })
 
 test("explains the problem when WebGL is missing", async ({ context }) => {
@@ -99,9 +136,18 @@ test("explains the problem when WebGL is missing", async ({ context }) => {
   await expect(page.getByRole("alert")).toContainText("WebGL")
 })
 
+test("tries again when a model doesn't download at first", async ({ context }) => {
+  const page = await context.newPage() // not the usual page, which fails on any error
+  let tries = 0
+  await page.route("**/dojo-*.glb", (route) => (++tries === 1 ? route.abort() : route.continue()))
+  await page.goto("?christmas=off")
+  await waitForGame(page)
+  expect(tries).toBe(2)
+})
+
 test("explains the problem when a model doesn't download", async ({ context }) => {
   const page = await context.newPage() // not the usual page, which fails on any error
   await page.route("**/dojo*.glb", (route) => route.abort())
-  await page.goto("")
+  await page.goto("?christmas=off")
   await expect(page.getByRole("alert")).toContainText("Check your connection")
 })

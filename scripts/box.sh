@@ -3,6 +3,7 @@
 #   scripts/box.sh npm test              offline (default)
 #   scripts/box.sh --net npm ci          with network, for installs
 #   scripts/box.sh --port 5173 npm run dev -- --host
+#   scripts/box.sh --phone npm run phone  offline, with about as many processor cores and as much memory as a phone
 #   BASE_URL=https://micah-bryant.github.io/penguin-town/ scripts/box.sh --net npx playwright test   against the live site
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +15,14 @@ VOLUME=penguin-town-node-modules
 # it gives the container an address, so that two pages in a test can connect directly, as two phones do on Wi-Fi.
 OFFLINE=penguin-town-offline
 net=()
+memory=3g
+cpus=$(nproc 2>/dev/null || echo 2)
+[ "$cpus" -le 14 ] || cpus=14
+if [ "${1:-}" = --phone ]; then
+  memory=2g
+  [ "$cpus" -le 4 ] || cpus=4
+  shift
+fi
 case "${1:-}" in
   --net) net=(--network bridge); shift ;;
   --port) net=(-p "127.0.0.1:$2:$2"); shift 2 ;;
@@ -38,12 +47,9 @@ if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
   trap - EXIT
 fi
 
-cpus=$(nproc 2>/dev/null || echo 2)
-[ "$cpus" -le 14 ] || cpus=14
-
 exec docker run --rm --init "${net[@]}" \
   --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
-  --memory 3g --cpus "$cpus" --pids-limit 1024 --shm-size 1g \
+  --memory "$memory" --cpus "$cpus" --pids-limit 1024 --shm-size 1g \
   -e HOME=/tmp -e CI="${CI:-}" -e BASE_URL \
   -v "$PWD:/work" -v "$VOLUME:/work/node_modules" -w /work \
   "$IMAGE" "$@"

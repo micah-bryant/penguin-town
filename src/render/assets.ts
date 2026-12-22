@@ -58,12 +58,28 @@ const MATERIALS: Record<string, THREE.Material> = {
 
 const loader = new GLTFLoader()
 
+/** Seconds to wait before each further try at a file, since a server or a phone's connection can fail for a moment. */
+const TRY_AGAIN_AFTER = [0.5, 2]
+
+/** Calls `fetchIt` until it works, and rejects with the last problem if it still doesn't after the last try. */
+export async function persistently<T>(fetchIt: () => Promise<T>): Promise<T> {
+  for (const seconds of TRY_AGAIN_AFTER)
+    try {
+      return await fetchIt()
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+    }
+  return fetchIt()
+}
+
+const download = (file: string) => persistently(() => loader.loadAsync(FILES[file]!))
+
 /** A model, with its Christmas decoration added at Christmas. The decoration is a model of its own, in models/holiday. */
 async function loadScene(name: string): Promise<THREE.Group> {
-  const decoration = CHRISTMAS ? FILES[`../models/holiday/${name}.glb`] : undefined
+  const decoration = `../models/holiday/${name}.glb`
   const [{ scene }, extra] = await Promise.all([
-    loader.loadAsync(FILES[`../models/${name}.glb`]!),
-    decoration && loader.loadAsync(decoration),
+    download(`../models/${name}.glb`),
+    CHRISTMAS && decoration in FILES ? download(decoration) : undefined,
   ])
   if (extra) scene.add(...extra.scene.children.slice())
   return scene
