@@ -1,4 +1,4 @@
-"""The way from the Plaza to the Pet Park, after the original's: two brick posts, each with a pet on top, and golden rails
+"""The way into the Pet Park, after the original's: two brick posts, each with a pet on top, and golden rails
 that carry a board over the way. Penguins walk through: 0.88 is clear between the posts' caps."""
 
 import math

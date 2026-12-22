@@ -55,7 +55,7 @@ export const WAYS: readonly Ground[] = [
   ground("trodden", way("-3.4,-3.4 -2.6,-6.4 -1.2,-8.4", 1.9)),
   // Where the ways meet, at the Snow Forts.
   ground("trodden", round([2.5, -3.4], 3.3, 4.2)),
-  // Through the Park's gate, and where the ways into the forest and past the igloos meet.
+  // Between the Town and the Plaza, and where the ways into the forest and past the igloos meet.
   ground("trodden", round([4.2, 1.8], 2.4, 2.6)),
   ground("trodden", round([4.4, 9.2], 2, 1.5)),
   // Behind the Plaza, past the Pet Park, to the School.
@@ -256,8 +256,9 @@ export const PLACED: readonly Thing[] = [
   at("lampPost", -4.2, 10.1),
   at("lampPost", 1.8, 9.4),
 
-  // The Plaza, in an arc too, and the Pet Park behind on its left.
+  // The Plaza, in an arc too, and the Pet Park behind on its left, with its gate where penguins go in.
   at("petPark", 9.2, -7.56),
+  at("petGate", 9, -3.95),
   at("petShop", 6.5, 3, 26, 1.26),
   at("hotel", 9, 1.75, 13),
   at("mall", 11.8, 1.1, 3),
@@ -267,7 +268,6 @@ export const PLACED: readonly Thing[] = [
   at("lampPost", 6.4, 5.9),
   at("lampPost", 19.4, 5.3),
   at("manhole", 9.4, 4.4, 20),
-  at("petGate", 4.2, 2, 18),
   at("pizzaTable", 15.8, 4.9, -8),
   at("bench", 13.5, 6.4, 180),
   at("arrowSign", 18.4, 6.7, 5),

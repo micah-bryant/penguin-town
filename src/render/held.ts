@@ -125,6 +125,11 @@ function spray(
   }
 }
 
+/** How high a penguin that looks out of the manhole holds its cover: just over its head, a Santa hat on that included. */
+const LID = 0.51
+/** How high the top of the open hole is drawn, which is over the cover that lies there. */
+const HOLE_TOP = 0.036
+
 /** What a penguin has in its flippers, or stirs up, in each of the poses that go with something. */
 const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined) => void>> = {
   fish(bits, time, { y }) {
@@ -218,12 +223,12 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
     bits.add("box", PAPER, -0.32, up + 0.1, 0.02, 0.05, 0.13, 0.03)
   },
   peek(bits, _, { y }) {
-    if (y > -0.02) return
+    if (y > -0.02 || y + LID < HOLE_TOP) return // out on the pavement, or so deep that the cover is back in its place
     // The hole, just over the cover that lies there, and the cover on its head.
     bits.add("stick", HOLE, 0, 0.032 - y, 0, 0.76, 0.004, 0.76)
-    bits.add("stick", IRON, 0, 0.455, 0, 0.76, 0.03, 0.76, 0.08)
-    bits.add("stick", 0x4a4b45, 0, 0.484, 0, 0.62, 0.006, 0.62, 0.08)
-    bits.add("ball", 0x8d907f, 0, 0.492, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
+    bits.add("stick", IRON, 0, LID, 0, 0.76, 0.03, 0.76, 0.08)
+    bits.add("stick", 0x4a4b45, 0, LID + 0.029, 0, 0.62, 0.006, 0.62, 0.08)
+    bits.add("ball", 0x8d907f, 0, LID + 0.037, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
   },
 }
 
