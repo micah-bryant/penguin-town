@@ -144,8 +144,8 @@ function downTheManhole(): Plan[] {
     { at: deep!, gait: "peek", speed: 0.7 } as const,
   ]
   return [
-    { at: [0, -0.24, 0.12], gait: "hop", speed: 1.2 },
-    { at: [0, 0, 0.05], gait: "hop", speed: 1.2 },
+    { at: [0, -0.3, 0.16], gait: "hop", speed: 1.4 },
+    { at: [0, 0, 0.05], gait: "hop", speed: 1.4 },
     { at: deep!, gait: "peek", speed: 0.9 },
     under(5),
     ...up,
@@ -154,8 +154,8 @@ function downTheManhole(): Plan[] {
     under(6),
     ...up,
     under(2),
-    { at: [0, 0, 0.02], gait: "peek", speed: 0.8 },
-    { at: [0, -0.24, 0.1], gait: "hop", speed: 1.2 },
+    { at: [0, 0, 0.04], gait: "peek", speed: 0.8 },
+    { at: [0, -0.3, 0.15], gait: "hop", speed: 1.4 },
   ]
 }
 
@@ -210,6 +210,18 @@ const toasting = (way: Point[], seat: Point): Visit => ({
   doing: [stayAt(seat, "toast", 36, [0, 0])],
 })
 
+/**
+ * On the chairs at a table outside, turned to it and a little to the front: SEAT and CHAIR in
+ * blender/models/cafeTable.py.
+ */
+const atTable = (pose: Pose): PlacePlan => ({
+  ...inFront(0.85),
+  visits: [-1, 1].map((side) => {
+    const seat: Point = [side * 0.408, 0.043, 0.17]
+    return hopUp([side * 0.42, -0.52], seat, [staying(stayAt(seat, pose, 45, [0, -0.12]), { offset: side * 0.9 })], 0.2)
+  }),
+})
+
 const behind = (away: number): Pick<PlacePlan, "ways" | "hub"> => ({
   ways: [{ via: [] }],
   hub: [0, away],
@@ -228,15 +240,15 @@ export const PROPS: Plans = {
   fallenLog: { ways: [{ via: [] }], hub: [-1.3, -0.6], visits: [alongTheLog()] },
   forestCave: {
     ways: [{ via: [] }],
-    hub: [0.62, -1.3],
+    hub: [1, -1.45],
     visits: [
       {
-        // In through the dark cleft, and a good way back into the rock, where nobody can see it.
-        way: [walk(0.62, -0.85)],
+        // In under the low arch, and a good way back into the rock, where nobody can see it.
+        way: [walk(1, -1)],
         doing: [
-          stayAt([0.62, -0.85], "stand", 1, [0.62, 5]),
-          staying(stayAt([0.62, 0.45], "stand", 14, [0.62, -5]), { hidden: true }),
-          stayAt([0.62, -0.85], "wave", 2, [0.62, -5]),
+          stayAt([1, -1], "stand", 1, [1, 5]),
+          staying(stayAt([1, 0.45], "stand", 14, [1, -5]), { hidden: true }),
+          stayAt([1, -1], "wave", 2, [1, -5]),
         ],
       },
     ],
@@ -252,6 +264,8 @@ export const PROPS: Plans = {
       sitDown([0.19, -0.06, 0.235], [0.19, -0.42], "read", 28, [0.19, -5]),
     ],
   },
+  cafeTable: atTable("drink"),
+  pizzaTable: atTable("eat"),
   // Facing the village's clearing, which is behind the rail.
   woodRail: {
     ways: [{ via: [] }],
@@ -340,7 +354,7 @@ export const PROPS: Plans = {
       },
     ],
   },
-  manhole: { ...inFront(0.6), visits: [{ doing: downTheManhole() }] },
+  manhole: { ...inFront(0.7), visits: [{ doing: downTheManhole() }] },
   stairRail: {
     ways: [{ via: [] }],
     hub: [0.75, -1.5],

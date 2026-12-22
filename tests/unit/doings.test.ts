@@ -6,6 +6,7 @@ import { type Hangout, hangoutsAt } from "../../src/sim/outdoors"
 import { PET_COLORS } from "../../src/sim/pets"
 import { TOWN, wayTo } from "../../src/sim/town"
 import { currentStep, TRACE, type Walker, Walkers } from "../../src/sim/walkers"
+import { trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { atTheMiddle, doingAt } from "./walks"
 
@@ -161,6 +162,30 @@ test("a snowball grows as it is rolled, and three of them, each smaller, become 
   expect(Math.hypot(pushed.x - built.x, pushed.z - built.z) - 0.13 - across[0]! / 2).toBeCloseTo(0, 1)
 })
 
+test.each(["cafeTable", "pizzaTable"] as const)("at the %s, two sit on its chairs, turned to each other", (type) => {
+  const seats = doingAt(atTheMiddle(type)).map(({ steps }) => steps.find(({ stay }) => stay)!)
+  expect(seats).toHaveLength(2)
+  const surface = trianglesOf(type).flat()
+  for (const { x, y, z, stay } of seats) {
+    const seat = surface.filter(([px, , pz]) => Math.hypot(px - x, pz - z) < 0.2).map(([, up]) => up)
+    expect(seat.some((up) => Math.abs(up - y) < 0.01)).toBe(true)
+    expect(Math.sin(stay!.heading) * Math.sign(x)).toBeLessThan(-0.8)
+  }
+})
+
+test("a crowd has places for ten friends, each with room of its own, who dance in time with each other", () => {
+  const friends = doingAt({ type: "crowd", x: 0, z: 0, turn: 0 })
+  expect(friends).toHaveLength(10)
+  const places = friends.map(({ steps }) => steps.filter(({ stay }) => stay))
+  for (const [i, stays] of places.entries()) {
+    expect(new Set(stays.map(({ stay }) => stay!.pose))).toEqual(new Set(["talk", "dance", "wave", "stand"]))
+    const dances = stays.filter(({ stay }) => stay!.pose === "dance")
+    expect(dances.map(({ stay }) => stay!.offset)).toEqual(dances.map(() => 0))
+    for (const [other] of places.slice(i + 1))
+      expect(Math.hypot(stays[0]!.x - other!.x, stays[0]!.z - other!.z)).toBeGreaterThan(0.55)
+  }
+})
+
 /** Where the ball of a volleyball rally is drawn: how far from the first player toward the other, and how high. */
 function ballsOf(walkers: Walkers, players: Hangout[]) {
   const balls: { along: number; up: number }[] = []
@@ -244,7 +269,7 @@ test("pets come in many colors, and each keeps its own", () => {
   const walkers = new Walkers(28, () => 1)
   walkers.settle(0, everything)
   const colors = [...walkers.residents.values()].map(({ color }) => color)
-  expect(new Set(colors).size).toBe(5)
+  expect(new Set(colors).size).toBe(6)
   vi.mocked(Math.random).mockReturnValue(0.015) // everyone has a pet
   const own = new Walkers(5, () => 1)
   own.settle(3)

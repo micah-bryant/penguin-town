@@ -9,6 +9,7 @@ from models import pineTree
 BARK, BARK_DARK, BARK_LIGHT = "#8a5a34", "#5e3a22", "#b98350"
 ROPE, GOLD, GRASS, TEAL = "#d8c06a", "#d9a83a", "#8cc24a", "#3f9c94"
 ROCK, ROCK_LIGHT, BRICK = "#4c4e58", "#70737f", "#a0524a"
+OAK, OAK_DARK, LEAF, LEAF_LIGHT, LEAF_DARK = "#5f4531", "#4a3525", "#28603c", "#3c7f50", "#1b472c"
 WIDE = 0.47
 """Half the width of the boardwalk."""
 PLANK = 0.06
@@ -57,35 +58,20 @@ def grass(m, x, y, rx, ry):
         m.loft([[(rx * r * math.cos(a), ry * r * math.sin(a), z) for r, a in edge] for z in (0, 0.015)], GRASS)
 
 
-def gate(m):
-    """A golden arch between two brick posts, each with a pet on top."""
-    for s, color in ((-1, "#f07a6a"), (1, "#6ad86a")):
-        with m.at(s * 0.84):
-            m.box(0.36, 0.36, 0.4, BRICK)
-            with m.at(z=0.4):
-                m.box(0.45, 0.45, 0.08, "#b9bcc4")
-                with m.at(0, -0.06, 0.08):
-                    small_pet(m, color)
-        for shift in (-0.075, 0.075):
-            m.tube([(s * 0.84 + shift, 0.15, 0.45), (s * 0.84 + shift, 0.15, 1.08), (s * 0.75 + shift, 0.15, 1.48)], 0.033, GOLD, sides=4)
-        with m.at(s * 0.7, 0.09, 1.45, tilt=90):
-            m.cyl(0.15, 0.09, GOLD, sides=9)
-            m.cyl(0.083, 0.097, "#6a5420", sides=7)
-        with m.at(s * 0.7, 0.075, 1.57, lean=s * 14):
-            m.cyl(0.105, 0.22, "#5fae3a", top=0.015, sides=4)
-    arch = [(0.68 * math.cos(a), 1.48 + 0.24 * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
-    with m.at(y=0.09):
-        m.slab([*arch, *[(x * 0.95, z - 0.3) for x, z in arch[::-1]]], 0.09, "#6a5420", back_face=True)
-        with m.at(0, -0.018, 1.54):
-            m.text("PETS", 0.21, "#f4dc7a", depth=0.015, width=0.75)
-    for s in (-1, 1):  # a fence to both sides
-        with m.at(s * 1.8, 0.12):
-            m.box(1.5, 0.18, 0.22, BRICK)
-            for k in range(6):
-                with m.at(-0.65 + k * 0.26, 0, 0.22):
+def fence(m):
+    """Low, on both sides of the opening at the back, with a brick post at each side of that."""
+    for s in (-1, 1):
+        with m.at(s * GAP, 0.12):
+            m.box(0.28, 0.28, 0.34, BRICK)
+            with m.at(z=0.34):
+                m.box(0.36, 0.36, 0.07, "#b9bcc4")
+        with m.at(s * (GAP + 0.95), 0.12):
+            m.box(1.65, 0.18, 0.22, BRICK)
+            for k in range(7):
+                with m.at(-0.7 + k * 0.235, 0, 0.22):
                     m.box(0.075, 0.055, 0.29, BARK_DARK)
             with m.at(0, 0, 0.38):
-                m.box(1.47, 0.045, 0.05, BARK_DARK)
+                m.box(1.62, 0.045, 0.05, BARK_DARK)
 
 
 def trunk(m):
@@ -125,12 +111,16 @@ def trunk(m):
             m.cyl(0.06, 0.018, "#e0a860", sides=6)
 
 
+SLIDE = (-2.2, -0.72, 0, 24)
+"""Where the slide stands, and how far it is turned: it runs down toward the front and the right."""
+
+
 def slide(m):
-    """A trough that bends to the right on its way down, with its lip turned up."""
-    for x, y, h in ((-0.4, 0.75, 1.3), (0.4, 0.75, 1.3), (-0.25, -0.75, 0.42), (0.64, -0.84, 0.42)):
+    """A trough of three lengths that bends to the right on its way down, with its lip turned up."""
+    for x, y, h in ((-0.37, 0.75, 1.3), (0.37, 0.75, 1.3), (-0.25, -0.75, 0.42), (0.64, -0.84, 0.42)):
         with m.at(x, y):
             post(m, h)
-    with m.at(0.4, 0.75, 1.3):
+    with m.at(0.37, 0.75, 1.3):
         small_pet(m, "#8a5ae0")
     path = curve([(0, 0.84, 1.12), (0, 0.45, 0.75), (0.03, 0, 0.35), (0.12, -0.52, 0.13), (0.24, -1.0, 0.14)], 8)
 
@@ -141,7 +131,10 @@ def slide(m):
             rows.append([(x + r * math.cos(a), y, z - down + 0.3 - 0.3 * math.sin(a)) for a in around])
         return rows
 
-    m.sheet(trough(0.3), "#9a6238")
+    rows = trough(0.3)
+    for k, color in enumerate(("#9a6238", "#8a5630", "#a56b3e")):
+        first, last = (0, 2, 4, 7)[k : k + 2]
+        m.sheet(rows[first : last + 1], color)
     m.sheet([row[::-1] for row in trough(0.325, 0.022)], BARK_DARK)
 
 
@@ -275,22 +268,43 @@ def notice_board(m):
                         m.box(0.05, 0.013, 0.073, color, top=(0.2, 1))
 
 
-GATE = (-0.3, 2.6)
+OPENING, GAP = (-0.3, 2.6), 0.72
+"""The opening in the fence: where its middle is, and how far from that the post on each side."""
 TRUNK = (1.71, 1.29)
-OLD_TREE = (2.4, 2.42)
-CANOPY = (((-0.3, -0.03, 2.1), 0.45), ((0.17, -0.06, 2.25), 0.39), ((-0.03, 0.12, 2.43), 0.39))
-"""The old tree's three clumps of leaves: the middle of each from the foot of its trunk, and how big."""
-CLUMP = (1, 0.9, 0.75)
-"""How the clumps are squashed."""
-PINES = ((-2.57, 1.95, 0.84), (-2.55, -2.45, 0.8), (0.93, 2.12, 0.76))
+OAKS = (
+    ((1.18, 2.36), 0.17, (((-0.32, -0.03, 2.1), 0.45), ((0.2, -0.1, 2.25), 0.42), ((-0.05, 0.1, 2.45), 0.42))),
+    (
+        (2.52, 2.24),
+        0.27,
+        (((-0.1, 0.02, 2.62), 0.56), ((-0.66, 0.1, 2.36), 0.5), ((-0.3, -0.55, 2.3), 0.52), ((-0.42, 0.15, 2.95), 0.46)),
+    ),
+)
+"""The two old oaks at the back: where each stands, how thick its trunk is, and its clumps of leaves: the middle of each
+from the foot of the trunk, and how big."""
+PINES = ((-2.57, 1.95, 0.84), (-2.55, -2.45, 0.8), (0.48, 2.12, 0.7))
 """Each pine's place and size."""
 
 
+def oak(m, thick, clumps):
+    """An old tree: a stout, dark trunk with roots, a limb to each clump of leaves."""
+    n = m.q(24, 9)
+    rings = []
+    for z, r, rooted in ((0, 1.3, 0.26), (0.12, 1.1, 0.14), (0.7, 0.92, 0), (1.5, 0.95, 0), (2.1, 0.6, 0)):
+        around = [math.tau * k / n for k in range(n)]
+        rings.append([(thick * r * (1 + rooted * math.cos(3 * a)) * math.cos(a), thick * r * math.sin(a), z) for a in around])
+    m.loft(rings, lambda f: OAK_DARK if f.normal.x > 0.4 else OAK, smooth=True, open_ends=(True, True))
+    for (x, y, z), _ in clumps[1:3]:
+        m.tube([(0, 0, 1.2), (x * 0.5, y * 0.5, 1.55), (x * 0.9, y * 0.9, z - 0.15)], thick * 0.42, OAK, sides=5)
+    for k, ((x, y, z), r) in enumerate(clumps):
+        with m.at(x, y, z, turn=k * 40):
+            m.ball(r, lambda f: LEAF_LIGHT if f.normal.z > 0.45 else LEAF if f.normal.z > -0.2 else LEAF_DARK, scale=(1, 1, 0.75), sides=9)
+
+
 def build(m):
-    for x, y, rx, ry in ((-1.98, 1.28, 0.84, 0.56), (2.12, 0.42, 0.8, 1.15)):
+    for x, y, rx, ry in ((-2.0, 1.12, 0.9, 0.95), (2.08, 0.5, 0.84, 1.62)):
         grass(m, x, y, rx, ry)
-    with m.at(*GATE):
-        gate(m)
+    with m.at(*OPENING):
+        fence(m)
     court(m)
     for x, y, r in (
         (-1.02, 0.48, 0.45),
@@ -306,15 +320,18 @@ def build(m):
     with m.at(*TRUNK):
         trunk(m)
     rope_ride(m)
-    with m.at(-2.42, -0.75, turn=6):
+    with m.at(*SLIDE):
         slide(m)
-    with m.at(-2.25, 0.52):  # a stump to hop up from the steps to the slide's top
+    with m.at(-2.36, 0.52):  # a stump to hop up from the steps to the slide's top
         m.cyl(0.13, 0.8, BARK, sides=6)
         with m.at(z=0.8):
             m.cyl(0.105, 0.01, "#dcb87a", sides=6)
     for k in range(3):  # stone steps
         with m.at(-1.6, 0.2 - k * 0.24):
             m.box(0.72, 0.25, 0.45 - k * 0.15, ("#a5a7ac", "#b4b6ba")[k % 2])
+    for k in range(3):  # and more behind the rocks, down to the opening in the fence
+        with m.at(-0.95, 0.94 + k * 0.23):
+            m.box(0.6, 0.24, 0.42 - k * 0.14, ("#b4b6ba", "#a5a7ac")[k % 2])
 
     with m.at(0.0, 2.0):  # a hydrant
         m.lathe([(0.13, 0), (0.13, 0.05), (0.1, 0.065), (0.1, 0.31), (0.13, 0.335), (0.08, 0.44), (0, 0.48)], "#d0323a", sides=8)
@@ -329,12 +346,9 @@ def build(m):
     for x, y, size in PINES:
         with m.at(x, y, scale=size):
             pineTree.build(m)
-    with m.at(*OLD_TREE):  # an old tree behind the trunk
-        m.tube([(0, 0, 0), (0.03, 0, 1.05), (-0.09, 0, 1.88)], 0.25, "#6b4a32", sides=8)
-        m.tube([(0, 0, 1.12), (0.24, -0.15, 1.72)], 0.09, "#6b4a32", sides=5)
-        for (x, y, z), r in CANOPY:
-            with m.at(x, y, z):
-                m.ball(r, lambda f: "#3a7a4e" if f.normal.z > 0.4 else "#25583a", scale=CLUMP, sides=9)
+    for foot, thick, clumps in OAKS:
+        with m.at(*foot):
+            oak(m, thick, clumps)
     for x, seed in ((-1.15, 1), (0.55, 4)):
         with m.at(x, -2.6, 0.02):
             m.bush(0.9, 0.39, 0.39, "#4f8a6a", "#eaf6f0", seed=seed)

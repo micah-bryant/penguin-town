@@ -15,10 +15,10 @@ def build(m):
             reach = r * 0.99
             with m.at(reach * math.cos(a), reach * math.sin(a), z - 0.2 * r - 0.01):
                 bulb_at(m, 0.048, BULBS[(k // 2 + 2 * i) % len(BULBS)])
-    with m.at(z=2.86):
+    with m.at(z=3.26):
         star(m, 0.15)
     if m.full:
         with m.at(z=0.22):
-            m.cyl(0.108, 0.055, RED, sides=20)
-        with m.at(0, -0.12, 0.25):
+            m.cyl(0.15, 0.055, RED, sides=20)
+        with m.at(0, -0.16, 0.25):
             light_bow(m, 0.2)

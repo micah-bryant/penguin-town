@@ -1,10 +1,9 @@
 import * as THREE from "three"
-import { type Limb, loadModel, loadRoom, type Room } from "./render/assets"
+import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { PenguinLayer } from "./render/penguins"
 import { maracasAt, rocking } from "./render/poses"
 import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
-import type { ThingType } from "./sim/catalog"
 import {
   activityEntry,
   type GameName,
@@ -25,11 +24,10 @@ const BUBBLE_SECONDS = 3
 const BUBBLE_HEIGHT = 0.62
 /** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
 const TO_TABLE = { ahead: 0.36, up: 0.17 }
-/** Where a penguin has its food, tube or instrument, seen from the penguin. */
+/** Where a penguin has its food or instrument, seen from the penguin. */
 const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
-const UNDERNEATH = { ahead: 0, up: -0.02 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
-/** How far apart the two penguins of a snowball fight stand. */
+/** How far the targets in the Dance Lounge are from where penguins throw at them. */
 const THROW_DISTANCE = 2.6
 /** How far from its middle a doorway can be tapped, in the room's units. */
 const DOORWAY_REACH = 0.7
@@ -54,9 +52,6 @@ const DRAW_ITEM: Record<Item, (layer: PropLayer, visitor: Visitor) => void> = {
     addPizza(layer, visitor, table, busyFor / activityEntry(activity).seconds)
   },
   mug: (layer, visitor) => layer.add(visitor, IN_FLIPPER),
-  tube(layer, visitor) {
-    if (visitor.pose === "sit") layer.add(visitor, UNDERNEATH)
-  },
   guitar(layer, visitor) {
     const { turn, tip } = rocking(playedFor(visitor))
     layer.add({ ...visitor, heading: visitor.heading + turn }, { ...AT_BELLY, tip: 0.35 + tip })
@@ -123,8 +118,7 @@ export function createVisits(
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
-    const names = ["pizzaSlice", "mug", "tube", "guitar", "tuba", "maraca"]
-    const [pizza, mug, tube, guitar, tuba, maraca] = await Promise.all(names.map(loadModel))
+    const models = await loadModels(["pizzaSlice", "mug", "guitar", "tuba", "maraca"])
     if (stage) return stage // made by an earlier visit that ended before this arrived
     const view = createView(dialog.canvas, {
       reach: REACH,
@@ -135,12 +129,11 @@ export function createVisits(
     })
     const penguins = new PenguinLayer(penguin, MOST_PENGUINS)
     const props = {
-      pizza: new PropLayer(pizza!, MOST_PENGUINS * SLICES),
-      mug: new PropLayer(mug!, MOST_PENGUINS),
-      tube: new PropLayer(tube!, MOST_PENGUINS),
-      guitar: new PropLayer(guitar!, MOST_PENGUINS),
-      tuba: new PropLayer(tuba!, MOST_PENGUINS),
-      maracas: new PropLayer(maraca!, MOST_PENGUINS * 2),
+      pizza: new PropLayer(models.pizzaSlice, MOST_PENGUINS * SLICES),
+      mug: new PropLayer(models.mug, MOST_PENGUINS),
+      guitar: new PropLayer(models.guitar, MOST_PENGUINS),
+      tuba: new PropLayer(models.tuba, MOST_PENGUINS),
+      maracas: new PropLayer(models.maraca, MOST_PENGUINS * 2),
       snowball: createSnowballs(MOST_PENGUINS),
     }
     view.scene.add(penguins.group, ...Object.values(props).map(({ mesh }) => mesh))
@@ -238,11 +231,16 @@ export function createVisits(
       // The front door of a building leads outside. The way into any other room is one of its doors already.
       const isAtFrontDoor = hasFrontDoor(name)
       const ways = [
-        ...doors.map(({ to, label }) => ({ label, go: () => void show(to) })),
-        ...(isAtFrontDoor ? [{ label: "Go outside", go: dialog.close }] : []),
-        ...games.map(({ game }) => ({ label: `Play ${GAMES[game]}`, go: () => onPlay(game), isInPanel: true })),
+        ...doors.map(({ to, label }) => ({ label, go: () => void show(to), at: doorways[to]! })),
+        ...(isAtFrontDoor ? [{ label: "Go outside", go: dialog.close, at: entrance }] : []),
+        ...games.map(({ game, ...at }) => ({
+          label: `Play ${GAMES[game]}`,
+          go: () => onPlay(game),
+          at,
+          isInPanel: true,
+        })),
       ]
-      const places = [...doorways, ...(isAtFrontDoor ? [entrance] : []), ...games]
+      const places = ways.map(({ at }) => at)
       dialog.describe(roomTitle(name), ways)
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
@@ -265,10 +263,10 @@ export function createVisits(
     }
   }
 
-  return (type: ThingType) => {
+  return (name: RoomName) => {
     onEnter()
-    dialog.describe(roomTitle(type))
+    dialog.describe(roomTitle(name))
     dialog.open()
-    void show(type)
+    void show(name)
   }
 }

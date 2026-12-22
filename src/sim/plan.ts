@@ -1,4 +1,5 @@
 import type { ThingType } from "./catalog"
+import type { Side } from "./hockey"
 import type { Play, PlaySpot, Thing } from "./layout"
 import type { PetHome, PetStop } from "./pets"
 import type { Pose } from "./pose"
@@ -57,6 +58,8 @@ export interface Stay {
   color?: number | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
   aboard?: "wheel" | "stern" | "tube" | undefined
+  /** Which goal it shoots at in the hockey match, which moves it about on the ice meanwhile: see Match. */
+  shoots?: Side | undefined
 }
 
 /** What a penguin leaves in the snow for a while: an angel, or a snowman, as far as it is made. */
@@ -135,12 +138,12 @@ export interface PlacePlan {
 export type Plans = Partial<Record<ThingType | Play, PlacePlan>>
 
 /** Turns points of a place's plan into points on the island, as the place is turned and placed. */
-export function islandPoints({ x, z, turn }: Thing | PlaySpot) {
+export function islandPoints({ x, z, turn }: Thing | PlaySpot, base = 0) {
   const angle = (turn * Math.PI) / 180
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
   return ([right, back, up = 0]: Point) => {
     const front = -back
-    return { x: x + right * cos + front * sin, y: up, z: z - right * sin + front * cos }
+    return { x: x + right * cos + front * sin, y: base + up, z: z - right * sin + front * cos }
   }
 }
 
@@ -161,13 +164,13 @@ export const playAt = (at: Point, seconds: number, pet: Point, route?: PetPlan[]
   withPet(stayAt(at, "pet", seconds, pet), route)
 
 /** Sits in the boat, or on the tube behind it. */
-export const aboard = ({ at, stay }: Plan, part: Stay["aboard"]): Plan => ({ at, stay: { ...stay!, aboard: part } })
+export const aboard = (plan: Plan, part: Stay["aboard"]): Plan => ({ ...plan, stay: { ...plan.stay!, aboard: part } })
 
 /** Takes the pet along in the penguin's lap. */
 export const inItsLap = (plan: Plan): Plan => ({ ...plan, lap: true })
 
 /** Sends the pet somewhere while the penguin stays. */
-export const withPet = ({ at, stay }: Plan, pet?: PetPlan[]): Plan => ({ at, stay: { ...stay!, pet } })
+export const withPet = (plan: Plan, pet?: PetPlan[]): Plan => ({ ...plan, stay: { ...plan.stay!, pet } })
 
 /** Moves along points in a way other than walking. */
 export const glide = (points: Point[], gait: Pose, speed: number, gear?: Gear): Plan[] =>

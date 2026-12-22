@@ -1,7 +1,6 @@
 import * as THREE from "three"
 import { expect, test, vi } from "vitest"
 import { ISLAND_SHADOWS, SUN, SUN_REACH } from "../../src/render/scene"
-import { rideAt, RIDE_SECONDS } from "../../src/sim/boat"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { PLAY_SPOTS } from "../../src/sim/layout"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
@@ -36,7 +35,7 @@ function cornersOf(type: ThingType) {
   )
 }
 
-test("all that stands on the island, and penguins and the boat wherever they go, have a shadow", () => {
+test("all that stands on the island, and penguins wherever they go, have a shadow", () => {
   const corners = new Map(THING_TYPES.map((type) => [type, cornersOf(type)]))
   const things = TOWN.flatMap(({ type, x, z, turn, size, up }) => {
     const place = new THREE.Vector3(x, up ?? (catalogEntry(type).inBank ? 0 : heightAt(x, z)), z)
@@ -46,11 +45,7 @@ test("all that stands on the island, and penguins and the boat wherever they go,
   const penguins = hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo).flatMap(({ steps }) =>
     steps.flatMap(({ x, y, z }) => [new THREE.Vector3(x, y, z), new THREE.Vector3(x, y + 0.6, z)]),
   )
-  const dock = TOWN.find(({ type }) => type === "dock")!
-  const boats = Array.from({ length: Math.ceil(RIDE_SECONDS) }, (_, second) => rideAt(dock, second)).flatMap(
-    ({ boat, tube }) => [new THREE.Vector3(boat.x, boat.y, boat.z), new THREE.Vector3(tube.x, tube.y + 0.6, tube.z)],
-  )
-  const { sides, depth } = insideBy([...things, ...penguins, ...boats])
+  const { sides, depth } = insideBy([...things, ...penguins])
   for (const [side, room] of Object.entries(sides)) {
     expect(room, `room on the ${side}`).toBeGreaterThan(0.3)
     expect(room, `nothing wasted on the ${side}`).toBeLessThan(3)

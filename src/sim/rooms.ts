@@ -1,7 +1,7 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Pose } from "./pose"
 
-export type Item = "pizza" | "mug" | "tube" | "guitar" | "tuba" | "maracas"
+export type Item = "pizza" | "mug" | "guitar" | "tuba" | "maracas"
 
 interface ActivityEntry {
   seconds: number
@@ -10,10 +10,6 @@ interface ActivityEntry {
   bubble?: string
   /** What it has with it. */
   item?: Item
-  /** Tiles per second, for sliding there in a straight line from one of the room's starting points. */
-  glide?: number
-  /** Has a fence around it, so penguins also leave through a starting point. */
-  fenced?: true
 }
 
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
@@ -48,9 +44,6 @@ const ACTIVITIES = {
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
-  /** One glide across the ice to another mark. Visits list it many times, so penguins keep skating. */
-  skate: { seconds: 0.2, pose: "skate", glide: 2.6, fenced: true },
-  slide: { seconds: 1, pose: "sit", item: "tube", glide: 4 },
   /** These two belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "sway" },
@@ -97,7 +90,7 @@ interface RoomEntry {
   order?: string
   /** Each visit follows one of these lists. */
   visits: Activity[][]
-  /** The ways to other rooms, and the words on their buttons. The room's model marks where each is, in the same order. */
+  /** The ways to other rooms, and the words on their buttons. The room's model marks each by the other room's name. */
   doors?: Door[]
 }
 
@@ -211,14 +204,6 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["sit", "dance"],
     ],
   },
-  iceRink: {
-    order: "🍿",
-    visits: [
-      Array<Activity>(40).fill("skate"),
-      ["chat", "order", "watch"],
-      [...Array<Activity>(20).fill("skate"), "watch"],
-    ],
-  },
   school: {
     order: "🍕",
     visits: [["study", "order", "eat"], ["study"], ["chat", "study"]],
@@ -227,13 +212,6 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     visits: [
       ["train", "chat", "sit"],
       ["train", "train"],
-    ],
-  },
-  sledMountain: {
-    visits: [
-      ["slide", "throw", "slide", "sit"],
-      ["chat", "throw", "slide"],
-      ["slide", "throw"],
     ],
   },
   lighthouse: {
@@ -345,6 +323,13 @@ const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
   rooftop: "Rooftop",
   undergroundPool: "Underground Pool",
 }
+
+/** What else on the island leads into a room. As in the original, the pool under the Plaza is reached by its manhole. */
+const WAYS_DOWN: Partial<Record<ThingType, RoomName>> = { manhole: "undergroundPool" }
+
+/** The room that something on the island leads to, if it does. */
+export const roomBehind = (type: ThingType): RoomName | undefined =>
+  catalogEntry(type).kind === "building" ? type : WAYS_DOWN[type]
 
 /** Whether a room is the one behind a building's front door, rather than reached from inside another. */
 export const hasFrontDoor = (room: RoomName) => !(room in HIDDEN_ROOM_TITLES)

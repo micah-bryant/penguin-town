@@ -113,8 +113,12 @@ jobs:
         with:
           name: dist
           path: dist
+      # A name of its own for each attempt, since a run that is tried again keeps what the attempt before uploaded.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

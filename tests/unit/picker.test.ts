@@ -2,11 +2,12 @@ import * as THREE from "three"
 import { expect, test, vi } from "vitest"
 import type { Model } from "../../src/render/assets"
 import { createPicker } from "../../src/render/town"
-import type { ThingType } from "../../src/sim/catalog"
+import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
+import { roomBehind } from "../../src/sim/rooms"
 
 // A town of one building with a place to the south of it, and a tree to the north.
 vi.mock("../../src/sim/town", () => ({
-  heightAt: () => 0,
+  baseOf: () => 0,
   TOWN: [
     { type: "igloo", x: 0, z: 0, turn: 0, size: 1 },
     { type: "dock", x: 0, z: 5, turn: 0, size: 1 },
@@ -25,6 +26,11 @@ function pickedFrom(x: number, z: number) {
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) } as HTMLCanvasElement
   return createPicker(models, camera, canvas)(50, 50)
 }
+
+test("the manhole leads to the pool below it, and no other prop leads anywhere", () => {
+  expect(THING_TYPES.filter((type) => catalogEntry(type).kind === "prop" && roomBehind(type))).toEqual(["manhole"])
+  expect(roomBehind("manhole")).toBe("undergroundPool")
+})
 
 test("a building can be picked past a tree, but not through a place that stands in front of it", () => {
   expect(pickedFrom(10, 0)).toBe("igloo")

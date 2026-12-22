@@ -25,8 +25,22 @@ export function distanceTo(footprint: Footprint, spot: Spot): number {
   return Math.hypot(Math.max(0, Math.abs(right) - width / 2), Math.max(0, Math.abs(front) - depth / 2))
 }
 
+/** The least and most x and z of outlines that were asked about. */
+const boxes = new WeakMap<readonly Spot[], readonly [west: number, east: number, north: number, south: number]>()
+
+function boxOf(outline: readonly Spot[]) {
+  let box = boxes.get(outline)
+  if (!box) {
+    const [xs, zs] = [outline.map(([x]) => x), outline.map(([, z]) => z)]
+    boxes.set(outline, (box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]))
+  }
+  return box
+}
+
 /** Whether a point is inside a closed outline. Asked a great many times as the game starts, so it creates no arrays. */
 export function isInside(outline: readonly Spot[], [x, z]: Spot): boolean {
+  const [west, east, north, south] = boxOf(outline)
+  if (x < west || x > east || z < north || z > south) return false
   let inside = false
   let from = outline.at(-1)!
   for (const to of outline) {
@@ -56,6 +70,9 @@ const clamp = (value: number, least: number, most: number) => Math.min(most, Mat
 
 /** Points written as "x,z x,z ...". */
 const read = (points: string) => points.split(" ").map((point) => point.split(",").map(Number) as unknown as Spot)
+
+/** A closed outline with straight sides between points written as "x,z x,z ...". */
+export const angular = read
 
 /** A smooth closed outline through points written as "x,z x,z ...". */
 export const smooth = (points: string) => curve(read(points), true)
@@ -87,3 +104,21 @@ export function round([x, z]: Spot, radius: number, across = radius): Spot[] {
     return [x + Math.cos(angle) * radius, z + Math.sin(angle) * across]
   })
 }
+
+/** An outline drawn in on every side. */
+export function inset(outline: readonly Spot[], by: number): Spot[] {
+  const middle = signedArea(outline) > 0 ? 1 : -1
+  return outline.map(([x, z], i) => {
+    const [x1, z1] = outline[(i + outline.length - 1) % outline.length]!
+    const [x2, z2] = outline[(i + 1) % outline.length]!
+    const share = (middle * by) / (Math.hypot(x2 - x1, z2 - z1) || 1)
+    return [x - (z2 - z1) * share, z + (x2 - x1) * share]
+  })
+}
+
+/** More than nothing for an outline that goes round one way, and less for the other. */
+export const signedArea = (outline: readonly Spot[]) =>
+  outline.reduce((sum, [x, z], i) => {
+    const [x2, z2] = outline[(i + 1) % outline.length]!
+    return sum + x * z2 - x2 * z
+  }, 0)

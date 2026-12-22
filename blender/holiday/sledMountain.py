@@ -1,14 +1,13 @@
-"""The sled mountain at Christmas, after the Ski Hill at the original's Christmas parties of 2008 and 2012: a red and
-white striped pole with blank yellow arms, topped with a gold ball and snow, on the summit; a present on the top and
-one by the tubes at the bottom; big bulbs along the chairlift's down cable and around the hut's roof, a wreath on the
-hut, and bulbs and stars on the pine trees down the slopes."""
+"""The sled mountain at Christmas: a red and white striped pole with blank yellow arms, topped with a gold ball and snow,
+on the summit; a present on the top and one by the banner at the bottom; big bulbs along the chairlift's down cable and
+around the hut's roof, a wreath on the hut, and bulbs and stars on the pine trees."""
 
 import math
 
 from holiday.kit import BULBS, GOLD, GREEN, PINE_TIERS, RED, WHITE, bulbs_along, gable_edge, hanging_bulb, light_present, light_wreath, star
 from lib import SNOW
 from mathutils import Vector
-from models.sledMountain import HEIGHT, HUT, HUT_SCALE, PINES, ground, lift_cables
+from models.sledMountain import HEIGHT, HUT, HUT_SCALE, lift_cables, pine_spots
 
 TOP = HEIGHT + 0.05  # as `top` in models/sledMountain.py
 
@@ -34,11 +33,11 @@ def striped_pole(m, h, r):
 
 
 def build(m):
-    # The pole and a present on the summit, clear of the signs, the tubes, the hut and the way penguins walk from the
+    # The pole and a present on the summit, clear of the signs, the bench, the hut and the way penguins walk from the
     # chairlift to the top of the runs (sledRuns in src/sim/plans/snow.ts).
     with m.at(-0.6, 0.95, TOP - 0.06):
         striped_pole(m, 1.35, 0.075)
-        # Blank yellow arms near the top, as on the reference's signpost.
+        # Blank yellow arms near the top.
         for z, turn, reach in ((1.16, 25, 0.42), (1.02, 145, 0.4), (0.88, -70, 0.36)):
             with m.at(0, 0, z, turn=turn):
                 arrow = [(0.05, -0.07), (reach, -0.07), (reach + 0.08, 0), (reach, 0.07), (0.05, 0.07)]
@@ -65,10 +64,9 @@ def build(m):
     cable = [a.lerp(middle, 0.12), middle, middle.lerp(b, 0.56)]
     bulbs_along(m, [p + up for p in cable], droop=0, spacing=m.q(0.15, 0.21), size=size, wire=False)
 
-    # Bulbs and a star on each pine tree down the slopes (placed as in models/sledMountain.py).
-    for n, (angle, up, size) in enumerate(PINES):
-        x, y, z = ground(math.radians(angle), up)
-        with m.at(x * 0.97, y * 0.97, z - 0.1, scale=size):
+    # Bulbs and a star on each pine tree.
+    for n, (x, y, z, size) in enumerate(pine_spots()):
+        with m.at(x, y, z, scale=size):
             for i, (height, r) in enumerate(PINE_TIERS):
                 count = m.q(10, 2)
                 for k in range(count):
@@ -78,6 +76,6 @@ def build(m):
             with m.at(0, 0, 1.27):
                 star(m, 0.1)
 
-    # A present beside the heap of tubes at the bottom, in front of the race banner.
+    # A present in front of the race banner.
     with m.at(-2.36, -3.3, 0, turn=-35):
         light_present(m, 0.24, RED, GOLD)

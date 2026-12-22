@@ -40,6 +40,6 @@ export default defineConfig({
   // A Dark Room's page has no origin in its sandbox, and fetches its sounds as another site would. GitHub Pages allows it.
   server: { cors: true },
   preview: { cors: true },
-  // The longest take a second or two. The limit is only for one that never ends, not for a busy computer.
+  // The longest take several seconds. The limit is only for one that never ends, not for a busy computer.
   test: { include: ["tests/unit/**/*.test.ts"], testTimeout: 120_000 },
 })

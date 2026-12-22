@@ -1,15 +1,15 @@
-"""The forest's tall pine: a bare brown trunk that penguins walk right up to, and snowy boughs from above their heads."""
+"""The forest's tall pine: a bare brown trunk that penguins walk right up to, as tall as two of them, and snowy boughs above that."""
 
 import math
 
 from lib import SNOW, SNOW_SHADE
 
-BARK = "#7a5539"
-BARK_DARK = "#5e402c"
+BARK = "#80624f"
+BARK_DARK = "#62493b"
 NEEDLES = "#34694a"
 NEEDLES_LIGHT = "#4f8c5a"
 
-TIERS = ((0.72, 0.72, 0.8), (1.16, 0.58, 0.72), (1.58, 0.44, 0.64), (1.96, 0.3, 0.72))
+TIERS = ((1.12, 0.74, 0.8), (1.56, 0.6, 0.72), (1.98, 0.46, 0.64), (2.36, 0.31, 0.72))
 """Each layer of boughs: the height of its rim, its reach and its own height."""
 
 
@@ -46,13 +46,11 @@ def boughs(m, z, r, h, points, turn, snow=0.8):
 
 def build(m):
     n = m.q(20, 7)
-    m.lathe(
-        [(0.15, 0), (0.105, 0.1), (0.085, 0.5), (0.07, 0.95)], lambda f: BARK_DARK if f.normal.x > 0.55 else BARK, sides=n, smooth=False
-    )
+    m.lathe([(0.2, 0), (0.15, 0.1), (0.125, 0.5), (0.105, 1.35)], lambda f: BARK_DARK if f.normal.x > 0.55 else BARK, sides=n, smooth=False)
     for k in range(3):  # roots
         with m.at(turn=k * 120 + 40):
-            m.tube([(0.06, 0, 0.09), (0.15, 0, 0.05), (0.24, 0.02, 0.034)], 0.035, BARK, sides=m.q(8, 4))
+            m.tube([(0.08, 0, 0.12), (0.18, 0, 0.06), (0.245, 0.02, 0.03)], 0.045, BARK, sides=m.q(8, 4))
     for i, (z, r, h) in enumerate(TIERS):
         boughs(m, z, r, h, m.q(9, 8 - i), turn=i * 0.55)
-    with m.at(z=2.58):
+    with m.at(z=2.98):
         m.lathe([(0.1, -0.04), (0.055, 0.09), (0, 0.2)], SNOW, sides=m.q(16, 6))

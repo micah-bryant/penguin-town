@@ -1,6 +1,9 @@
 interface CatalogEntry {
   name: string
-  /** Only buildings can be entered. Places are outdoors, and penguins go there. Props are scenery. */
+  /**
+   * Buildings can be entered. Places are outdoors, and penguins go there. Props are everything else that stands about;
+   * the manhole is the only one that leads into a room: WAYS_DOWN in rooms.ts.
+   */
   kind: "building" | "place" | "prop"
   /** How much ground it takes when not turned, in tiles, with its Christmas decorations; the front faces the +depth side. */
   width: number
@@ -30,7 +33,7 @@ const gate = (name: string, width: number, depth: number, gap: number): CatalogE
 /** Everything that stands on the island. Each has a model of the same name. */
 const CATALOG = {
   coffeeShop: building("Coffee Shop", 1.95, 1.9),
-  pizzaParlor: building("Pizza Parlor", 3, 1.95),
+  pizzaParlor: building("Pizza Parlor", 1.9, 1.95),
   surfShop: building("Surf Shop", 2.95, 1.95),
   giftShop: building("Gift Shop", 2, 1.9),
   sportShop: building("Sport Shop", 2, 2),
@@ -43,12 +46,12 @@ const CATALOG = {
   mall: building("Mall", 3.3, 2.85),
   theater: building("Theater", 3.55, 3),
   igloo: building("Igloo", 1.75, 2),
-  iceRink: building("Ice Rink", 6, 5),
   school: building("School", 4, 2.8),
   dojo: building("Dojo", 3, 3),
-  sledMountain: building("Sled Mountain", 7, 7),
   lighthouse: building("Lighthouse", 1.9, 1.9),
-  snowForts: place("Snow Forts", 5, 6),
+  sledMountain: place("Sled Mountain", 7, 7),
+  iceRink: place("Ice Rink", 6, 5),
+  snowForts: place("Snow Forts", 5.6, 6),
   petPark: place("Pet Park", 6, 6),
   cove: place("Cove", 6, 6),
   dock: place("Dock", 6, 6),
@@ -67,12 +70,15 @@ const CATALOG = {
   rockPile: prop("Rocks", 1, 0.75),
   // In the Town, the Plaza, the Ski Village and the stadium.
   planter: prop("Planter", 1.1, 1.2),
-  manhole: { ...prop("Manhole", 0.55, 0.55), flat: true },
+  cafeTable: prop("Cafe Table", 1.4, 0.62),
+  pizzaTable: prop("Pizza Table", 1.4, 0.62),
+  petGate: gate("Pet Park Gate", 1.74, 0.5, 0.8),
+  manhole: { ...prop("Manhole", 0.85, 0.85), flat: true },
   toursBooth: prop("Tours", 1.1, 0.95),
   villageGate: gate("Village Gate", 1.85, 0.45, 1),
   woodRail: prop("Rail", 1.5, 0.25),
   stadiumBooth: prop("Stadium Booth", 2.35, 1.35),
-  snackStand: prop("Snack Stand", 1.4, 1),
+  snackStand: prop("Snack Stand", 1.9, 1.2),
   bleachers: prop("Stands", 2.45, 1.15),
   fishDogCart: prop("Fish Bun Cart", 0.95, 0.85),
   // In the forest and on the Beach.
@@ -81,11 +87,13 @@ const CATALOG = {
   stump: prop("Stump", 0.85, 0.85),
   fallenLog: prop("Fallen Log", 1.8, 0.6),
   forestCave: prop("Cave", 4.5, 2.65),
-  logSteps: gate("Log Steps", 1.4, 1.4, 1.1),
+  logSteps: gate("Log Steps", 1.4, 2.5, 1.1),
   beachChair: prop("Deck Chair", 0.55, 0.8),
   bucket: prop("Bucket and Spade", 0.6, 0.45),
   beachRocks: prop("Sea Rocks", 1.6, 1),
   driftwood: prop("Driftwood", 1.45, 0.9),
+  seaStack: prop("Sea Stack", 1.1, 1.05),
+  flatRocks: prop("Flat Rocks", 1.6, 1.05),
   // Round the School and the Mine Shack.
   schoolGate: gate("School Gate", 1.7, 0.5, 0.78),
   ironFence: prop("Iron Fence", 1.5, 0.2),

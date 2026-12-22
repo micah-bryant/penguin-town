@@ -67,12 +67,12 @@ function visit(hangout: Hangout, own?: Pet): { moments: Moment[]; walkers: Walke
 
 const ownPet = ({ door }: Hangout) => petAt({ ...door!, y: 0, z: door!.z + PET_DISTANCE, heading: 0 }, 0)
 
-test("there are five things to do, each with a pet of its own waiting there", () => {
-  expect(visits).toHaveLength(5)
+test("there are six things to do, each with a pet of its own waiting there", () => {
+  expect(visits).toHaveLength(6)
   const walkers = new Walkers(5, () => 1)
   walkers.settle(0, visits)
   const homes = [...walkers.residents.values()]
-  expect(homes).toHaveLength(5)
+  expect(homes).toHaveLength(6)
   for (const [i, { x, y, z }] of homes.entries()) {
     expect({ x, y, z }).toMatchObject({ x: visits[i]!.pet!.home.x, y: 0, z: visits[i]!.pet!.home.z })
     for (const other of homes.slice(i + 1)) expect(apart(homes[i]!, other)).toBeGreaterThan(0.3)

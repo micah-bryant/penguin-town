@@ -1,14 +1,14 @@
 """The ice rink at Christmas, after the Ice Rink at the original's Christmas parties of 2008 and 2012: a green garland
 with big bulbs hung along the top of the boards, stopping at the gates so penguins can walk through, two lamp posts
-wound with garland and tied with big red bows in the snow at the deck's corners, a decorated tree and a snowman in
-the others. The ice itself stays clear."""
+wound with garland and tied with big red bows, a decorated tree and a snowman round the boards, and gold stars on the
+pines. The ice itself stays clear."""
 
 import math
 
-from holiday.kit import GREEN, RED, bulbs_along, light_bow, light_tree
+from holiday.kit import GREEN, RED, bulbs_along, light_bow, light_tree, star
 from lib import SNOW
 from models.iceRink import GATE as POSTS
-from models.iceRink import HALF_D, RAIL, outline
+from models.iceRink import HALF_D, PINES, RAIL, outline
 
 GATE = POSTS + 0.05  # half the width the garland leaves open over each gate, past the gate's posts
 
@@ -71,12 +71,15 @@ def build(m):
         m.tube(run, 0.04, GREEN, sides=m.q(8, 4))
         bulbs_along(m, lights, droop=0, spacing=m.q(0.18, 0.26), size=1.5, start=3 * k, wire=False)
 
-    # Lamp posts in the snow at two corners of the deck, their bows turned away from the rink.
-    for x, y, facing in ((-2.6, -2.14, -45), (2.6, 2.14, 135)):
-        with m.at(x, y, 0.08, scale=1.35):
+    # Lamp posts in front of the boards and at the back, their bows turned away from the rink.
+    for x, y, facing in ((-1.75, -2.28, -20), (2.6, 2.14, 135)):
+        with m.at(x, y, scale=1.35):
             lamp_post(m, facing)
-    # The tree in the back left corner, the snowman in the front right, both clear of the boards.
-    with m.at(-2.5, 2.02, 0.05):
+    # The tree in the back left corner, the snowman in front of the boards.
+    with m.at(-2.5, 2.02):
         light_tree(m, 1.15, garland=m.full)
-    with m.at(2.6, -2.14, 0.12, turn=45, scale=1.3):
+    with m.at(1.75, -2.28, turn=20, scale=1.3):
         snowman(m)
+    for x, y in PINES:
+        with m.at(x, y, 1.3):
+            star(m, 0.13)

@@ -40,13 +40,15 @@ TABLE = (1.5, 1.3)
 TABLE_TOP, TABLE_SEAT, TABLE_REACH = 0.46, 0.26, 0.5
 BENCH = (-2.1, 1.45)
 """Facing the shore end of the pier, its seat 0.247 high."""
-SHORE_POSTS, SHORE_SAG = ((2.2, -0.45), (2.38, 0.12), (2.42, 0.7)), 0.08
+LANTERN = (0.12, -0.62)
+"""On the snow by the shore, between the pier and the tubes."""
+SHORE_POSTS, SHORE_SAG = ((2.2, -0.45), (2.38, 0.12), (2.46, 0.7), (2.5, 1.32)), 0.08
 BUOY_POSTS, BUOY_SAG = ((-2.2, 0.38), (-1.92, -0.1)), 0.05
 """Two fences of short posts, with how far the rope between each pair sags."""
 ROPE_HIGH = 0.3
 PINES = ((-2.5, 2.5, 1.0), (2.58, 2.02, 0.8))
 ROCKS = ((0.3, -1.5, 0.27), (0.8, -1.72, 0.2), (2.66, -1.7, 0.27), (-2.62, -0.55, 0.26), (1.75, -2.3, 0.34))
-"""At the water's edge, as on the original's shore, and the largest out in the sea: x, y and how big."""
+"""At the water's edge, and the largest out in the sea: x, y and how big."""
 
 
 def ripples(m):
@@ -201,6 +203,20 @@ def rope_posts(m, posts, sag_by):
     m.tube(sag([(x, y, ROPE_HIGH) for x, y in posts], sag_by, m.q(8, 4)), 0.017, ROPE, sides=m.q(6, 3))
 
 
+def lantern(m):
+    """On a wooden post with an arm, lit all day."""
+    x, y = LANTERN
+    post(m, x, y, 0.98, 0.1)
+    with m.at(x, y):
+        m.tube([(0, 0, 0.84), (-0.24, 0, 0.88)], 0.022, BEAM, sides=4)
+        with m.at(-0.21, 0, 0.62):
+            m.cyl(0.07, 0.025, IRON, sides=6)
+            with m.at(z=0.025):
+                m.cyl(0.052, 0.12, "#ffe08a", sides=6, material="glow")
+            with m.at(z=0.145):
+                m.cyl(0.085, 0.07, IRON, top=0.015, sides=6)
+
+
 def lifebuoy(m):
     """Red and white, standing up and facing -Y."""
 
@@ -233,6 +249,7 @@ def rock(m, r, seed):
 def build(m):
     ripples(m)
     pier(m)
+    lantern(m)
     with m.at(*TUBES):
         tube_stack(m)
     for (x, y, lean, turn), board in zip(BOARDS, (yellow_board, pink_board)):

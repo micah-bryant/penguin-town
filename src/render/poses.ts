@@ -43,7 +43,7 @@ const FISHING = { every: 9, bite: 6 }
 const clamp = (share: number) => Math.min(1, Math.max(0, share))
 
 /** Goes from 0 to 1 and back as `t` goes from `start` to `end`, and is 0 outside. */
-function during(t: number, start: number, end: number): number {
+export function during(t: number, start: number, end: number): number {
   return t <= start || t >= end ? 0 : Math.sin((Math.PI * (t - start)) / (end - start))
 }
 
@@ -68,6 +68,9 @@ export const pulling = (time: number) => clamp((time % FISHING.every) - FISHING.
 
 /** How far a spade is up with its load, 0 to 1. */
 export const digging = (time: number) => during(time % 1.8, 0.5, 1.6)
+
+/** How far a mug is up at the beak, 0 to 1. */
+export const sipping = (time: number) => during(time % 4, 1, 2.4)
 
 /** Lying on its belly, its feet up behind it and its head raised a little to see where it is going. */
 function lie(stance: Stance) {
@@ -217,7 +220,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   drink(time, stance) {
     sit(stance)
-    const sip = during(time % 4, 1, 2.4)
+    const sip = sipping(time)
     stance.leftForward = 0.8 + sip * 0.7
     stance.leftOut = -0.35
     stance.bow = -sip * 0.16
@@ -289,14 +292,6 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftStep = 0.05
     stance.rightStep = -0.05
   },
-  skate(time, stance) {
-    const push = Math.sin(time * 5)
-    stance.bow = 0.15
-    stance.lean = push * 0.16
-    stance.leftStep = push * 0.08
-    stance.rightStep = -push * 0.08
-    stance.leftOut = stance.rightOut = 0.35
-  },
   /** Sliding down a slope, flippers out like wings. */
   belly(time, stance) {
     lie(stance)
@@ -364,6 +359,34 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   hop(_, stance) {
     stance.leftOut = stance.rightOut = 1.3
     stance.leftToes = stance.rightToes = 0.5
+  },
+  /** Skating with a stick held low in both flippers. */
+  hockey(time, stance) {
+    const push = Math.sin(time * 6)
+    stance.bow = 0.22
+    stance.lean = push * 0.09
+    stance.leftStep = push * 0.07
+    stance.rightStep = -push * 0.07
+    stance.leftForward = 0.95
+    stance.rightForward = 0.7
+    stance.leftOut = stance.rightOut = -0.25
+  },
+  /** Right after a shot or a pass, the stick out in front. */
+  shoot(_, stance) {
+    stance.bow = 0.05
+    stance.lean = -0.12
+    stance.leftStep = -0.08
+    stance.rightStep = 0.08
+    stance.leftForward = 1.35
+    stance.rightForward = 1.1
+    stance.leftOut = stance.rightOut = -0.25
+  },
+  /** Hopping with the stick held up in both flippers. */
+  celebrate(time, stance) {
+    stance.lift = Math.abs(Math.sin(time * 9)) * 0.09
+    stance.leftOut = stance.rightOut = 2.2
+    stance.leftToes = stance.rightToes = 0.3
+    stance.lean = Math.sin(time * 4.5) * 0.1
   },
   /** Hitting a volleyball each time a rally comes round to it, which is at 0. */
   volley(time, stance) {

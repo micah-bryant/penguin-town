@@ -1,4 +1,4 @@
-"""Brick corner cafe with a striped awning, a tall sign and a table outside."""
+"""Brick corner cafe with a striped awning and a tall sign."""
 
 import math
 
@@ -11,7 +11,6 @@ SIGN = "#a8705f"
 RED = "#9c3530"
 GREY = "#474a52"
 GOLD = "#e0b02c"
-TEAL = "#3f8f7f"
 STONE = "#a9574f"
 
 
@@ -22,22 +21,6 @@ def brick_wall(m, w, d, h):
         for i in range(quoins):
             with m.at(x * (w / 2 - 0.02), -d / 2 + 0.02, h * (i + 0.15) / quoins):
                 m.box(0.1 if i % 2 else 0.07, 0.07, h / quoins * 0.7, QUOIN, bevel=0.008)
-
-
-def table(m):
-    m.cyl(0.07, 0.015, "#54433d", sides=m.q(20, 8))
-    m.cyl(0.018, 0.14, "#54433d", sides=m.q(12, 5))
-    with m.at(z=0.14):
-        m.cyl(0.135, 0.02, "#ffffff", sides=m.q(32, 10))
-    with m.at(0.03, -0.02, 0.16):
-        m.cyl(0.02, 0.035, TEAL, top=0.028, sides=m.q(16, 6))
-    for side in (-1, 1):
-        with m.at(side * 0.2, 0.0, 0, turn=side * 12):
-            with m.at(z=0.07):
-                m.box(0.1, 0.11, 0.03, TEAL, bevel=0.01)
-            with m.at(side * 0.05, 0, 0.08, lean=side * 12):
-                m.box(0.025, 0.11, 0.15, TEAL, bevel=0.01)
-            m.cyl(0.03, 0.07, "#54433d", sides=m.q(12, 5))
 
 
 def build(m):
@@ -150,6 +133,3 @@ def shop(m):
     with m.at(-0.82, -0.36, 1.66):
         m.ball(0.06, GOLD, scale=(1, 1, 0.8), sides=m.q(20, 7))
         m.tube([(0, 0, 0.0), (0.01, 0, 0.1), (0.07, 0.02, 0.14), (0.13, 0.05, 0.1), (0.14, 0.1, 0.0)], 0.02, GOLD)
-
-    with m.at(0.42, -0.69, scale=1.25):
-        table(m)

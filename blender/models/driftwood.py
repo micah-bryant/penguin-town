@@ -1,4 +1,4 @@
-"""A bleached log washed up on the sand, with a few loose planks. The planks are flat enough to walk over."""
+"""A bleached log washed up on the shore, with a few loose planks. The planks are flat enough to walk over."""
 
 import math
 

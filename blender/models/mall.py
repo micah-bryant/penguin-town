@@ -9,7 +9,7 @@ GREEN_DARK = "#2f6040"
 LIGHT = "#74ad70"
 BRICK = "#d98548"
 CREAM = "#eadfc6"
-GOLD = "#f2cb45"
+GOLD, GOLD_DARK = "#f2cb45", "#b98c1e"
 
 
 def ribs(m, w, reach, rise, count, left, right):
@@ -22,6 +22,29 @@ def ribs(m, w, reach, rise, count, left, right):
         with m.at(x, 0, 0, tilt=angle), m.at(y=length / 2):
             m.box(0.035, length, 0.04, GREEN_DARK)
     m.tube([(w / 2, 0, 0.02), (w / 2 - right, reach, rise + 0.02)], 0.035, GREEN_DARK)
+
+
+EMBLEM = (0.31, 1.56)
+"""How big the round emblem on the gable is, and how high its middle."""
+
+
+def emblem(m, r):
+    """A shopping bag with a snowflake on it, on a blue round in a golden ring, facing -Y."""
+    with m.at(y=0.02, tilt=90):
+        m.cyl(r, 0.1, GOLD_DARK, sides=m.q(48, 18))
+        m.lathe([(r, 0.1), (r * 0.94, 0.125), (r * 0.84, 0.1)], GOLD, sides=m.q(48, 18), smooth=False, open_ends=(True, True))
+        m.cyl(r * 0.86, 0.105, "#2f86c8", sides=m.q(48, 18))
+    with m.at(y=-0.125, z=-r * 0.12):
+        m.slab([(-0.4 * r, -0.44 * r), (0.4 * r, -0.44 * r), (0.48 * r, 0.3 * r), (-0.48 * r, 0.3 * r)], 0.045, "#e0483a")
+        m.tube(
+            [(-0.2 * r, 0, 0.28 * r), (-0.16 * r, 0, 0.6 * r), (0.16 * r, 0, 0.6 * r), (0.2 * r, 0, 0.28 * r)],
+            0.05 * r,
+            "#f7ead0",
+            sides=m.q(8, 4),
+        )
+        for turn in (0, 60, 120):
+            with m.at(0, -0.006, -0.07 * r, lean=turn), m.at(z=-0.28 * r):
+                m.box(0.085 * r, 0.014, 0.56 * r, "#ffffff")
 
 
 def build(m):
@@ -106,6 +129,10 @@ def build(m):
                     m.box(0.03, 0.03, 0.2, "#d7dde0")
             with m.at(0, -0.12):
                 m.box(1.7, 0.3, 0.03, "#b5aba0")
+
+        # The emblem at the top of the gable.
+        with m.at(0, front - 0.13, EMBLEM[1]):
+            emblem(m, EMBLEM[0])
 
         # Sign.
         with m.at(0, front + 0.3, 1.8, tilt=4):

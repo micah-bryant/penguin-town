@@ -63,7 +63,7 @@ test("chairs, skateboards, tubes and pets are drawn by the penguins that use the
     const feet = drawn(penguins)
     for (const kind of ["tube", "chair", "skateboard"] as const)
       // The first tube is the one behind the boat.
-      for (const each of drawn(gearMesh(kind)).slice(kind === "tube" ? 1 : 0))
+      for (const each of drawn(gearMesh(kind === "chair" ? "liftChair" : kind)).slice(kind === "tube" ? 1 : 0))
         furthest[kind] = Math.max(furthest[kind], Math.min(...feet.map((penguin) => penguin.distanceTo(each))))
   }
   for (const kind of ["tube", "chair", "skateboard"] as const) {

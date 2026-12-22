@@ -1,4 +1,5 @@
-"""Phone office: giant handsets beside the door and a round phone badge on the roofline."""
+"""Phone office: giant handsets beside the door, a round phone badge on the roofline, and a lattice mast with a dish on
+the roof."""
 
 import math
 
@@ -10,6 +11,7 @@ TRIM = "#a85f3c"
 SIGN = "#5a4fd0"
 PHONE = "#c8dcd8"
 PHONE_DARK = "#8fa9a6"
+MAST_STEEL = "#6d7686"
 
 
 def handset(m, length, r):
@@ -20,6 +22,36 @@ def handset(m, length, r):
             m.lathe([(r * 0.8, 0), (r, 0.06), (r, 0.15), (r * 0.8, 0.18), (0, 0.18)], PHONE, sides=m.q(28, 9))
             with m.at(z=0.181):
                 m.cyl(r * 0.5, 0.008, PHONE_DARK, sides=m.q(20, 7))
+
+
+MAST, MAST_HEIGHT = (0.38, 0.5, 2.02), 1.15
+"""Where the mast stands on the roof, and how tall it is."""
+
+
+def mast(m):
+    """Three legs leaning together, braced in zigzags, with a dish halfway up that faces the front and the sky."""
+
+    def leg(k, up):
+        angle = math.radians(120 * k + 90)
+        reach = 0.2 - 0.15 * up
+        return (reach * math.cos(angle), reach * math.sin(angle), MAST_HEIGHT * up)
+
+    bays = 4
+    for k in range(3):
+        m.tube([leg(k, 0), leg(k, 1)], 0.018, MAST_STEEL, sides=m.q(8, 3))
+        zigzag = [leg(k + i % 2, i / bays) for i in range(bays + 1)]
+        m.tube(zigzag, 0.011, MAST_STEEL, sides=m.q(6, 3))
+    with m.at(z=MAST_HEIGHT):
+        m.cyl(0.07, 0.03, TRIM, sides=m.q(16, 6))
+        m.cyl(0.012, 0.2, MAST_STEEL, sides=m.q(8, 4))
+        with m.at(z=0.21):
+            m.ball(0.035, "#f0a52e", sides=m.q(16, 6), material="glow")
+    with m.at(-0.02, -0.12, MAST_HEIGHT * 0.56, turn=-28, tilt=62):
+        dish = [(0.03, -0.02), (0.15, 0.02), (0.24, 0.1), (0.225, 0.1), (0.14, 0.04), (0, 0.015)]
+        m.lathe(dish, "#eef1f4", sides=m.q(32, 12))
+        m.cyl(0.01, 0.17, MAST_STEEL, sides=m.q(8, 3))
+        with m.at(z=0.17):
+            m.ball(0.03, SIGN, sides=m.q(16, 6))
 
 
 def build(m):
@@ -42,6 +74,8 @@ def build(m):
                     for z in (0.45, 1.35):
                         with m.at(shift, 0, z):
                             m.window(0.24, 0.34, TRIM, pane=GLASS, bars=(0, 1), border=0.04)
+    with m.at(*MAST):
+        mast(m)
     with m.at(0, front):
         # Badge with a handset on it.
         with m.at(0, -0.06, 1.72):

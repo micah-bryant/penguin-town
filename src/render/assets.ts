@@ -2,7 +2,6 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CHRISTMAS } from "../christmas"
-import { THING_TYPES, type ThingType } from "../sim/catalog"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import type { Point, RoomPlan } from "../sim/visitors"
 
@@ -124,7 +123,7 @@ function toModel(scene: THREE.Group): Model {
   return model
 }
 
-export const loadModel = async (name: string) => toModel(await loadScene(name))
+const loadModel = async (name: string) => toModel(await loadScene(name))
 
 /** The penguin, in separate limbs so that poses can move them. */
 export async function loadPenguin(): Promise<Limb[]> {
@@ -145,7 +144,7 @@ export interface Room {
   /** The places the model marks for penguins. */
   plan: RoomPlan
   /** Where the ways to other rooms are, for the player. */
-  doors: Point[]
+  doors: Partial<Record<RoomName, Point>>
   /** The doorway that penguins come in by. */
   entrance: Point
   /** What the player can tap to play a game, such as a table or an arcade machine. */
@@ -163,18 +162,17 @@ export function entranceOf({ aisle }: Pick<RoomPlan, "aisle">): Point {
 
 export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
-  const doors: Point[] = []
+  const doors: Room["doors"] = {}
   const games: Room["games"] = []
-  const plan: RoomPlan = { spots: [], starts: [], aisle: [] }
+  const plan: RoomPlan = { spots: [], aisle: [] }
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
-    const [, kind] = name.match(/^([a-zA-Z]+)-\d+$/) ?? []
+    const [, kind, to] = name.match(/^([a-zA-Z]+)(?:_([a-zA-Z]+))?-\d+$/) ?? []
     if (!kind) continue
     const { x, y, z } = position
-    if (kind === "door") doors.push({ x, y, z })
+    if (kind === "door") doors[to as RoomName] = { x, y, z }
     else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
-    else if (kind === "start") plan.starts.push({ x, y, z })
     else {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
       plan.spots.push({
@@ -190,8 +188,8 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }
 }
 
-/** Everything that stands on the island. Rejects if any file can't be fetched. */
-export async function loadTownModels(): Promise<Record<ThingType, Model>> {
-  const models = await Promise.all(THING_TYPES.map(loadModel))
-  return Object.fromEntries(THING_TYPES.map((type, i) => [type, models[i]])) as Record<ThingType, Model>
+/** Several models, by their names. Rejects if any file can't be fetched. */
+export async function loadModels<Name extends string>(names: readonly Name[]): Promise<Record<Name, Model>> {
+  const models = await Promise.all(names.map(loadModel))
+  return Object.fromEntries(names.map((name, i) => [name, models[i]])) as Record<Name, Model>
 }

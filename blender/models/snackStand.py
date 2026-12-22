@@ -1,97 +1,172 @@
-"""The snack stand: a rounded counter under a scalloped awning, a pot of soup, fish on sticks, buns and popcorn, and a
-lamp-lit purple sign, after the original's."""
+"""The snack shed: plank walls with a door in the side, a kitchen behind a wide counter under a striped awning, and a
+purple sign as wide as the front with three lamps over it, after the original's."""
 
 import math
 
-COUNTER, COUNTER_LIGHT, TRIM = "#8f7664", "#a38a77", "#f5edd0"
-PINK, PURPLE, LIME = "#c98ab8", "#5c3a86", "#c8e85a"
-WOOD, WOOD_DARK, STEEL, DARK = "#a88f7c", "#6b5646", "#aab2c2", "#2e4238"
-FISH = ("#8fb6d8", "#e8a15c", "#b8a4d6")
-WIDE, DEEP = 1.24, 0.72
-FRONT = -DEEP / 2
-TOP = 0.36
-ROOF = 1.02
+PLANKS, DARK_PLANK, TRIM = ("#a48a78", "#957b6a"), "#6b5148", "#f3eee2"
+PINK, CREAM, LILAC, PURPLE, TILE, LIME = "#dfa3d0", "#f7f0a4", "#cdb7ea", "#5b3a8c", "#6d4aa2", "#c8f06a"
+STEEL, STEEL_DARK, SLATE, INSIDE = "#aab2c2", "#7d8696", "#4b4a58", "#6d4b52"
+WIDE, FRONT, BACK = 1.36, -0.3, 0.5
+COUNTER, WALL = 0.3, 0.84
+"""How high the counter and the walls are."""
 
 
-def outline(grow, z, count):
-    """The counter from above, its front corners round: counter-clockwise from the back right."""
-    w, r = WIDE / 2 + grow, 0.2 + grow
-    points = [(w, DEEP / 2 + grow, z), (-w, DEEP / 2 + grow, z)]
-    for cx, start in ((-(w - r), math.pi), (w - r, 1.5 * math.pi)):
-        for k in range(count + 1):
-            a = start + math.pi / 2 * k / count
-            points.append((cx + r * math.cos(a), FRONT - grow + r + r * math.sin(a), z))
-    return points
+def planks(m, length, h, count):
+    """A wall of upright planks along X, standing on the origin and facing -Y."""
+    m.box(length, 0.05, h, PLANKS[1])
+    with m.at(y=-0.027):
+        stripes(m, length, h, count)
 
 
-def fish(m, color):
-    """A grilled fish standing nose up on a stick."""
-    m.tube([(0, 0, 0), (0, 0, 0.09)], 0.006, WOOD, sides=3)
-    with m.at(z=0.13):
-        m.lathe([(0, -0.055), (0.03, 0), (0, 0.06)], color, sides=m.q(14, 5), squash=0.55)
-        with m.at(y=-0.006, z=-0.075):
-            m.slab([(-0.03, 0), (0.03, 0), (0, 0.035)], 0.012, color, back_face=True)
+def stripes(m, length, h, count, colors=PLANKS):
+    """Upright stripes by turns in two colors, as thin as paint."""
+    rows = [[(length * (k / count - 0.5), 0, z) for k in range(count + 1)] for z in (0, h)]
+    m.sheet(rows, lambda f: colors[int((f.calc_center_median().x / length + 0.5) * count) % 2])
+
+
+def food(m):
+    """On the counter, from the left: ketchup and mustard, a golden fish, a drink, a slice of pizza and the till."""
+    for x, color in ((-0.58, "#d8342c"), (-0.51, "#f0c030")):
+        with m.at(x, 0.03):
+            m.lathe([(0.026, 0), (0.026, 0.07), (0.008, 0.11), (0, 0.11)], color, sides=m.q(14, 6), open_ends=(True, False))
+    with m.at(-0.28, -0.02, 0.03, turn=-14):
+        with m.at(lean=90):
+            m.lathe([(0, -0.11), (0.05, -0.01), (0.028, 0.08), (0, 0.1)], "#f0a93a", sides=m.q(14, 6), squash=0.9)
+        with m.at(0.12, 0, -0.03):
+            m.box(0.03, 0.03, 0.09, "#e08a2a", top=(1.6, 1))
+    with m.at(0.02, 0):
+        m.cyl(0.032, 0.1, "#4a78c8", top=0.042, sides=m.q(16, 7))
+        with m.at(z=0.045):
+            m.cyl(0.0385, 0.025, "#ffffff", top=0.041, sides=m.q(16, 7))
+        for lean in (-8, 10):
+            with m.at(0, 0, 0.08, lean=lean):
+                m.box(0.01, 0.01, 0.1, "#ffffff")
+    with m.at(0.22, -0.01):
+        m.cyl(0.085, 0.012, "#ffffff", sides=m.q(24, 9))
+        with m.at(z=0.012):
+            m.loft([[(-0.05, -0.035, z), (0.06, -0.01, z), (-0.03, 0.05, z)] for z in (0, 0.018)], "#f2b84a")
+    with m.at(0.5, 0.05, turn=8):
+        m.box(0.2, 0.15, 0.07, STEEL)
+        with m.at(0, 0.03, 0.07):
+            m.box(0.18, 0.08, 0.08, STEEL_DARK, top=(1, 0.6))
+            with m.at(0, -0.032, 0.035, tilt=-12):
+                m.box(0.09, 0.012, 0.03, "#d8f0c0", material="glow")
+
+
+def kitchen(m):
+    """What shows behind the counter: a stove with a pan, an oven on a shelf and a picture of the menu."""
+    with m.at(0, BACK - 0.06):
+        m.box(WIDE - 0.08, 0.02, WALL, INSIDE)
+    with m.at(0.28, 0.3):
+        m.box(0.42, 0.24, 0.42, STEEL)
+        with m.at(z=0.42):
+            m.box(0.42, 0.24, 0.015, "#33363f")
+            m.cyl(0.075, 0.03, "#22252b", sides=m.q(18, 8))
+            with m.at(z=0.03):
+                m.cyl(0.06, 0.006, "#f2b84a", sides=m.q(18, 7))
+            with m.at(0.11, -0.03, 0.02):
+                m.box(0.09, 0.015, 0.012, "#22252b")
+    with m.at(-0.22, 0.32):
+        m.box(0.34, 0.2, 0.4, "#8a6a50")
+        with m.at(z=0.4):
+            m.box(0.26, 0.18, 0.16, TRIM)
+            with m.at(-0.03, -0.092, 0.03):
+                m.box(0.15, 0.01, 0.1, "#3a4a5c")
+
+
+def sign(m):
+    """As wide as the front, standing on its origin: letters on purple tiles between bubbles, in a lilac frame."""
+    w, h = WIDE + 0.1, 0.4
+    m.box(w, 0.07, h, LILAC)
+    with m.at(0, -0.04, 0.035):
+        m.box(w - 0.07, 0.02, h - 0.07, PURPLE)
+        for z, colors in ((0, (TILE, PURPLE)), (0.165, (PURPLE, TILE))):
+            with m.at(0, -0.012, z):
+                stripes(m, w - 0.07, 0.165, 8, colors)
+    with m.at(0, -0.054, 0.2):
+        m.text("SNACKS", 0.21, "#2c5a30", depth=0.006, bold=0.055, width=0.99)
+        with m.at(0, -0.008):
+            m.text("SNACKS", 0.2, LIME, depth=0.01, bold=0.012, width=0.95)
+    for x, z, r, color in (
+        (-0.6, 0.27, 0.05, "#f0a860"),
+        (-0.62, 0.12, 0.034, "#f27ab0"),
+        (0.6, 0.29, 0.034, "#f27ab0"),
+        (0.6, 0.14, 0.052, "#f0a860"),
+    ):
+        with m.at(x, -0.053, z, tilt=90):
+            m.lathe([(r, 0), (0, 0.004)], color, sides=m.q(20, 8), smooth=False, open_ends=(True, False))
+            with m.at(z=0.005):
+                m.lathe([(r * 0.62, 0), (0, 0.004)], PURPLE, sides=m.q(20, 7), smooth=False, open_ends=(True, False))
+    for x in (-0.44, 0, 0.44):  # a lamp on a bent arm
+        m.tube([(x, 0, h - 0.02), (x, -0.02, h + 0.11), (x, -0.12, h + 0.12), (x, -0.145, h + 0.05)], 0.012, STEEL_DARK, sides=m.q(10, 4))
+        with m.at(x, -0.145, h - 0.005, tilt=-14):
+            m.lathe([(0.085, 0), (0.03, 0.05), (0, 0.065)], "#e8dfae", sides=m.q(24, 9), open_ends=(True, False))
+            m.lathe([(0, -0.03), (0.035, 0.005)], "#fff3b0", sides=m.q(16, 7), open_ends=(False, True), material="glow")
+
+
+def side_door(m):
+    """In the right-hand wall, with a window and a lamp over it, and a life ring beside it."""
+    m.box(0.3, 0.03, 0.64, "#4a55b0")
+    with m.at(0, -0.012):
+        m.box(0.25, 0.03, 0.6, "#6d7be0")
+        with m.at(0, -0.012, 0.32):
+            m.box(0.15, 0.02, 0.19, "#9fd4ea")
+        with m.at(0.09, -0.02, 0.24):
+            m.box(0.02, 0.02, 0.07, TRIM)
+    with m.at(0, -0.09, 0.7):
+        m.lathe([(0.06, 0), (0.02, 0.04), (0, 0.05)], "#e8dfae", sides=m.q(18, 7))
+        with m.at(0, 0.045, 0.03):
+            m.box(0.015, 0.09, 0.015, STEEL_DARK)
+    with m.at(-0.3, -0.06, 0.14, tilt=78):
+        n = m.q(28, 12)
+        rows = []
+        for r, z in ((0.06, 0), (0.1, 0.03), (0.14, 0)):
+            rows.append([(r * math.cos(math.tau * k / n), r * math.sin(math.tau * k / n), z) for k in range(n + 1)])
+        m.sheet(rows[::-1], "#e2473c", smooth=True)
 
 
 def build(m):
-    with m.at(0, 0.045):
-        n = m.q(10, 3)
-        m.loft([outline(0, 0, n), outline(0, TOP, n)], lambda f: COUNTER_LIGHT if round(f.calc_center_median().x * 9) % 2 else COUNTER)
-        m.loft([outline(0.02, 0, n), outline(0.015, 0.06, n)], TRIM, open_ends=(True, False))
-        with m.at(z=TOP):
-            m.loft([outline(0.05, 0, n), outline(0.05, 0.04, n)], TRIM)
-        # The food.
-        with m.at(z=TOP + 0.04):
-            with m.at(-0.42, -0.16):  # soup
-                m.lathe(
-                    [(0.09, 0), (0.105, 0.05), (0.1, 0.12), (0.085, 0.12), (0.08, 0.1)], STEEL, sides=m.q(28, 9), open_ends=(True, True)
-                )
-                with m.at(z=0.1):
-                    m.lathe([(0.088, 0), (0, 0.004)], "#e08a3a", sides=m.q(28, 9), open_ends=(True, False))
-                m.tube([(0.03, 0, 0.09), (0.11, 0.03, 0.22)], 0.009, WOOD_DARK, sides=m.q(8, 3))
-            with m.at(-0.13, -0.17):  # fish on sticks, in a block
-                m.box(0.27, 0.1, 0.045, WOOD_DARK)
-                for k in range(3):
-                    with m.at(-0.085 + 0.085 * k, 0, 0.03):
-                        fish(m, FISH[k])
-            with m.at(0.2, -0.19):  # a tray of buns
-                m.box(0.25, 0.17, 0.02, STEEL)
-                for x, y in ((-0.065, -0.035), (0.03, -0.035), (-0.02, 0.04), (0.075, 0.035)):
-                    with m.at(x, y, 0.02):
-                        m.lathe([(0.045, 0), (0.04, 0.03), (0, 0.048)], "#d99a52", sides=m.q(18, 6), open_ends=(True, False))
-            with m.at(0.47, -0.15):  # popcorn
-                m.box(0.12, 0.1, 0.13, "#d9503f", top=(1.25, 1.25))
-                with m.at(z=0.02):
-                    m.box(0.05, 0.12, 0.1, TRIM, top=(1.2, 1.18))
-                for x, y in ((-0.04, 0), (0.035, 0.015), (0, -0.02)):
-                    with m.at(x, y, 0.14):
-                        m.lathe([(0, -0.03), (0.042, 0), (0, 0.04)], "#fff0bd", sides=5, smooth=False)
-        # Posts, the back wall and the awning.
+    with m.at(0, FRONT):
+        planks(m, WIDE, COUNTER, 9)
+        with m.at(z=-0.001):
+            m.box(WIDE + 0.03, 0.08, 0.05, DARK_PLANK)
+        with m.at(0, 0.03, COUNTER):
+            m.box(WIDE + 0.05, 0.25, 0.03, TRIM)
+            with m.at(0, -0.02, 0.03):
+                food(m)
         for side in (-1, 1):
-            for y in (FRONT + 0.1, DEEP / 2 - 0.05):
-                with m.at(side * (WIDE / 2 - 0.05), y, TOP):
-                    m.cyl(0.026, ROOF - TOP - (0.2 if y < 0 else 0.05), WOOD_DARK, sides=m.q(14, 5))
-        with m.at(0, DEEP / 2 - 0.05, TOP):
-            m.box(WIDE - 0.1, 0.04, ROOF - TOP - 0.02, WOOD)
-            with m.at(0, -0.03, 0.29):
-                m.box(0.8, 0.02, 0.24, DARK)  # the menu
-                for k in range(3):
-                    with m.at(-0.2, -0.012, 0.045 + 0.065 * k):
-                        m.box(0.22 + 0.05 * (k % 2), 0.006, 0.014, TRIM)
-                    with m.at(0.24, -0.012, 0.045 + 0.065 * k):
-                        m.box(0.09, 0.006, 0.014, "#f0c35a")
-        with m.at(0, DEEP / 2, ROOF):
-            m.awning(WIDE + 0.14, DEEP + 0.14, 0.2, (PINK, "#f2e27a"), 7, frill=0.07)
-        with m.at(0, DEEP / 2 - 0.09, ROOF - 0.005):
-            m.snow(WIDE + 0.1, 0.24, 0.06, drip=0.04, seed=9, detail=0.8)
-        # The sign, with lamps along it, and a steaming bowl.
-        with m.at(0, 0.03, ROOF + 0.1):
-            for x in (-0.38, 0.38):
-                with m.at(x, 0.034, -0.18):
-                    m.box(0.04, 0.04, 0.16, WOOD_DARK)
-            m.slab([(-0.52, -0.05), (0.52, -0.05), (0.56, 0.09), (0.48, 0.21), (-0.48, 0.21), (-0.56, 0.09)], 0.06, PURPLE, back_face=True)
-            with m.at(0, -0.004, 0.08):
-                m.text("SNACKS", 0.14, LIME, depth=0.012, width=0.82)
-            for x in (-0.42, -0.31, -0.2, 0.2, 0.31, 0.42):
-                with m.at(x, 0.03, 0.235):
-                    m.lathe([(0, -0.03), (0.026, 0), (0, 0.03)], "#ffe28a", sides=m.q(12, 4), material="glow")
+            with m.at(side * (WIDE / 2 - 0.03), 0, COUNTER):
+                m.box(0.07, 0.06, WALL - COUNTER, DARK_PLANK)
+        with m.at(-WIDE / 2 + 0.06, -0.045, 0.42, lean=-4):  # the menu, in chalk
+            m.box(0.19, 0.02, 0.24, "#a5744a")
+            with m.at(0, -0.008, 0.015):
+                m.box(0.16, 0.02, 0.21, "#2f5a4c")
+                for k in range(4):
+                    with m.at(-0.01 * (k % 2), -0.012, 0.035 + 0.042 * k):
+                        m.box(0.1 - 0.02 * (k % 2), 0.004, 0.012, "#cfe8d8")
+        with m.at(0, -0.01, WALL - 0.03):
+            m.awning(WIDE + 0.06, 0.2, 0.15, (PINK, CREAM), 9, frill=0.05)
+        with m.at(0, -0.045, WALL - 0.04):
+            sign(m)
+    middle, deep = (FRONT + BACK) / 2, BACK - FRONT
+    for side in (-1, 1):
+        with m.at(side * WIDE / 2, middle, turn=side * 90):
+            planks(m, deep, WALL, 5)
+            if side > 0:
+                with m.at(0.08, -0.03):
+                    side_door(m)
+    with m.at(0, BACK, turn=180):
+        planks(m, WIDE + 0.05, WALL, 9)
+    kitchen(m)
+    with m.at(0, middle + 0.04, WALL - 0.01, tilt=-2):  # the roof, with snow and a stovepipe
+        m.box(WIDE + 0.16, deep + 0.06, 0.06, SLATE)
+        with m.at(0, 0.06, 0.06):
+            m.snow(WIDE + 0.1, deep - 0.08, 0.07, drip=0.05, seed=9, detail=0.9)
+        with m.at(0.45, 0.16, 0.06):
+            m.cyl(0.05, 0.2, STEEL, sides=m.q(16, 7))
+            with m.at(z=0.21):
+                m.cyl(0.085, 0.06, STEEL_DARK, top=0, sides=m.q(16, 7))
+    with m.at(-0.84, -0.12):  # a full bin
+        m.cyl(0.075, 0.2, STEEL, top=0.09, sides=m.q(20, 9))
+        with m.at(z=0.2):
+            m.lathe([(0.082, 0), (0.05, 0.035), (0, 0.045)], "#e9e4d6", sides=m.q(14, 6), smooth=False, open_ends=(True, False))

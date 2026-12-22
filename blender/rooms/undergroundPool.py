@@ -147,7 +147,7 @@ def build(m):
     arch = [(0.46 * math.cos(a), 0.7 + 0.5 * math.sin(a)) for a in (math.pi * k / 8 for k in range(9))]
     with m.at(2.55, D / 2 - 0.04):
         m.tube([(0.48, 0, 0), *((x, 0, z) for x, z in arch), (-0.48, 0, 0)], 0.1, ICE_LIGHT, sides=6)
-        m.spot("door", 0, 0, 0.5)
+        m.way_to("mineShack", 0, 0, 0.5)
 
     # On the left, bricks around the green door to the boiler room.
     with m.at(-W / 2, 0.35, turn=90):
@@ -170,7 +170,7 @@ def build(m):
                     m.box(0.1, 0.04, 0.035, STEEL)
         with m.at(0, -0.24, 0.003):
             f.flat(m, 0.6, 0.3, "#f2e4a0")
-        m.spot("door", 0, -0.1, 0.55)
+        m.way_to("boilerRoom", 0, -0.1, 0.55)
 
     # Ice all around, and icicles above.
     for s, y, length, seed in ((-1, 1.72, 0.7, 1), (-1, -1.35, 1.5, 3), (1, 0.9, 2.2, 2), (1, -1.35, 1.5, 5)):

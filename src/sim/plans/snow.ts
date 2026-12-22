@@ -1,3 +1,4 @@
+import type { Side } from "../hockey"
 import {
   glide,
   type Plan,
@@ -13,26 +14,44 @@ import {
 
 // The Snow Forts, the Ice Rink and Sled Mountain.
 
-/** Laps of an oval on the ice of the Ice Rink. */
-function laps(wide: number, deep: number, count: number, clockwise: boolean): Plan[] {
-  const POINTS = 20
-  const points: Point[] = []
-  for (let k = 1; k <= POINTS * count; k++) {
-    const angle = -Math.PI / 2 + ((clockwise ? -1 : 1) * Math.PI * 2 * k) / POINTS
-    points.push([wide * Math.cos(angle), deep * Math.sin(angle), RINK])
-  }
-  return glide(points, "skate", 2.3)
-}
+/** How high the ice of the Ice Rink is. */
+const ICE = 0.054
+/** Just inside its front gate. */
+const ONTO_THE_ICE: Plan = { at: [0, -1.72, ICE], gait: "hockey", speed: 1.5 }
 
-const RINK = 0.104
+/** Plays hockey for some time, from a point on the ice on. It ends up somewhere else, and goes to the gate from there. */
+const playingHockey = (x: number, y: number, shoots: Side, seconds: number): Visit => ({
+  way: [walk(...ONTO_THE_ICE.at)],
+  doing: [
+    {
+      at: [x, y, ICE],
+      gait: "hockey",
+      speed: 1.5,
+      stay: { pose: "hockey", seconds, look: [shoots * 3, y], shoots },
+    },
+  ],
+  back: [ONTO_THE_ICE],
+})
 
 /** How far behind the middle of Sled Mountain its summit's middle is, BACK in blender/models/sledMountain.py. */
 const SUMMIT_BACK = 1.15
 
-/**
- * A point on Sled Mountain as `ground` in blender/models/sledMountain.py makes it where its runs are, which has no bumps:
- * an angle and 0 to 1 up.
- */
+/** A run down Sled Mountain, from RUNS in blender/models/sledMountain.py: an angle, how far it swings, and from where. */
+interface Run {
+  angle: number
+  swing: number
+  start: number
+}
+const RUNS: Run[] = [
+  { angle: -91, swing: 5, start: 0 },
+  { angle: -125, swing: 6, start: 1 },
+  { angle: -60, swing: 5, start: 0.6 },
+]
+
+/** The angle round the hill of the middle of a run, 0 to 1 up. */
+const middleOf = ({ angle, swing, start }: Run, up: number) => angle + swing * Math.sin(Math.PI * (2.2 * up + start))
+
+/** A point on Sled Mountain as `ground` in blender/models/sledMountain.py makes it on a run: its angle and 0 to 1 up. */
 function hill(degrees: number, up: number): Vector {
   const around = (degrees * Math.PI) / 180
   const front = Math.max(0, -Math.sin(around)) ** 2
@@ -44,16 +63,14 @@ function hill(degrees: number, up: number): Vector {
  * How many rings Sled Mountain's slopes are made of, from the bottom to the top: `levels` in hill() in
  * blender/models/sledMountain.py, in the light model the game shows.
  */
-const HILL_RINGS = 7
-/**
- * The top of the snow on Sled Mountain's summit, as the model has it: hill() lays it at HEIGHT - 0.03 over the top ring
- * of the slopes, which is at HEIGHT, 3.8.
- */
+const HILL_RINGS = 9
+/** The top of the level snow on Sled Mountain's summit, over the top ring of the slopes, which is at 3.8. */
 const SUMMIT = 3.86
 
-/** A point on Sled Mountain, as for `hill`, and which way its slope faces there. */
-function onHill(degrees: number, up: number): Spot {
+/** The middle of a run, 0 to 1 up, and which way its slope faces there. */
+function onRun(run: Run, up: number): Spot {
   const NEAR = 1e-3
+  const degrees = middleOf(run, up)
   const [downX, downY, downUp] = towards(hill(degrees, Math.min(1, up + NEAR)), hill(degrees, Math.max(0, up - NEAR)))
   const [acrossX, acrossY, acrossUp] = towards(hill(degrees - NEAR, up), hill(degrees + NEAR, up))
   const normal = [
@@ -71,8 +88,8 @@ function onHill(degrees: number, up: number): Spot {
  */
 function chairlift(): Plan[] {
   const [low, high] = [
-    [3.172, -2.219, 0.95],
-    [1.572, 1.331, 5.18],
+    [3.332, -2.17, 1.25],
+    [1.793, 1.028, 5.48],
   ] as const
   // A share of the way up the cable, and how far below it the penguin sits.
   const below = (t: number, drop: number): Point => [
@@ -82,9 +99,9 @@ function chairlift(): Plan[] {
   ]
   return [
     walk(3.15, -2.85),
-    walk(3.25, -2.4),
-    walk(3.05, -1.8),
-    ...glide([below(0.11, 0.85), below(0.5, 0.75), below(0.92, 0.75)], "sit", 1, "chair"),
+    walk(3.3, -2.4),
+    walk(3.22, -1.98),
+    ...glide([below(0.17, 0.85), below(0.5, 0.75), below(0.92, 0.75)], "sit", 1, "chair"),
   ]
 }
 
@@ -100,17 +117,37 @@ function halfUp([x, y, up = 0]: Point): Vector {
   return [x / length, y / length, (up + 1) / length]
 }
 
+/** Throws snowballs at the middle of the penguin on another spot. */
+const throwAt = (from: Point, [x, y, up = 0]: Point): Plan => stayAt(from, "throw", 25, [x, y, up + 0.25])
+
+/** Where two penguins throw snowballs at each other on Sled Mountain's summit. */
+const [LEFT_THROWER, RIGHT_THROWER]: [Point, Point] = [
+  [-0.42, 0.62, SUMMIT],
+  [0.75, 1.1, SUMMIT],
+]
+
+/** Sits down on the bench there for a while, `bench` in blender/models/sledMountain.py, and looks out over the island. */
+const ON_THE_BENCH = [
+  walk(-0.55, 0.27, SUMMIT),
+  walk(-1.1, 1.08, SUMMIT),
+  stayAt([-1.01, 1.33, SUMMIT + 0.17], "sit", 20, [-1.45, 0.35]),
+  walk(-1.1, 1.08, SUMMIT),
+  walk(-0.55, 0.27, SUMMIT),
+]
+
 /**
- * Twice up the lift, along the top and down one of the runs on a tube, at `degrees` round the hill, then round its foot
- * back to the lift. The runs are followed ring by ring, as the model is made, so the tube keeps to the snow.
+ * Twice up the lift, along the top and down one of the runs on a tube, then round its foot back to the lift. The first
+ * time up it stops at the top for something else. The runs are followed ring by ring, as the model is made, so the tube
+ * keeps to the snow.
  */
-function sledRuns(degrees: number): Visit {
-  const rings = Array.from({ length: HILL_RINGS }, (_, k) => onHill(degrees, (HILL_RINGS - 1 - k) / HILL_RINGS))
+function sledRuns(run: Run, atTheTop: Plan[]): Visit {
+  const [top, end] = [middleOf(run, 1), middleOf(run, 0)]
+  const rings = Array.from({ length: HILL_RINGS }, (_, k) => onRun(run, (HILL_RINGS - 1 - k) / HILL_RINGS))
   const [first] = rings as [Spot]
   // Leaning halfway where level snow tips over onto the slope at the top and where the slope meets it at the bottom,
   // going over the top ring just under the summit's snow, and a little above the corner at the bottom, which a round
   // tube can't reach into.
-  const [x, y] = hill(degrees, 1)
+  const [x, y] = hill(top, 1)
   const lip: Spot = { at: [x, y, SUMMIT - 0.04], normal: halfUp(first.normal) }
   const bottom = rings.pop()!
   const [bottomX, bottomY, bottomUp = 0] = bottom.at
@@ -122,91 +159,92 @@ function sledRuns(degrees: number): Visit {
   }
   const start: Point = [x * 0.84, y + 0.16 * (SUMMIT_BACK - y), SUMMIT] // a little in from the edge, toward the middle
   const back: Plan[] = []
-  for (let at = degrees + 15; at <= -60; at += 15) back.push(walk(...aroundFoot(at)))
-  const ride = [
+  for (let at = end + 15; at <= -60; at += 15) back.push(walk(...aroundFoot(at)))
+  const ride = (stop: Plan[]) => [
     ...chairlift(),
-    walk(0.95, 0.75, SUMMIT),
+    walk(0.95, 0.42, SUMMIT),
+    ...stop,
     walk(0.6, 0.4, SUMMIT), // behind the runs' signs
     { ...stayAt(start, "sit", 1.5, [x * 1.2, -3]), gear: "tube" as const },
     ...[lip, ...rings, foot].map(({ at, normal }): Plan => ({ at, normal, gait: "sit", speed: 3.2, gear: "tube" })),
-    ...glide([aroundFoot(degrees)], "sit", 1.4, "tube"), // slowing down on level snow at the bottom
+    ...glide([aroundFoot(end)], "sit", 1.4, "tube"), // slowing down on level snow at the bottom
     ...back,
     walk(2.3, -3.15),
   ]
-  return { doing: [...ride, ...ride], back: [] }
+  return { doing: [...ride(atTheTop), ...ride([])], back: [] }
 }
 
-/** From the front of the Snow Forts round the right of the red fort's wall and turret, and of the snowman. */
-const AROUND_RED_FORT = [walk(1.2, -2.72), walk(2.25, -2.72), walk(2.25, -1)]
+/** From the front of the Snow Forts round the turret at the right end of the red one. */
+const PAST_RED_FORT = [walk(0.95, -2.5), walk(0.9, -1.8)]
 
-/** On from there, between the forts and round the left of the blue fort's turret, to behind its wall. */
-const BEHIND_BLUE_FORT = [
-  walk(0.6, -0.55),
-  walk(-1.05, 0.3),
-  walk(-1.1, 0.75),
-  walk(-0.95, 1.1),
-  walk(-0.7, 1.25),
-  walk(-0.4, 1.2),
+/** On from there, between the forts and round the turret at the left end of the blue one, to behind its wall. */
+const BEHIND_BLUE_FORT = [walk(-0.95, 0.4), walk(-0.95, 1.05), walk(-0.72, 1.56), walk(-0.1, 1.56)]
+/** The other way round to there: past the snowman and round the right end of the wall. */
+const ROUND_BLUE_FORT = [walk(1.6, -1.2), walk(2.2, 0), walk(2.15, 0.6), walk(1.8, 0.95)]
+
+/** Past the turret and up the snow steps at the right of the red fort, onto its floor. */
+const PAST_THE_TURRET = walk(-0.1, -2.72)
+const INTO_RED_FORT = [
+  PAST_THE_TURRET,
+  walk(-0.75, -2.68),
+  walk(-1.1, -2.41, 0.02),
+  walk(-1.23, -2.32, 0.085),
+  walk(-1.36, -2.23, 0.13),
 ]
-
-/** Up the snow steps at the right of the red fort, onto its floor. */
-const INTO_RED_FORT = [walk(0.29, -1.9, 0.03), walk(0.18, -1.88, 0.1), walk(0, -1.86, 0.135)]
-
-/** Throws snowballs at the middle of the penguin on another spot. */
-const throwAt = (from: Point, [x, y, up = 0]: Point): Plan => stayAt(from, "throw", 25, [x, y, up + 0.25])
 
 /**
- * Where penguins throw from, two spots in the red fort and two behind the blue one: far enough back from the walls for
- * the snowballs to clear them, and behind low blocks of the blue one, so they can be seen over it.
+ * Where penguins throw from: the first two in the red fort, on its floor and behind its lower wall, and the others behind
+ * the blue one. All are far enough back from the walls for the snowballs to clear them.
  */
 const RED_THROWERS: Point[] = [
-  [-0.1, -2.1, 0.135],
-  [-0.85, -2.1, 0.135],
+  [-1.63, -1.74, 0.13],
+  [-0.71, -2.26],
 ]
 const BLUE_THROWERS: Point[] = [
-  [0, 1.1],
-  [0.85, 0.95],
+  [0.65, 1.01],
+  [1.4, 0.56],
 ]
 /** The target on the clock tower, in blender/models/snowForts.py. */
-const TARGET: Point = [1.84, 1.58, 1.12]
+const TARGET: Point = [2.42, 1.7, 1.12]
 
 export const SNOW: Plans = {
   // A snowball fight between the red fort in front and the blue one behind, and someone aiming at the clock's target.
   snowForts: {
     ways: [{ door: [0, -3.5], via: [] }],
-    hub: [0.35, -2.6],
+    hub: [0.3, -2.72],
     visits: [
       { way: INTO_RED_FORT, doing: [throwAt(RED_THROWERS[0]!, BLUE_THROWERS[0]!)] },
-      {
-        way: [...INTO_RED_FORT, walk(-0.4, -1.72, 0.135), walk(-0.85, -1.8, 0.135)],
-        doing: [throwAt(RED_THROWERS[1]!, BLUE_THROWERS[1]!)],
-      },
-      { way: [...AROUND_RED_FORT, ...BEHIND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[0]!, RED_THROWERS[0]!)] },
-      {
-        way: [...AROUND_RED_FORT, ...BEHIND_BLUE_FORT, walk(0.3, 1.15)],
-        doing: [throwAt(BLUE_THROWERS[1]!, RED_THROWERS[1]!)],
-      },
-      { way: AROUND_RED_FORT, doing: [stayAt([1.65, -0.55], "throw", 20, TARGET)] },
+      { way: [PAST_THE_TURRET, walk(-0.6, -2.62)], doing: [throwAt(RED_THROWERS[1]!, BLUE_THROWERS[1]!)] },
+      { way: [...PAST_RED_FORT, ...BEHIND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[0]!, RED_THROWERS[0]!)] },
+      { way: [...PAST_RED_FORT, ...ROUND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[1]!, RED_THROWERS[1]!)] },
+      { way: PAST_RED_FORT, doing: [stayAt([1, -1], "throw", 20, TARGET)] },
     ],
   },
-  // In through the open gate at the front, skating round and round, and watching from the side.
+  // In through the open gate at the front to play hockey, three to each goal, or to watch from beside it.
   iceRink: {
-    ways: [{ door: [-0.5, -3], via: [[-0.5, -2.29, 0.05]] }],
-    hub: [0, -2.29, 0.05],
+    ways: [{ door: [-0.5, -3], via: [[-0.5, -2.32]] }],
+    hub: [0, -2.32],
     visits: [
-      { way: [walk(0, -1.4, RINK)], doing: laps(1.85, 1.35, 5, false) },
-      { way: [walk(0, -1.4, RINK)], doing: laps(1.35, 0.95, 6, true) },
-      { way: [walk(0, -1.4, RINK)], doing: laps(0.8, 0.55, 8, false) },
+      playingHockey(-0.45, 0, 1, 80),
+      playingHockey(0.45, 0.1, -1, 95),
+      playingHockey(-1.7, 0, 1, 110),
+      playingHockey(1.7, 0, -1, 70),
+      playingHockey(-1, 0.9, 1, 60),
+      playingHockey(1, -0.8, -1, 100),
       {
-        way: [walk(-1.1, -2.29, 0.05)],
-        doing: [stayAt([-1.1, -2.29, 0.05], "stand", 8, [-1.1, 0]), stayAt([-1.1, -2.29, 0.05], "wave", 2, [-1.1, 0])],
+        way: [walk(-1.1, -2.32)],
+        doing: [stayAt([-1.1, -2.32], "stand", 14, [-0.4, 0]), stayAt([-1.1, -2.32], "wave", 2, [-0.4, 0])],
       },
     ],
   },
-  // Up the chairlift and down a run on a tube, as in the sled race.
+  // Up the chairlift, a while at the top, and down a run on a tube, as in the sled race.
   sledMountain: {
     ways: [{ door: [3, -4], via: [] }],
     hub: [2.75, -3.1],
-    visits: [sledRuns(-90), sledRuns(-120), sledRuns(-60)],
+    visits: [
+      sledRuns(RUNS[0]!, ON_THE_BENCH),
+      sledRuns(RUNS[1]!, [throwAt(LEFT_THROWER, RIGHT_THROWER)]),
+      sledRuns(RUNS[2]!, [throwAt(RIGHT_THROWER, LEFT_THROWER)]),
+    ],
   },
 }

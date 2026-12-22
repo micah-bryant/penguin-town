@@ -140,3 +140,29 @@ test("one penguin in fifty has a pet, which keeps up with it without leaping", (
   expect(farthest).toBeGreaterThan(1)
   for (const { heading, toPenguin } of pulls) expect(Math.cos(heading - toPenguin)).toBeCloseTo(1) // looks at the penguin
 })
+
+/** How high a lane is that has a step up in the middle. */
+const height = (x: number) => (x >= 3 ? 0.15 : 0)
+
+test("penguins and their pets go up and down with the ground they walk on", () => {
+  const lane = new Walkers(SIZE, (x, z) => (z === 0 && x >= 0 && x < SIZE ? 1 : 0), height)
+  vi.mocked(Math.random).mockReturnValue(0.01) // it has a pet
+  lane.settle(1)
+  seedChance()
+  const [walker] = lane.all as [Walker]
+  const pet = walker.pet!
+  expect(pet.y).toBe(height(walker.fromX))
+  const seen = new Set<number>()
+  const petHeights = new Set<number>()
+  for (let i = 0; i < 1000; i++) {
+    lane.advance(0.1)
+    expect(walker.toY).toBe(height(walker.toX))
+    expect(walker.fromY).toBe(height(walker.fromX))
+    seen.add(walker.toY)
+    expect(pet.y).toBeGreaterThanOrEqual(0)
+    expect(pet.y).toBeLessThanOrEqual(0.15)
+    if (walker.fromX >= 5 || walker.fromX <= 0) petHeights.add(Number(pet.y.toFixed(3)))
+  }
+  expect([...seen].toSorted()).toEqual([0, 0.15])
+  expect(petHeights).toEqual(new Set([0, 0.15]))
+})

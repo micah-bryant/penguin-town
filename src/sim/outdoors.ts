@@ -16,6 +16,7 @@ import { PARKS } from "./plans/parks"
 import { PROPS } from "./plans/props"
 import { SHORE } from "./plans/shore"
 import { SNOW } from "./plans/snow"
+import { baseOf, heightAt } from "./town"
 
 export type { Direction, Gear, Hangout, Point3, Step } from "./plan"
 
@@ -39,14 +40,14 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
   for (const thing of things) {
     const plan = PLANS[thing.type]
     if (!plan) continue
-    const toIsland = islandPoints(thing)
+    const toIsland = islandPoints(thing, baseOf(thing))
     const way = wayIn(plan, thing, toIsland, wayTo)
     if (plan.ways.length > 0 && !way) continue
     const number = met.get(thing.type) ?? 0
     met.set(thing.type, number + 1)
     const keyOf = (visit: number) => `${thing.type}:${visit}${number > 0 ? `:${number}` : ""}`
     const [door, ...turns] = way?.there ?? []
-    const ground = ({ x, z }: Tile): Step => ({ x, y: 0, z })
+    const ground = ({ x, z }: Tile): Step => ({ x, y: heightAt(x, z), z })
     const ride = (at: Point): Plan => ({ at, ...plan.ride })
     const toHub = way ? way.points.map(ride) : []
     for (const [i, { way: there = [], doing, back = there.toReversed(), pet, trace }] of plan.visits.entries()) {
@@ -125,7 +126,7 @@ function toStep(
   const step: Step = { ...toIsland(at), ...how }
   if (normal) {
     const [from, to] = [toIsland([0, 0]), toIsland(normal)]
-    step.normal = { x: to.x - from.x, y: to.y, z: to.z - from.z }
+    step.normal = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }
   }
   if (!stay) return step
   const { look, pet, partner, ...rest } = stay

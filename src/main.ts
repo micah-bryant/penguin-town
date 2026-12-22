@@ -1,13 +1,13 @@
 import "./style.css"
 import { CHRISTMAS } from "./christmas"
 import { createVisits } from "./inside"
-import { bringToLife, type GearModels } from "./life"
-import { type Limb, loadModel, loadTownModels, loadPenguin, type Model } from "./render/assets"
+import { bringToLife, GEAR_MODELS, type GearModels } from "./life"
+import { type Limb, loadModels, loadPenguin, type Model } from "./render/assets"
 import { createGround } from "./render/ground"
 import { createIsland } from "./render/island"
 import { createView, ISLAND_SHADOWS, setBehindAGame, type View } from "./render/scene"
 import { createPicker, createTown } from "./render/town"
-import type { ThingType } from "./sim/catalog"
+import { THING_TYPES, type ThingType } from "./sim/catalog"
 import type { GameName } from "./sim/rooms"
 import { createChristmasMusic } from "./music/christmas"
 import { createMusicControls, createMusicCredits } from "./ui/christmasMusic"
@@ -110,17 +110,9 @@ async function start() {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
     const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 95], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
-    const [models, penguin, pet, tube, chair, skateboard, speedboat] = await Promise.all([
-      loadTownModels(),
-      loadPenguin(),
-      loadModel("pet"),
-      loadModel("tube"),
-      loadModel("liftChair"),
-      loadModel("skateboard"),
-      loadModel("speedboat"),
-    ])
+    const [models, penguin, gear] = await Promise.all([loadModels(THING_TYPES), loadPenguin(), loadModels(GEAR_MODELS)])
     problem = "Something went wrong. Reloading the page may help."
-    startGame(canvas, view, { models, penguin, gear: { pet, tube, chair, skateboard, speedboat } })
+    startGame(canvas, view, { models, penguin, gear })
     status.hidden = true
   } catch (error) {
     console.error(error)

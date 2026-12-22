@@ -62,6 +62,21 @@ export function trianglesOf(name: string, only?: string): Point[][] {
   return triangles
 }
 
+/** How high a model's surface is under a point, or at most `above` over it; -Infinity where there is none. */
+export function surfaceUnder(triangles: Point[][], [x, up, z]: Point, above: number): number {
+  let highest = -Infinity
+  for (const [a, b, c] of triangles as [Point, Point, Point][]) {
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+    if (Math.abs(area) < 1e-9) continue // seen from above it is only a line
+    const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area
+    const v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
+    if (u < 0 || v < 0 || u + v > 1) continue
+    const height = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1])
+    if (height <= up + above) highest = Math.max(highest, height)
+  }
+  return highest
+}
+
 /**
  * Points over all of a model's surface that matter for bumping into it: its corners and points along every edge, no
  * further apart than `step`. Only for unmoved models (see trianglesOf).

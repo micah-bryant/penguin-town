@@ -1,4 +1,6 @@
 import { Crew, isBoatTrip } from "./crew"
+import { Match } from "./hockey"
+import type { Thing } from "./layout"
 import { hop, land, movePet, type Pet, PET_COLORS, petAt, turnPet, waitAtHome } from "./pets"
 import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
 import { type Pose, RALLY } from "./pose"
@@ -92,6 +94,7 @@ export class Walkers {
   all: Walker[] = []
   readonly #reach: number
   readonly #appeal: Appeal
+  readonly #heightAt: (x: number, z: number) => number
   #hangouts: readonly Hangout[] = []
   /** The pets that live at the Pet Park, by the key of what each waits there for. */
   readonly residents = new Map<string, Pet>()
@@ -100,21 +103,24 @@ export class Walkers {
   /** Seconds gone by, for what several penguins do in time with each other. */
   clock = 0
   #crew = new Crew(0)
+  #match = new Match()
   /** For each tile a place is entered from, how many steps every tile is from it. */
   readonly #distances = new Map<string, Int32Array>()
 
-  /** `reach` is how far the tiles go from the middle of the island, to every side. */
-  constructor(reach: number, appeal: Appeal) {
+  /** `reach` is how far the tiles go from the middle of the island, to every side, and `heightAt` how high each is. */
+  constructor(reach: number, appeal: Appeal, heightAt: (x: number, z: number) => number = () => 0) {
     this.#reach = reach
     this.#appeal = appeal
+    this.#heightAt = heightAt
   }
 
   /**
    * Call once, at the start: puts so many penguins on the island, and says what there is to do outdoors. A ride of the
-   * boat, if there is one, takes `rideSeconds`.
+   * boat, if there is one, takes `rideSeconds`, and hockey is played at the `rink`, if there is one.
    */
-  settle(count: number, hangouts: readonly Hangout[] = [], rideSeconds = 0) {
+  settle(count: number, hangouts: readonly Hangout[] = [], rideSeconds = 0, rink?: Thing) {
     this.#crew = new Crew(rideSeconds)
+    this.#match = new Match(rink)
     this.#hangouts = hangouts
     for (const hangout of hangouts) {
       const { key, door, pet } = hangout
@@ -132,15 +138,22 @@ export class Walkers {
       }
       const [[x, z]] = free.splice(Math.floor(Math.random() * free.length), 1) as [[number, number]]
       const rest: Rest = { pose: "stand", time: Math.random() * RESTS.stand, seconds: RESTS.stand, distance: 0 }
-      const behind = { x: x - Math.sin(heading) * PET_DISTANCE, y: 0, z: z - Math.cos(heading) * PET_DISTANCE, heading }
+      const y = this.#heightAt(x, z)
+      const behind = { x: x - Math.sin(heading) * PET_DISTANCE, y, z: z - Math.cos(heading) * PET_DISTANCE, heading }
       const pet = Math.random() < PET_CHANCE ? petAt(behind, Math.floor(Math.random() * PET_COLORS)) : undefined
-      this.all.push({ ...standingAt(x, 0, z, heading, speed), rest, pet })
+      this.all.push({ ...standingAt(x, y, z, heading, speed), rest, pet })
     }
+    this.#match.advance(0, this.all)
   }
 
   /** How many seconds ago the Dock's boat left for a ride, while it is out. Those aboard are where it is. */
   get sailing(): number | undefined {
     return this.#crew.sailing
+  }
+
+  /** Where the puck of the hockey match is, while anyone plays. */
+  get puck(): Point3 | undefined {
+    return this.#match.puck
   }
 
   advance(seconds: number) {
@@ -149,6 +162,7 @@ export class Walkers {
     const out = new Set(this.all.map(({ pet }) => pet))
     for (const pet of this.residents.values()) if (!out.has(pet)) waitAtHome(pet, seconds)
     this.#crew.advance(seconds, this.all)
+    this.#match.advance(seconds, this.all)
     for (const walker of this.all) {
       this.#advance(walker, seconds)
       if (walker.pet) this.#bringPet(walker, walker.pet, seconds)
@@ -261,6 +275,7 @@ export class Walkers {
       best = wish
       walker.toX = x + dx
       walker.toZ = z + dz
+      walker.toY = this.#heightAt(x + dx, z + dz)
       walker.heading = Math.atan2(dx, dz)
     }
   }

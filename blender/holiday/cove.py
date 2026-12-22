@@ -1,13 +1,9 @@
-"""The cove at Christmas, after the original's Cove at its 2008 Christmas Party (garland with a red bow along the fire's
-edge, a candy cane by the fire, strings of big bulbs) and in 2012 (a Santa hat on a statue, baubles hung about):
-bulbs under the edges of the lifeguard hut's roof, garland along the front of the log before the fire, a candy cane by
-the fire, a swag of garland along the deck's railing, a Santa hat left on the lifeguard's chair, and gold
-stars on the pines."""
-
-import math
+"""The cove at Christmas: bulbs under the edges of the lifeguard hut's roof, garland along the front of the log before
+the fire, a candy cane by the fire, swags of garland along the deck's ropes, a Santa hat left on the lifeguard's chair,
+and gold stars on the pines."""
 
 from holiday.kit import DARK_GREEN, GREEN, RED, bow, candy_cane, light_string, sag, santa_hat, star
-from models.cove import CHAIR, DECK, DECK_FLOOR, DECK_RAIL, FIRE, HUT, HUT_SCALE, LOG, LOGS, PINES, RAIL, RAIL_RADIUS
+from models.cove import CHAIR, DECK_FLOOR, DECK_RAILS, FIRE, HUT, HUT_SCALE, LOG, LOGS, PINES, RAIL
 
 FRONT_LOG = LOGS[2]
 PINE_TOP = 1.25  # the top of a pine of size 1, from blender/holiday/pineTree.py
@@ -47,19 +43,19 @@ def build(m):
     with m.at(fx + 0.56, fy - 0.05, turn=-45):
         candy_cane(m, 0.66, 0.035, steps=m.q(40, 12), stripe=m.q(3, 2), sides=m.q(10, 5))
 
-    # Swags of garland between the posts of the deck's railing, which stand round its front.
-    dx, dy = DECK
-    posts = [(dx + RAIL_RADIUS * math.cos(a), dy + RAIL_RADIUS * math.sin(a), DECK_FLOOR + RAIL + 0.015) for a in DECK_RAIL]
-    rope(m, posts, 0.034, 0.09, m.q(6, 3))
-    for px, py, pz in posts:
-        with m.at(px, py, pz + 0.015):
-            m.ball(0.045, RED, sides=m.q(10, 5))
+    # Swags of garland between the posts round the deck.
+    for side in DECK_RAILS:
+        posts = [(x, y, DECK_FLOOR + RAIL + 0.015) for x, y in side]
+        rope(m, posts, 0.034, 0.09, m.q(6, 3))
+        for px, py, pz in posts:
+            with m.at(px, py, pz + 0.03):
+                m.ball(0.045, RED, sides=m.q(10, 5))
 
     # A Santa hat hung on the top of the lifeguard chair's back.
     cx, cy, turn = CHAIR
     with m.at(cx, cy, turn=turn), m.at(0, 0.27, 0.97, tilt=-18):
         santa_hat(m, 0.13, flop=1.0)
 
-    for x, y, size in PINES:
-        with m.at(x, y, PINE_TOP * size):
+    for x, y, size, up in PINES:
+        with m.at(x, y, up + PINE_TOP * size):
             star(m, 0.1 * size + 0.03)

@@ -1,5 +1,6 @@
 import { SEA_LEVEL } from "../coast"
-import { arc, onItsBelly, type Plan, type Plans, type Point, stayAt, walk } from "../plan"
+import { arc, onItsBelly, type Plan, type Plans, type Point, stayAt, type Visit, walk } from "../plan"
+import type { Pose } from "../pose"
 
 // The bare snow, and the sea off the edge of it. Where each of these is, is in src/sim/layout.ts. For what is done in the
 // sea, y is 0 at the edge of the snow and the sea is in front, as the beach has it: see BEACH in
@@ -84,7 +85,55 @@ function snowman(): Plan[] {
   ]
 }
 
+/**
+ * Where friends stand in a ring that is open to the front, and three more in its middle, who face the front. Some of the
+ * places are free most of the time.
+ */
+const RING: Point[] = [
+  [-0.95, -0.44],
+  [-1.01, 0.27],
+  [-0.65, 0.83],
+  [0, 1.05],
+  [0.65, 0.83],
+  [1.01, 0.27],
+  [0.95, -0.44],
+]
+const MIDDLE: Point[] = [
+  [-0.36, 0.12],
+  [0.36, 0.1],
+  [0, -0.42],
+]
+/** What each of them does, one after the other, beginning at a different one, and for how many seconds. */
+const PASTIMES: [Pose, number][] = [
+  ["talk", 14],
+  ["dance", 16],
+  ["wave", 2],
+  ["talk", 9],
+  ["stand", 4],
+  ["dance", 24],
+  ["wave", 2],
+]
+
+/** Does something in time with the others there, or so many seconds behind them. */
+const keepingTime = ({ at, stay }: Plan, offset: number): Plan => ({ at, stay: { ...stay!, offset } })
+
+/** Joins the crowd, and stays for a chat and a dance. Everyone who dances does so in time with the others. */
+function join(at: Point, k: number): Visit {
+  const isInRing = RING.includes(at)
+  const look: Point = isInRing ? [0, 0] : [at[0] * 0.4, -5]
+  const doing = PASTIMES.map((_, i): Plan => {
+    const [pose, seconds] = PASTIMES[(i + k * 3) % PASTIMES.length]!
+    return keepingTime(stayAt(at, pose, seconds, look), pose === "dance" ? 0 : k * 1.7)
+  })
+  // Round the outside of the ring to those at the back of it.
+  const side = at[0] < 0 ? -1 : 1
+  const round = [walk(side * 1.35, -0.5), walk(side * 1.45, 0.4), walk(side * 1.05, 1.3)]
+  return { way: isInRing ? round.slice(0, at[1] < 0 ? 1 : at[1] < 0.5 ? 2 : 3) : [], doing }
+}
+
 export const GROUND: Plans = {
+  // Friends who meet for a chat and a dance.
+  crowd: { ways: [{ via: [] }], hub: [0, -1.1], visits: [...RING, ...MIDDLE].map(join) },
   swim: { ways: [{ via: [] }], hub: [0, 0.35], visits: [{ doing: swim(), back: [] }] },
   // Standing at the edge of the snow with a rod out over the beach.
   shoreFishing: {

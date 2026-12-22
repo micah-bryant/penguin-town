@@ -1,10 +1,11 @@
 import * as THREE from "three"
 import { SEA_LEVEL } from "../sim/coast"
-import type { Trace } from "../sim/plan"
+import { BLADE } from "../sim/hockey"
+import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
-import { send } from "./instances"
+import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
-import { digging, type Offset, pulling } from "./poses"
+import { digging, during, type Offset, pulling, sipping } from "./poses"
 
 /** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. */
 const FORMS = {
@@ -27,11 +28,9 @@ const tint = new THREE.Color()
  */
 export class Bits {
   readonly #meshes: Record<Form, THREE.InstancedMesh>
-  readonly #most: number
   #place: Place = { x: 0, y: 0, z: 0, heading: 0 }
 
   constructor(most: number) {
-    this.#most = most
     const mesh = (form: Form) => {
       const made = new THREE.InstancedMesh(FORMS[form](), new THREE.MeshLambertMaterial(), most)
       made.setColorAt(0, tint) // makes room for the colors
@@ -75,7 +74,7 @@ export class Bits {
     right = 0,
   ) {
     const mesh = this.#meshes[form]
-    if (mesh.count === this.#most) return
+    if (!hasRoom(mesh)) return
     const { x, y, z, heading, tilt } = this.#place
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
     position.set(sin * ahead + cos * side, up, cos * ahead - sin * side)
@@ -97,8 +96,8 @@ export class Bits {
 }
 
 const [SNOW, SHADE, FOAM, DROP] = [0xf8fbff, 0xc6d3ea, 0xffffff, 0xbfe8f7]
-const [WOOD, STEEL, RED, PAPER, IRON, HOLE] = [0x8a5a34, 0x9fb0c0, 0xd8322e, 0xfdfbf2, 0x6f6f62, 0x2b2b2f]
-const FISH = 0xf08a35
+const [WOOD, STEEL, RED, PAPER, IRON, HOLE] = [0x8a5a34, 0x9fb0c0, 0xd8322e, 0xfdfbf2, 0x7a7b6e, 0x2b2b2f]
+const [FISH, STICK] = [0xf08a35, 0xb5793f]
 
 /** Little things flying up from a point and falling back, over and over, `each` seconds apart from one another. */
 function spray(
@@ -190,18 +189,56 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
     bits.add("box", RED, 0.07, 0.24, 0.2, 0.1, 0.1, 0.1)
     bits.add("ball", color, 0.07, 0.31, 0.2, 0.13, 0.11, 0.13)
   },
+  /** A mug, up at its beak while it sips. */
+  drink(bits, time) {
+    const sip = sipping(time)
+    const [up, ahead, tip] = [0.17 + sip * 0.08, 0.21 - sip * 0.02, -sip * 0.7]
+    bits.add("stick", 0x6fc0ae, 0.04, up, ahead, 0.085, 0.085, 0.085, tip)
+    bits.add("stick", 0x5b3a22, 0.04, up + 0.08, ahead - sip * 0.05, 0.07, 0.008, 0.07, tip)
+    bits.add("box", 0x6fc0ae, 0.1, up + 0.045, ahead, 0.04, 0.045, 0.015, tip)
+  },
+  /** A slice of pizza, up at its beak for each bite. */
+  eat(bits, time) {
+    const bite = during(time % 3, 0, 1.2)
+    const [up, ahead] = [0.2 + bite * 0.09, 0.24 - bite * 0.05]
+    bits.add("box", 0xf2c653, 0.03, up, ahead, 0.09, 0.02, 0.13, 0.25)
+    bits.add("box", 0xd9a04a, 0.03, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
+    for (const side of [0, 0.05]) bits.add("ball", 0xa8321f, side, up + 0.012, ahead - 0.02 + side * 0.8, 0.035, 0.015)
+  },
   guide(bits, time) {
     const wave = Math.sin(time * 6) * 0.12
     bits.add("stick", WOOD, 0.22, 0.3, 0, 0.022, 0.42, 0.022)
     bits.add("box", RED, 0.32, 0.64, 0, 0.2, 0.13, 0.012, 0, wave)
   },
+  hockey: (bits) => addStick(bits, 0),
+  shoot: (bits, time) => addStick(bits, Math.max(0, 1 - time / 0.45)),
+  celebrate(bits, time) {
+    const up = 0.5 + Math.abs(Math.sin(time * 9)) * 0.09
+    bits.add("stick", STICK, 0.3, up, 0.02, 0.032, 0.6, 0.032, 0, 0, 1.45)
+    bits.add("box", PAPER, -0.32, up + 0.1, 0.02, 0.05, 0.13, 0.03)
+  },
   peek(bits, _, { y }) {
     if (y > -0.02) return
     // The hole, just over the cover that lies there, and the cover on its head.
-    bits.add("stick", HOLE, 0, 0.022 - y, 0, 0.5, 0.004, 0.5)
-    bits.add("stick", IRON, 0, 0.455, 0, 0.5, 0.03, 0.5, 0.08)
-    bits.add("stick", 0x8d8d7e, 0, 0.484, 0, 0.4, 0.006, 0.4, 0.08)
+    bits.add("stick", HOLE, 0, 0.032 - y, 0, 0.76, 0.004, 0.76)
+    bits.add("stick", IRON, 0, 0.455, 0, 0.76, 0.03, 0.76, 0.08)
+    bits.add("stick", 0x4a4b45, 0, 0.484, 0, 0.62, 0.006, 0.62, 0.08)
+    bits.add("ball", 0x8d907f, 0, 0.492, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
   },
+}
+
+/** Adds a hockey stick that rests on the ice, or that is `raised` in front after a shot. */
+function addStick(bits: Bits, raised: number) {
+  const [ahead, up] = [BLADE.ahead + raised * 0.12, 0.025 + raised * 0.2]
+  // From its blade up across the body to the far flipper.
+  bits.add("stick", STICK, BLADE.side, up, ahead, 0.032, 0.5, 0.032, -0.5 - raised * 0.45, 0, -0.55)
+  bits.add("box", STICK, BLADE.side - 0.045, up, ahead, 0.13, 0.05, 0.025)
+  bits.add("box", PAPER, BLADE.side - 0.055, up, ahead, 0.07, 0.056, 0.031)
+}
+
+/** Adds the puck on the ice. */
+export function addPuck(bits: Bits, { x, y, z }: Point3) {
+  bits.from({ x, y, z, heading: 0 }).add("stick", HOLE, 0, 0.004, 0, 0.115, 0.036, 0.115)
 }
 
 /** Adds what goes with a pose, for a penguin that has held it for `time` seconds. */

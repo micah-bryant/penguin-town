@@ -1,8 +1,9 @@
-"""The mall at Christmas, dressed in the style of the original's Christmas Party of 2008: a wreath on the gable over
-the arch, strings of big bulbs up that gable, round the green eaves and round the edge of the upper roof, and garland
+"""The mall at Christmas, dressed in the style of the original's Christmas Party of 2008: a wreath round the
+emblem over the arch, strings of big bulbs up that gable, round the green eaves and round the edge of the upper roof, and garland
 swagged across the brick wings."""
 
 from holiday.kit import garland, light_string, wreath
+from models.mall import EMBLEM
 
 # From blender/models/mall.py: the hall's depth, its green cap and the upper hall's roof band, and the gable over
 # the arch.
@@ -20,12 +21,13 @@ def build(m):
         # Up the outer edges of the gable over the arch, stopping short of the wreath.
         foot_x, foot_z = GABLE_FOOT
         for side, start in ((-1, 0), (1, 4)):
-            t = 0.74
+            t = 0.62
             top = (side * foot_x * (1 - t), GABLE_Y - 0.03, foot_z + (GABLE_TOP - foot_z) * t + 0.03)
             light_string(m, [(side * foot_x, GABLE_Y - 0.03, foot_z + 0.03), top], droop=0.02, spacing=SPACING, start=start)
-        # The wreath, on the front of the gable at its top, below the ridge.
-        with m.at(0, GABLE_Y - 0.05, 1.6):
-            wreath(m, 0.18, thick=0.045, baubles=m.full)
+        # The wreath, round the emblem at the top of the gable.
+        r, z = EMBLEM
+        with m.at(0, GABLE_Y - 0.06, z):
+            wreath(m, r + 0.035, thick=0.05, baubles=m.full)
 
         # Under the green eaves along both sides and the back.
         x, y, z = CAP_W / 2 + 0.01, CAP_D / 2 + 0.01, CAP_Z - 0.005

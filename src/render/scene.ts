@@ -59,8 +59,8 @@ interface Shadows {
 export const SUN = [-22, 36, 18] as const
 /** How near to the sun and how far from it things cast shadows. */
 export const SUN_REACH = { near: 1, far: 90 }
-/** All that stands on the island or goes about on it, the boat's ride too, fits in this. */
-export const ISLAND_SHADOWS: Shadows = { left: -27, right: 23, bottom: -27, top: 30.5, sharpness: 24.4 }
+/** All that stands on the island or goes about on it fits in this. No shadow is seen on the sea, so the boat goes beyond. */
+export const ISLAND_SHADOWS: Shadows = { left: -26.2, right: 26.5, bottom: -20, top: 30.5, sharpness: 24.4 }
 
 interface ViewOptions {
   /** How far from the middle the point being looked at can move. */

@@ -13,6 +13,7 @@ import {
   doingAt,
   riding,
   hangoutsByEveryWay,
+  inTheWay,
   pathOf,
   shown,
   STEP,
@@ -24,9 +25,9 @@ beforeEach(seedChance)
 /** Every type of thing that penguins do something at. */
 const PLACES = THING_TYPES.filter((type) => doingAt(atTheMiddle(type)).length > 0)
 
-test("penguins do something at every outdoor place, at the rink and the mountain, and at much that stands about", () => {
+test("penguins do something at every outdoor place, and at much that stands about", () => {
   const places = THING_TYPES.filter((type) => catalogEntry(type).kind === "place")
-  expect(PLACES).toEqual(expect.arrayContaining([...places, "iceRink", "sledMountain"]))
+  expect(PLACES).toEqual(expect.arrayContaining(places))
   expect(PLACES.filter((type) => catalogEntry(type).kind === "prop").length).toBeGreaterThanOrEqual(20)
 })
 
@@ -113,6 +114,14 @@ test.each(PLACES)("penguins at the %s walk round its own model, not through it",
   expect(throughItsModel(type)).toEqual({}),
 )
 
+test.each(["petGate", "schoolGate", "villageGate"] as const)("penguins fit through the %s", (type) => {
+  const model = edgePointsOf(type, STEP)
+  // As far off its middle as the tiles they walk along may be: GATE_ROOM in src/sim/town.ts.
+  const aside = catalogEntry(type).gap! / 2 - 0.34
+  for (const x of [-aside, 0, aside])
+    expect(inTheWay(model, { x, y: 0, z: 1 }, { x, y: 0, z: -1 }, SCUFF), `${x} to the right`).toEqual([])
+})
+
 /** The steps at which a penguin is hidden at something. */
 const hiddenIn = (type: ThingType) =>
   doingAt(atTheMiddle(type)).flatMap(({ steps }) => steps.filter(({ stay }) => stay?.hidden))
@@ -130,15 +139,19 @@ const landing = ({ x, z, stay }: Step) => ({
   z: z + Math.cos(stay!.heading) * stay!.aim!,
 })
 
-test("at the Snow Forts, the two forts throw snowballs at each other", () => {
-  const forts = { ...atTheMiddle("snowForts"), turn: 30 }
-  const throws = doingAt(forts).flatMap(({ steps }) => steps.filter(({ stay }) => stay?.pose === "throw"))
+test.each([
+  ["snowForts", 4],
+  ["sledMountain", 2],
+] as const)("at the %s, penguins throw snowballs at each other", (type, pairs) => {
+  const throws = doingAt({ ...atTheMiddle(type), turn: 30 }).flatMap(({ steps }) =>
+    steps.filter(({ stay }) => stay?.pose === "throw"),
+  )
   const hitsAnother = throws.filter((thrower) =>
     throws.some(
       (other) => other !== thrower && Math.hypot(landing(thrower).x - other.x, landing(thrower).z - other.z) < 0.01,
     ),
   )
-  expect(hitsAnother.length).toBeGreaterThanOrEqual(4)
+  expect(hitsAnother.length).toBeGreaterThanOrEqual(pairs)
 })
 
 const SIZE = 8
@@ -337,4 +350,13 @@ test("two penguins that are done at once by the same door both get away from it"
     for (const walker of walkers.all) if (!walker.outing) gone.add(walker)
   }
   expect(gone.size).toBe(2)
+})
+
+test("the first time up Sled Mountain a penguin does something at the top, and then it slides down twice", () => {
+  const visits = doingAt(atTheMiddle("sledMountain"))
+  const atTheTop = visits.map(({ steps }) =>
+    steps.flatMap(({ y, stay, gear }) => (stay && y > 3.8 && gear !== "tube" ? [stay.pose] : [])),
+  )
+  expect(atTheTop).toEqual([["sit"], ["throw"], ["throw"]])
+  for (const { steps } of visits) expect(steps.filter(({ stay, gear }) => stay && gear === "tube")).toHaveLength(2)
 })

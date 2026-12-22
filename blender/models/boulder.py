@@ -5,9 +5,9 @@ import random
 
 from lib import SNOW, SNOW_SHADE
 
-SLATE = "#59627a"
-SLATE_LIGHT = "#7a859e"
-SLATE_DARK = "#434a60"
+SLATE = "#565963"
+SLATE_LIGHT = "#7b7f8a"
+SLATE_DARK = "#41434c"
 
 
 def stone(face):

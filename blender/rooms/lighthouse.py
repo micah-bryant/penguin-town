@@ -120,7 +120,7 @@ def build(m):
         for i in range(5):
             with m.at(-0.16, 0, 0.14 + i * 0.18, lean=90):
                 m.cyl(0.018, 0.32, f.GOLD, sides=5)
-    m.spot("door", 2.85, 1.9, UP + 0.6)
+    m.way_to("beacon", 2.85, 1.9, UP + 0.6)
     m.spot("lookout", 0.5, 1.75, UP, turn=180)
     for x in (-2.5, 0.5, 1.6):
         with m.at(x, D / 2, UP + 0.45, tilt=90):

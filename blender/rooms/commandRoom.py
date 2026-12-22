@@ -119,7 +119,7 @@ def build(m):
     right = [(2.4, 1.4, SIDES + 0.08), (2.2, 0.75, SIDES), (1.55, 0.35, STAGE), (0.95, -0.35)]
     left = [(0.0, -0.95), (-1.3, -1.0), (-1.4, -0.3), (-1.55, 0.35, STAGE), (-2.1, 0.8, SIDES)]
     m.aisle(*right, *left)
-    m.spot("door", 2.4, 1.05, 1.15)
+    m.way_to("phoneOffice", 2.4, 1.05, 1.15)
 
     # Higher floors at both sides, with blue steps down to the middle.
     for s in (-1, 1):

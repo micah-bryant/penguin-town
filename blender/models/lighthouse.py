@@ -9,6 +9,7 @@ WHITE = "#f4f2ee"
 GRAY = "#8c8984"
 DARK = "#55535c"
 BEAM = "#fff6b0"
+BRASS = "#d9a63c"
 TOWER = 2.35
 
 
@@ -32,6 +33,54 @@ def spiral(m):
                 continue
             strip = [[(radius(z) * math.cos(a), radius(z) * math.sin(a), z) for a, *ends in rows for z in (ends[i],)] for i in (0, 1)]
             m.sheet(strip, color, smooth=True)
+
+
+def bell(m):
+    """Brass, under a little arch that stands on the gallery's edge."""
+    for x in (-0.09, 0.09):
+        with m.at(x):
+            m.cyl(0.014, 0.3, DARK, sides=4)
+    m.tube([(-0.09, 0, 0.3), (0, 0, 0.36), (0.09, 0, 0.3)], 0.014, DARK, sides=4)
+    with m.at(z=0.17):
+        m.lathe([(0.075, 0), (0.055, 0.05), (0.045, 0.11), (0, 0.14)], BRASS, sides=m.q(20, 8))
+        with m.at(z=-0.01):
+            m.ball(0.02, DARK, sides=m.q(10, 5))
+
+
+def flags(m):
+    """Signal flags on a line from the roof's top down to a pole out from the gallery."""
+    high, low = (0.05, 0, TOWER + 1.18), (0.86, 0, TOWER + 0.22)
+    m.tube([(0.56, 0, TOWER + 0.1), low], 0.016, "#8a6a48", sides=4)
+    m.tube([high, low], 0.008, DARK, sides=3)
+    for k, color in enumerate(("#f2c23a", "#2f7fc4", "#f4f2ee", "#3fae7a")):
+        t = 0.24 + 0.18 * k
+        x, z = high[0] + (low[0] - high[0]) * t, high[2] + (low[2] - high[2]) * t
+        with m.at(x, 0.004, z - 0.15):
+            m.slab([(-0.05, 0.02), (0.05, 0.02), (0.05, 0.1), (-0.05, 0.2)], 0.008, color, back_face=True)
+
+
+def telescope(m):
+    """Looks out to sea over the gallery's rail, toward -Y and up."""
+    m.cyl(0.018, 0.28, DARK, sides=5)
+    with m.at(0, 0, 0.3, tilt=68):
+        for z, r, length in ((-0.2, 0.03, 0.14), (-0.06, 0.05, 0.13), (0.07, 0.075, 0.15)):
+            with m.at(z=z):
+                m.cyl(r, length, "#6b4a44", top=r * 1.12, sides=m.q(16, 7))
+        with m.at(z=0.215):
+            m.cyl(0.07, 0.012, "#8fd0f0", sides=m.q(16, 7))
+
+
+def launch_pad(m):
+    """Sticks out from the gallery toward -Y, with a striped edge and two jet packs at its back."""
+    m.box(0.34, 0.36, 0.05, "#6f666e")
+    for x in (-0.05, 0.05):
+        with m.at(x, 0.12, 0.05):
+            m.cyl(0.036, 0.12, "#8b949e", sides=6)
+            with m.at(z=0.12):
+                m.cyl(0.036, 0.05, "#e8c348", top=0.01, sides=6)
+    with m.at(0, -0.06, 0.051):
+        m.sheet([[(x, y, 0) for x in (-0.12, 0.12)] for y in (-0.09, 0.09)], "#f0d020")
+        m.sheet([[(x, y, 0.002) for x in (-0.08, 0.08)] for y in (-0.055, 0.055)], "#4a4a50")
 
 
 def build(m):
@@ -68,6 +117,15 @@ def build(m):
             with m.at(turn=angle), m.at(0, -radius(z) + 0.02, z, tilt=90):
                 m.cyl(0.095, 0.05, "#7d7a76", sides=m.q(28, 8))
                 m.cyl(0.065, 0.058, "#bfe6f2", sides=m.q(28, 8), material="glow")
+
+        with m.at(turn=-28), m.at(0, -0.5, TOWER + 0.2):
+            bell(m)
+        with m.at(turn=62):
+            flags(m)
+        with m.at(turn=-78), m.at(0, -0.48, TOWER + 0.12):
+            telescope(m)
+        with m.at(turn=52), m.at(0, -0.72, TOWER + 0.14):
+            launch_pad(m)
 
         # Gallery with a railing.
         sides = 8

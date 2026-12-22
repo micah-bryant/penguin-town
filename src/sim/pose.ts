@@ -17,7 +17,6 @@ export type Pose =
   | "sway"
   | "swing"
   | "pedal"
-  | "skate"
   | "board"
   // Out on the snow, in the sea and at what stands about.
   | "belly"
@@ -44,6 +43,10 @@ export type Pose =
   | "peek"
   | "steer"
   | "tow"
+  // In the hockey match.
+  | "hockey"
+  | "shoot"
+  | "celebrate"
 
 /** Seconds between one penguin's hits of the ball in a volleyball rally. The other one hits it halfway between. */
 export const RALLY = 2.6

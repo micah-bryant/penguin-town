@@ -23,4 +23,4 @@ done
 [ "$failed" = 0 ] || exit 1
 [ "$quick" = false ] || exit 0
 echo "== e2e"
-npm run --silent e2e -- "$@"
+npx playwright test "$@" # on the build made above

@@ -9,7 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE=mcr.microsoft.com/playwright:v1.66.1 # keep in step with @playwright/test
-VOLUME=penguin-town-node-modules
+# Each set of packages has a volume of its own, so that a branch with others neither changes nor uses these.
+VOLUME=penguin-town-node-modules-$(sha256sum package-lock.json | cut -c1-12)
 
 # Offline means a network of its own with no way out, and none to this computer either. Unlike no network at all,
 # it gives the container an address, so that two pages in a test can connect directly, as two phones do on Wi-Fi.
@@ -45,6 +46,7 @@ if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
   docker run --rm --network none --cap-drop ALL --cap-add CHOWN \
     -v "$VOLUME:/v" "$IMAGE" chown "$(id -u):$(id -g)" /v
   trap - EXIT
+  [ "$*" = "npm ci" ] || echo "These packages aren't installed yet: run scripts/box.sh --net npm ci first." >&2
 fi
 
 exec docker run --rm --init "${net[@]}" \

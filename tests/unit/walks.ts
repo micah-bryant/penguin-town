@@ -71,8 +71,8 @@ export function alongTheRide(points: Point[], a: Riding, b: Riding, above = UNDE
 const UP: At = { x: 0, y: 1, z: 0 }
 
 /**
- * Riding a tube or a skateboard, or on its belly, a penguin leans to stand square on the ramp or slope under it. A surfboard rides flat
- * water, which faces straight up, so surfers are checked as walkers are.
+ * Riding a tube or a skateboard, or on its belly, a penguin leans to stand square on the ramp or slope under it. A
+ * surfboard rides flat water, which faces straight up, so surfers are checked as walkers are.
  */
 export const riding = ({ gait, gear }: Step) =>
   gait === "belly" || (gait !== undefined && (gear === "tube" || gear === "skateboard"))

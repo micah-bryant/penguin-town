@@ -17,5 +17,15 @@
     "unicorn/require-post-message-target-origin": "off",
     "vitest/valid-expect": "off"
   },
-  "ignorePatterns": ["public/a-dark-room/**"]
+  "overrides": [
+    {
+      "files": ["public/a-dark-room/penguin-town.js"],
+      "rules": {
+        "eslint/no-underscore-dangle": "off",
+        "eslint/no-unused-vars": "off",
+        "eslint/no-useless-escape": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["public/a-dark-room/*", "!public/a-dark-room/penguin-town.js"]
 }

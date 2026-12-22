@@ -13,7 +13,7 @@ def build(m):
     m.flare = 0.06
     m.stretch = 1.08
     w, d, h = 1.5, 1.3, 1.85
-    with m.at(-0.5, 0.12):
+    with m.at(y=0.12):
         front = -d / 2
         # All round under the cornice; the front behind the pizza is hidden from the street but seen from above.
         x, y, z = w / 2 + 0.075, d / 2 + 0.075, h + 0.01

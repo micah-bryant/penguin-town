@@ -1,4 +1,4 @@
-"""Narrow green building leaning back, with a giant pizza on its sign and tables beside it."""
+"""Narrow green building leaning back, with a giant pizza on its sign."""
 
 import math
 
@@ -10,7 +10,6 @@ ORANGE = "#f39a35"
 DOOR = "#4f7f9e"
 SHUTTER = "#d8c67a"
 YELLOW = "#e2de62"
-CHAIR = "#b8352a"
 CRUST = "#d9a04a"
 CHEESE = "#d8a352"
 
@@ -29,27 +28,11 @@ def pizza(m, r):
                 m.cyl(r * 0.13, 0.018, "#7a2f1c" if i % 3 else "#5a5a30", sides=m.q(16, 6))
 
 
-def table(m, chairs):
-    m.cyl(0.11, 0.02, "#8d8f96", sides=m.q(24, 8))
-    m.cyl(0.025, 0.2, "#8d8f96", sides=m.q(12, 5))
-    with m.at(z=0.19):
-        m.lathe([(0.2, -0.05), (0.21, 0.02), (0, 0.03)], "#ffffff", sides=m.q(36, 10), smooth=False)
-    for angle in chairs:
-        with m.at(0.3 * math.sin(math.radians(angle)), -0.3 * math.cos(math.radians(angle)), turn=angle):
-            for x in (-0.05, 0.05):
-                with m.at(x, 0):
-                    m.box(0.02, 0.1, 0.11, "#4a2a22")
-            with m.at(z=0.1):
-                m.box(0.15, 0.15, 0.04, CHAIR, bevel=0.012)
-            with m.at(y=-0.065, z=0.12, tilt=10):
-                m.box(0.15, 0.035, 0.2, CHAIR, bevel=0.012)
-
-
 def build(m):
     m.flare = 0.06
     m.stretch = 1.08
     w, d, h = 1.5, 1.3, 1.85
-    with m.at(-0.5, 0.12):
+    with m.at(y=0.12):
         m.box(w, d, h, WALL)
         m.box(w + 0.05, d + 0.05, 0.1, "#8a8f8a")
         # Stone edges, cornice and snow.
@@ -95,11 +78,6 @@ def build(m):
             for x in (-0.53, 0.53):
                 with m.at(x, 0, 0.26):
                     m.window(0.2, 0.42, "#6a6796", pane=YELLOW, bars=(0, 0), border=0.04)
-
-    with m.at(0.83, -0.42, scale=1.15):
-        table(m, (-80, 60, 180))
-    with m.at(0.95, 0.42, scale=1.15):
-        table(m, (-150, 100))
 
 
 def shuttered(m, w, h):

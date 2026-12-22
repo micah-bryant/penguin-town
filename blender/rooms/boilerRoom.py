@@ -161,8 +161,8 @@ def build(m):
                 m.box(0.56, 0.01, 0.1, GREEN_LIGHT)
         with m.at(0.21, 0.05, 0.55):
             m.box(0.1, 0.03, 0.03, "#dfe4ee")
-    m.spot("door", 2.2, D / 2 - 0.2, 1.15)
-    m.spot("door", -1.0, D / 2 - 0.1, 0.5)
+    m.way_to("nightClub", 2.2, D / 2 - 0.2, 1.15)
+    m.way_to("undergroundPool", -1.0, D / 2 - 0.1, 0.5)
 
     with m.at(-2.4, -0.45):
         boiler(m)

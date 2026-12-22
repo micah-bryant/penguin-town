@@ -1,15 +1,14 @@
-"""The tours hut at Christmas: bulbs round the front of its roof, a bow on each post, and presents under its counter."""
-
-import math
+"""The tours hut at Christmas: bulbs round the front of its roof, a bow on each post, and presents in front of its counter."""
 
 from holiday.kit import GOLD, GREEN, RED, bulbs_along, light_bow
+from models.toursBooth import ROOF
 
 
 def build(m):
     with m.at(0, 0.05):  # the base model's own placing
-        # The roof is 0.33 high and 0.53 to each side, from 0.85 up; its front edge is at y = -0.42.
-        n = m.q(16, 6)
-        edge = [(0.5 * math.cos(math.pi * k / n), -0.435, 0.85 + 0.31 * math.sin(math.pi * k / n)) for k in range(n, -1, -1)]
+        # Along the edge of the gable, whose front is at y = -0.41 and whose posts are 0.88 tall.
+        (eave, low), (_, high) = ROOF
+        edge = [(-eave, -0.425, 0.86 + low), (0, -0.425, 0.86 + high), (eave, -0.425, 0.86 + low)]
         bulbs_along(m, edge, droop=0, spacing=m.q(0.11, 0.17), size=1.15)
         for side in (-1, 1):
             with m.at(side * 0.425, -0.37, 0.78):

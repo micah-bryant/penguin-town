@@ -248,7 +248,7 @@ def build(m):
     with m.at(2.86, -0.15):
         f.hatch(m, 0.5, 1.1, ("#d9c48a", "#c0aa70", "#9a8656", "#6b5c3c", "#3c3424"))
         f.rail(m, [(-0.31, -0.55, 0), (-0.31, 0, 0), (-0.31, 0.6, 0), (0.28, 0.6, 0)], "#8f98b8", h=0.34, r=0.025)
-        m.spot("door", 0, 0, 0.35)
+        m.way_to("nightClub", 0, 0, 0.35)
 
     # Neon on the walls, loudspeakers, spotlights and their cables.
     for s in (-1, 1):

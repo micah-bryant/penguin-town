@@ -8,9 +8,9 @@ import { aboard, glide, hopTo, type Plans, type Point, stayAt, type Visit, walk 
 const ICEBERG = SEA_LEVEL + 0.6
 
 /**
- * Heights from blender/models/cove.py, to keep in step with it: beach the island's snow, path BOARDWALK on the
- * staircase at the back, log the top of a log (twice LOG), deck the boards of the round deck (DECK_FLOOR), chair the seats of its chairs (that + DECK_SEAT), and hop just under
- * that, for where a penguin is beside a chair as it hops up onto it.
+ * Heights from blender/models/cove.py, to keep in step with it: beach the island's snow, path STAIR_TOP on the
+ * staircase at the back, log the top of a log (twice LOG), deck the boards of the round deck (DECK_FLOOR), chair the seats of
+ * its chairs (that + DECK_SEAT), and hop just under that, for where a penguin is beside a chair as it hops up onto it.
  */
 const COVE = { beach: 0, path: 0.045, log: 0.2, deck: 0.1, hop: 0.26, chair: 0.3 }
 
@@ -26,8 +26,8 @@ const UP_THE_COVE = UP_THE_BEACH.map((at) => walk(...at))
 /** From the Cove's middle past the towels to the boardwalk in front of the hut's steps. */
 const TO_THE_BOARDWALK = [...UP_THE_COVE.slice(0, 2), walk(0.35, 0.85, COVE.beach)]
 
-/** Then up it onto the round deck. */
-const ONTO_THE_DECK = [...TO_THE_BOARDWALK, walk(1.08, 0.68, COVE.deck), walk(1.35, 0.82, COVE.deck)]
+/** Then up it onto the back of the round deck. */
+const ONTO_THE_DECK = [...TO_THE_BOARDWALK, walk(0.85, 0.7, 0.05), walk(1.42, 0.02, COVE.deck)]
 
 /**
  * Heights from blender/models/dock.py, to keep in step with it: snow the island's, pier DECK, picnicSeat TABLE_SEAT,
@@ -75,8 +75,33 @@ const meditating = (x: number, y: number): Visit => ({
   doing: [stayAt([x, y, ISLE.court], "sit", 40, [x, 3])],
 })
 
+/** Where the crowd on the Iceberg stands, in two rows along its front edge on the left. */
+const TIPPING: Point[] = [
+  [-2.55, -0.6, ICEBERG],
+  [-2.2, -1.1, ICEBERG],
+  [-1.7, -1.45, ICEBERG],
+  [-1.15, -1.7, ICEBERG],
+  [-0.55, -1.75, ICEBERG],
+  [-1.85, -0.55, ICEBERG],
+  [-1.35, -0.95, ICEBERG],
+  [-0.8, -1.2, ICEBERG],
+]
+
+/** One of the crowd: it dances, now and then cheering the others on or catching its breath. */
+const tipping = ([x, y, up]: Point, i: number): Visit => {
+  const out: Point = [x * 1.6, -4]
+  return {
+    doing: [
+      stayAt([x, y, up], "dance", 16 + 3 * i, out),
+      stayAt([x, y, up], "wave", 2, out),
+      stayAt([x, y, up], i % 3 === 0 ? "sit" : "stand", 4, out),
+    ],
+  }
+}
+
 export const SHORE: Plans = {
-  // Sitting around the campfire, lying in the sun, surfing, and a drink on the deck.
+  // Sitting around the campfire, lying in the sun, surfing, sitting at the deck's table or on its edge, and standing by
+  // the surfboards.
   cove: {
     ways: [{ door: [-1.5, 3.5], via: [[-1.6, 2.9, COVE.path], [-1.6, 1.8, COVE.path], ...UP_THE_BEACH.toReversed()] }],
     hub: [-0.3, -0.3, COVE.beach],
@@ -93,32 +118,32 @@ export const SHORE: Plans = {
         way: [walk(-0.8, -0.82, COVE.beach), walk(-1.35, -0.93, COVE.beach)],
         doing: [stayAt([-1.41, -0.57, COVE.log], "sit", 30, [-1.4, 0.1])],
       },
-      { doing: [stayAt([0.15, 0, COVE.beach], "doze", 30, [0.15, -1])] },
-      { doing: [stayAt([0.7, -0.02, COVE.beach], "sit", 25, [0.7, -1])] },
+      { doing: [stayAt([0.05, 0, COVE.beach], "doze", 30, [0.05, -1])] },
+      { doing: [stayAt([0.58, -0.02, COVE.beach], "sit", 25, [0.58, -1])] },
       {
         // Down the beach on a board and out over the waves, in and out again, then in on a wave and up the beach.
-        way: [walk(0.3, -0.6, COVE.beach)],
+        way: [walk(-0.1, -0.5, COVE.beach)],
         doing: [
-          stayAt([0.45, -0.82, COVE.beach], "stand", 1, [1, -2]),
+          stayAt([-0.1, -0.68, COVE.beach], "stand", 1, [-0.4, -2]),
           ...glide(
             [
-              [0.52, -1.06, -0.03],
-              [0.72, -1.36, -0.2],
-              [1.5, -2.05, SEA_LEVEL],
+              [-0.12, -1.18, -0.03],
+              [-0.2, -1.44, -0.2],
+              [-0.7, -1.9, SEA_LEVEL],
             ],
             "board",
             1,
             "surfboard",
           ),
-          ...glide([[0.35, -2.1, SEA_LEVEL]], "board", 1.6, "surfboard"),
-          ...glide([[1.75, -2.35, SEA_LEVEL]], "board", 0.6, "surfboard"),
-          ...glide([[0.4, -1.9, SEA_LEVEL]], "board", 1.6, "surfboard"),
+          ...glide([[0.1, -2.1, SEA_LEVEL]], "board", 1.6, "surfboard"),
+          ...glide([[-1.3, -2.4, SEA_LEVEL]], "board", 0.6, "surfboard"),
+          ...glide([[0.05, -1.85, SEA_LEVEL]], "board", 1.6, "surfboard"),
           ...glide(
             [
-              [0.5, -1.55, SEA_LEVEL],
-              [0.5, -1.33, -0.2],
-              [0.48, -1.06, -0.03],
-              [0.45, -0.82, COVE.beach],
+              [-0.05, -1.62, SEA_LEVEL],
+              [-0.08, -1.42, -0.2],
+              [-0.1, -1.18, -0.03],
+              [-0.1, -0.68, COVE.beach],
             ],
             "board",
             1,
@@ -127,16 +152,21 @@ export const SHORE: Plans = {
         ],
       },
       {
-        way: [...ONTO_THE_DECK, walk(1.35, 0.63, COVE.hop)],
-        doing: [stayAt([1.35, 0.35, COVE.chair], "sit", 30, [2.55, 0.35])],
+        way: [...ONTO_THE_DECK, walk(1.5, -0.47, COVE.hop)],
+        doing: [stayAt([1.5, -0.75, COVE.chair], "sit", 30, [2.7, -0.75])],
       },
       {
-        way: [...ONTO_THE_DECK, walk(1.95, 0.95, COVE.deck), walk(2.55, 0.82, COVE.deck), walk(2.55, 0.63, COVE.hop)],
-        doing: [stayAt([2.55, 0.35, COVE.chair], "sit", 30, [1.35, 0.35])],
+        way: [...ONTO_THE_DECK, walk(2.1, -0.15, COVE.deck), walk(2.6, -0.3, COVE.deck), walk(2.7, -0.47, COVE.hop)],
+        doing: [stayAt([2.7, -0.75, COVE.chair], "sit", 30, [1.5, -0.75])],
+      },
+      {
+        // On the edge of the deck, feet over the water.
+        way: [...ONTO_THE_DECK, walk(1.08, -0.55, COVE.deck), walk(1.12, -1.3, COVE.deck), walk(1.8, -1.7, COVE.deck)],
+        doing: [stayAt([1.8, -2.05, COVE.deck], "sit", 30, [1.8, -4])],
       },
       {
         // By the surfboards, looking out to sea.
-        way: [...TO_THE_BOARDWALK, walk(0.85, 0.85, 0.09), walk(1.1, 1.15, COVE.beach)],
+        way: [...TO_THE_BOARDWALK, walk(0.9, 0.82, 0.05), walk(1.1, 1.15, COVE.beach)],
         doing: [stayAt([1.42, 1.5, COVE.beach], "stand", 12, [1.42, -2])],
       },
     ],
@@ -245,32 +275,6 @@ export const SHORE: Plans = {
       },
     ],
   },
-  // Out in the sea, so the penguins there stay and dance, as everyone did to try to tip the iceberg over.
-  iceberg: {
-    ways: [],
-    hub: [0, 0],
-    visits: [
-      {
-        doing: [
-          stayAt([-2.0, -0.95, ICEBERG], "dance", 24, [-2.0, -4]),
-          stayAt([-2.0, -0.95, ICEBERG], "wave", 2, [-2.0, -4]),
-          stayAt([-1.4, -0.55, ICEBERG], "stand", 4, [0, -4]),
-        ],
-      },
-      {
-        doing: [
-          stayAt([-0.65, -1.3, ICEBERG], "dance", 16, [-0.65, -4]),
-          stayAt([-0.65, -1.3, ICEBERG], "sit", 10, [-0.65, -4]),
-          stayAt([-0.65, -1.3, ICEBERG], "stand", 3, [-0.65, -4]),
-        ],
-      },
-      {
-        doing: [
-          stayAt([0.7, -0.85, ICEBERG], "wave", 2, [0.7, -4]),
-          stayAt([0.7, -0.85, ICEBERG], "dance", 24, [0.7, -4]),
-          stayAt([1.2, -0.25, ICEBERG], "stand", 5, [0, -4]),
-        ],
-      },
-    ],
-  },
+  // Out in the sea, so the penguins there stay: a crowd that dances at one edge, as everyone did to tip the iceberg over.
+  iceberg: { ways: [], hub: [0, 0], visits: TIPPING.map(tipping) },
 }

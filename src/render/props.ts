@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import type { Model } from "./assets"
-import { send } from "./instances"
+import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
 import { type Offset, snowballAt } from "./poses"
 
@@ -31,6 +31,7 @@ export class PropLayer {
 
   /** Adds one for a penguin. */
   add({ x, y, z, heading, tilt }: Place, { ahead, up, side = 0, turn = 0, tip = 0, size = 1 }: Offset) {
+    if (!hasRoom(this.mesh)) return
     const sin = Math.sin(heading)
     const cos = Math.cos(heading)
     offset.set(sin * ahead + cos * side, up, cos * ahead - sin * side)

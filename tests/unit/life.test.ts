@@ -2,7 +2,9 @@ import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { SKATEBOARD_HEIGHT } from "../../src/life"
 import { seedChance } from "./luck"
-import { startLife } from "./stage"
+import { seenFrom } from "../../src/sim/shapes"
+import { heightAt, isOnBank, TOWN } from "../../src/sim/town"
+import { drawn, startLife } from "./stage"
 
 vi.mock("../../src/render/snowfall", () => ({ createSnowfall: () => ({ snow: new THREE.Group(), fall: () => {} }) }))
 
@@ -40,4 +42,53 @@ test("a penguin skating up a ramp leans with its board, and stands on top of it"
     }
   }
   expect(steep).toBeGreaterThan(10)
+})
+
+test("penguins strolling over the Town's terrace are drawn on top of it", () => {
+  seedChance()
+  const { penguins, advance } = startLife()
+  let [up, sunk] = [0, 0]
+  for (let i = 0; i < 300; i++) {
+    advance(0.1)
+    for (const { x, y, z } of drawn(penguins)) {
+      if (heightAt(x, z) < 0.14 || isOnBank(x, z)) continue
+      if (y < 0.1) sunk++
+      else up++
+    }
+  }
+  // Those on their way over the steps are in between.
+  expect(sunk / up).toBeLessThan(0.02)
+  expect(up).toBeGreaterThan(1000)
+})
+
+test("penguins have a snowball fight at the Snow Forts, two in each fort", () => {
+  const forts = TOWN.find(({ type }) => type === "snowForts")!
+  // From the middle of the forts, to the right and to the front: the red fort's two, then the blue one's.
+  const spots = [
+    [-1.63, 1.74],
+    [-0.71, 2.26],
+    [0.65, -1.01],
+    [1.4, -0.56],
+  ]
+  let draws = 0
+  vi.spyOn(Math, "random").mockImplementation(() => (++draws * 0.618034) % 0.5) // spots fill up before anyone strolls
+  const { penguins, bits, advance } = startLife()
+  let balls = 0
+  for (let i = 0; i < 40; i++) {
+    const at = drawn(penguins).map(({ x, z }) => seenFrom(forts, [x, z]))
+    for (const [right, front] of spots)
+      expect(
+        at.some(([x, z]) => Math.hypot(x - right!, z - front!) < 0.05),
+        `${right}, ${front}`,
+      ).toBe(true)
+    balls = Math.max(
+      balls,
+      bits.flatMap(drawn).filter(({ x, y, z }) => {
+        const [right, front] = seenFrom(forts, [x, z])
+        return y > 0.5 && Math.abs(right) < 1.7 && Math.abs(front) < 2.3
+      }).length,
+    )
+    advance(0.05)
+  }
+  expect(balls).toBeGreaterThan(0)
 })

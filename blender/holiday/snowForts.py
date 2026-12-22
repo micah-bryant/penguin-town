@@ -1,12 +1,12 @@
 """The snow forts at Christmas, after the original's Snow Forts at its 2008 Christmas Party: big candy canes in the
-snow, here two hooked together into an arch in front of the red fort with a bow where they meet and two more behind
-the blue fort, back from the path, strings of big bulbs all round the clock tower's roof, a Santa hat on the snowman of
+snow, here two hooked together into an arch on the way in, with a bow where they meet, and two more behind the blue
+fort, back from the path, strings of big bulbs all round the clock tower's roof, a Santa hat on the snowman of
 pets, and gold stars on the pines."""
 
 import itertools
 
 from holiday.kit import bow, candy_cane, light_string, santa_hat, star
-from models.snowForts import PINES, RED_FORT, SNOW_PETS, TOWER, TOWER_TURN
+from models.snowForts import PINES, SNOW_PETS, TOWER, TOWER_TURN
 
 # From blender/models/snowForts.py, at size 1.
 ROOF_LOW, ROOF_HALF = 1.3, 0.58  # the eaves' height, and half their width; they are 0.85 as deep as wide
@@ -25,10 +25,10 @@ def build(m):
         # The front's string lies higher up the roof instead, above the sign.
         light_string(m, [(-0.44, -0.425, 1.455), (0.44, -0.425, 1.455)], droop=0.02, spacing=m.q(0.1, 0.1), bulb=0.026, start=5)
 
-    # Two candy canes hooked together into an arch at the front of the red fort, with a bow where they meet.
+    # Two candy canes hooked together into an arch over the way in, with a bow where they meet.
     h = 1.35
     hook = h * 0.18
-    x, y = RED_FORT[0] - 0.02, RED_FORT[1] - 1.13
+    x, y = 0.12, -2.9
     for side in (-1, 1):
         with m.at(x + side * 2 * hook, y):
             candy_cane(m, h, 0.043, hook_to=-side, steps=m.q(40, 12), stripe=m.q(3, 2), sides=m.q(10, 5))
@@ -36,7 +36,7 @@ def build(m):
         bow(m, 0.24)
 
     # Two more candy canes stuck in the snow behind the blue fort, leaning, as behind the original's forts.
-    for x, y, h, lean, turn in ((-0.55, 1.75, 1.08, -10, 15), (-0.1, 1.75, 0.84, 12, -25)):
+    for x, y, h, lean, turn in ((-1.55, 1.2, 1.08, -10, 15), (-1.25, 1.35, 0.84, 12, -25)):
         with m.at(x, y, -0.04, turn=turn, lean=lean):
             candy_cane(m, h, 0.045, steps=m.q(40, 12), stripe=m.q(3, 2), sides=m.q(10, 5))
 

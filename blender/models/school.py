@@ -10,6 +10,7 @@ STONE = "#cfcabd"
 STONE_DARK = "#aaa598"
 TEAL = "#4a9c8d"
 TEAL_DARK = "#357a70"
+RAIL, RAIL_DARK = "#c3c8d2", "#8a909c"
 
 
 def column(m, height):
@@ -128,6 +129,16 @@ def build(m):
             for i in range(5):
                 with m.at(0, -0.34 - i * 0.08):
                     m.box(0.78, 0.1, 0.42 - (i + 0.6) * 0.076, STONE if i % 2 == 0 else "#bdb8aa")
+            # A handrail down the middle, on three posts.
+            steps = [(y, 0.42 - (i + 0.6) * 0.076) for y, i in ((-0.36, 0), (-0.53, 2), (-0.7, 4))]
+            for y, z in steps:
+                with m.at(0, y, z - 0.02):
+                    m.cyl(0.026, 0.05, RAIL_DARK, sides=m.q(16, 6))
+                m.tube([(0, y, z), (0, y, z + 0.23)], 0.014, RAIL, sides=m.q(10, 5))
+            (y1, z1), _, (y2, z2) = steps
+            m.tube(
+                [(0, y1 + 0.09, z1 + 0.21), (0, y1, z1 + 0.24), (0, y2, z2 + 0.24), (0, y2 - 0.03, z2 + 0.2)], 0.017, RAIL, sides=m.q(10, 5)
+            )
             # Side walls sweeping down along the steps.
             sweep = curve([(-0.78, 0, 0.16), (-0.66, 0, 0.17), (-0.5, 0, 0.3), (-0.36, 0, 0.46), (-0.26, 0, 0.5)], m.q(20, 7))
             for side in (-1, 1):

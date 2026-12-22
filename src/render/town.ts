@@ -2,16 +2,18 @@ import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { catalogEntry, type ThingType } from "../sim/catalog"
 import type { Thing } from "../sim/layout"
-import { heightAt, TOWN } from "../sim/town"
+import { roomBehind, type RoomName } from "../sim/rooms"
+import { baseOf, TOWN } from "../sim/town"
 import type { Model } from "./assets"
 import { ClockScreens } from "./clock"
 
 const UP = new THREE.Vector3(0, 1, 0)
 
-function placeOf({ type, x, z, turn, size, up }: Thing): THREE.Matrix4 {
+function placeOf(thing: Thing): THREE.Matrix4 {
+  const { turn, size } = thing
   const turned = new THREE.Quaternion().setFromAxisAngle(UP, THREE.MathUtils.degToRad(turn))
   return new THREE.Matrix4().compose(
-    new THREE.Vector3(x, up ?? (catalogEntry(type).inBank ? 0 : heightAt(x, z)), z),
+    new THREE.Vector3(thing.x, baseOf(thing), thing.z),
     turned,
     new THREE.Vector3().setScalar(size),
   )
@@ -53,24 +55,25 @@ export function createTown(models: Record<ThingType, Model>): THREE.Group {
   }
   for (const [material, pieces] of shapes) {
     const mesh = new THREE.Mesh(mergeGeometries(pieces), material)
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.castShadow = !(material instanceof THREE.MeshBasicMaterial) // lights are too small for a shadow to show
+    mesh.receiveShadow = true
     group.add(mesh)
   }
   return group
 }
 
-/** Finds the building at a point on the screen. */
+/** Finds the room that is entered at a point on the screen: that of a building, or of another way in. */
 export function createPicker(models: Record<ThingType, Model>, camera: THREE.Camera, canvas: HTMLCanvasElement) {
-  // Copies that are never drawn: one for each building, and for each place, since those can stand in front of one.
-  const solids = TOWN.filter(({ type }) => catalogEntry(type).kind !== "prop").map((thing) => {
+  // Copies that are never drawn: one for each way in, and for each place, since those can stand in front of one.
+  const solids = TOWN.filter(({ type }) => roomBehind(type) || catalogEntry(type).kind === "place").map((thing) => {
     const { geometry, materials } = models[thing.type]
     const solid = new THREE.Mesh(geometry, materials)
     solid.matrixWorld.copy(placeOf(thing))
-    return { type: thing.type, solid }
+    return { room: roomBehind(thing.type), solid }
   })
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
-  return (clientX: number, clientY: number): ThingType | undefined => {
+  return (clientX: number, clientY: number): RoomName | undefined => {
     const box = canvas.getBoundingClientRect()
     pointer.set(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2)
     camera.updateMatrixWorld() // the view may not have been drawn since the camera last moved
@@ -79,7 +82,6 @@ export function createPicker(models: Record<ThingType, Model>, camera: THREE.Cam
       solids.map(({ solid }) => solid),
       false,
     )
-    const type = solids.find(({ solid }) => solid === nearest?.object)?.type
-    return type && catalogEntry(type).kind === "building" ? type : undefined
+    return solids.find(({ solid }) => solid === nearest?.object)?.room
   }
 }

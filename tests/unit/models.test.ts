@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { SEA_LEVEL } from "../../src/sim/coast"
-import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
+import { type Activity, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
 
 /** Reads the description at the start of a .glb file. */
@@ -41,7 +41,7 @@ test.each(THING_TYPES)(
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
     // What is in the sea reaches down under the water, and what stands on the shore may.
     const inTheSea = type === "iceberg" || type === "dojoIsle"
-    const lowest = inTheSea || ["dock", "cove", "beachRocks"].includes(type) ? SEA_BOTTOM : 0
+    const lowest = inTheSea || ["dock", "cove", "beachRocks", "seaStack", "flatRocks"].includes(type) ? SEA_BOTTOM : 0
     const highest = inTheSea ? SEA_BOTTOM : 0
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
@@ -71,8 +71,8 @@ test.each(DECORATED)("the Christmas decoration of %s goes with a model and stays
   const budget = name === "penguin" ? 1800 : name.startsWith("rooms/") ? 2500 : many ? 300 : 3000
   expect(triangles).toBeLessThanOrEqual(budget)
   for (const material of materials) expect(["body", "glow"]).toContain(material)
-  // A room reads its doors and the places for penguins from names like "door-1": a decoration adds none.
-  expect(nodes.filter((node) => /^[a-zA-Z]+-\d+$/.test(node))).toEqual([])
+  // A room reads its doors and the places for penguins from names like "door_attic-1": a decoration adds none.
+  expect(nodes.filter((node) => /^[a-zA-Z_]+-\d+$/.test(node))).toEqual([])
 })
 
 test.each(THING_TYPES.filter((type) => DECORATED.includes(type)))(
@@ -131,7 +131,7 @@ test("every building has a room, and every other room can be reached from one", 
 
 /** What a room's model marks, such as "aisle", "door" or "chess". */
 const markedIn = (room: RoomName) =>
-  describeModel(`rooms/${room}`).nodes.flatMap((node) => node.match(/^([a-zA-Z]+)-\d+$/)?.[1] ?? [])
+  describeModel(`rooms/${room}`).nodes.flatMap((node) => node.match(/^([a-zA-Z_]+)-\d+$/)?.[1] ?? [])
 
 test("every game can be played somewhere, by tapping what is marked for it", () => {
   const games = new Set((Object.keys(ROOMS) as RoomName[]).flatMap(markedIn).filter((place) => place in GAMES))
@@ -155,16 +155,8 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))
-    const glides = planned.some((activity) => activityEntry(activity).glide)
-    const needed = new Set([
-      "aisle",
-      ...(doors.length > 0 ? ["door"] : []),
-      ...(glides ? ["start"] : []),
-      ...planned,
-      ...residents,
-    ])
+    const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])
     expect(new Set(places)).toEqual(needed) // nothing is missing, and nothing is marked in vain
-    expect(places.filter((place) => place === "door")).toHaveLength(doors.length)
     expect(order !== undefined).toBe(planned.includes("order"))
   },
 )

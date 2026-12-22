@@ -1,5 +1,7 @@
-"""Snowy hill with sled runs down the front, a chairlift, and a hut at the top."""
+"""Tubing hill of our own design: three winding runs between snow banks, basalt columns with a frozen waterfall on the
+left, a chairlift, a tow belt that carries tubes up, and a hut at the top."""
 
+import itertools
 import math
 
 from lib import SNOW, SNOW_SHADE
@@ -7,79 +9,163 @@ from mathutils import Vector, noise
 
 from models import pineTree
 
-SHADE = "#dbe6f6"
-ROCK = "#6b6f7c"
-RUBBER = "#d8353b"
+SHADE = "#d3e2f6"
+ROCK, ROCK_LIGHT = "#4c4e58", "#70737f"
+ICE, ICE_LIGHT = "#9fd0ea", "#c9e8f5"
 STEEL = "#8b929e"
+IRON, IRON_LIGHT = "#4c4f58", "#6d717c"
 WOOD = "#8a5a3a"
 BLUE, GREEN, BLACK = "#3f7fd0", "#4fae4a", "#2f3138"
+TUBE = "#d8353b"
 HEIGHT = 3.8
-FOOT, SUMMIT, BACK = 3.25, 1.55, 1.15
-"""How far the hill reaches from its middle at the bottom and at the top, and how much farther back the top's middle is."""
-LIFT = ((Vector((2.88, -2.35, 0.0)), 0.9), (Vector((1.28, 1.2, HEIGHT + 0.03)), 1.3))
-"""The chairlift's two wheels: where each stands, and how tall it is. The one at the top stands high enough for the
-cable going up to stay above the heads of the penguins riding under it as they come over the summit's edge."""
-WHEEL = 0.33
-"""How far out the wheels reach."""
+SUMMIT, BACK = 1.55, 1.15
+"""How far the top reaches from its middle, and how much farther back that is than the middle of the foot."""
+FOOT = ((-145, 3.25), (-45, 3.25), (-30, 2.85), (-14, 2.55), (4, 2.6), (24, 3.0), (46, 3.45), (72, 3.1), (96, 2.95),
+        (124, 3.45), (146, 3.35), (172, 2.85), (196, 2.95))  # fmt: skip
+"""How far the foot of the hill reaches, by the angle around it: -90 degrees is the front."""
+RUNS = ((-125, 6, 1), (-91, 5, 0), (-60, 5, 0.6))
+"""The runs: the angle each winds about, how far it swings to either side, and where in its swing it starts."""
+BENDS = 2.2
+FLOOR = 7.5
+"""Half the width of a run, in degrees."""
+BANK = 18
+"""How wide the banks on the outside of the outer runs are, in degrees."""
+LIFT = ((Vector((2.92, -2.35, 0.0)), 1.2, 0.46), (Vector((1.5, 0.9, HEIGHT + 0.03)), 1.6, 0.33))
+"""The chairlift's two wheels: where each stands, how tall it is, and how far out it reaches. They are tall enough for
+the chairs to clear the slope on both sides, which build() checks for those it hangs."""
 CHAIR_DROP = 0.62
 """How far below the cable the seats of the chairs are."""
+BELT = (Vector((3.12, -0.5, 0.1)), Vector((1.36, 1.93, HEIGHT + 0.14)))
+"""The two ends of the tow belt."""
 HUT, HUT_SCALE = (0.0, 1.9), 1.55
-PINES = ((-3, 0.14, 0.88), (-150, 0.4, 0.85), (172, 0.2, 1.0), (35, 0.25, 0.94), (110, 0.35, 0.85))
+PINES = ((-108, 0.25, 0.62), (-149, 0.16, 0.8), (128, 0.24, 0.95))
 """The pine trees down the slopes: the angle around the hill, how far up, and the scale of each."""
+SUMMIT_PINES = ((-0.92, 2.05, 0.72), (0.82, 2.22, 0.6))
+"""The pine trees at the top: where each stands, and its scale."""
+
+
+def pine_spots():
+    """Where each pine tree stands, and its scale."""
+    slopes = [(ground(math.radians(angle), up), size) for angle, up, size in PINES]
+    return [(x * 0.97, y * 0.97, z - 0.1, size) for (x, y, z), size in slopes] + [(x, y, HEIGHT, size) for x, y, size in SUMMIT_PINES]
 
 
 def lift_cables():
     """The two cables of the chairlift, each from its bottom end to its top: the one going up, then the one coming down."""
-    tops = [spot + Vector((0, 0, height + 0.05)) for spot, height in LIFT]
-    across = (tops[1] - tops[0]).cross(Vector((0, 0, 1))).normalized() * (WHEEL - 0.01)
-    return [(tops[0] + across * side, tops[1] + across * side) for side in (1, -1)]
+    tops = [spot + Vector((0, 0, height + 0.05)) for spot, height, _ in LIFT]
+    across = (tops[1] - tops[0]).cross(Vector((0, 0, 1))).normalized()
+    return [tuple(top + across * side * (reach - 0.01) for top, (_, _, reach) in zip(tops, LIFT)) for side in (1, -1)]
 
 
-def ridge(around):
-    """1 on the snow banks between the runs, 0 on the runs themselves."""
-    return max(0, math.cos(12 * (around + math.pi / 2) + math.pi)) ** 2
+def run_middle(run, up):
+    """The angle of the middle of a run, so far up the hill, in degrees."""
+    angle, swing, start = run
+    return angle + swing * math.sin(math.pi * (BENDS * up + start))
+
+
+def banks(up):
+    """The snow banks beside the runs, so far up the hill: the angles each lies between, in degrees."""
+    middles = [run_middle(run, up) for run in RUNS]
+    lefts = [middles[0] - FLOOR - BANK, *(middle + FLOOR for middle in middles)]
+    rights = [*(middle - FLOOR for middle in middles), middles[-1] + FLOOR + BANK]
+    return list(zip(lefts, rights))
+
+
+def foot(degrees):
+    """How far the foot of the hill reaches at an angle, smoothly between those listed in FOOT."""
+    at = (degrees + 145) % 360 - 145
+    ends = [*FOOT, (FOOT[0][0] + 360, FOOT[0][1])]
+    for (a, low), (b, high) in itertools.pairwise(ends):
+        if a <= at <= b:
+            return low + (high - low) * (1 - math.cos(math.pi * (at - a) / (b - a))) / 2
+    raise ValueError(f"no foot at {degrees} degrees")
 
 
 def ground(around, up):
     """A point on the hill: the angle around it (-90 degrees is the front), and how far up, 0 to 1."""
+    degrees = (math.degrees(around) + 180) % 360 - 180
     front = max(0, -math.sin(around)) ** 2
-    # Crags all round but the front, which is smooth across all three runs, so sledding penguins can follow it.
-    crags = noise.noise(Vector((math.cos(around) * 2.6, math.sin(around) * 2.6, up * 3.1))) * max(0, 1 - front / 0.6)
-    reach = SUMMIT + (FOOT - SUMMIT) * (1 - up) ** (1.5 - 0.35 * front)
-    reach *= 1 + (0.3 * crags + 0.09 * ridge(around) * front) * math.sin(math.pi * up)
+    reach = SUMMIT + (foot(degrees) - SUMMIT) * (1 - up) ** (1.5 - 0.35 * front)
+    edges = banks(up)
+    swell = math.sin(math.pi * up)
+    if edges[0][0] < degrees < edges[-1][1]:
+        # The runs themselves are smooth, so sledding penguins can follow them, and the snow between them heaps up.
+        for k, (left, right) in enumerate(edges):
+            if left < degrees < right:
+                heap = math.sin(math.pi * (degrees - left) / (right - left)) ** 0.7
+                reach += heap * (0.3 + 0.09 * math.sin(9 * up + 2.1 * k)) * max(0, swell) ** 0.6
+    elif not -45 < degrees < 40:  # level under the tow belt and the chairlift
+        reach *= 1 + 0.32 * noise.noise(Vector((math.cos(around) * 2.6, math.sin(around) * 2.6, up * 3.1))) * swell
     return (reach * math.cos(around), reach * math.sin(around) + BACK * up, HEIGHT * up)
 
 
 def hill(m):
-    n = m.q(144, 48)
-    levels = m.q(20, 7)
-    rings = [[ground(2 * math.pi * k / n, i / levels) for k in range(n)] for i in range(levels + 1)]
+    levels = m.q(27, 9)  # HILL_RINGS in src/sim/plans/snow.ts
+    on_run, on_bank, behind = m.q(8, 2), m.q(12, 4), m.q(80, 13)
+    rings = []
+    for i in range(levels + 1):
+        edges = banks(i / levels)
+        angles = []
+        for k, (left, right) in enumerate(edges):
+            angles += [left + (right - left) * j / on_bank for j in range(on_bank)]
+            if k < len(RUNS):
+                angles += [right + 2 * FLOOR * j / on_run for j in range(on_run)]
+        start, end = edges[-1][1], edges[0][0] + 360
+        angles += [start + (end - start) * j / behind for j in range(behind)]
+        rings.append([ground(math.radians(angle), i / levels) for angle in angles])
 
     def color(face):
         x, y, z = face.calc_center_median()
-        around = math.atan2(y - BACK * z / HEIGHT, x)
-        return SHADE if -math.sin(around) > 0.6 and ridge(around) < 0.2 else SNOW
+        degrees, up = math.degrees(math.atan2(y - BACK * z / HEIGHT, x)), z / HEIGHT
+        return SHADE if any(abs(degrees - run_middle(run, up)) < FLOOR for run in RUNS) else SNOW
 
-    m.loft(rings, color, smooth=True)
-    with m.at(0, BACK, HEIGHT - 0.03):
-        m.snow(2 * SUMMIT + 0.12, 2 * SUMMIT + 0.12, 0.1, drip=0.16, seed=3, corner=0.5, detail=1.25)
-    # Rock breaks through the snow everywhere but the front.
-    for i, (angle, up, size) in enumerate(
-        ((-23, 0.2, 0.72), (-8, 0.55, 0.6), (14, 0.36, 0.8), (48, 0.6, 0.65), (66, 0.22, 0.8), (92, 0.5, 0.72),
-         (124, 0.26, 0.72), (140, 0.62, 0.6), (166, 0.42, 0.75), (-168, 0.66, 0.58), (-160, 0.18, 0.7))
-    ):  # fmt: skip
-        x, y, z = ground(math.radians(angle), up)
-        with m.at(x * 0.9, y * 0.9, z - size * 0.35, turn=angle * 3, lean=(-1) ** i * 9):
-            shape = [(size * 0.95, 0), (size, size * 0.5), (size * 0.68, size * 0.95), (0, size * 1.05)]
-            m.lathe(shape, lambda f: SNOW if f.normal.z > 0.75 else (ROCK if f.normal.x > 0 else "#858a97"), sides=6, smooth=False)
+    m.loft(rings, color, smooth=True, open_ends=(False, True))
+    # The level snow of the summit, hanging a little over the slopes.
+    n = m.q(96, 24)
+    rim = []
+    for grow, z in ((0.035, -0.07), (0.03, 0.02), (-0.09, 0.06)):
+        turns = [2 * math.pi * k / n for k in range(n)]
+        rim.append([((SUMMIT + grow) * math.cos(a), BACK + (SUMMIT + grow) * math.sin(a), HEIGHT + z) for a in turns])
+    m.loft([*rim, [(0, BACK, HEIGHT + 0.06)]], lambda f: SNOW_SHADE if f.normal.z < 0.2 else SNOW, smooth=True, open_ends=(True, False))
 
 
-def wheel(m, height):
-    """The big pulley at each end of the lift."""
-    m.cyl(0.14, 0.28, "#c9a23a", sides=m.q(16, 7))
-    m.cyl(0.055, height, STEEL, sides=m.q(12, 6))
+def column(m, r, height):
+    """A six-sided column of basalt with snow lying on it, sunk a little into the ground."""
+    m.lathe([(r, -0.02), (r, height)], lambda f: ROCK if f.normal.x > -0.3 else ROCK_LIGHT, sides=6, smooth=False, open_ends=(True, True))
     with m.at(z=height):
-        m.lathe([(WHEEL, 0), (WHEEL - 0.05, 0.05), (WHEEL, 0.1)], "#5f6570", sides=m.q(32, 14), smooth=False)
+        m.lathe([(r * 1.04, 0), (0, 0.1)], SNOW, sides=6, smooth=False)
+
+
+def cliff(m):
+    """Basalt columns in steps up the left of the hill, and a waterfall frozen between them."""
+    for x, y, r, height in (
+        (-2.92, 0.98, 0.24, 0.75), (-3.02, 0.55, 0.25, 1.15), (-2.98, -0.52, 0.24, 1.05), (-2.86, -0.93, 0.22, 0.6),
+        (-2.62, 1.22, 0.27, 1.4), (-2.6, 0.8, 0.28, 1.95), (-2.56, -0.28, 0.27, 1.8), (-2.62, -0.7, 0.25, 1.35),
+        (-2.2, 1.3, 0.28, 2.3), (-2.16, 0.86, 0.28, 2.75), (-2.12, 0.0, 0.28, 2.6),
+        (-1.95, 1.75, 0.27, 2.0), (-2.4, 1.72, 0.26, 1.25),
+    ):  # fmt: skip
+        with m.at(x, y, turn=x * 40):
+            column(m, r, height)
+    # The ice, in ribs that spread toward the foot.
+    ribs = m.q(28, 8)
+    rows = []
+    for out, z, half in ((-3.12, 0, 0.36), (-2.95, 0.5, 0.3), (-2.66, 1.35, 0.26), (-2.4, 2.1, 0.24), (-2.05, 2.5, 0.22)):
+        wave = [0.05 * math.cos(math.pi * k * 8 / ribs) for k in range(ribs + 1)]
+        rows.append([(out - wave[k], 0.36 + half * (1 - 2 * k / ribs), z) for k in range(ribs + 1)])
+    m.sheet(rows, lambda f: ICE_LIGHT if f.normal.y > 0 else ICE, smooth=False)
+
+
+def wheel(m, height, reach):
+    """The big pulley at each end of the lift, with spokes."""
+    m.cyl(0.16, 0.3, "#d9a032", sides=m.q(16, 7))
+    m.cyl(0.055, height + 0.08, STEEL, sides=m.q(12, 6))
+    with m.at(z=height):
+        rim = [(reach - 0.08, 0.0), (reach, 0.0), (reach - 0.03, 0.05), (reach, 0.1), (reach - 0.08, 0.1)]
+        m.lathe(rim, IRON, sides=m.q(32, 14), smooth=False, open_ends=(True, True))
+        m.cyl(0.1, 0.1, IRON_LIGHT, sides=m.q(16, 7))
+        for k in range(m.q(8, 6)):
+            with m.at(z=0.03, turn=360 * k / m.q(8, 6)), m.at(reach / 2):
+                m.box(reach - 0.1, 0.06, 0.045, IRON_LIGHT)
 
 
 def hut(m):
@@ -125,47 +211,112 @@ def run_sign(m, tint, mark):
                 m.sheet([[(x * side, 0, z) for side in (-1, 1)] for x, z in mark], tint)
 
 
+def snow_tube(m, color):
+    """A tube to slide on, lying flat, as large as those that penguins ride."""
+    r, t = 0.15, 0.055
+    across = [(r + t, 0.3 * t), (r + 0.5 * t, 1.9 * t), (r - 0.5 * t, 1.9 * t), (r - t, 0.3 * t)]
+    if m.full:
+        across = [(r + t * math.cos(a), t + t * math.sin(a)) for a in (math.pi * (k / 10 * 1.3 - 0.15) for k in range(11))]
+    m.lathe(across, color, sides=m.q(28, 8), open_ends=(True, True))
+
+
+def tube_heap(m):
+    """Nine tubes dropped in a heap at the foot of the lift, in front of the tow belt."""
+    for x, y, z, lean in (
+        (-0.19, -0.17, 0, 0), (0.18, -0.2, 0, 0), (-0.17, 0.2, 0, 0), (0.2, 0.18, 0, 0),
+        (-0.12, -0.06, 0.11, 6), (0.16, -0.05, 0.115, -7), (0.01, 0.17, 0.12, 4),
+        (0.03, 0.0, 0.225, -5), (-0.02, 0.03, 0.335, 9),
+    ):  # fmt: skip
+        with m.at(x, y, z, lean=lean):
+            snow_tube(m, TUBE)
+
+
+def tow_belt(m):
+    """A belt on wooden trestles that carries tubes from the heap up to the summit."""
+    low, high = BELT
+    way = high - low
+    flat = math.hypot(way.x, way.y)
+    turn, steep = math.degrees(math.atan2(-way.x, way.y)), math.degrees(math.atan2(way.z, flat))
+    for along in (0.22, 0.48, 0.74):
+        x, y, z = low.lerp(high, along)
+        with m.at(x, y, turn=turn):
+            for side in (-0.17, 0.17):
+                with m.at(side):
+                    m.box(0.055, 0.055, z - 0.04, WOOD)
+    with m.at(*low, turn=turn, tilt=steep), m.at(y=way.length / 2):
+        for side in (-0.2, 0.2):
+            with m.at(side, z=-0.06):
+                m.box(0.05, way.length + 0.1, 0.1, IRON_LIGHT)
+        with m.at(z=-0.03):
+            m.box(0.36, way.length, 0.03, "#3b3f4b")
+        cleats = m.q(24, 9)
+        for k in range(cleats):
+            with m.at(y=way.length * ((k + 0.5) / cleats - 0.5)):
+                m.box(0.34, 0.03, 0.02, STEEL)
+        for k in range(5):
+            with m.at(y=way.length * (0.18 * k - 0.37), z=0.01):
+                snow_tube(m, TUBE)
+
+
+def bench(m):
+    """A split log on two stumps, with a back rest, facing -Y."""
+    for x in (-0.2, 0.2):
+        with m.at(x):
+            m.box(0.1, 0.14, 0.13, "#6e4327")
+    with m.at(z=0.13):
+        m.box(0.62, 0.2, 0.05, "#c08a55")
+    with m.at(y=0.11, z=0.2, tilt=-8):
+        m.box(0.62, 0.035, 0.14, "#c08a55")
+        with m.at(z=0.14):
+            m.box(0.6, 0.06, 0.03, SNOW, top=(0.95, 0.5))
+
+
 def build(m):
     hill(m)
+    snow = m.surface()
+    cliff(m)
     top = HEIGHT + 0.05
 
     with m.at(*HUT, top - 0.02, turn=-8, scale=HUT_SCALE):
         hut(m)
     # Chairlift from the village up to the top. The game draws the penguins riding up, so only the chairs coming down
     # are modelled.
-    for spot, height in LIFT:
+    for spot, height, reach in LIFT:
         with m.at(*spot):
-            wheel(m, height)
+            wheel(m, height, reach)
     for k, (a, b) in enumerate(lift_cables()):
         m.tube([a, (a + b) / 2 - Vector((0, 0, 0.05)), b], 0.018, "#4a4d57", sides=m.q(8, 4))
         for along in (0.11, 0.25, 0.39, 0.53) if k else ():
             x, y, z = a.lerp(b, along) - Vector((0, 0, 0.1 * min(along, 1 - along)))
+            slope = max(snow(x + dx, y + dy) for dx in (-0.22, 0.22) for dy in (-0.22, 0.22))
+            if z - CHAIR_DROP - 0.05 < slope + 0.05:
+                raise ValueError(f"The chair {along:.0%} of the way up touches the snow")
             with m.at(x, y, z, turn=math.degrees(math.atan2(a.x - b.x, b.y - a.y))):
                 chair(m)
 
-    # Starting posts at the top of each run, then tubes left on the banks between them.
-    for angle in (-135, -105, -75, -45):
+    tow_belt(m)
+    with m.at(2.9, -1.3, turn=20, scale=1.2):
+        tube_heap(m)
+
+    # Starting posts between the tops of the runs, and a bench to look out from.
+    gaps = [(left + right) / 2 for left, right in banks(1)]
+    for angle in gaps:
         x, y, z = ground(math.radians(angle), 0.94)
-        with m.at(x, y, z, turn=angle + 90, tilt=18):
-            m.box(0.06, 0.42, 0.1, "#d9922f")
-    for angle, up, tint in ((-105, 0.55, RUBBER), (-75, 0.4, BLUE), (-135, 0.25, GREEN)):
-        x, y, z = ground(math.radians(angle), up)
-        with m.at(x, y, z, turn=angle + 90, tilt=50):
-            m.ring(0.21, 0.08, tint)
-    for i, (x, y, lean) in enumerate(((-1.0, 1.55, 0), (-1.2, 1.0, 0), (-1.12, 1.3, 12))):
-        with m.at(x, y, top - 0.02 + (0.15 if i == 2 else 0), lean=lean):
-            m.ring(0.2, 0.08, RUBBER)
+        with m.at(x, y, z, turn=angle + 90, tilt=58):
+            m.box(0.06, 0.42, 0.1, WOOD)
+    with m.at(-0.98, 1.42, top, turn=-24):
+        bench(m)
 
     # How hard each run is, on the bank to the left of its start.
     circle = [(0.045 * math.cos(a), 0.045 * math.sin(a)) for a in (math.pi * (k / m.q(12, 4) - 0.5) for k in range(m.q(13, 5)))]
     diamond = [(0, -0.05), (0.05, 0), (0, 0.05)]
     square = [(0.038, -0.038), (0.038, 0.038)]
-    for angle, tint, mark in ((-135, BLACK, diamond), (-105, BLUE, square), (-75, GREEN, circle)):
+    for angle, tint, mark in zip(gaps, (BLACK, BLUE, GREEN), (diamond, square, circle)):
         x, y, _ = ground(math.radians(angle), 1)
         with m.at(x, y, top - 0.08, turn=(angle + 90) * 0.5):
             run_sign(m, tint, mark)
 
-    # Race banner and a heap of tubes in front of it, in the corner at the bottom, out of the way of the runs.
+    # Race banner in the corner at the bottom, out of the way of the runs.
     with m.at(-2.66, -2.66, turn=-45):
         for x in (-0.76, 0.76):
             with m.at(x):
@@ -174,11 +325,7 @@ def build(m):
             m.box(1.48, 0.04, 0.5, "#b3121a")
             with m.at(y=-0.02, z=0.25):
                 m.text("SLED RACE", 0.24, "#f4b63a", depth=0.015, bold=0.03, width=1.28)
-    for x, y, z in ((-2.78, -3.2, 0), (-3.2, -2.78, 0), (-3.06, -3.06, 0.155)):
-        with m.at(x, y, z):
-            m.ring(0.2, 0.08, RUBBER)
 
-    for angle, up, size in PINES:
-        x, y, z = ground(math.radians(angle), up)
-        with m.at(x * 0.97, y * 0.97, z - 0.1, scale=size):
+    for x, y, z, size in pine_spots():
+        with m.at(x, y, z, scale=size):
             pineTree.build(m)

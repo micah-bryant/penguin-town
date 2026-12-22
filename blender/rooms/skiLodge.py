@@ -93,7 +93,7 @@ def build(m):
         for i in range(8):
             with m.at(-0.2, 0, 0.18 + i * 0.22, lean=90):
                 m.cyl(0.022, 0.4, LOG_DARK, sides=6)
-        m.spot("door", 0, 0, 1.2)
+        m.way_to("attic", 0, 0, 1.2)
     with m.at(W / 2, 1.15, 1.35, turn=-90):
         moose(m)
     with m.at(0.2, 1.7):

@@ -2,7 +2,7 @@ import * as THREE from "three"
 import type { Pose } from "../sim/pose"
 import type { Walker } from "../sim/walkers"
 import type { Limb, LimbName } from "./assets"
-import { send } from "./instances"
+import { hasRoom, send } from "./instances"
 import { POSES, STANDING, type Stance } from "./poses"
 
 const FEATHERS = [
@@ -175,7 +175,7 @@ export class PenguinLayer {
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
     const isSanta = this.#santas.has(i)
     for (const { name, joint, mesh, onlySantas } of this.#limbs) {
-      if (onlySantas && !isSanta) continue
+      if ((onlySantas && !isSanta) || !hasRoom(mesh)) continue
       LIMBS[name](now, joint)
       if (mesh.instanceColor) mesh.setColorAt(mesh.count, FEATHERS[i % FEATHERS.length]!)
       mesh.setMatrixAt(mesh.count++, matrix)

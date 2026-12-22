@@ -1,4 +1,4 @@
-import { catalogEntry } from "./catalog"
+import { catalogEntry, isThing } from "./catalog"
 import { beyondSnow } from "./coast"
 import {
   at,
@@ -13,7 +13,7 @@ import {
   type Thing,
   WAYS,
 } from "./layout"
-import { distanceTo, type Footprint, isInside, type Spot } from "./shapes"
+import { distanceTo, type Footprint, inset, isInside, type Spot } from "./shapes"
 
 const banks = BANKS.map(({ outline }) => ground("bank", outline))
 
@@ -22,6 +22,16 @@ export const GROUNDS: readonly Ground[] = [...WAYS, ...SQUARES, ...banks]
 
 /** How high the top of a bank is, and how far in from its outline that begins. */
 export const BANK = { height: 0.13, slope: 0.28 }
+
+/** How high each step up to a terrace is, and how far in from the one below. There are STEPS of them. */
+export const STEP = { height: 0.05, depth: 0.15 }
+const STEPS = 3
+
+/** The outlines of the steps up to a terrace, the lowest first. */
+export const stepsOf = (outline: readonly Spot[]) =>
+  Array.from({ length: STEPS }, (_, k) => inset(outline, k * STEP.depth))
+
+const terraces = SQUARES.filter(({ look }) => look === "terrace").flatMap(({ outline }) => stepsOf(outline))
 
 /** The ground a thing takes: all of it in one piece, or a piece on each side of the way through it. */
 function footprintsOf({ type, x, z, turn, size }: Thing): Footprint[] {
@@ -92,11 +102,15 @@ const UNTRODDEN: Partial<Record<Play, number>> = { snowAngel: 0.75, snowball: 1.
 function hasRoom(x: number, z: number): boolean {
   if (beyondSnow(x, z) > -0.4 || isOnBank(x, z)) return false
   if (PLAY_SPOTS.some((spot) => Math.hypot(spot.x - x, spot.z - z) < (UNTRODDEN[spot.type] ?? 0))) return false
-  return TOWN.every(
-    (thing) =>
-      catalogEntry(thing.type).flat ||
-      distanceFrom(thing, [x, z]) > (catalogEntry(thing.type).gap === undefined ? ELBOW_ROOM : GATE_ROOM),
-  )
+  return TOWN.every((thing) => {
+    const { flat, gap, width, depth } = catalogEntry(thing.type)
+    const reach = (thing.size * Math.hypot(width, depth)) / 2
+    return (
+      flat ||
+      Math.hypot(thing.x - x, thing.z - z) > reach + ELBOW_ROOM || // the quick answer for nearly all of them
+      distanceFrom(thing, [x, z]) > (gap === undefined ? ELBOW_ROOM : GATE_ROOM)
+    )
+  })
 }
 
 /** Every tile with room that penguins can walk to from the Town's square, as "x,z". */
@@ -117,7 +131,7 @@ function tilesAround(start: Spot): ReadonlySet<string> {
   return found
 }
 
-const isOnBank = (x: number, z: number) => banks.some(({ outline }) => isInside(outline, [x, z]))
+export const isOnBank = (x: number, z: number) => banks.some(({ outline }) => isInside(outline, [x, z]))
 
 const OPEN = tilesAround([-6, 4])
 
@@ -133,7 +147,7 @@ const BRUSH = 0.19
 /** How far, in tiles, penguins go off the open tiles at the most to get to something. */
 const DETOUR = 9
 
-/** Whether penguins can walk straight from one point to another on level snow, without touching any of these things. */
+/** Whether penguins can walk straight from one point to another, clear of the banks and the sea and without touching these. */
 function isClear(from: Point, to: Point, things: readonly Thing[]): boolean {
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1)
   for (let k = 0; k <= steps; k++) {
@@ -207,5 +221,10 @@ function straighten(first: Point & { next?: Point }, things: readonly Thing[]): 
 /** Whether a point is on one of the ways or squares. */
 export const isOnWay = (x: number, z: number) => [...WAYS, ...SQUARES].some(({ outline }) => isInside(outline, [x, z]))
 
-/** How high the ground is at a point that something stands on. */
-export const heightAt = (x: number, z: number) => (isOnBank(x, z) ? BANK.height : 0)
+/** How high the ground is at a point. */
+export const heightAt = (x: number, z: number) =>
+  isOnBank(x, z) ? BANK.height : terraces.filter((step) => isInside(step, [x, z])).length * STEP.height
+
+/** How high the ground under a thing is, or what else it stands on. */
+export const baseOf = (thing: Thing | PlaySpot) =>
+  isThing(thing.type) && catalogEntry(thing.type).inBank ? 0 : ((thing as Thing).up ?? heightAt(thing.x, thing.z))

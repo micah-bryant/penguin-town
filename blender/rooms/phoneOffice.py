@@ -91,7 +91,7 @@ def build(m):
         with m.at(0, 0, 1.5):
             m.ball(0.12, "#d8232a", scale=(1, 1, 0.8), sides=12, material="glow")
     m.spot("call", 2.8, 1.35, turn=180)
-    m.spot("door", 2.8, 1.55, 1.1)
+    m.way_to("commandRoom", 2.8, 1.55, 1.1)
     with m.at(W / 2, 0.75, 1.15, turn=-90):
         f.frame(m, 0.9, 0.7, f.WOOD, "#c99a62")
         for i in range(5):

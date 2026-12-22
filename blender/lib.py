@@ -15,6 +15,7 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
 
 MATERIALS = ("body", "glow", "tint", "glass")
 
@@ -103,10 +104,25 @@ class Model:
         self.bm.from_mesh(mesh)
         bpy.data.meshes.remove(mesh)
 
+    def surface(self):
+        """How high what is built so far reaches over a point of the ground: a function of x and y."""
+        self.bm.normal_update()
+        tree = BVHTree.FromBMesh(self.bm)
+
+        def height(x, y):
+            hit, *_ = tree.ray_cast(Vector((x, y, 100)), Vector((0, 0, -1)))
+            return hit.z if hit else 0
+
+        return height
+
     def spot(self, kind, x=0, y=0, z=0, turn=0):
         """Marks a place in a room where a penguin can do something, facing -Y unless turned."""
         with self.at(x, y, z, turn=turn):
             self.places.append((kind, self._matrix.copy()))
+
+    def way_to(self, room, x=0, y=0, z=0):
+        """Marks the middle of a way to another room, by that room's name."""
+        self.spot(f"door_{room}", x, y, z)
 
     def aisle(self, *points):
         """The line penguins walk along between spots. It starts where they come in."""

@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import type { Limb, Model } from "./render/assets"
 import { BoatLayer } from "./render/boat"
-import { addHeld, addRolled, addSnowball, addSurfboard, addTrace, addVolleyball, Bits } from "./render/held"
+import { addHeld, addPuck, addRolled, addSnowball, addSurfboard, addTrace, addVolleyball, Bits } from "./render/held"
 import { leaning, PenguinLayer, type Place, standOn } from "./render/penguins"
 import { snowballAt } from "./render/poses"
 import { PetLayer, PropLayer } from "./render/props"
@@ -12,7 +12,7 @@ import { type Gear, hangoutsAt } from "./sim/outdoors"
 import type { Pet } from "./sim/pets"
 import type { Pose } from "./sim/pose"
 import { PLAY_SPOTS } from "./sim/layout"
-import { isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
+import { heightAt, isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
 import { currentStep, TRACE, type Walker, Walkers } from "./sim/walkers"
 
 const PENGUINS = 140
@@ -38,9 +38,8 @@ const AT_ITS_FEET = { ahead: 0.36, up: -0.24, turn: Math.PI / 2 }
 export const SKATEBOARD_HEIGHT = 0.055
 const SURFBOARD_HEIGHT = 0.06
 /** What penguins have with them that is a model of its own. */
-export type GearModels = Record<"pet" | "tube" | "chair" | "skateboard" | "speedboat", Model>
-/** Gear is only out while the penguin uses it, except for the skateboard, which it carries when not on it. */
-const USED_IN: Record<Exclude<Gear, "skateboard">, Pose> = { tube: "sit", chair: "sit", surfboard: "board" }
+export const GEAR_MODELS = ["pet", "tube", "liftChair", "skateboard", "speedboat"] as const
+export type GearModels = Record<(typeof GEAR_MODELS)[number], Model>
 
 /** How large the snowball is that a penguin pushes, having been as large as the last step says before. */
 const ballNow = ({ outing, progress, rest }: Walker, across: number) => {
@@ -61,7 +60,7 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
     if (known === undefined) appeals.set(tile, (known = isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0))
     return known
   }
-  const walkers = new Walkers(REACH, appeal)
+  const walkers = new Walkers(REACH, appeal, heightAt)
   const penguins = new PenguinLayer(penguin, PENGUINS)
   const bits = new Bits(MOST_BITS)
   const pets = new PetLayer(gear.pet, MOST_PETS)
@@ -70,7 +69,7 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
     TOWN.find(({ type }) => type === "dock")!,
   )
   const tubes = new PropLayer(gear.tube, PENGUINS + 1) // and the one behind the boat
-  const chairs = new PropLayer(gear.chair, PENGUINS)
+  const chairs = new PropLayer(gear.liftChair, PENGUINS)
   const skateboards = new PropLayer(gear.skateboard, PENGUINS)
   const layers = [penguins, bits, pets, tubes, chairs, skateboards]
   penguins.group.add(...bits.meshes, ...pets.meshes, boat.mesh, tubes.mesh, chairs.mesh, skateboards.mesh)
@@ -102,6 +101,7 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
     if (!isStill)
       sight.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     boat.draw(bits, tubes, walkers.sailing)
+    if (walkers.puck) addPuck(bits, walkers.puck)
     for (const pet of walkers.residents.values()) addPet(pet)
     for (const trace of walkers.traces.values())
       addTrace(bits, trace, Math.min(1, (TRACE.lasts - trace.age) / TRACE.melts))
@@ -110,8 +110,10 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
       const dx = toX - fromX
       const dz = toZ - fromZ
       where.x = fromX + dx * progress + walker.asideX
-      where.y = THREE.MathUtils.lerp(fromY, toY, progress)
       where.z = fromZ + dz * progress + walker.asideZ
+      // Between two tiles, one step up or down after another; at a place, straight from one height to the next.
+      const isOnSteps = fromY !== toY && !walker.outing
+      where.y = isOnSteps ? heightAt(where.x, where.z) : THREE.MathUtils.lerp(fromY, toY, progress)
       where.heading = heading
       where.tilt = leaning(walker, normal, tilt)
       const step = currentStep(walker)
@@ -121,7 +123,7 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
       if (stay?.aboard) boat.carry(where, stay.aboard)
       const beat = stay?.offset === undefined ? undefined : walkers.clock - stay.offset
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : clock + i)
-      if (step?.gear) addGear(step.gear, pose)
+      if (step?.gear) addGear[step.gear](pose)
       around.set(at.set(where.x, where.y, where.z), 1.5 + 1.3 * where.y) // the higher up, the farther off its shadow falls
       // When nothing moves they are all drawn once, wherever the view goes after that.
       penguins.place(i, where, pose, time, seconds, isStill || sight.intersectsSphere(around))
@@ -140,22 +142,32 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
     return other && { distance: Math.hypot(other.toX - toX, other.toZ - toZ), there: other.rest!.time }
   }
 
-  /** Adds what the penguin being drawn has with it, and stands it on top when that is a board under its feet. */
-  const addGear = (kind: Gear, pose: Pose) => {
-    if (kind === "skateboard") {
+  /**
+   * Adds what the penguin being drawn has with it while it uses that, and stands it on top of a board under its feet. It
+   * also carries its skateboard when it isn't on it.
+   */
+  const addGear: Record<Gear, (pose: Pose) => void> = {
+    skateboard(pose) {
       if (pose === "walk") return skateboards.add(where, UNDER_ARM)
       if (pose === "sit") return skateboards.add(where, AT_ITS_FEET)
       skateboards.add(where, UNDERFOOT)
-      return standOn(where, normal, SKATEBOARD_HEIGHT)
-    }
-    if (pose !== USED_IN[kind]) return
-    if (kind === "tube") return tubes.add(where, TUBE)
-    if (kind === "chair") return chairs.add(where, CHAIR)
-    addSurfboard(bits, where)
-    standOn(where, normal, SURFBOARD_HEIGHT)
+      standOn(where, normal, SKATEBOARD_HEIGHT)
+    },
+    tube(pose) {
+      if (pose === "sit") tubes.add(where, TUBE)
+    },
+    chair(pose) {
+      if (pose === "sit") chairs.add(where, CHAIR)
+    },
+    surfboard(pose) {
+      if (pose !== "board") return
+      addSurfboard(bits, where)
+      standOn(where, normal, SURFBOARD_HEIGHT)
+    },
   }
 
-  walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS)
+  const rink = TOWN.find(({ type }) => type === "iceRink")
+  walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS, rink)
   drawPenguins(0)
 
   if (isStill) return () => {}

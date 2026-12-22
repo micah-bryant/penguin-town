@@ -33,6 +33,17 @@ test("the pointer shows which building can be entered, up to its roof, and nothi
   await expect(view).toHaveAttribute("title", "Night Club")
 })
 
+test("the manhole in the Plaza leads down to the pool, and back out onto the island", async ({ page }) => {
+  await page.goto("")
+  const { x, z } = standing("manhole")
+  await page.mouse.move(...onScreen(page, x, z))
+  await expect(page.locator("#view")).toHaveAttribute("title", "Underground Pool")
+  await page.mouse.click(...onScreen(page, x, z))
+  await arrivedIn(page, "Underground Pool")
+  await page.getByRole("button", { name: "Back to the island" }).click()
+  await expect(room(page, "Underground Pool")).toBeHidden()
+})
+
 test("clicking snow or an outdoor place does nothing", async ({ page }) => {
   await page.goto("")
   await page.mouse.click(...onScreen(page, ...snowBefore(CLUB)))

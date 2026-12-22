@@ -20,15 +20,8 @@ export interface Spot extends Point {
 /** What a room's model says about itself. */
 export interface RoomPlan {
   spots: Spot[]
-  /** Where gliding begins: the gate of the rink, or the top of each sled run. */
-  starts: Point[]
   /** The line penguins walk along. It starts out of sight, beyond the door. */
   aisle: Point[]
-}
-
-/** A corner on the way somewhere, and what to glide there for if not walking. */
-interface Step extends Point {
-  glide?: Activity | undefined
 }
 
 const WALKING_SPEED = 1.7
@@ -51,7 +44,8 @@ export class Visitor implements Point {
   spot: Spot | undefined
   /** What it will do after this, first things first. */
   todo: Activity[] = []
-  route: Step[] = []
+  /** The corners on its way there. */
+  route: Point[] = []
   /** Seconds until it comes in again, when it is outside. */
   away = 0
 
@@ -60,8 +54,7 @@ export class Visitor implements Point {
   }
 
   get pose(): Pose {
-    const activity = this.activity ?? this.route[0]?.glide
-    return activity ? activityEntry(activity).pose : "walk"
+    return this.activity ? activityEntry(this.activity).pose : "walk"
   }
 
   /** What it has with it, which it already carries on the way to the spot. */
@@ -116,18 +109,18 @@ export class Visitors {
     visitor.busyFor += seconds
     let left = seconds
     while (left > 0 && visitor.route.length > 0) {
-      const { x, y, z, glide } = visitor.route[0]!
+      const { x, y, z } = visitor.route[0]!
       const dx = x - visitor.x
       const dy = y - visitor.y
       const dz = z - visitor.z
       const distance = Math.hypot(dx, dy, dz)
-      const needed = distance / (glide ? activityEntry(glide).glide! : WALKING_SPEED)
+      const needed = distance / WALKING_SPEED
       const share = needed <= left ? 1 : left / needed
       visitor.x += dx * share
       visitor.y += dy * share
       visitor.z += dz * share
       if (dx !== 0 || dz !== 0) visitor.heading = Math.atan2(dx, dz)
-      if (!glide) visitor.walked += distance * share
+      visitor.walked += distance * share
       left -= needed
       if (share === 1) visitor.route.shift()
     }
@@ -145,27 +138,16 @@ export class Visitors {
     visitor.spot = undefined
     visitor.busyFor = 0
     while (visitor.todo.length > 0 && !visitor.spot) visitor.spot = this.#freeSpot(visitor.todo.shift()!, last)
-    visitor.route = this.#route(visitor, last, visitor.spot)
+    visitor.route = this.#route(visitor, visitor.spot)
   }
 
   /** The way to a spot, or out of the room. */
-  #route(from: Point, last: Spot | undefined, to: Spot | undefined): Step[] {
-    const { aisle, starts } = this.#plan
-    const inside = last && activityEntry(last.activity).fenced ? last.activity : undefined
-    const glide = to && activityEntry(to.activity).glide ? to.activity : undefined
-    if (to && glide && glide === inside) return [{ ...to, glide }]
-    const route: Step[] = []
-    if (inside) {
-      from = nearest(starts, from)
-      route.push({ ...from, glide: inside })
-    }
-    const goal = to && glide ? nearest(starts, to) : to
+  #route(from: Point, to: Spot | undefined): Point[] {
+    const { aisle } = this.#plan
     const first = aisle.indexOf(nearest(aisle, from))
-    const end = goal ? aisle.indexOf(nearest(aisle, goal)) : 0
-    route.push(...(first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()))
-    if (goal && goal !== to) route.push(goal)
-    if (to) route.push({ ...to, glide })
-    return route
+    const end = to ? aisle.indexOf(nearest(aisle, to)) : 0
+    const along = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+    return to ? [...along, to] : along
   }
 
   #goOutside(visitor: Visitor) {

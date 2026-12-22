@@ -1,10 +1,11 @@
-"""The phone office at Christmas, in the style of the original's Ski Village at the Christmas Parties: strings of big
-bulbs round the roof trim and under the sign and oversized bulbs looped beside the round phone badge, as in 2012, a
-Santa hat on the badge, a wreath on the back wall, and red bows on the giant handsets."""
+"""The phone office at Christmas: strings of big bulbs round the roof trim, under the sign and down the mast, oversized
+bulbs looped beside the round phone badge, a Santa hat on the badge, a wreath on the back wall, and red bows on the
+giant handsets."""
 
 import math
 
 from holiday.kit import BULBS, WIRE, bow, bulb_at, light_string, santa_hat, wreath
+from models.phoneOffice import MAST, MAST_HEIGHT
 
 # From blender/models/phoneOffice.py: the office's size, its roof trim, and where its front things stand.
 W, D, H = 1.46, 1.3, 1.9
@@ -32,11 +33,15 @@ def build(m):
         with m.at(0, D / 2 + 0.042, 1.12, turn=180):
             wreath(m, 0.14, thick=0.04, baubles=m.full)
 
+    # From the top of the mast to two corners of the roof, like the ropes of a tent.
+    x, y, z = MAST
+    for corner, start in (((-0.68, 0.78, H + 0.14), 1), ((-0.68, -0.38, H + 0.14), 5)):
+        light_string(m, [(x, y, z + MAST_HEIGHT), corner], droop=0.05, spacing=0.17, start=start)
+
     with m.at(0, FRONT):
         # Along the bottom of the sign, above the door, between the handsets' top cups.
         light_string(m, [(-0.36, -0.175, 0.915), (0.36, -0.175, 0.915)], droop=0.015, spacing=SPACING, start=3)
-        # Oversized bulbs on a wire looped down each side of the badge, as round the phone sign in 2012, pointing
-        # outward.
+        # Oversized bulbs on a wire looped down each side of the badge, pointing outward.
         with m.at(0, -0.12, 1.72):
             for start, end, bulbs in ((150, 230, ((175, BULBS[6]), (212, BULBS[5]))), (30, -50, ((5, BULBS[0]), (-32, BULBS[6])))):
                 n = m.q(12, 5)

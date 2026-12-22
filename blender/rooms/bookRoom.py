@@ -138,7 +138,7 @@ def build(m):
         windows=(f.Window("left", 0.85, 0.5, 0.85, 1.1, arch=0.42), f.Window("left", -0.5, 0.5, 0.85, 1.1, arch=0.42)),
     )
     m.aisle((2.2, 0.6), (0.5, 0.35), (-0.6, 0.3), (-1.0, -0.3))
-    m.spot("door", 1.95, 2.0, 0.6)
+    m.way_to("coffeeShop", 1.95, 2.0, 0.6)
     carpet(m, -D / 2, 0.3)
     with m.at((SPLIT - W / 2) / 2, (0.72 + D / 2) / 2):
         m.box(W / 2 + SPLIT, D / 2 - 0.72, OFFICE, "#5f7f74")

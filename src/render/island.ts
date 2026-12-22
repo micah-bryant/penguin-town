@@ -1,8 +1,9 @@
 import * as THREE from "three"
 import { BEACH, coastRadius, SEA_LEVEL } from "../sim/coast"
+import { createMountains } from "./mountains"
 
-const OUTLINE_POINTS = 192
-const SNOW_RINGS = 9
+const OUTLINE_POINTS = 256
+const SNOW_RINGS = 7
 
 const SNOW = new THREE.Color(0xf4faff)
 const SNOW_SHADE = new THREE.Color(0xdcedf9)
@@ -16,17 +17,17 @@ interface Ring {
   round?: true
 }
 
-/** From the snow, over the sand, to the sand under water. */
-const BEACH_COLORS = [undefined, 0xf3efe4, 0xe6dcc6, 0xd2c6ad]
+/** From the snow, over its shaded edge, to the ice under water. */
+const BEACH_COLORS = [undefined, 0xe3ecf6, 0xa9bfd6, 0x9cc4d8]
 const COAST_RINGS = BEACH.map(([out, y], i): Ring => ({ out, y, color: BEACH_COLORS[i] }))
 /**
  * The water, pale where it is shallow by the beach and deeper further out, then the open sea to the horizon. It starts
  * under the beach, so there is no gap between them.
  */
 const SEA_RINGS: Ring[] = [
-  { out: 0.2, y: SEA_LEVEL, color: 0x9fe3f2 },
-  { out: 0.9, y: SEA_LEVEL, color: 0x8bd8ef },
-  { out: 2.6, y: SEA_LEVEL, color: 0x5cbbe6 },
+  { out: 0.2, y: SEA_LEVEL, color: 0xc3f0f0 },
+  { out: 0.9, y: SEA_LEVEL, color: 0xa4e6ec },
+  { out: 2.6, y: SEA_LEVEL, color: 0x62bfe6 },
   { out: 5, y: SEA_LEVEL, color: 0x3f9fd8 },
   { out: 400, y: SEA_LEVEL, color: 0x3f9fd8, round: true },
 ]
@@ -94,5 +95,5 @@ function createRings(rings: readonly Ring[]): THREE.Mesh {
 }
 
 export function createIsland(): THREE.Group {
-  return new THREE.Group().add(createSnow(), createRings(COAST_RINGS), createRings(SEA_RINGS))
+  return new THREE.Group().add(createSnow(), createRings(COAST_RINGS), createRings(SEA_RINGS), createMountains())
 }

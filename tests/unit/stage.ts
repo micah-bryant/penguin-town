@@ -31,7 +31,7 @@ export function startLife(camera: THREE.Camera = EVERYTHING, wantsLessMotion = f
   const gear = {
     pet: { geometry: pet, materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()) },
     tube: model(),
-    chair: model(),
+    liftChair: model(),
     skateboard: model(),
     speedboat: model(),
   }

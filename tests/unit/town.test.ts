@@ -3,9 +3,9 @@ import { catalogEntry, isThing, THING_TYPES } from "../../src/sim/catalog"
 import { BEACH, beyondSnow, SEA_LEVEL } from "../../src/sim/coast"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { seenFrom, type Spot } from "../../src/sim/shapes"
-import { PLAY_SPOTS, type PlaySpot, type Thing } from "../../src/sim/layout"
+import { BANKS, PLAY_SPOTS, type PlaySpot, type Thing } from "../../src/sim/layout"
 import { doingAt } from "./walks"
-import { distanceFrom, heightAt, isOpen, TOWN, wayTo } from "../../src/sim/town"
+import { distanceFrom, heightAt, isOnBank, isOpen, TOWN, wayTo } from "../../src/sim/town"
 
 // The island is laid out by hand, so these find what the eye could miss.
 
@@ -27,7 +27,7 @@ function pointsOn({ type, x, z, turn, size }: Thing, share = 1): Spot[] {
 }
 
 /** What stands by the shore or in the sea; the Dojo is on a rock there. */
-const SHORE = new Set(["dock", "cove", "iceberg", "beachRocks", "dojoIsle", "dojo"])
+const SHORE = new Set(["dock", "cove", "iceberg", "beachRocks", "seaStack", "flatRocks", "dojoIsle", "dojo"])
 
 test("every building and place stands on the island once, and only igloos more often", () => {
   const standing = TOWN.map(({ type }) => type).filter((type) => catalogEntry(type).kind !== "prop")
@@ -41,6 +41,11 @@ test("everything stands on the snow, and the iceberg in the sea", () => {
     for (const spot of pointsOn(thing)) expect(beyondSnow(...spot), nameOf(thing)).toBeLessThan(0)
   const iceberg = TOWN.find(({ type }) => type === "iceberg")!
   for (const spot of pointsOn(iceberg)) expect(beyondSnow(...spot)).toBeGreaterThan(1)
+})
+
+test("the banks lie on the snow, not over the shore", () => {
+  const over = BANKS.flatMap(({ outline }) => outline).filter((spot) => beyondSnow(...spot) > -0.2)
+  expect(over).toEqual([])
 })
 
 /** How high the ground is so far beyond the edge of the snow: down the beach, and on under the sea. */
@@ -92,12 +97,14 @@ test("nothing stands in anything else, but for pines, which may touch each other
 const TILES = Array.from({ length: 57 ** 2 }, (_, i): Spot => [(i % 57) - 28, Math.floor(i / 57) - 28])
 const OPEN = TILES.filter((tile) => isOpen(...tile))
 
+const ON_ANOTHER = new Set(["dojo", "surfShop"])
+
 test("penguins have most of the island to walk on, and get to every building's front", () => {
   expect(OPEN.length).toBeGreaterThan(400)
-  // The Dojo's front is over the walkway, where only penguins out at its courtyard go.
-  for (const thing of TOWN.filter(({ type }) => catalogEntry(type).kind === "building" && type !== "dojo")) {
+  // The Dojo's front is over the walkway and the Surf Shop's on the Cove's deck, where only penguins at those go.
+  for (const thing of TOWN.filter(({ type }) => catalogEntry(type).kind === "building" && !ON_ANOTHER.has(type))) {
     const angle = (thing.turn * Math.PI) / 180
-    const ahead = catalogEntry(thing.type).depth / 2 + 1
+    const ahead = (catalogEntry(thing.type).depth / 2) * thing.size + 1
     const [frontX, frontZ] = [thing.x + ahead * Math.sin(angle), thing.z + ahead * Math.cos(angle)]
     const near = OPEN.some(([x, z]) => Math.hypot(x - frontX, z - frontZ) < 1.2)
     expect(near, `the front of the ${nameOf(thing)}`).toBe(true)
@@ -144,10 +151,23 @@ test("on the bare snow and off its edge, penguins are on the ground, or swim whe
           ? isLeaping || beachHeight(out) < SEA_LEVEL - 0.1
           : isInSea
             ? Math.abs(y - beachHeight(out)) < 0.09
-            : out < 0 && y === 0
+            : out < 0 && Math.abs(y - heightAt(x, z)) < 1e-6
       if (!isRight) wrong.push(`${name}, step ${i}, ${out.toFixed(2)} out, ${y.toFixed(2)} high`)
     }
   expect(wrong).toEqual([])
+})
+
+test("everything on a terrace stands on it with all of its ground, not half on the steps", () => {
+  const uneven = TOWN.filter(({ type }) => !catalogEntry(type).inBank && type !== "pineTree").flatMap((thing) => {
+    const heights = new Set(pointsOn(thing).map((spot) => (isOnBank(...spot) ? 0 : heightAt(...spot))))
+    return heights.size > 1 ? [nameOf(thing)] : []
+  })
+  expect(uneven).toEqual([])
+})
+
+test("whatever penguins do something at is as large as its model, since they go by the model's own measures", () => {
+  const resized = DOING.filter(({ thing }) => "size" in thing && thing.size !== 1)
+  expect(resized.map(({ name }) => name)).toEqual([])
 })
 
 test("penguins never wade through a bank, or stroll over what is being made in the snow", () => {
@@ -161,14 +181,14 @@ test("penguins never wade through a bank, or stroll over what is being made in t
             y: from.y + (to.y - from.y) * share,
             z: from.z + (to.z - from.z) * share,
           }))
-          .filter(({ x, y, z }) => y >= 0 && y < heightAt(x, z))
+          .filter(({ x, y, z }) => y >= 0 && isOnBank(x, z) && y < heightAt(x, z))
           .map(({ x, z }) => `${name}: ${x.toFixed(2)}, ${z.toFixed(2)}`)
       }),
     ),
   )
   expect([...new Set(sunk)]).toEqual([])
   for (const [x, z] of OPEN) {
-    expect(heightAt(x, z), `the bank at ${x}, ${z}`).toBe(0)
+    expect(isOnBank(x, z), `a bank at ${x}, ${z}`).toBe(false)
     for (const [type, clear] of [
       ["snowAngel", 0.75],
       ["snowball", 1.05],

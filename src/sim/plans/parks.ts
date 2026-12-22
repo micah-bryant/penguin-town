@@ -148,29 +148,30 @@ const INTO_PIPE = [roll(0.42, -0.75, PARK.floor), roll(0, 0.2, PARK.floor)]
 
 /**
  * Where penguins stand beside the foot of the Pet Park's slide, and where their pets land next to them. SLIDE is the
- * trough from the top down: `path` in slide() in blender/models/petPark.py, turned and put where build() has it.
+ * trough from the top down: `path` in slide() in blender/models/petPark.py, turned and put where SLIDE there has it.
  */
-const SLIDE_FOOT: Point = [-1.72, -2.05]
-const LANDING: Point = [-2.05, -1.99]
+const SLIDE_FOOT: Point = [-1.04, -1.82]
+const LANDING: Point = [-1.37, -1.8]
 const SLIDE: Point[] = [
-  [-2.508, 0.085, 1.13],
-  [-2.487, -0.132, 0.92],
-  [-2.459, -0.362, 0.7],
-  [-2.418, -0.614, 0.46],
-  [-2.355, -0.889, 0.28],
-  [-2.269, -1.184, 0.16],
-  [-2.175, -1.457, 0.13],
-  [-2.077, -1.719, 0.15],
+  [-2.542, 0.047, 1.13],
+  [-2.455, -0.153, 0.92],
+  [-2.356, -0.363, 0.7],
+  [-2.24, -0.59, 0.46],
+  [-2.095, -0.832, 0.28],
+  [-1.922, -1.086, 0.16],
+  [-1.749, -1.317, 0.13],
+  [-1.574, -1.536, 0.15],
 ]
 /** From the slide's foot round to its top, by the stone steps and the stump behind it, then down it and off its end. */
 const DOWN_THE_SLIDE: PetPlan[] = [
-  [[-1.72, -1.76]],
-  [[-1.45, -1.7]],
-  [[-1.6, -0.65]],
+  [[-1.02, -1.45]],
+  [[-1.0, -1.1]],
+  [[-1.55, -0.62]],
   [[-1.6, 0.08, 0.45]],
   [[-1.72, 0.25, 0.45]],
-  [[-1.95, 0.37, 0.84]], // leaping, not climbing
-  [[-2.25, 0.5, 0.81]],
+  [[-2, 0.38, 0.84]], // leaping, not climbing
+  [[-2.34, 0.5, 0.81]],
+  [[-2.42, 0.36, 1.15]],
   ...SLIDE.map((at, k): PetPlan => (k ? [at, 2.4] : [at])),
   [LANDING],
 ]
@@ -191,6 +192,15 @@ function stairs(): Plan[] {
     carry(2.05, -0.1, PARK.deck),
   ]
 }
+
+/** Up the Pet Park's stone steps and onto the platform that the ropes start from. */
+const UP_TO_THE_PLATFORM = [
+  walk(-1.6, -0.65),
+  walk(-1.6, 0.08, 0.45),
+  walk(-1.6, 0.2, 0.45),
+  walk(-1.33, 0.32, 0.56),
+  walk(-1.05, 0.46, 0.57),
+]
 
 export const PARKS: Plans = {
   // Skateboarding in the half-pipe and on the small ramps, and resting on the deck with the board at its feet.
@@ -253,21 +263,15 @@ export const PARKS: Plans = {
     ],
     hub: [0.3, -1.95],
     visits: [
-      { pet: { home: [-1.4, -2.1], look: [-0.6, -3] }, doing: [playAt([-1, -2.05], 14, [-0.64, -2.02])] },
+      { pet: { home: [-1.8, -2.25], look: [-1, -3] }, doing: [playAt([-0.52, -1.66], 14, [-0.16, -1.64])] },
       { pet: { home: [1.17, -1.93], look: [0.9, -3] }, doing: [playAt([0.84, -1.74], 14, [0.51, -1.87])] },
       {
         // Straight up the stone steps and onto the platform behind the seat. The pet goes round the penguin onto the
         // seat, and into its lap as it sits down there. Then they go along under the rope, letting go over the sand, and
         // play there. The seat and the rope are SEAT and the first of ROPES in blender/models/petPark.py: the rope runs
         // from -1.11, 0.54 at the top to the post at 0.18, -1.19.
-        pet: { home: [-1.3, -1], look: [-0.9, -3] },
-        way: [
-          walk(-1.6, -0.65),
-          walk(-1.6, 0.08, 0.45),
-          walk(-1.6, 0.2, 0.45),
-          walk(-1.33, 0.32, 0.56),
-          walk(-1.05, 0.46, 0.57),
-        ],
+        pet: { home: [-0.95, -1.2], look: [-0.8, -3] },
+        way: UP_TO_THE_PLATFORM,
         doing: [
           withPet(stayAt([-1.05, 0.46, 0.57], "stand", 1, [-0.852, 0.194]), [
             [[-1.2, 0.25, 0.57]],
@@ -304,12 +308,22 @@ export const PARKS: Plans = {
       },
       {
         // The pet goes round and down the slide to the penguin at its foot, three times.
-        pet: { home: [-1.4, -1.45], look: [-1.4, -3] },
-        way: [walk(-0.6, -1.65), walk(-1.45, -1.72), walk(...SLIDE_FOOT)],
+        pet: { home: [-0.5, -2.4], look: [-0.5, -4] },
+        way: [walk(-0.5, -2.12), walk(...SLIDE_FOOT)],
         doing: Array.from({ length: 3 }, () => [
           withPet(stayAt(SLIDE_FOOT, "wave", 4, SLIDE[3]!), DOWN_THE_SLIDE),
           playAt(SLIDE_FOOT, 3, LANDING),
         ]).flat(),
+      },
+      {
+        // Over the platform, and down the steps behind it to the opening in the fence.
+        pet: { home: [0.4, 1.6], look: [0, -3], meet: [-0.95, 1.87] },
+        way: [...UP_TO_THE_PLATFORM, walk(-0.95, 0.93, 0.57), walk(-0.95, 1.87)],
+        doing: [
+          stayAt([-0.42, 2.5], "wave", 3, [-0.42, 9]),
+          playAt([-0.42, 2.2], 14, [-0.08, 2.32]),
+          stayAt([-0.42, 2.5], "stand", 5, [-0.42, 9]),
+        ],
       },
     ],
   },

@@ -58,7 +58,7 @@ def mural(m, line, shape, color, layer=1):
         k = min(int(u), len(line) - 2)
         (x1, z1), (x2, z2) = line[k], line[k + 1]
         length = math.hypot(x2 - x1, z2 - z1)
-        lift = 0.004 * layer
+        lift = 0.003 * layer
         return (
             x1 + (x2 - x1) * (u - k) - (z2 - z1) / length * lift,
             y,
@@ -91,14 +91,73 @@ def bolt(m, line, u, y, long, color, layer=2):
     mural(m, line, [(u + long * 0.35, y + 0.03), (u + long, y + 0.18), (u + long * 0.5, y + 0.21)], color, layer)
 
 
-def eyes(m, line, u, y, ru, ry, apart, layer=4):
+class Painted:
+    """Our fluffy pet painted on a pipe, upright for whoever comes in at the front: its middle is `u` along the line and
+    at `y`, its body reaches `r` to each side, and it leans `lean` degrees to the right. A piece of the line is `piece`
+    long there. Everything on it is given as shares of `r`: to the right, and up."""
+
+    def __init__(self, m, line, u, y, r, piece, lean=0.0):
+        self.m, self.line, self.u, self.y, self.r, self.piece = m, line, u, y, r, piece
+        self.sin, self.cos = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+
+    def shape(self, points, color, layer):
+        """A closed outline."""
+        turned = [(a * self.cos + b * self.sin, b * self.cos - a * self.sin) for a, b in points]
+        mural(self.m, self.line, [(self.u + a * self.r / self.piece, self.y + b * self.r) for a, b in turned], color, layer)
+
+    def spot(self, a, b, across, up, color, layer, count=12):
+        self.shape([(a + across * math.cos(k), b + up * math.sin(k)) for k in (math.tau * i / count for i in range(count))], color, layer)
+
+    def body(self, fur, tips, layer=3, tufts=(-68, -34, 0, 34, 68)):
+        for k, lean in enumerate(tufts):
+            a, long = math.radians(lean), (1.32, 1.5, 1.68)[2 - abs(k - len(tufts) // 2)]
+            foot = [(0.9 * math.sin(a + s * 0.22), 0.8 * math.cos(a + s * 0.22)) for s in (-1, 1)]
+            self.shape([foot[0], (long * math.sin(a), long * 0.92 * math.cos(a)), foot[1]], tips, layer)
+        self.spot(0, 0, 1, 0.88, fur, layer + 1, 18)
+
+    def eye(self, side, layer, look=(0.0, 0.0)):
+        self.spot(side * 0.29, 0.26, 0.27, 0.34, "#fbfbff", layer, 12)
+        self.spot(side * 0.24 + look[0], 0.24 + look[1], 0.1, 0.15, "#1c1c26", layer + 1, 8)
+
+
+def leaping_pet(m):
+    """Over its board in midair, with a bobble hat on, one eye shut and its tongue out."""
+    pet = Painted(m, PIPE, 2.75, 0.95, 0.6, 0.38, lean=-24)
+    pet.spot(0.1, -1.3, 1.25, 0.17, "#f4f1f8", 3, 14)  # the board and its wheels
+    for a in (-0.6, 0.8):
+        pet.spot(a, -1.5, 0.17, 0.15, "#3f7fd0", 4, 8)
+    pet.body("#39cdb9", "#1f9a96", 4, tufts=(-84, -62, 0, 62, 84))
+    pet.spot(0, -0.42, 0.62, 0.3, "#a5efe0", 6)  # its belly
+    pet.eye(-1, 7, (0.06, 0.02))
+    pet.shape([(0.08, 0.2), (0.34, 0.36), (0.62, 0.2), (0.62, 0.1), (0.34, 0.24), (0.08, 0.1)], "#0f5f60", 7)
+    pet.shape([(-0.32, -0.12), (0.36, -0.12), (0.22, -0.36), (0.02, -0.44), (-0.2, -0.36)], "#0f4a50", 8)
+    pet.spot(0.1, -0.42, 0.14, 0.19, "#ff7f9e", 9, 9)
+    pet.shape([(-0.78, 0.66), (0.78, 0.66), (0.6, 1.18), (0.2, 1.42), (-0.2, 1.42), (-0.6, 1.18)], "#e8413c", 8)
+    pet.shape([(-0.66, 0.98), (0.66, 0.98), (0.54, 1.2), (-0.54, 1.2)], "#f7f4ff", 9)
+    pet.shape([(-0.84, 0.54), (0.84, 0.54), (0.8, 0.78), (-0.8, 0.78)], "#f7f4ff", 9)
+    pet.spot(0, 1.56, 0.24, 0.22, "#ffd23a", 9, 10)
+
+
+def comet_pet(m):
+    """Laughing as it shoots through a night sky with a striped tail behind it."""
+    mural(m, SMALL, [(11.05, -2.82), (14.96, -2.82), (14.96, -0.88), (11.05, -0.88)], "#2c2a6e")
+    pet = Painted(m, SMALL, 13.3, -2.08, 0.46, 0.37, lean=24)
+    for k, color in enumerate(("#ff5f6d", "#ffb52e", "#4fd0e0", "#b56af0")):
+        a = -0.78 + k * 0.52
+        pet.shape([(a - 0.27, 0), (a - 0.2, 1.9 + 0.35 * (k % 2)), (a + 0.12, 1.55 + 0.35 * (k % 2)), (a + 0.27, 0)], color, 2)
+    pet.body("#fff0c4", "#ff9a45", 3)
     for s in (-1, 1):
-        mural(m, line, oval(u, y + s * apart, ru, ry, count=9), "#f4f1f8", layer)
-        mural(m, line, oval(u + ru * 0.25, y + s * apart * 0.75, ru * 0.35, ry * 0.38, count=6), "#1c1c26", layer + 1)
+        pet.eye(s, 6, (0.0, -0.03))
+        pet.spot(s * 0.66, -0.12, 0.16, 0.11, "#ff9f94", 6, 8)
+    pet.shape([(-0.42, -0.16), (0.42, -0.16), (0.28, -0.5), (0, -0.62), (-0.28, -0.5)], "#8a2f4a", 6)
+    pet.spot(0, -0.48, 0.2, 0.1, "#ff7f9e", 7, 8)
+    for u, y, size in ((11.6, -2.5, 0.09), (12.5, -2.68, 0.06), (14.6, -1.15, 0.1), (14.55, -2.55, 0.07), (11.75, -1.75, 0.06)):
+        across = size / 0.33
+        mural(m, SMALL, [(u - across, y), (u, y + size), (u + across, y), (u, y - size)], "#fff6b0", 2)
 
 
 def big_murals(m):
-    """On the left a scowling pet on a skateboard, and on the right a radio and a fish."""
+    """On the left our pet leaping with its board, and on the right a radio and a fish."""
     # Ragged edges where one color runs into the next.
     for k in range(7):
         y = FRONT + 0.09 + k * 0.39
@@ -106,17 +165,7 @@ def big_murals(m):
         mural(m, PIPE, [(5.2, y - 0.14), (6.3 - 0.4 * (k % 2), y), (5.2, y + 0.18)], (RED, PURPLE)[k % 2])
     for y, long in ((-0.04, 2.1), (0.88, 2.5), (1.69, 2.2)):
         bolt(m, PIPE, 4.2, y, long, YELLOW)
-    mural(m, PIPE, oval(3.9, 0.85, 0.55, 1.19, 0.0, 16), "#4f9a2a", 2)  # the board, with its wheels
-    for y in (0.12, 1.58):
-        mural(m, PIPE, oval(4.65, y, 0.32, 0.14, count=9), "#8fd8cc", 3)
-    mural(m, PIPE, oval(1.7, 0.85, 1.4, 0.76, count=16), "#2f6a2a", 2)  # headphones: the band, and then both ears
-    mural(m, PIPE, oval(2.2, 0.85, 1.55, 0.76, count=16), "#4c4b6e", 3)
-    for y in (0.05, 1.64):
-        mural(m, PIPE, oval(2.5, y, 0.8, 0.15, count=9), "#2f6a2a", 4)
-    eyes(m, PIPE, 2.6, 0.85, 0.75, 0.23, 0.26)
-    for s in (-1, 1):
-        brow = [(1.7, 0.85 + s * 0.55), (2.2, 0.85 + s * 0.55), (2.75, 0.85 + s * 0.05), (2.2, 0.85 + s * 0.05)]
-        mural(m, PIPE, brow, "#3a3958", 6)
+    leaping_pet(m)
 
     for y, u, long, color in ((-0.22, 9.8, 3.5, LIME), (0.62, 9.9, 2.6, LIME), (1.99, 10.2, 3.6, LIME), (0.12, 12.0, 3.0, YELLOW)):
         mural(m, PIPE, [(u, y - 0.14), (u + long, y + 0.03), (u + long * 0.9, y + 0.24), (u + 0.5, y + 0.08)], color)
@@ -174,20 +223,7 @@ def small_pipe(m):
         low = [(6.1, y - 0.1), (7.6, y + 0.05), (9.9, y - 0.07)]
         mural(m, SMALL, [*low, (9.9, y + 0.17), (7.8, y + 0.23), (6.1, y + 0.05)], color)
     mural(m, SMALL, oval(10.5, -1.42, 0.32, 0.23, count=10), RED, 2)
-    # A grinning red pet in flames.
-    for k in range(6):
-        y = near + 0.07 + k * 0.32
-        mural(m, SMALL, [(11.05, y), (12.0 + 0.5 * (k % 2), y + 0.1), (11.05, y + 0.28)], (PURPLE, RED)[k % 2])
-    for k in range(5):
-        u = 12.5 + k * 0.6
-        mural(m, SMALL, [(u - 0.4, -1.83), (u + 0.05, -1.17 - 0.13 * abs(k - 2)), (u + 0.4, -1.83)], "#c81e2a", 2)
-    mural(m, SMALL, oval(13.7, -2.08, 1.35, 0.56, count=16), "#c81e2a", 2)
-    for s in (-1, 1):
-        mural(m, SMALL, oval(13.7 + s * 0.52, -1.87, 0.44, 0.2, count=10), "#f4f1f8", 4)
-        mural(m, SMALL, oval(13.7 + s * 0.38, -1.9, 0.15, 0.08, count=7), "#1c1c26", 5)
-        brow = [(13.7 + s * 0.1, -1.8), (13.7 + s * 1.0, -1.57), (13.7 + s * 1.0, -1.67), (13.7 + s * 0.1, -1.92)]
-        mural(m, SMALL, brow[::s], "#8a1420", 5)
-    mural(m, SMALL, [(12.9, -2.2), (14.5, -2.2), (14.2, -2.45), (13.7, -2.51), (13.2, -2.45)], "#f8f0d8", 4)
+    comet_pet(m)
 
 
 def flight(m, x1, x2, y, deep, top, bottom, count):
@@ -201,8 +237,37 @@ LANDING = (-1.85, -1.33, 0.55)
 """The landing between the two flights of stairs: its front and back, and its height."""
 
 
+def floating_pet(m):
+    """Painted flat on the landing, 0.44 from front to back: on its back in a striped ring, with sunglasses on."""
+
+    def patch(x, y, rx, ry, color, layer, count=12):
+        around = [math.tau * k / count for k in range(count)]
+        m.loft(
+            [[(x + rx * math.cos(a), y + ry * math.sin(a), 0.004 * layer) for a in around], [(x, y, 0.004 * layer)]],
+            color,
+            open_ends=(True, False),
+        )
+
+    count = 12
+    for k in range(count):
+        a, b = math.tau * k / count, math.tau * (k + 1) / count
+        rows = [[(rx * math.cos(c), ry * math.sin(c), 0.004) for c in (a, b)] for rx, ry in ((0.34, 0.225), (0.19, 0.12))]
+        m.sheet(rows, ("#ffd23a", "#fbfbff", "#ff6a5a")[k // 2 % 3])
+    for k, lean in enumerate((-60, -30, 0, 30, 60)):
+        a, long = math.radians(lean), (0.17, 0.195, 0.215, 0.195, 0.17)[k]
+        right, left = [(0.14 * math.sin(a + s * 0.25), 0.13 * math.cos(a + s * 0.25), 0.008) for s in (1, -1)]
+        m.loft(
+            [[right, (1.1 * long * math.sin(a), long * math.cos(a), 0.008), left], [(0, 0.05, 0.008)]], "#7d3fc4", open_ends=(True, False)
+        )
+    patch(0, -0.005, 0.175, 0.145, "#b98af2", 3, 14)
+    for s in (-1, 1):
+        patch(s * 0.066, 0.03, 0.058, 0.045, "#1c1c30", 4, 8)
+    m.sheet([[(-0.13, 0.045, 0.017), (0.13, 0.045, 0.017)], [(-0.13, 0.062, 0.017), (0.13, 0.062, 0.017)]], "#1c1c30")
+    patch(0, -0.065, 0.05, 0.022, "#5a2a8a", 4, 8)
+
+
 def stairs(m):
-    """Two flights that widen toward the front, with swirls and a pet in a diving mask on the landing."""
+    """Two flights that widen toward the front, with swirls and a pet asleep in a swim ring on the landing."""
     high, right = HIGH + 0.04, HALF + DECK
     near, far, half = LANDING
     flight(m, HALF, right, FRONT, (FRONT - far) / 4, high, half + 0.1, 4)
@@ -211,13 +276,8 @@ def stairs(m):
         for k, (x, y, r, color) in enumerate(((-0.54, 0.09, 0.14, 2), (-0.42, -0.15, 0.09, 3))):
             with m.at(x, y, half + 0.004 * k):
                 m.cyl(r, 0.005, WATER[color], sides=12)
-        for k, (rx, ry, color) in enumerate(((0.44, 0.23, "#f0b8ec"), (0.36, 0.155, "#3fd83a"), (0.3, 0.11, "#f6f6fa"))):
-            with m.at(0.21, -0.01 - 0.02 * (k > 0), half + 0.006 * k):
-                around = [math.tau * i / 14 for i in range(14)]
-                m.loft([[(rx * math.cos(a), ry * math.sin(a), z) for a in around] for z in (0, 0.007)], color)
-        for x in (0.11, 0.31):
-            with m.at(x, -0.03, half + 0.018):
-                m.cyl(0.045, 0.005, "#1c1c26", sides=7)
+        with m.at(0.26, -0.01, half):
+            floating_pet(m)
     flight(m, 1.08, right, near, 0.2, half, 0.04, 4)
     with m.at(0.705, -1.76, 0.036):  # the same water, spilling over the floor
         m.box(0.75, 1.78, 0.004, "#5a6ad0")
