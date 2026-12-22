@@ -1,5 +1,5 @@
 """The pine tree at Christmas: big bulbs round its layers and a gold star on top, as the trees by the Town's paths
-had at the original's Christmas parties. An island holds a hundred pines, so the web version has fewer bulbs."""
+had at the original's Christmas parties. The island has dozens of pines, so the web version has fewer bulbs."""
 
 import math
 

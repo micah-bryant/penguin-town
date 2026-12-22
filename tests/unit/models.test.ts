@@ -76,7 +76,7 @@ test.each(DECORATED)("the Christmas decoration of %s goes with a model and stays
 })
 
 test.each(THING_TYPES.filter((type) => DECORATED.includes(type)))(
-  "the Christmas decoration of the %s stays on its tiles, so it can't poke into a neighbour",
+  "the Christmas decoration of the %s stays on the ground that is kept free for it",
   (type) => {
     const { width, depth } = CROWNS[type] ?? catalogEntry(type)
     const { reachX, reachZ } = describeModel(`holiday/${type}`)

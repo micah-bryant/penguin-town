@@ -19,7 +19,7 @@ def build(m):
         x, y, z = w / 2 + 0.075, d / 2 + 0.075, h + 0.01
         corner_lights(m, [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z), (-x, -y, z)], 0, spacing=0.14, bulb=0.028)
         # A wreath over the pizza's crust, the pizza filling it, with the bow on top. No wider than the crust and a
-        # little: the flare widens it to the edge of the parlor's tiles.
+        # little: the flare widens it to the edge of the parlor's ground.
         with m.at(-0.5, front - 0.13, 1.68, lean=6):
             with m.at(y=-0.045):
                 wreath(m, 0.31, thick=0.047, ribbon=False)

@@ -54,7 +54,7 @@ const ballNow = ({ outing, progress, rest }: Walker, across: number) => {
  */
 export function bringToLife({ scene }: View, penguin: Limb[], gear: GearModels) {
   const appeals = new Map<string, number>()
-  /** Worked out once for each tile, since nothing on the island ever changes. */
+  /** Worked out once for each tile. */
   const appeal = (x: number, z: number) => {
     const tile = `${x},${z}`
     let known = appeals.get(tile)

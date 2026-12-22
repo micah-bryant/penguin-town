@@ -6,7 +6,7 @@ A small browser game: a snowy penguin island to look around in, with a room insi
 
 ![A snowy island full of small shops, with penguins walking between them](docs/screenshot.jpg)
 
-- The whole town is there from the start, and stays as it is: there is nothing to build, buy or save, and no goals. Drag to look around, and scroll or pinch to come closer.
+- Drag to look around the island, and scroll or pinch to come closer.
 - Everything stands about where it did in the original game, grouped as it was: the Town, the Plaza and the other areas each round their own open ground, with ways of trodden snow between them.
 - Watch the penguins stroll, dance and throw snowballs outside. One in fifty is walking a fluffy pet.
 - Penguins go out to the places they went to in the original game: a snowball fight at the Snow Forts, skateboarding in the Skate Park's half-pipe, sitting around the Cove's campfire or surfing there, sitting on the end of the Dock's pier or going out in its speedboat with one on a tube behind it, playing with pets in the Pet Park, skating round the Ice Rink and riding the chairlift up Sled Mountain to slide down on a tube. Those on the Iceberg stay and dance.

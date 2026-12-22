@@ -1,6 +1,6 @@
 """The igloo at Christmas: big bulbs round the arch of its way in, a string of them laid round the dome in a seam
-between its blocks, a wreath with a red bow on the door, and a small present beside it. An island can hold a hundred
-igloos, so the web version is kept to a few hundred triangles."""
+between its blocks, a wreath with a red bow on the door, and a small present beside it. There are
+several igloos, so the web version is kept to a few hundred triangles."""
 
 import math
 

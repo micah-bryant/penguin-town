@@ -23,7 +23,7 @@ def build(m):
         gap = BADGE + 0.03
         for side, start in ((-1, 0), (1, 4)):
             light_string(m, [(side * gap, y, z), (side * x, y, z)], droop=0.01, spacing=SPACING, start=start)
-        # Round the sides and back, tucked under the trim: the back of the trim is at the edge of the office's tiles,
+        # Round the sides and back, tucked under the trim: the back of the trim is at the edge of the office's ground,
         # and the windows there are lower.
         x, y, z = W / 2 + 0.04, D / 2 + 0.04, H - 0.01
         corners = [(-x, -y, z), (-x, y, z), (x, y, z), (x, -y, z)]

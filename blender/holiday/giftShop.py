@@ -26,7 +26,7 @@ def shop(m):
         with m.at(0, d / 2 + 0.035, 1.25, turn=180):
             small_wreath(m, 0.095)
 
-    # A little tree at the left corner, out in front of the hanging gift's arrow and inside the shop's tiles, with
+    # A little tree at the left corner, out in front of the hanging gift's arrow and inside the ground the shop takes, with
     # presents piled under it on the side toward the door.
     with m.at(-0.885, -0.76):
         small_tree(m, 0.45)

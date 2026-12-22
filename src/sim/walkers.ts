@@ -3,7 +3,7 @@ import { hop, land, movePet, type Pet, PET_COLORS, petAt, turnPet, waitAtHome } 
 import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
 import { type Pose, RALLY } from "./pose"
 
-/** A penguin strolling from tile to tile, or out at a place. Decoration only: nothing here changes the island. */
+/** A penguin strolling from tile to tile, or out at a place. */
 export interface Walker {
   /** Where it is leaving: a tile, or somewhere at an outdoor place, with the height there. */
   fromX: number

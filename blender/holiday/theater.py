@@ -52,6 +52,6 @@ def build(m):
                 with m.at(p[0], p[1] - 0.01, p[2] - 0.07):
                     bulb_at(m, 0.026, BULBS[(2 * k + side) % len(BULBS)])
 
-        # A slim tree in front of the right pillar, clear of the door's step; wider, it would leave the theater's tiles.
+        # A slim tree in front of the right pillar, clear of the door's step; wider, it would leave the theater's ground.
         with m.at(1.5, front - 0.52):
             small_tree(m, 0.6, width=0.25, web_garland=False)

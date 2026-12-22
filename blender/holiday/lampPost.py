@@ -41,7 +41,7 @@ def build(m):
 
 
 def lamp_bow(m, size):
-    """The kit's bow in a few triangles, for the web: an island holds a hundred lamp posts."""
+    """The kit's bow in a few triangles, for the web, where a lamp post is only a few dots wide."""
     for side in (-1, 1):
         with m.at(side * size * 0.27, 0, 0, lean=90 + side * 18):
             m.lathe([(0, -size * 0.26), (size * 0.14, 0), (0, size * 0.26)], RED, sides=4, squash=0.5, smooth=False)
