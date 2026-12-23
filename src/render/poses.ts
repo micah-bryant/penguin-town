@@ -1,5 +1,20 @@
 import { BALL } from "../sim/ball"
-import { BLEND, BREW, CAN, DUEL, type Pose, RALLY, THROW, TURNS, WIPE } from "../sim/pose"
+import {
+  between,
+  BLEND,
+  BREW,
+  CAN,
+  DRESSING,
+  DUEL,
+  HOOPS,
+  type Pose,
+  RACE,
+  RALLY,
+  THROW,
+  turnOf,
+  TURNS,
+  WIPE,
+} from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -271,9 +286,6 @@ export const baking = (oven: number) => ({
   reach: during(oven, 0.15, 0.85),
 })
 
-/** How far the time from one moment to another has gone by, 0 to 1, slowly at first and in the end. */
-const between = (time: number, from: number, to: number) => smooth(clamp((time - from) / (to - from)))
-
 /** How far around toward the machine a barista has turned, with the cup before it, how far out that is held, 0 to 1, and
  * whether coffee runs into it. */
 export function brewing(time: number) {
@@ -371,6 +383,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightForward = 1.15 - turn
     stance.leftOut = stance.rightOut = -0.2
     stance.bow = 0.06
+    stance.lean = -turn // into the turn: the flipper that is higher turns the wheel to the other side
   },
   tow(time, stance) {
     sit(stance)
@@ -481,6 +494,68 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftStep = 0.06 + push * 0.05
     stance.rightStep = 0.06 - push * 0.05
     stance.leftToes = stance.rightToes = 0.4
+  },
+  /** Racing somebody on the bike beside, faster and faster, until one of them cheers and the other one hangs over the bar. */
+  race(time, stance) {
+    const t = time % RACE.ahead
+    const isRiding = t < RACE.ends
+    const pedaled = Math.min(t, RACE.ends)
+    this.pedal((pedaled * (5 + pedaled * 0.3)) / 8, stance)
+    stance.bow = 0.2 + (pedaled / RACE.ends) * 0.2
+    if (isRiding) return void (stance.lean = Math.sin(pedaled * (2.5 + pedaled * 0.15)) * 0.07)
+    if (time < RACE.ahead) return void (stance.bow = 0.5 + Math.sin(t * 5) * 0.04)
+    this.rejoice(t, stance)
+  },
+  /** At the hoop: dribbling and throwing the ball when it is its turn, and else watching, cheering or shaking its head, and
+   * catching it. */
+  hoops(time, stance) {
+    const { k, t, isOwn, isMiss, isOver } = turnOf(HOOPS, time)
+    const { picks, dribbles, raises, throws, hits, caught } = HOOPS
+    if (isOver) return
+    if (isOwn) {
+      const bends = k === 0 ? during(t, 0, dribbles) : 0
+      const holds = k === 0 ? between(t, 0, picks) : 1
+      const pats = t > dribbles && t < raises ? Math.abs(Math.sin((t - dribbles) * FULL_TURN)) : 0
+      const up = between(t, raises, throws - 0.1)
+      const after = between(t, throws + 0.3, throws + 0.9)
+      stance.leftForward = stance.rightForward = (holds * 0.95 - pats * 0.3 + up * 1.35) * (1 - after)
+      stance.leftOut = stance.rightOut = -0.25 * (1 - after)
+      stance.bow = bends * 0.75 + pats * 0.12 - up * (1 - after) * 0.08
+      stance.lift = bends * 0.03 + during(t, throws - 0.25, throws + 0.3) * 0.1
+      stance.leftToes = stance.rightToes = during(t, throws - 0.25, throws + 0.3) * 0.4
+    }
+    const moved = during(t, hits + 0.1, hits + 1.5)
+    if (isMiss) {
+      stance.turn = Math.sin((t - hits) * 9) * 0.4 * moved
+      stance.bow += moved * 0.12
+    } else {
+      stance.lift += moved * Math.abs(Math.sin(t * 9)) * 0.08
+      stance.leftOut += moved * 1.7
+      stance.rightOut += moved * 1.7
+    }
+    if (isOwn || k === HOOPS.turns - 1) return
+    const catches = between(t, caught - 0.5, caught)
+    stance.leftForward = stance.rightForward = catches * 0.95
+    stance.leftOut -= catches * 0.25
+    stance.rightOut -= catches * 0.25
+  },
+  /** Turning around once in something new, and else clapping at how the other one looks, or shaking its head. */
+  dress(time, stance) {
+    const { k, t, isOwn, isOver } = turnOf(DRESSING, time)
+    const { back, turned, lasts } = DRESSING
+    if (isOver) return
+    if (isOwn) {
+      const shows = during(t, back, lasts)
+      stance.turn = FULL_TURN * between(t, back, turned)
+      stance.leftOut = stance.rightOut = shows * 0.8
+      return
+    }
+    const answers = during(t, back + 0.6, lasts - 0.1)
+    if (k < 2) return void (stance.turn = Math.sin((t - back) * 8) * 0.4 * answers)
+    const apart = Math.abs(Math.sin(t * 8))
+    stance.leftForward = stance.rightForward = answers
+    stance.leftOut = stance.rightOut = answers * (apart * 0.7 - 1.05)
+    stance.lift = answers * Math.abs(Math.sin(t * 8)) * 0.03
   },
   /** Riding a skateboard or a surfboard: knees bent, flippers out for balance. */
   board(time, stance) {

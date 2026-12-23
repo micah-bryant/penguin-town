@@ -9,17 +9,18 @@ import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
 import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
-import { BLEND, BREW, CAN, DUEL, THROW, TURNS } from "../../src/sim/pose"
+import { BLEND, BREW, CAN, DRESSING, DUEL, HOOPS, RACE, THROW, TURNS } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
 import { stepsAt } from "../../src/sim/escalator"
+import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
 import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
-import { loadFromDisk, solidsOf, surfaceUnder, trianglesOf } from "./glb"
+import { edgePointsOf, loadFromDisk, solidsOf, surfaceUnder, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 import { dist, named, stretchesIn } from "./walks"
@@ -66,8 +67,9 @@ test.each(Object.keys(ROOMS) as RoomName[])("the %s has places for as many guest
   expect(counts.filter((count) => count < least).length / counts.length).toBeLessThan(0.08)
 })
 
-/** A layer to draw a room's penguins with, in which pets are boxes and every other model is an empty shape. */
-function layer() {
+/** A layer to draw a room's penguins with, in which pets are boxes and every other model is an empty shape. With
+ * Santa's suit, somebody can be Santa. */
+function layer(hasSuit = false) {
   const box = {
     geometry: new THREE.BoxGeometry(), // whose sides are its parts
     materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()),
@@ -76,7 +78,7 @@ function layer() {
   const body: Limb = { name: "penguin", joint: new THREE.Vector3(), geometry, material: materials[0]! }
   const gear = { pizzaSlice: model(), mug: model(), guitar: model(), tuba: model(), maraca: model() }
   const crowd = new CrowdLayer(
-    [body],
+    hasSuit ? [body, { ...body, name: "santa" }] : [body],
     { ...gear, pet: box, petGrumpy: model(), petToothy: model() },
     { penguins: MOST_PENGUINS, pets: MOST_PETS, bits: 100 },
   )
@@ -99,6 +101,23 @@ test.each(Object.keys(ROOMS) as RoomName[])("whatever goes on in the %s can be d
   const visitors = new Visitors(plan, ROOMS[name]!)
   const { draw } = layer()
   expect(() => watch(visitors, 120, () => draw(visitors))).not.toThrow()
+})
+
+test("Santa puts nothing on over his suit, but whoever plays the snowman is one, and no Santa", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0) // everybody would be Santa
+  const { crowd, draw } = layer(true)
+  seedChance()
+  const mostWornIn = async (room: "sportShop" | "theater") => {
+    const visitors = new Visitors((await loadRoom(room)).plan, ROOMS[room]!)
+    let most = 0
+    watch(visitors, 60, () => {
+      draw(visitors)
+      most = Math.max(most, crowd.bits.meshes.flatMap(drawn).length)
+    })
+    return most
+  }
+  expect(await mostWornIn("sportShop")).toBe(0)
+  expect(await mostWornIn("theater")).toBeGreaterThan(0)
 })
 
 /** A long way from the counter by the door to a single place to do something, in a room that is larger than its script made it. */
@@ -1080,7 +1099,7 @@ test("an experiment bubbles more and more, ends in a cloud, and has a flask only
 /** How far the curtain goes to the left and to the right after so many seconds, whichever way it is drawn. */
 function curtainOf(time: number) {
   const bits = new Bits(40)
-  addRoomParts(bits, "theater", time, undefined)
+  addRoomParts(bits, "theater", time, { all: [], lounge: undefined })
   const folds = bits.meshes.flatMap((mesh) =>
     Array.from({ length: mesh.count }, (_, i) => {
       const matrix = new THREE.Matrix4()
@@ -1303,7 +1322,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge"] as const)(
+test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge", "sportShop"] as const)(
   "in the %s, nobody walks through anybody who is busy",
   async (room) => {
     const { plan } = await loadRoom(room)
@@ -1589,7 +1608,7 @@ test("in the Mall, whoever rides an escalator stands on a step that is drawn the
   const off = new Set<string>()
   watch(visitors, 300, () => {
     bits.clear()
-    addRoomParts(bits, "mall", visitors.clock, undefined)
+    addRoomParts(bits, "mall", visitors.clock, visitors)
     for (const walker of visitors.all) {
       if (walker.progress === 0 || Math.abs(walker.toY - walker.fromY) < 0.5) continue
       visitors.locate(walker, at)
@@ -1621,6 +1640,170 @@ test("of two who try on hats, one at a time has one on, and the other one likes 
   expect(answers).toEqual(new Set(["waits", "nods", "shakes its head"]))
 })
 
+/** How somebody holds itself who does something in time with others. */
+function stanceIn(visitors: Visitors, walker: Walker) {
+  const stance = { ...STANDING }
+  POSES[walker.rest!.pose](visitors.clock - currentStep(walker)!.stay!.offset!, stance)
+  return stance
+}
+
+/** The Sport Shop with those in it, and what moves in it at some moment: its balls, and what its curtains hang in. */
+async function sportShop() {
+  const { plan } = await loadRoom("sportShop")
+  const visitors = new Visitors(plan, ROOMS.sportShop!)
+  const parts = () => {
+    const bits = new Bits(40)
+    addRoomParts(bits, "sportShop", visitors.clock, visitors)
+    const [balls, sticks] = ["SphereGeometry", "CylinderGeometry"].map((type) =>
+      drawn(bits.meshes.find(({ geometry }) => geometry.type === type)!),
+    )
+    return { balls: balls!, folds: sticks!.slice(0, 15) }
+  }
+  const at = (activity: string) =>
+    visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${activity} `))
+  return { plan, visitors, parts, at }
+}
+
+/** How far somebody has turned away from a place, in radians. */
+const lookingPast = ({ toX, toZ, heading }: Walker, x: number, z: number) =>
+  Math.acos(Math.min(1, Math.cos(heading - Math.atan2(x - toX, z - toZ))))
+
+test("in the Sport Shop, two take turns with a ball that never vanishes or jumps, and two throws in three go in", async () => {
+  const { visitors, parts, at } = await sportShop()
+  const ring = edgePointsOf("rooms/sportShop", 0.05).filter(
+    ([x, up, z]) => Math.abs(up - HOOP.y) < 0.04 && Math.hypot(x - HOOP.x, z - HOOP.z) < 0.26,
+  )
+  for (const [i, middle] of [HOOP.x, HOOP.z].entries()) {
+    const sides = ring.map((point) => point[i * 2]! - middle)
+    expect(Math.min(...sides)).toBeCloseTo(-Math.max(...sides), 1)
+  }
+  const isInside = solidsOf("rooms/sportShop")
+  const throws: { time: number; by: Walker; far: number; isIn: boolean }[] = []
+  const past: number[] = []
+  let before = parts().balls[0]!
+  let fastest = 0
+  watch(visitors, 1200, () => {
+    const { balls } = parts()
+    expect(balls).toHaveLength(1)
+    const [ball] = balls as [THREE.Vector3]
+    fastest = Math.max(fastest, ball.distanceTo(before) / STEP)
+    expect(isInside([ball.x, ball.y, ball.z])).toBe(false)
+    const isAtHoop = Math.hypot(ball.x - HOOP.x, ball.z - HOOP.z) < 0.05
+    if (before.y < 1 && ball.y >= 1) {
+      const by = at("hoops").find((player) => stanceIn(visitors, player).leftForward > 1.5)!
+      throws.push({ time: visitors.clock, by, far: Math.hypot(by.toX - ball.x, by.toZ - ball.z), isIn: false })
+      past.push(lookingPast(by, HOOP.x, HOOP.z))
+    } else if (isAtHoop && ball.y < HOOP.y - 0.2 && throws.length > 0) throws.at(-1)!.isIn = true
+    const [one, other] = at("hoops").filter(({ rest }) => rest!.pose === "hoops")
+    if (one && other) {
+      const time = (visitors.clock - currentStep(one)!.stay!.offset!) % TURNS.hoops
+      const isBeginning = time > STEP / 2 && time < HOOPS.picks // when they look at each other
+      if (isBeginning) past.push(lookingPast(one, other.toX, other.toZ), lookingPast(other, one.toX, one.toZ))
+    }
+    before = ball
+  })
+  expect(fastest).toBeLessThan(6.5) // as fast as it lands after a throw
+  expect(throws.length).toBeGreaterThan(60)
+  expect(Math.max(...throws.map(({ far }) => far))).toBeLessThan(0.6)
+  expect(Math.max(...past)).toBeLessThan(0.1)
+  expect(throws.filter(({ isIn }) => isIn).length / throws.length).toBeCloseTo(2 / 3, 1)
+  const again = throws.slice(1).filter(({ time, by }, i) => time - throws[i]!.time < 8 && by === throws[i]!.by)
+  expect(again).toEqual([])
+})
+
+test("in the Sport Shop, two change behind curtains that open for them, and keep on what they liked until they have left", async () => {
+  const wrong = new Set<string>()
+  let [changes, sales] = [0, 0]
+  // Many short visits too, as those who are at it when the room opens have on what they came out in.
+  for (const seconds of [1200, ...Array.from({ length: 20 }, () => 9)]) {
+    const { visitors, parts, at } = await sportShop()
+    const worn = new Map<Walker, string | undefined>()
+    const back = new Set<Walker>()
+    watch(visitors, seconds, () => {
+      const { folds } = parts()
+      for (const walker of visitors.all) {
+        if (isAway(walker)) back.add(walker)
+        else if (walker.rest && back.delete(walker) && walker.outing!.hangout.wears) wrong.add("comes back in it")
+      }
+      // Folds are 0.17 apart, and closer in a curtain that is open. Two rooms have somebody before them, and the third none.
+      const shut = [0, 5, 10].filter((i) => folds[i]!.distanceTo(folds[i + 1]!) > 0.17).length
+      const isPassing = at("change").some(({ rest }) => rest!.pose === "walk")
+      if (shut < (isPassing ? 2 : 3)) wrong.add("a curtain is open for nobody")
+      const [one, other] = at("change").map(({ outing }) => outing!.hangout.wears)
+      if (one && one === other) wrong.add("both wear the same")
+      for (const walker of at("change")) {
+        const { hidden, offset } = currentStep(walker)!.stay!
+        const isHidden = hidden === true
+        const { wears } = walker.outing!.hangout
+        const { x, z } = currentStep(walker)!
+        if (isHidden && Math.hypot(walker.toX - x, walker.toZ - z) < 1) wrong.add("is hidden before the curtain")
+        if (worn.has(walker) && worn.get(walker) !== wears) {
+          changes++
+          if (!isHidden) wrong.add(`puts on ${wears} before everybody`)
+        }
+        worn.set(walker, wears)
+        // By then each has changed once.
+        const time = (visitors.clock - offset!) % TURNS.dress
+        if (time > 2 * DRESSING.lasts && !wears) wrong.add("has nothing on")
+        const isGoing = time % DRESSING.lasts < DRESSING.gone
+        if (walker.rest!.pose === "walk" && !isHidden && lookingPast(walker, x, z) > 1 !== isGoing)
+          wrong.add("walks backward")
+        const place = new THREE.Vector3(walker.toX, folds[0]!.y, walker.toZ)
+        if (!isHidden && folds.some((fold) => fold.distanceTo(place) < 0.15)) wrong.add("walks through the curtain")
+      }
+      for (const [walker, wears] of worn) {
+        if (walker.outing!.hangout.key.startsWith("change")) continue
+        if (walker.outing!.hangout.wears !== wears) wrong.add(`has lost its ${wears}`)
+        if (isAway(walker) && worn.delete(walker) && wears) sales++
+      }
+    })
+  }
+  expect([...wrong]).toEqual([])
+  expect(changes).toBeGreaterThan(20)
+  expect(sales).toBeGreaterThan(5)
+})
+
+test("in the Sport Shop, one of two on the bikes wins each race", async () => {
+  const { visitors, at } = await sportShop()
+  const cheering = new Set<number>()
+  let races = 0
+  watch(visitors, 1200, () => {
+    const riders = at("ride").filter(({ rest }) => rest!.pose === "race")
+    if (riders.length < 2) return
+    const times = riders.map((rider) => visitors.clock - currentStep(rider)!.stay!.offset!)
+    if (times.some((time) => time % RACE.ahead < RACE.ends + 0.5 || time % RACE.ahead > RACE.lasts)) return
+    races += STEP
+    cheering.add(riders.filter((rider) => stanceIn(visitors, rider).leftOut > 1.5).length)
+  })
+  expect(races).toBeGreaterThan(20)
+  expect(cheering).toEqual(new Set([1]))
+})
+
+/** Where the basketball is, some seconds into a game of one. */
+const ballOfOne = (time: number) => new THREE.Vector3().copy(basketballAt(time, 1))
+
+test("the ball of the Sport Shop never jumps, and is only bounced by whoever has it in its flippers", () => {
+  const over = HOOPS.turns * HOOPS.lasts
+  for (let time = 0; time < over; time += 0.001)
+    expect(ballOfOne(time).distanceTo(ballOfOne(time + 0.001))).toBeLessThan(0.012)
+  for (let k = 1; k < HOOPS.turns; k++)
+    expect(ballOfOne(k * HOOPS.lasts + 0.3).y).toBeCloseTo(ballOfOne(k * HOOPS.lasts + HOOPS.dribbles).y)
+})
+
+test("in the Sport Shop, whoever tries the sled hops in and out over its side", async () => {
+  const { plan, visitors } = await sportShop()
+  const { x, z } = plan.spots.find(({ activity }) => activity === "sled")!
+  const ways = new Set<string>()
+  watch(visitors, 600, () => {
+    for (const walker of visitors.all) {
+      const isIn = Math.hypot(walker.fromX - x, walker.fromZ - z) < 0.1
+      const isGoingIn = Math.hypot(walker.toX - x, walker.toZ - z) < 0.1
+      if (!walker.rest && isIn !== isGoingIn) ways.add(`${isIn ? "out" : "in"} ${currentStep(walker)!.gait}`)
+    }
+  })
+  expect([...ways].toSorted()).toEqual(["in hop", "out hop"])
+})
+
 /** The Dance Lounge, with those there who are busy with something, and what is drawn of its own parts in one form. */
 async function lounge() {
   const { plan, games } = await loadRoom("danceLounge")
@@ -1630,7 +1813,7 @@ async function lounge() {
   const { crowd } = layer()
   const parts = (form: number) => {
     crowd.clear()
-    addRoomParts(crowd.bits, "danceLounge", visitors.clock, visitors.lounge!.match)
+    addRoomParts(crowd.bits, "danceLounge", visitors.clock, visitors)
     return crowd.bits.meshes[form]!
   }
   return { plan, games, visitors, busy, crowd, parts }

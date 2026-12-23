@@ -1,9 +1,15 @@
+import { type Cast, currentStep } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
+import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
 import type { RoomName } from "../sim/rooms"
+import type { Visitors } from "../sim/visitors"
 import type { Bits } from "./held"
 import { BEAT } from "./poses"
+
+/** Those in a room, and the match in the Dance Lounge. */
+type Inside = Pick<Visitors, "all" | "lounge">
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 const ENLARGED = 1.55
@@ -66,6 +72,56 @@ function escalators(bits: Bits, time: number) {
       const edge = (z + deep / 2) * enlarged - 0.012
       bits.add("box", 0xd0b03a, side * x * enlarged, top - 0.01, edge, wide * enlarged, 0.026, 0.03)
     }
+}
+
+/** The three fitting rooms of the Sport Shop: the middle of their front and which way that faces, how far apart they are, how
+ * wide each is, and how high up the curtains hang, as in blender/rooms/sportShop.py. */
+const FITTING_ROOMS = { x: -2.5, z: -1.15, heading: (65 * Math.PI) / 180, apart: 0.6, wide: 0.56, top: 1.39 }
+/** How many folds each curtain has, and how much of its width is left when it is open. */
+const PLEATS = { count: 5, gathered: 0.22 }
+/** How near to its curtain somebody is when it is wide open, and how much farther away when it is closed, before it and behind. */
+const OPENS = { near: 0.17, before: 0.35, behind: 0.13 }
+
+/** Curtains that open for whoever goes in or out, and sway while somebody changes behind them. */
+function fittingRooms(bits: Bits, time: number, all: Cast["all"]) {
+  const { heading, apart, wide, top } = FITTING_ROOMS
+  const [x, z] = [FITTING_ROOMS.x * ENLARGED, FITTING_ROOMS.z * ENLARGED]
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
+  bits.from({ x, y: 0, z, heading })
+  for (const room of [-1, 0, 1]) {
+    const middle = room * apart * ENLARGED
+    let [open, sway] = [0, 0]
+    for (const walker of all) {
+      const { toX, toZ, rest, outing } = walker
+      if (!rest || !outing!.hangout.key.startsWith("change")) continue
+      const side = (toX - x) * cos - (toZ - z) * sin
+      if (Math.abs(side - middle) > 0.2) continue
+      const far = (toX - x) * sin + (toZ - z) * cos
+      open = Math.min(1, Math.max(0, 1 - (Math.abs(far) - OPENS.near) / (far > 0 ? OPENS.before : OPENS.behind)))
+      if (currentStep(walker)!.stay!.hidden) sway = 0.02
+    }
+    const each = ((1 - open * (1 - PLEATS.gathered)) * wide * ENLARGED) / PLEATS.count
+    for (let k = 0; k < PLEATS.count; k++) {
+      const side = middle + (wide * ENLARGED) / 2 - (k + 0.5) * each
+      const ahead = Math.sin(time * 9 + k * 1.3) * sway
+      const color = k % 2 ? 0x93382f : 0xa8453a
+      bits.add("stick", color, side, 0.02, ahead, Math.max(0.09, each * 1.2), top * ENLARGED, 0.12)
+    }
+  }
+}
+
+/** The ball with its two seams, which rolls as it goes. */
+function basketball(bits: Bits, time: number, all: Cast["all"]) {
+  const game = gameOf(
+    all.filter(({ outing }) => outing?.hangout.key.startsWith("hoops")),
+    time,
+  )
+  const { x, y, z } = game ? basketballAt(game.time, game.began) : ON_THE_FLOOR
+  const size = 2 * BASKETBALL
+  bits.from({ x: 0, y: 0, z: 0, heading: 0 })
+  bits.add("ball", 0xe8762c, x, y, z, size)
+  bits.add("stick", 0x3a2a24, x, y, z, size * 1.02, 0.008, size * 1.02, z * 6)
+  bits.add("stick", 0x3a2a24, x, y, z, size * 1.02, 0.008, size * 1.02, z * 6 + Math.PI / 2)
 }
 
 /**
@@ -153,17 +209,18 @@ function lounge(bits: Bits, time: number, match?: Match) {
   }
 }
 
-const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, match?: Match) => void>> = {
-  danceLounge: lounge,
+const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside) => void>> = {
+  danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
   nightClub: danceFloor,
   theater: curtain,
   mall: escalators,
+  sportShop(bits, time, { all }) {
+    fittingRooms(bits, time, all)
+    basketball(bits, time, all)
+  },
 }
 
-/**
- * Adds what changes in a room itself, such as its lights, after so many seconds there, and with the last match at its
- * targets.
- */
-export function addRoomParts(bits: Bits, room: RoomName, time: number, match: Match | undefined) {
-  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, match)
+/** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. */
+export function addRoomParts(bits: Bits, room: RoomName, time: number, inside: Inside) {
+  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside)
 }

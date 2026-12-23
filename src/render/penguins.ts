@@ -199,6 +199,11 @@ export class PenguinLayer {
     }
   }
 
+  /** Whether the one with this number has Santa's suit on, over which nothing else fits. */
+  isSanta(i: number) {
+    return this.#santas.has(i)
+  }
+
   /** Fills in where the body of the one placed last is, and how it leans, for what it wears. */
   bodyAt(place: Place) {
     body.decompose(position, rotation, scale)

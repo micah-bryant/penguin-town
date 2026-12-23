@@ -23,14 +23,14 @@ def build(m):
     with m.at(2.45, 0.55, turn=-90):
         lit_garland(m, [(x, -0.24, 0.31) for x in (-0.55, 0, 0.55)], droop=0.06, r=0.024, every=3)
 
-    # Along the top of the fitting rooms' sign (1.6 wide, its top 1.43 up).
+    # Along the top of the fitting rooms' sign (1.7 wide, its top 1.63 up).
     with m.at(-2.5, 1.15, turn=65):
-        lit_garland(m, [(x, -0.05, 1.46) for x in (-0.8, 0, 0.8)], droop=0.025, r=0.026, every=2, start=3)
+        lit_garland(m, [(x, -0.09, 1.66) for x in (-0.9, -0.08, 0.74)], droop=0.025, r=0.026, every=2, start=3)
 
-    # Stockings hung under the sign, in front of the curtain, where the camera sees them.
+    # Stockings hung under the sign, on the posts between the curtains, which move.
     with m.at(-2.5, 1.15, turn=65):
-        for x, color in ((-0.5, RED), (0.0, "#2f9a48"), (0.5, RED)):
-            with m.at(x, -0.06, 1.17):
+        for x, color in ((-0.3, RED), (0.3, "#2f9a48")):
+            with m.at(x, -0.1, 1.36):
                 stocking(m, color)
 
     # A Santa hat on the top corner of the backboard (0.56 wide, its top 1.87 up), flopping in toward the middle.

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { baking, dueling, POSES, snowballAt, SPRINT, STANDING } from "../../src/render/poses"
-import { DUEL, type Pose, TURNS } from "../../src/sim/pose"
+import { DRESSING, DUEL, HOOPS, type Pose, RACE, TURNS } from "../../src/sim/pose"
 
 test.each(Object.keys(POSES) as Pose[])("%s only ever moves a penguin by believable amounts", (pose) => {
   const most = { turn: 0, distance: 0, angle: 0 }
@@ -99,4 +99,72 @@ test("those before the television sit still, and laugh every 12 seconds", () => 
     expect(rocks(start, start + 7)).toBeLessThan(0.01)
     expect(rocks(start + 8.5, start + 10.5)).toBeGreaterThan(0.3)
   }
+})
+
+test("of two at the fitting rooms, one at a time turns around once, and the other one shakes its head and later claps", () => {
+  const answers = Array.from({ length: DRESSING.turns }, (_, k) => {
+    const moments = Array.from({ length: 60 }, (__, i) => k * DRESSING.lasts + DRESSING.back + 0.1 + i / 20)
+    const [turning, answering] = k % 2 ? [TURNS.dress, 0] : [0, TURNS.dress]
+    const turned = moments.map((time) => stanceOf("dress", time + turning).turn)
+    expect(Math.max(...turned)).toBeCloseTo(2 * Math.PI)
+    const other = moments.map((time) => stanceOf("dress", time + answering))
+    const shakes = other.some(({ turn }) => Math.abs(turn) > 0.3)
+    const claps = other.some(({ leftForward }) => leftForward > 0.8)
+    return `${shakes ? "no" : ""}${claps ? "yes" : ""}`
+  })
+  expect(answers).toEqual(["no", "no", "yes", "yes"])
+})
+
+/** How often the feet of a racer go to and fro from one moment to another. */
+function strokes(from: number, to: number) {
+  const steps = Array.from({ length: (to - from) * 100 }, (_, i) => {
+    const { leftStep, rightStep } = stanceOf("race", from + i / 100)
+    return leftStep > rightStep
+  })
+  return steps.filter((step, i) => i > 0 && step !== steps[i - 1]).length
+}
+
+test("two who race on bikes pedal faster and faster", () => {
+  expect(strokes(0, 5)).toBeGreaterThan(5)
+  expect(strokes(RACE.ends - 5, RACE.ends)).toBeGreaterThan(1.8 * strokes(0, 5))
+})
+
+test("whoever catches the basketball holds its flippers as it does when its own turn begins", () => {
+  // Turns of the one who began, and of the other one, who is a round ahead.
+  for (const turn of [1, 3, HOOPS.turns + 1, HOOPS.turns + 3, HOOPS.turns + 5]) {
+    const catches = stanceOf("hoops", turn * HOOPS.lasts + HOOPS.caught)
+    const begins = stanceOf("hoops", (turn + 1) * HOOPS.lasts)
+    expect(catches.leftForward).toBeGreaterThan(0.8)
+    for (const name of ["leftForward", "rightForward", "leftOut", "rightOut"] as const)
+      expect(catches[name]).toBeCloseTo(begins[name])
+  }
+})
+
+test("both who shoot hoops cheer when the ball goes in, and shake their heads when it misses", () => {
+  const answers = Array.from({ length: HOOPS.turns }, (_, k) =>
+    [0, TURNS.hoops].map((ahead) => {
+      const start = ahead + k * HOOPS.lasts + HOOPS.hits
+      const stances = Array.from({ length: 20 }, (__, i) => stanceOf("hoops", start + i / 12))
+      const cheers = stances.some(({ leftOut }) => leftOut > 1.4)
+      return `${cheers ? "yes" : ""}${stances.some(({ turn }) => Math.abs(turn) > 0.3) ? "no" : ""}`
+    }),
+  )
+  expect(answers.map(([one, other]) => (one === other ? one : "differ"))).toEqual([
+    "yes",
+    "no",
+    "yes",
+    "yes",
+    "no",
+    "yes",
+  ])
+})
+
+test("whoever steers leans to the side it turns the wheel to", () => {
+  const leans = Array.from({ length: 60 }, (_, i) => {
+    const { lean, leftForward, rightForward } = stanceOf("steer", i / 10)
+    expect(lean * (rightForward - leftForward)).toBeGreaterThanOrEqual(0) // the lower flipper is on that side
+    return lean
+  })
+  expect(Math.min(...leans)).toBeLessThan(-0.1)
+  expect(Math.max(...leans)).toBeGreaterThan(0.1)
 })

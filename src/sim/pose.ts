@@ -49,6 +49,9 @@ export type Pose =
   | "sway"
   | "swing"
   | "pedal"
+  | "race"
+  | "hoops"
+  | "dress"
   | "board"
   // Out on the snow, in the sea and at what stands about.
   | "belly"
@@ -114,6 +117,52 @@ export const BLEND = { whirls: 3.9, pours: 7, filled: 9, slides: 16, served: 17.
 /** Wiping a counter while there is nothing else to do, in seconds: how often that begins, and when it starts and ends. */
 export const WIPE = { every: 7, from: 2, to: 6 }
 
+/** A turn at the basketball hoop, in seconds: when the first ball is picked up, when it is dribbled, raised and thrown, when it
+ * is at the hoop, when the other one has it, and how long all that takes; and how many turns make a game. */
+export const HOOPS = {
+  picks: 0.4,
+  dribbles: 0.9,
+  raises: 1.9,
+  throws: 2.5,
+  hits: 3.85,
+  caught: 5.95,
+  lasts: 6.2,
+  turns: 6,
+}
+/** A turn at the fitting rooms, in seconds: when one goes and is behind the curtain, when it comes out and is back, when it has
+ * turned around, and how long all that takes with what the other one thinks of it; and how many turns there are. */
+export const DRESSING = { goes: 0.4, gone: 1.5, comes: 3.1, back: 4.2, turned: 5.8, lasts: 7.6, turns: 4 }
+/** A race on two bikes, in seconds: how long they pedal, and how long all of it takes. One is so far `ahead`, and wins. */
+export const RACE = { ends: 19, lasts: 25, ahead: 30 }
+
+/**
+ * Which turn it is that two take, from 0, and for how long already, given an even number of `turns`. One of the two is a round
+ * ahead, which is one turn longer, so each has every second turn. That last one is for whoever leaves later.
+ */
+export function turnOf({ lasts, turns }: { lasts: number; turns: number }, time: number) {
+  const n = Math.floor(time / lasts)
+  const k = n % (turns + 1)
+  const isOver = k === turns
+  return { k, t: time - n * lasts, isOver, isOwn: !isOver && n % 2 === 0, isMiss: k % 3 === 1 }
+}
+
+/** How far the time from one moment to another has gone by, 0 to 1, slowly at first and in the end. */
+export function between(time: number, from: number, to: number): number {
+  const share = Math.min(1, Math.max(0, (time - from) / (to - from)))
+  return share * share * (3 - 2 * share)
+}
+
 /** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to throw, to strike, to have
- * the other hand of cards, and to read from the newspaper. */
-export const TURNS = { chat: 3.2, ponder: 4, fit: 5, throw: 1.9, swing: 0.45, duel: DUEL.round * DUEL.rounds, share: 5 }
+ * the other hand of cards, and to read from the newspaper; and by how much one is ahead where that is not one turn. */
+export const TURNS = {
+  chat: 3.2,
+  ponder: 4,
+  fit: 5,
+  throw: 1.9,
+  swing: 0.45,
+  duel: DUEL.round * DUEL.rounds,
+  share: 5,
+  hoops: HOOPS.lasts * (HOOPS.turns + 1),
+  dress: DRESSING.lasts * (DRESSING.turns + 1),
+  race: RACE.ahead,
+}

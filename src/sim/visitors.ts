@@ -6,6 +6,8 @@ import { FLAVORS, give, openBar, takeCoffee, tendBar, waiting } from "./bar"
 import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
+import { changeClothes } from "./fittingRooms"
+import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
@@ -149,6 +151,7 @@ export class Visitors extends Cast {
     attend(this.#spots)
     openBar(this.#spots)
     this.meet()
+    this.#atTheShop()
     this.lounge?.advance(this.clock, this.#spots)
   }
 
@@ -183,6 +186,7 @@ export class Visitors extends Cast {
     tendBar(this.#spots, seconds)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
+    this.#atTheShop()
     this.#serve()
     this.#carry()
     this.#petShop?.advance(this.clock, this.#spots, this)
@@ -191,6 +195,11 @@ export class Visitors extends Cast {
     for (const [walker, spot] of this.#spots)
       if (spot.activity === "fetch") throwBall(walker, spot, activityEntry("fetch").seconds, this.clock, this)
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
+  }
+
+  #atTheShop() {
+    shootHoops(this.clock, this.#spots)
+    changeClothes(this.clock, this.#spots)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -256,10 +265,10 @@ export class Visitors extends Cast {
     }
     const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
     if (spot) this.#spots.set(walker, spot)
-    walker.outing = {
-      hangout: spot ? this.#doing(spot, from, hasOrdered) : this.#away(this.#way(from), bought),
-      step: -1,
-    }
+    const hangout = spot ? this.#doing(spot, from, hasOrdered) : this.#away(this.#way(from), bought)
+    if (last && activityEntry(last.activity).hops) hangout.steps.splice(0, 1, ...hopOver(from, hangout.steps[0]!, 0.25))
+    if (last) hangout.wears = walker.outing!.hangout.wears // it keeps on what it has tried on until it has left
+    walker.outing = { hangout, step: -1 }
     this.onward(walker)
   }
 
@@ -280,7 +289,7 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, forTwo, gear, lap, bubble, wears } = activityEntry(activity)
+    const { pose, seconds, inTime, forTwo, gear, lap, hops, bubble, wears } = activityEntry(activity)
     const other = this.#opposite.get(spot)
     const stay: Stay = {
       pose: forTwo && !other ? MEETINGS[pose]!.both!.alone : pose,
@@ -302,6 +311,7 @@ export class Visitors extends Cast {
     const pet = pose === "pet" || lap || isFetch ? this.#petNear(spot, isFetch) : undefined
     if (isFetch) stay.pet = [seatFor(spot)]
     const key = this.#keyOf(spot)
+    if (hops && from) way.push(...hopOver(way.at(-1) ?? from, here, 0.25))
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
     const lane = activity === "lengths" ? this.#plan.lanes?.find(([start]) => isSamePlace(start, spot)) : undefined
     // Up onto the edge right behind the start, clear of whoever stands at the next one.

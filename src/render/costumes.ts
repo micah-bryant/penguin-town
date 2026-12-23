@@ -3,8 +3,8 @@ import type { Costume } from "../sim/plan"
 import type { Bits } from "./held"
 import type { Place } from "./penguins"
 
-const [BLACK, FISH, GLOW, GOLD, PAPER, PINK, RED, SNOW, WAVE] = [
-  0x2b2b2f, 0xf08a35, 0xffd23e, 0xe8b830, 0xfdfbf2, 0xec5fa8, 0xd8322e, 0xf8fbff, 0x3f9fe0,
+const [BLACK, FISH, GLOW, GOLD, PAPER, PINK, RED, SHIRT, SNOW, WAVE] = [
+  0x2b2b2f, 0xf08a35, 0xffd23e, 0xe8b830, 0xfdfbf2, 0xec5fa8, 0xd8322e, 0x2f62c0, 0xf8fbff, 0x3f9fe0,
 ]
 
 /** What a penguin has on. Hats are left out at Christmas, when everybody has one already. */
@@ -74,6 +74,32 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
       const a = (k / 5) * Math.PI * 2
       bits.add("cone", GOLD, Math.sin(a) * 0.08, 0.49, Math.cos(a) * 0.08, 0.06, 0.08)
     }
+  },
+  // A blue shirt with a white band and a number.
+  hockeyShirt(bits) {
+    bits.add("ball", SHIRT, 0, 0.17, 0, 0.385, 0.3, 0.385)
+    bits.add("stick", PAPER, 0, 0.1, 0, 0.36, 0.025, 0.36)
+    for (const side of [-0.035, 0.035]) bits.add("box", PAPER, side, 0.19, 0.182, 0.035, 0.07, 0.02)
+  },
+  // Long and striped, both ends hanging down before it.
+  scarf(bits) {
+    bits.add("stick", FISH, 0, 0.235, 0, 0.37, 0.028, 0.35)
+    bits.add("stick", PAPER, 0, 0.262, 0, 0.35, 0.02, 0.33)
+    for (const side of [-0.05, 0.06])
+      for (const k of [0, 1, 2])
+        bits.add("box", k % 2 ? PAPER : FISH, side, 0.215 - k * 0.045, 0.185, 0.055, 0.045, 0.02, 0, 0, side * 1.5)
+  },
+  // A red dress with a white collar and a wide skirt.
+  cheerDress(bits) {
+    bits.add("ball", RED, 0, 0.18, 0, 0.38, 0.28, 0.38)
+    bits.add("cone", RED, 0, 0.04, 0, 0.5, 0.42, 0.48)
+    bits.add("stick", PAPER, 0, 0.03, 0, 0.5, 0.015, 0.48)
+    bits.add("stick", PAPER, 0, 0.255, 0, 0.33, 0.02, 0.32)
+  },
+  // Yellow with black stripes, for races.
+  raceVest(bits) {
+    bits.add("ball", GLOW, 0, 0.17, 0, 0.385, 0.3, 0.385)
+    for (const up of [0.12, 0.2]) bits.add("stick", BLACK, 0, up, 0, 0.385, 0.022, 0.385)
   },
   // Glasses for films in three dimensions, as the shop's fish wears them.
   movie(bits) {

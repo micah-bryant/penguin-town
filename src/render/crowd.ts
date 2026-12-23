@@ -185,9 +185,10 @@ export class CrowdLayer {
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       const wears = walker.outing?.hangout.wears
       const held = heldAs(pose, step)
-      this.#penguins.place(i, where, held, time, seconds, isSeen, isFar?.(where), wears === "snowman")
+      const isSnowman = wears === "snowman" // which is never Santa
+      this.#penguins.place(i, where, held, time, seconds, isSeen, isFar?.(where), isSnowman)
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
-      if (wears && isSeen) {
+      if (wears && isSeen && (isSnowman || !this.#penguins.isSanta(i))) {
         this.#penguins.bodyAt(this.#body)
         addCostume(this.bits, this.#body, wears)
       }

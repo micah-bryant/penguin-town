@@ -1,6 +1,6 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import type { Pose } from "./pose"
+import { DRESSING, HOOPS, type Pose, RACE } from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -18,6 +18,8 @@ interface ActivityEntry {
   between?: Pose
   /** With a pet in its lap. */
   lap?: true
+  /** It hops into its seat and out again, over the side of that. */
+  hops?: true
   /** What it has on all the time. */
   wears?: Costume
   /** What it has with it, which it already carries on the way there. */
@@ -79,7 +81,12 @@ const ACTIVITIES = {
   photograph: { seconds: 27, pose: "photo", bubble: "📷", inTime: true },
   announce: { seconds: 14, pose: "talk", bubble: "📣" },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
-  ride: { seconds: 20, pose: "pedal", bubble: "💪" },
+  ride: { seconds: RACE.lasts, pose: "race", bubble: "💪", forTwo: "beside" },
+  /** At the basketball hoop: see hoops.ts. */
+  hoops: { seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", bubble: "🏀", forTwo: "beside" },
+  /** At the fitting rooms: see fittingRooms.ts. */
+  change: { seconds: DRESSING.turns * DRESSING.lasts, pose: "dress", bubble: "👕", forTwo: "beside" },
+  sled: { seconds: 24, pose: "steer", bubble: "🛷", hops: true },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
   lengths: { seconds: 12, pose: "stand", bubble: "🏊" },
@@ -211,12 +218,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   sportShop: {
-    headcount: [7, 12],
+    headcount: [8, 13],
     order: "🏂",
     visits: [
-      ["browse", "order"],
-      ["browse", "ride"],
-      ["browse", "chat", "sit"],
+      ["browse", "change", "order"],
+      ["hoops", "browse"],
+      ["ride", "hoops"],
+      ["sled", "change", "order"],
+      ["chat", "ride", "sit"],
     ],
   },
   mineShack: {

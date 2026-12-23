@@ -1,5 +1,5 @@
 import type { Stay } from "./plan"
-import { type Pose, TURNS } from "./pose"
+import { DRESSING, HOOPS, type Pose, RACE, TURNS } from "./pose"
 
 /** How something is done that takes two or more. */
 interface Meeting {
@@ -28,6 +28,15 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   fit: { calls: 0.05, both: { seconds: 30, ahead: TURNS.fit, alone: "stand", waits: FOR_A_WHILE } },
   share: { calls: 0.05, both: { seconds: 30, ahead: TURNS.share, alone: "sit", waits: FOR_A_WHILE } },
   duel: { calls: 0.1, both: { seconds: 30, ahead: TURNS.duel, alone: "stand", waits: FOR_A_WHILE } },
+  hoops: {
+    calls: 0.3,
+    both: { seconds: HOOPS.turns * HOOPS.lasts, ahead: TURNS.hoops, alone: "stand", waits: FOR_A_WHILE },
+  },
+  dress: {
+    calls: 0.3,
+    both: { seconds: DRESSING.turns * DRESSING.lasts, ahead: TURNS.dress, alone: "stand", waits: FOR_A_WHILE },
+  },
+  race: { calls: 0.1, both: { seconds: RACE.lasts, ahead: TURNS.race, alone: "pedal", waits: FOR_A_WHILE } },
   // A snowball fight, for which somebody may have to come up a mountain.
   throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },
   // A game at an arcade machine, which goes on alone too, and whoever cheers at it.
