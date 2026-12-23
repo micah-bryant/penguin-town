@@ -17,6 +17,7 @@ FUR = "#f4f6fb"
 FUR_SHADE = "#d3d9e8"
 GREEN = "#2f7d3a"
 DARK_GREEN = "#1f5a2a"
+FIR = "#4c9a4e"  # the lighter strands of a garland
 GOLD = "#f6c431"
 WIRE = "#26332a"
 GARLAND_PINK = "#e69aa6"
@@ -119,6 +120,11 @@ def garland(m, points, r=0.035, color=GREEN, droop=0.06, baubles=True):
     """A sagging rope of fir between `points`, dotted with baubles."""
     path = sag(points, droop)
     m.tube(path, r, color, sides=m.q(8, 5))
+    if m.is_room and color == GREEN:  # seen from near, it has lighter strands twisted around it
+        fine = [Vector(a).lerp(b, k / 3) for a, b in itertools.pairwise(path) for k in range(3)]
+        for start in (0, math.pi):
+            turns = [start + k * 1.1 for k in range(len(fine))]
+            m.tube([(p.x, p.y + r * 0.75 * math.cos(a), p.z + r * 0.75 * math.sin(a)) for p, a in zip(fine, turns)], r * 0.6, FIR, sides=5)
     if baubles:
         for k, p in enumerate(path[1:-1:2]):
             with m.at(p[0], p[1], p[2] - r * 1.4):

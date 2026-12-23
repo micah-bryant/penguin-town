@@ -83,6 +83,7 @@ export type Pose =
   | "hold"
   | "groom"
   | "peek"
+  | "show"
   | "stoop"
   | "getCan"
   | "steer"

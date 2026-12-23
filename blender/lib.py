@@ -10,6 +10,7 @@ likeness, and "web" for the game.
 
 import itertools
 import math
+from collections import defaultdict
 from contextlib import contextmanager
 
 import bmesh
@@ -52,10 +53,22 @@ class Model:
         """Keeps the faces that point down, which the web version leaves out of what stands on the ground."""
         self.stretch = 1
         """Scales the finished height."""
+        self.is_room = False
+        """Rooms are seen from near: small bevels stay, and where things meet they are shaded softly."""
 
     def q(self, full, web):
-        """Returns `full` for the detailed version and `web` for the light one in the game."""
-        return full if self.full else web
+        """Returns `full` for the detailed version and `web` for the light one in the game. Rooms are seen from near, and
+        alone, so numbers there are halfway between the two."""
+        if self.full:
+            return full
+        return (full + web + 1) // 2 if self.is_room and type(full) is type(web) is int else web
+
+    def _sides(self, sides, r):
+        """How many sides something round gets. Rooms are seen from near, so there it has enough to look round, more if it
+        is large. Six or fewer are meant to be seen."""
+        if self.full or not self.is_room or sides <= 6:
+            return sides
+        return max(sides, min(32, 12 + 4 * int(r * self._matrix.median_scale * 10 / 2)))
 
     @contextmanager
     def at(
@@ -161,8 +174,8 @@ class Model:
         for v in part.verts:
             s = top if v.co.z > 0 else (1, 1)
             v.co = Vector((v.co.x * w * s[0], v.co.y * d * s[1], (v.co.z + 0.5) * h))
-        # Small bevels can't be seen in the game, so the web version skips them.
-        if bevel and (self.full or bevel > 0.04):
+        # Small bevels can't be seen from afar, so the web version only has them in rooms.
+        if bevel and (self.full or self.is_room or bevel > 0.04):
             bmesh.ops.bevel(part, geom=part.edges[:], offset=bevel, segments=self.q(3, 1), affect="EDGES", profile=0.5)
         self._commit(part, color, **kw)
 
@@ -207,7 +220,7 @@ class Model:
 
     def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):
         """Spins (radius, height) points around Z. A radius of 0 closes an end. `squash` flattens it front to back."""
-        sides = sides or self.q(48, 12)
+        sides = self._sides(sides or self.q(48, 12), max(r for r, _ in profile))
         angles = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
         rings = [[(r * math.cos(a), r * math.sin(a) * squash, z) for a in angles] if r else [(0, 0, z)] for r, z in profile]
         self.loft(rings, color, smooth=smooth, **kw)
@@ -218,11 +231,20 @@ class Model:
 
     def ball(self, r, color, scale=(1, 1, 1), sides=None, **kw):
         """Centered on the origin, unlike the other solids."""
-        sides = sides or self.q(40, 10)
+        sides = self._sides(sides or self.q(40, 10), r * max(scale))
         part = bmesh.new()
         bmesh.ops.create_uvsphere(part, u_segments=sides, v_segments=max(4, sides // 2), radius=r)
         for v in part.verts:
             v.co = Vector(a * b for a, b in zip(v.co, scale))
+        self._commit(part, color, smooth=True, **kw)
+
+    def puff(self, r, color, out=(0, 0, 0), **kw):
+        """A small ball of few triangles, for the many that make up leaves, without the side away from `out`, which is hidden
+        among the others."""
+        part = bmesh.new()
+        bmesh.ops.create_icosphere(part, subdivisions=2, radius=r)
+        hidden = [face for face in part.faces if face.calc_center_median().dot(Vector(out)) < -0.35 * r]
+        bmesh.ops.delete(part, geom=hidden, context="FACES")
         self._commit(part, color, smooth=True, **kw)
 
     def slab(self, points, depth, color, back_face=False, **kw):
@@ -241,7 +263,7 @@ class Model:
 
     def tube(self, points, r, color, sides=None, **kw):
         """A round bar through a list of points."""
-        sides = sides or self.q(12, 5)
+        sides = sides or (8 if self.is_room and not self.full else self.q(12, 5))
         pts = [Vector(p) for p in points]
         rings = []
         along = pts[1] - pts[0]
@@ -416,6 +438,9 @@ class Model:
         if not self.full and not self.seen_from_below:  # nobody looks up from below the ground
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
+        if self.is_room:
+            shade_corners(self.bm)
+            round_off(self.bm)
         for v in self.bm.verts:
             v.co.x *= 1 + self.flare * v.co.z
             v.co.y *= 1 + self.flare * v.co.z
@@ -428,6 +453,113 @@ class Model:
             place.matrix_world = matrix
             bpy.context.scene.collection.objects.link(place)
         return _add_object(name, self.bm)
+
+
+SHADE = {"reach": 0.75, "rays": 32, "dark": (0.42, 0.4, 0.42), "open": 0.1, "grid": 0.19, "wide": 0.12, "wall": 1, "on_wall": 0.43}
+"""How far away something shades a corner, how many ways are looked, and what the darkest shade does to a color. What
+covers no more than `open` doesn't shade a place, or walls would be darker than their paint all over. Faces larger than
+`wide` are cut along a grid of that size, so that their middle can be shaded too. Upright faces larger than `wall` get no more
+than `on_wall` of the shade, which would look like stains there."""
+
+ROUND = math.radians(40)
+"""Faces that meet at a smaller angle than this look like one round surface."""
+
+
+def _all_around(count):
+    """Directions spread evenly over the half of a ball around +Z, more of them near that."""
+    turn = math.pi * (3 - math.sqrt(5))
+    result = []
+    for k in range(count):
+        flat = math.sqrt((k + 0.5) / count) * 0.97
+        result.append(Vector((flat * math.cos(k * turn), flat * math.sin(k * turn), math.sqrt(1 - flat * flat))))
+    return result
+
+
+def round_off(shape):
+    """Makes round things look round: only edges sharper than ROUND stay sharp."""
+    shape.normal_update()
+    for edge in shape.edges:
+        faces = edge.link_faces
+        edge.smooth = len(faces) == 2 and (all(f.smooth for f in faces) or edge.calc_face_angle(0) < ROUND)
+    for face in shape.faces:
+        face.smooth = True
+
+
+def _cut_wide(shape):
+    """Cuts wide faces along a grid."""
+    step = SHADE["grid"]
+    for axis in range(3):
+        normal = Vector([float(i == axis) for i in range(3)])
+        along = [v.co[axis] for v in shape.verts]
+        for k in range(math.ceil(min(along) / step), math.floor(max(along) / step) + 1):
+            at = k * step + 0.0137  # beside the round numbers that furniture stands at
+            wide = [
+                f
+                for f in shape.faces
+                if f.calc_area() > SHADE["wide"]
+                and min(v.co[axis] for v in f.verts) < at - 0.02
+                and max(v.co[axis] for v in f.verts) > at + 0.02
+            ]
+            if wide:
+                geometry = {*wide, *(e for f in wide for e in f.edges), *(v for f in wide for v in f.verts)}
+                bmesh.ops.bisect_plane(shape, geom=list(geometry), plane_co=normal * at, plane_no=normal, dist=0.0001)
+
+
+def shade_corners(shape):
+    """Darkens the colors where little light gets to: in corners, under things and where they stand on something. It is
+    worked out here once, so it costs nothing in the game."""
+    shape.normal_update()
+    is_wall = shape.faces.layers.int.new("wall")
+    for face in shape.faces:
+        face[is_wall] = abs(face.normal.z) < 0.1 and face.calc_area() > SHADE["wall"]
+    _cut_wide(shape)
+    shape.normal_update()
+    tree = BVHTree.FromBMesh(shape)
+    layer = shape.loops.layers.color["Color"]
+    around, reach = _all_around(SHADE["rays"]), SHADE["reach"]
+    shades, beside, corners = {}, defaultdict(set), []
+    for face in shape.faces:
+        if face.material_index == MATERIALS.index("glow") or face.normal.length < 0.5:
+            continue
+        middle = face.calc_center_median()
+        keys = []
+        for corner in face.loops:
+            normals = [f.normal for f in corner.vert.link_faces if f.normal.length > 0.5 and f.normal.angle(face.normal) < ROUND]
+            normal = sum(normals, Vector()).normalized()
+            key = tuple(round(n, 2) for n in (*corner.vert.co, *normal))
+            keys.append(key)
+            corners.append((corner, key))
+            if key not in shades:
+                # From a little inside the face, so that what it joins isn't in the way.
+                shades[key] = _shade(tree, corner.vert.co.lerp(middle, 0.04) + normal * 0.004, normal, around, reach)
+        for a, b in itertools.pairwise([*keys, keys[0]]):
+            beside[a].add(b)
+            beside[b].add(a)
+    # Corners under something get the shade of those around them, or they would darken what is seen beside them.
+    for _ in range(3):
+        hidden = [key for key, shade in shades.items() if shade is None]
+        around_hidden = [[s for k in beside[key] if (s := shades[k]) is not None] for key in hidden]
+        shades.update({key: sum(seen) / len(seen) for key, seen in zip(hidden, around_hidden) if seen})
+    # Large walls are bare, so there it has to fade evenly.
+    walls = {key for corner, key in corners if corner.face[is_wall] and shades[key] is not None}
+    for _ in range(3):
+        around_wall = {key: [s for k in beside[key] if (s := shades[k]) is not None] for key in walls}
+        shades.update({key: (shades[key] + sum(seen) / len(seen)) / 2 for key, seen in around_wall.items() if seen})
+    for corner, key in corners:
+        shade = min(shades[key] or 0, SHADE["on_wall"] if corner.face[is_wall] else 1)
+        color = corner[layer]
+        corner[layer] = (*[c * (1 - shade * (1 - d)) for c, d in zip(color[:3], SHADE["dark"])], color[3])
+
+
+def _shade(tree, start, normal, around, reach):
+    """How little light gets to a point, from 0 to 1, or None if it is under or inside something and can't be seen."""
+    _, over, _, far = tree.ray_cast(start, normal)
+    if over and (far < 0.06 or over.dot(normal) > 0):
+        return None
+    frame = normal.to_track_quat("Z", "Y")
+    near = [far for way in around if (far := tree.ray_cast(start, frame @ way, reach)[3]) is not None]
+    covered = sum(1 - (far / reach) ** 1.5 for far in near) / len(around)
+    return min(1.0, 1.2 * max(0.0, covered - SHADE["open"]))
 
 
 def _add_object(name, shape):

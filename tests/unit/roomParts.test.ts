@@ -3,7 +3,8 @@ import { expect, test } from "vitest"
 import { Bits } from "../../src/render/held"
 import { BEAT, POSES, STANDING } from "../../src/render/poses"
 import { addRoomParts } from "../../src/render/roomParts"
-import { surfaceUnder, trianglesOf } from "./glb"
+import { solidsOf, surfaceUnder, trianglesOf } from "./glb"
+import { drawn } from "./stage"
 
 /** The lights in a room after so many seconds. */
 function lightsOf(room: Parameters<typeof addRoomParts>[1], time: number) {
@@ -78,4 +79,17 @@ test("each light of the Night Club's floor lies right on a tile of the model, co
   }).flat()
   expect(Math.min(...over)).toBeGreaterThan(0.001) // or the tile hides it
   expect(Math.max(...over)).toBeLessThan(0.01)
+})
+
+test("the Ski Lodge's cuckoo comes out of its clock twice a minute, for some seconds", () => {
+  const beaks = Array.from({ length: 1200 }, (_, i) => {
+    const bits = new Bits(40)
+    addRoomParts(bits, "skiLodge", i / 10, { all: [], lounge: undefined })
+    return drawn(bits.meshes.find(({ geometry }) => geometry.type === "ConeGeometry")!)[0]
+  })
+  expect(beaks.filter((beak, i) => beak && !beaks[i - 1])).toHaveLength(4)
+  expect(beaks.filter(Boolean).length / 10 / 4).toBeCloseTo(4.5, 0)
+  // When it is all the way out, the clock is right behind it.
+  const { x, y, z } = beaks[140]!
+  expect(solidsOf("rooms/skiLodge")([x, y, z - 0.32])).toBe(true)
 })

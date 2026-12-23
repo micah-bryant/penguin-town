@@ -9,12 +9,14 @@ import { board, ridden } from "./escalator"
 import { changeClothes } from "./fittingRooms"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
+import { goFishing } from "./fishing"
+import { playFourInARow } from "./fourInARow"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
 import { play } from "./play"
 import { attend } from "./salon"
 import { show } from "./show"
-import { isSamePlace, type Floor, nearest, wayThrough } from "./ways"
+import { isSamePlace, type Floor, nearest, overMat, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
 export interface Spot extends Point3 {
@@ -53,12 +55,13 @@ type Rules = Pick<
   | "hasLessons"
   | "program"
   | "hasWaiter"
+  | "hasFourInARow"
   | "hasMatches"
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, and where the
- * bellhop goes. */
+ * for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
+ * bellhop goes, and the mat by the front door. */
 export const OTHER_MARKS = [
   "petHome",
   "petForSale",
@@ -70,6 +73,7 @@ export const OTHER_MARKS = [
   "lane",
   "table",
   "lift",
+  "mat",
 ]
 
 const WALKING_SPEED = 1.7
@@ -94,6 +98,8 @@ const COUNTDOWN = 2.2
 const FACING = { far: 1.35, past: 0.6 }
 /** Seconds a penguin stays away between visits, at most. */
 const LONGEST_BREAK = 25
+/** How long those who come in from the snow shake it off, in seconds, and its color. */
+const [SHAKES, SNOW] = [1.5, 0xffffff]
 /** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
 const TO_TABLE = { ahead: 0.3, up: 0.17 }
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
@@ -147,12 +153,9 @@ export class Visitors extends Cast {
     this.all.push(newcomer)
     this.#visit(newcomer)
     // For the first picture, which is the only one with less motion.
-    if (room.program === "show") show(0, this.#spots)
-    attend(this.#spots)
     openBar(this.#spots)
     this.meet()
-    this.#atTheShop()
-    this.lounge?.advance(this.clock, this.#spots)
+    this.#goOn()
   }
 
   /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
@@ -181,25 +184,29 @@ export class Visitors extends Cast {
     this.#perform()
     const { hasLessons, program } = this.#room
     if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
-    if (program === "show") show(this.clock, this.#spots)
-    attend(this.#spots)
     tendBar(this.#spots, seconds)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
-    this.#atTheShop()
     this.#serve()
     this.#carry()
     this.#petShop?.advance(this.clock, this.#spots, this)
     this.#tend()
-    this.lounge?.advance(this.clock, this.#spots)
+    this.#goOn()
     for (const [walker, spot] of this.#spots)
       if (spot.activity === "fetch") throwBall(walker, spot, activityEntry("fetch").seconds, this.clock, this)
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
-  #atTheShop() {
-    shootHoops(this.clock, this.#spots)
-    changeClothes(this.clock, this.#spots)
+  /** What goes on by the clock alone, in the first picture too. */
+  #goOn() {
+    const [clock, spots] = [this.clock, this.#spots]
+    if (this.#room.program === "show") show(clock, spots)
+    attend(spots)
+    shootHoops(clock, spots)
+    changeClothes(clock, spots)
+    if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
+    goFishing(clock, spots)
+    this.lounge?.advance(clock, spots)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -458,6 +465,10 @@ export class Visitors extends Cast {
 
   #way(from: Point3, to?: Point3): Step[] {
     const way = wayThrough(this.#plan, from, to)
+    const { aisle, mat } = this.#plan
+    // Whoever comes in from the snow shakes it off, unless somebody else is at that.
+    if (mat && to && isSamePlace(from, aisle[0]!) && !this.all.some((walker) => isYetToShake(walker, mat)))
+      return overMat(this.#plan, way).map((point): Step => (point === mat ? shaking(mat) : point))
     return this.#room.hasEscalators ? ridden(from, way) : way
   }
 
@@ -517,6 +528,16 @@ export class Visitors extends Cast {
     return free.find((pet) => pet.home === home)
   }
 }
+
+/** Shaking off the snow on the mat. */
+const shaking = ({ heading, ...mat }: Point3 & { heading: number }): Step => ({
+  ...mat,
+  stay: { pose: "shiver", seconds: SHAKES, heading, color: SNOW },
+})
+
+/** Whether somebody is on the mat or on the way there. */
+const isYetToShake = ({ outing }: Walker, mat: Point3) =>
+  outing?.hangout.steps.slice(Math.max(0, outing.step)).some((step) => step.stay && isSamePlace(step, mat)) === true
 
 /**
  * The nearest spot for the same thing, or for what the other one does, that faces a spot and that it faces, or is

@@ -27,6 +27,8 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   ponder: { calls: 0.05, both: { seconds: 40, ahead: TURNS.ponder, alone: "sit", waits: { coming: 60, nobody: 40 } } },
   fit: { calls: 0.05, both: { seconds: 30, ahead: TURNS.fit, alone: "stand", waits: FOR_A_WHILE } },
   share: { calls: 0.05, both: { seconds: 30, ahead: TURNS.share, alone: "sit", waits: FOR_A_WHILE } },
+  // Marshmallows by the fire, one of which is brown while the other is still white.
+  toast: { calls: 0.2, both: { seconds: 36, ahead: 6, alone: "sit", waits: FOR_A_WHILE } },
   duel: { calls: 0.1, both: { seconds: 30, ahead: TURNS.duel, alone: "stand", waits: FOR_A_WHILE } },
   hoops: {
     calls: 0.3,

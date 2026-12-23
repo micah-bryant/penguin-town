@@ -44,6 +44,7 @@ const ACTIVITIES = {
   read: { seconds: 25, pose: "read" },
   news: { seconds: 30, pose: "share", bubble: "📰", forTwo: true },
   game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
+  toast: { seconds: 36, pose: "toast", bubble: "🔥", forTwo: "beside" },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
@@ -101,6 +102,8 @@ const ACTIVITIES = {
   shampoo: { seconds: Infinity, pose: "stand" },
   lead: { seconds: Infinity, pose: "aerobics", inTime: true },
   master: { seconds: Infinity, pose: "teach" },
+  /** Comes and goes by a door of its own: see fishing.ts. */
+  fisher: { seconds: Infinity, pose: "show", gear: "catch" },
   cook: { seconds: Infinity, pose: "cook" },
   barista: { seconds: Infinity, pose: "brew", gear: "cups", wears: "coffeeApron" },
   mixer: { seconds: Infinity, pose: "blend", wears: "coffeeApron" },
@@ -161,6 +164,8 @@ export interface RoomEntry {
   program?: "play" | "show"
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
+  /** Those who play a `game` drop discs into a board of four in a row. */
+  hasFourInARow?: true
   /** Two throw at its targets against each other, and games are played at its machines: see lounge.ts. */
   hasMatches?: true
   /** Whoever has been at the counter leaves with a pet, and the others are looked after: see petShop.ts. */
@@ -288,12 +293,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   skiLodge: {
-    headcount: [7, 12],
+    headcount: [8, 13],
+    hasFourInARow: true,
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],
       ["read", "chat", "game"],
       ["work", "read"],
+      ["toast", "sit"],
     ],
   },
   mall: {

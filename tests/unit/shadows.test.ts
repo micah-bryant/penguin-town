@@ -1,6 +1,14 @@
 import * as THREE from "three"
 import { expect, test, vi } from "vitest"
-import { createSun, followWithShadows, ISLAND_SHADOWS, shadowArea, SUN, SUN_REACH } from "../../src/render/shadows"
+import {
+  createSun,
+  followWithShadows,
+  ISLAND_SHADOWS,
+  ROOM_SHADOWS,
+  shadowArea,
+  SUN,
+  SUN_REACH,
+} from "../../src/render/shadows"
 import { START_VIEW } from "../../src/render/scene"
 import { beyondSnow } from "../../src/sim/coast"
 import { hangoutsAt } from "../../src/sim/outdoors"
@@ -156,4 +164,12 @@ test("the sun's shadow map covers what the camera sees, and thin layers of paint
     expect(sun.shadow.normalBias).toBeGreaterThan((right - left) / size.x)
     expect(mapSize).toEqual(size)
   }
+})
+
+test("in a room, the walls hardly shade the floor, and penguins still have a shadow to one side", () => {
+  const [x, y, z] = createSun(ROOM_SHADOWS).position.toArray()
+  const [wall, penguin] = [1.9 * 1.55, 0.46]
+  expect((wall * Math.abs(x)) / y).toBeLessThan(0.7) // of the 5 from there to the middle
+  expect((penguin * Math.abs(x)) / y).toBeGreaterThan(0.08)
+  expect(z, "it shines in where the wall is left out").toBeGreaterThan(0)
 })

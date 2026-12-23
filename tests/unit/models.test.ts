@@ -92,7 +92,7 @@ test.each(DECORATED)("the Christmas decoration of %s goes with a model and stays
   // There can be dozens of igloos, lamp posts, snowmen and trees, but only one of each landmark and place.
   const many = ["igloo", "lampPost", "snowman", "pineTree"].includes(name)
   const budget =
-    name === "penguin" ? 1800 : name.startsWith("rooms/") ? 2500 : many ? 300 : name === "penguinFar" ? 100 : 3000
+    name === "penguin" ? 1800 : name.startsWith("rooms/") ? 15_000 : many ? 300 : name === "penguinFar" ? 100 : 3000
   expect(triangles).toBeLessThanOrEqual(budget)
   for (const material of materials) expect(["body", "glow"]).toContain(material)
   // A room reads its doors and the places for penguins from names like "door_attic-1": a decoration adds none.
@@ -186,7 +186,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
   (room) => {
     const { triangles, materials, reachX } = describeModel(`rooms/${room}`)
     expect(reachX).toBeGreaterThan(3.9) // rooms are enlarged, so that penguins look small in them
-    expect(triangles).toBeLessThanOrEqual(15_000)
+    expect(triangles).toBeLessThanOrEqual(150_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
     const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
@@ -202,6 +202,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
         "shampoo",
         "lead",
         "guard",
+        "fisher",
         "cook",
         "barista",
         "mixer",

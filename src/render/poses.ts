@@ -1066,6 +1066,12 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = stance.rightOut = -0.15
     stance.lean = Math.sin(time * 4.5) * 0.07
   },
+  /** Holding something up at its side for all to see, and turning a little with it. */
+  show(time, stance) {
+    stance.leftOut = 1.7 // as in `lead`, in which it brings that
+    stance.rightOut = 0.35 + during(time % 4, 1, 3) * 0.5
+    stance.stretch = Math.abs(Math.sin(time * 3)) * 0.04
+  },
   /** Bent forward with its flippers hanging: to look at what goes on below it, or because it has lost. */
   stoop(time, stance) {
     stance.bow = 0.46 + Math.sin(time * 1.3) * 0.04

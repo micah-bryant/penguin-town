@@ -15,6 +15,8 @@ import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
 import { stepsAt } from "../../src/sim/escalator"
+import { doorAt } from "../../src/sim/fishing"
+import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
 import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
@@ -502,11 +504,12 @@ test.each([
     for (const [i, a] of walking)
       for (const [j, b] of walking) {
         const [one, other] = [last.get(i)!, last.get(j)!]
-        // Close by and face to face, unlike those on the mat beside theirs.
+        // Close by and face to face, unlike those on the mat or at the table beside theirs.
         const werePartners =
           one.what === other.what &&
           one.at.distanceTo(other.at) < 1.4 &&
           Math.cos(one.heading - other.heading) < -0.5 &&
+          Math.cos(one.heading - Math.atan2(other.at.x - one.at.x, other.at.z - one.at.z)) > 0.8 &&
           Math.abs(one.until - other.until) < 3
         if (i >= j || !["chat", "game", "duel"].includes(one.what) || !werePartners) continue
         const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
@@ -1322,7 +1325,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge", "sportShop"] as const)(
+test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge", "sportShop", "skiLodge"] as const)(
   "in the %s, nobody walks through anybody who is busy",
   async (room) => {
     const { plan } = await loadRoom(room)
@@ -2029,3 +2032,200 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(seen.filter(isSolidOn).map(named)).toEqual([])
   },
 )
+
+/** Whether there are four in a row among some discs, in whichever direction. */
+function hasFour(discs: readonly { column: number; up: number }[]) {
+  const has = (column: number, up: number) => discs.some((disc) => disc.column === column && disc.up === up)
+  const ways = [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [1, -1],
+  ] as const
+  return discs.some(({ column, up }) =>
+    ways.some(([x, y]) => [0, 1, 2, 3].every((k) => has(column + k * x, up + k * y))),
+  )
+}
+
+test("of two at a board of four in a row, whoever began has four in a row in the end, and nobody before that", () => {
+  for (const columns of GAMES_PLAYED) {
+    for (let since = 0; since < WON - 0.2; since += 0.5) {
+      const all = [true, false].map((isFirst) => discsAt(columns, since, isFirst))
+      expect(all.some(hasFour)).toBe(false)
+      for (const { column, up } of all.flat()) {
+        expect(column).toBeLessThan(BOARD.columns)
+        expect(up).toBeLessThanOrEqual(BOARD.rows)
+      }
+    }
+    expect(hasFour(discsAt(columns, WON, true))).toBe(true)
+    // Each disc goes to the board while its flipper reaches out.
+    const reaching = [true, false].flatMap((isFirst) =>
+      Array.from({ length: Math.floor(WON / 0.05) }, (_, i) => i * 0.05).flatMap((since) => {
+        if (!discsAt(columns, since, isFirst).some(({ reached }) => reached > 0.4 && reached < 1)) return []
+        const stance = { ...STANDING }
+        POSES.ponder(since + (isFirst ? 0 : TURNS.ponder), stance)
+        return [stance.leftForward]
+      }),
+    )
+    expect(Math.min(...reaching)).toBeGreaterThan(0.9)
+    expect(hasFour(discsAt(columns, WON, false))).toBe(false)
+  }
+})
+
+test("in the Ski Lodge, a disc after the other lands in the board between two who play, and only one of them celebrates", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const visitors = new Visitors(plan, ROOMS.skiLodge!)
+  const { crowd, draw } = layer()
+  /** The most discs drawn between two, and whether one celebrated while the other clapped, for each game. */
+  const games = new Map<object, { most: number; ends: Set<string> }>()
+  let off = 0
+  watch(visitors, 600, () => {
+    draw(visitors)
+    const pieces = crowd.bits.meshes.flatMap(drawn)
+    for (const one of visitors.all) {
+      const stay = one.rest && currentStep(one)!.stay!
+      const other = visitors.all.find(({ outing }) => outing!.hangout.key === stay?.company?.[0])
+      const theirs = other?.rest && currentStep(other)!.stay!
+      if (!stay?.discs || !theirs?.discs || Math.sin(stay.heading) < 0) continue
+      if (stay.color === theirs.color) off++
+      if (!games.has(stay)) games.set(stay, { most: 0, ends: new Set() })
+      const game = games.get(stay)!
+      const landed = [...stay.discs, ...theirs.discs].filter(({ up, reached }) => reached === 1 && up < BOARD.rows)
+      game.most = Math.max(game.most, landed.length)
+      const poses = [one.rest!.pose, other!.rest!.pose].toSorted().join()
+      if (/clap|rejoice/.test(poses)) game.ends.add(poses)
+      const winner = [one, other!].find(({ rest }) => rest!.pose === "rejoice")
+      if (winner && !hasFour(currentStep(winner)!.stay!.discs!)) off++
+      // They are drawn halfway between the two, over the table.
+      const [x, z] = [(one.toX + other!.toX) / 2, (one.toZ + other!.toZ) / 2]
+      const near = pieces.filter((piece) => Math.hypot(piece.x - x, piece.z - z) < 0.25 && piece.y > one.toY + 0.25)
+      if (new Set(near.map((piece) => `${piece.x.toFixed(2)} ${piece.y.toFixed(2)}`)).size < landed.length) off++
+    }
+  })
+  const played = [...games.values()].filter(({ ends }) => ends.size > 0)
+  expect(played.length).toBeGreaterThan(5)
+  for (const { most, ends } of played) {
+    expect(most).toBe(9)
+    expect(ends).toEqual(new Set(["clap,rejoice"]))
+  }
+  expect(off).toBe(0)
+})
+
+test("in the Ski Lodge, somebody comes in by the open fishing door, holds up a fish, and those on the bench clap", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const visitors = new Visitors(plan, ROOMS.skiLodge!)
+  const fisher = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("fisher"))!
+  const post = plan.spots.find(({ activity }) => activity === "fisher")!
+  /** The room's side of the wall that the door is in. */
+  const wall = -2.2 * post.scale
+  const [seen, wrong] = [new Set<string>(), new Set<string>()]
+  const colors = new Set<number | undefined>()
+  const { crowd, draw } = layer()
+  /** How many pieces of the fish and its line are drawn beside it, in each picture in which it holds that up. */
+  const pieces: number[] = []
+  let last = fisher.toZ
+  watch(visitors, 400, () => {
+    const { hidden, color } = currentStep(fisher)!.stay!
+    if (Math.abs(fisher.toZ - last) / STEP > 1.5) wrong.add("it jumps")
+    if (Math.abs(fisher.toZ - wall) < 0.3 && !hidden && doorAt(visitors.clock) < 0.9) wrong.add("through the door")
+    if (hidden && fisher.toZ > wall) wrong.add("gone while in the room")
+    if (fisher.toZ < last && Math.cos(fisher.heading) > -0.9) wrong.add("goes out backwards")
+    draw(visitors)
+    const outside = crowd.bits.meshes.flatMap(drawn).filter(({ x, z }) => Math.abs(x - post.x) < 0.5 && z < wall)
+    if (hidden && outside.length > 0) wrong.add("the fish is outside alone")
+    last = fisher.toZ
+    const isShowing = fisher.rest!.pose === "show"
+    for (const { rest, outing } of visitors.all)
+      if (rest && rest.pose !== "shiver" && outing!.hangout.key.startsWith("sit")) seen.add(`${rest.pose} ${isShowing}`)
+    if (!isShowing) return
+    colors.add(color)
+    const near = crowd.bits.meshes.flatMap(drawn).filter(({ x, z }) => Math.hypot(x - post.x, z - post.z) < 0.5)
+    pieces.push(near.length)
+  })
+  expect([...wrong]).toEqual([])
+  expect(seen).toEqual(new Set(["clap true", "sit false"]))
+  expect(colors.size).toBeGreaterThan(2)
+  expect(new Set(pieces)).toEqual(new Set([4]))
+})
+
+test("in the Ski Lodge, the fishing door closes the doorway, and is out of the way of whoever comes and goes with a fish", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const visitors = new Visitors(plan, ROOMS.skiLodge!)
+  const fisher = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("fisher"))!
+  const post = plan.spots.find(({ activity }) => activity === "fisher")!
+  const { crowd, draw } = layer()
+  const parts = new Bits(100)
+  /** Whether a point is inside some box of the door. */
+  const isInDoor = (point: THREE.Vector3) => {
+    const boxes = parts.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!
+    return Array.from({ length: boxes.count }, (_, i) => {
+      const matrix = new THREE.Matrix4()
+      boxes.getMatrixAt(i, matrix)
+      return point.clone().applyMatrix4(matrix.invert())
+    }).some(({ x, y, z }) => Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 0.5)
+  }
+  const doorway = new THREE.Vector3(post.x, 0.9, -2.13 * post.scale)
+  const seen = new Set<string>()
+  watch(visitors, 90, () => {
+    parts.clear()
+    addRoomParts(parts, "skiLodge", visitors.clock, visitors)
+    const open = doorAt(visitors.clock)
+    if (open === 0 || open === 1) seen.add(`${open === 1 ? "open" : "closed"} ${isInDoor(doorway)}`)
+    draw(visitors)
+    if (currentStep(fisher)!.stay!.hidden || fisher.rest!.pose === "show") return
+    const fish = crowd.bits.meshes.flatMap(drawn).filter(({ x, z }) => Math.hypot(x - post.x, z - fisher.toZ) < 0.5)
+    for (const at of fish)
+      for (const side of [-0.05, 0, 0.05])
+        if (isInDoor(at.clone().setX(at.x + side))) seen.add("the fish is in the door")
+  })
+  expect(seen).toEqual(new Set(["closed true", "open false"]))
+})
+
+test("in the first picture of the Ski Lodge, games are under way and those on the bench clap for a fish", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const seen = new Set<string>()
+  for (let i = 0; i < 20; i++)
+    for (const walker of new Visitors(plan, ROOMS.skiLodge!).all) {
+      const { stay } = currentStep(walker) ?? {}
+      if (walker.rest?.pose === "ponder") seen.add(`plays ${stay!.discs !== undefined}`)
+      if (walker.rest && /^(sit|fisher)/.test(walker.outing!.hangout.key)) seen.add(walker.rest.pose)
+    }
+  expect(seen).toEqual(new Set(["plays true", "clap", "show"]))
+})
+
+test("in the Ski Lodge, those who come in shake off the snow on the mat, one at a time", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const visitors = new Visitors(plan, ROOMS.skiLodge!)
+  const { x, z } = plan.mat!
+  const places = new Set<string>()
+  const [shaken, cameIn] = [new Set<object>(), new Set<object>()]
+  let most = 0
+  watch(visitors, 900, () => {
+    const all = visitors.all.filter(({ rest }) => rest?.pose === "shiver")
+    most = Math.max(most, all.length)
+    for (const { rest, toX, toZ } of all) {
+      shaken.add(rest!)
+      places.add(`${toX} ${toZ}`)
+    }
+    for (const { rest, outing, fromZ } of visitors.all)
+      if (!rest && outing!.hangout.key !== AWAY && fromZ === plan.aisle[0]!.z) cameIn.add(outing!)
+  })
+  expect(most).toBe(1)
+  expect(places).toEqual(new Set([`${x} ${z}`]))
+  expect(cameIn.size).toBeGreaterThan(20)
+  expect(shaken.size / cameIn.size).toBeGreaterThan(0.6)
+})
+
+test("in the Ski Lodge, two toast marshmallows by the fire together", async () => {
+  const { plan } = await loadRoom("skiLodge")
+  const visitors = new Visitors(plan, ROOMS.skiLodge!)
+  const counts = new Set<number>()
+  let time = 0
+  watch(visitors, 900, () => {
+    const count = visitors.all.filter(({ rest }) => rest?.pose === "toast").length
+    counts.add(count)
+    if (count === 2) time += STEP
+  })
+  expect(Math.max(...counts)).toBe(2)
+  expect(time).toBeGreaterThan(200)
+})

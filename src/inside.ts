@@ -3,7 +3,8 @@ import { expectBehindDoors } from "./foresight"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { CrowdLayer } from "./render/crowd"
 import { addRoomParts } from "./render/roomParts"
-import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
+import { createView, LONGEST_STEP, ROOMLIGHT, START_VIEW, type View } from "./render/scene"
+import { ROOM_SHADOWS } from "./render/shadows"
 import { currentStep, type Walker } from "./sim/cast"
 import type { Point3 } from "./sim/plan"
 import { type GameName, GAMES, hasFrontDoor, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
@@ -21,8 +22,6 @@ export const MOST_PETS = 40
 const DOORWAY_REACH = 0.7
 /** How far the player can look around, which is as far as the largest room goes. */
 const REACH = 6.5
-/** Rooms are small, so their shadows can be sharper than the island's. */
-const ROOM_SHADOWS = { left: -9.75, right: 9.75, bottom: -9.75, top: 9.75, sharpness: 52.5 }
 
 interface Stage {
   view: View
@@ -89,6 +88,7 @@ export function createVisits(
     const view = createView(dialog.canvas, {
       reach: REACH,
       shadows: ROOM_SHADOWS,
+      light: ROOMLIGHT,
       distances: [4, 50],
       sideways: 50,
       keys: dialog.keys,

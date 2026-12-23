@@ -203,7 +203,7 @@ test("the stairs themselves lead upstairs, and show where they go when pointed a
 
 test("games open from their buttons in the panel, and from the tables and machines themselves", async ({ page }) => {
   await visit(page, "Ski Lodge")
-  await expect(page.locator(".door")).toHaveCount(6) // the ladder, the front door, the fishing door and three tables
+  await expect(page.locator(".door")).toHaveCount(6) // the stairs, the front door, the fishing door and three tables
   // One button for each game for screen readers and keys: the one in the panel.
   await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(2)
   await expect(page.getByRole("button", { name: "Play Frosty Four" })).toBeVisible()

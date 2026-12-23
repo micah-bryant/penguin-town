@@ -3,7 +3,8 @@ import { CHRISTMAS } from "../christmas"
 import { BALL } from "../sim/ball"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
-import type { Point3, Trace } from "../sim/plan"
+import { BOARD } from "../sim/fourInARow"
+import type { Disc, Point3, Trace } from "../sim/plan"
 import { BLEND, BREW, CAN, type Pose, RALLY, TURNS } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
@@ -42,6 +43,8 @@ const FORMS = {
   light: () => new THREE.BoxGeometry(1, 1, 1),
   // A sixth of a ball, from end to end along Z.
   wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
+  // Upright and round, as a window is.
+  disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
 }
 type Form = keyof typeof FORMS
 
@@ -80,6 +83,7 @@ export class Bits {
       box: mesh("box"),
       light: mesh("light"),
       wedge: mesh("wedge"),
+      disc: mesh("disc"),
     }
   }
 
@@ -495,9 +499,9 @@ const HELD: Partial<
         )
     }
   },
-  shiver(bits, time) {
-    spray(bits, time, DROP, 0, 0.3, 0, 0.045, 0.25)
-    spray(bits, time + 0.4, DROP, 0, 0.15, 0, 0.035, 0.2)
+  shiver(bits, time, _, color = DROP) {
+    spray(bits, time, color, 0, 0.3, 0, 0.045, 0.25)
+    spray(bits, time + 0.4, color, 0, 0.15, 0, 0.035, 0.2)
   },
   toast(bits, time) {
     bits.add("stick", WOOD, 0.1, 0.18, 0.12, 0.022, 0.36, 0.022, 1.35)
@@ -842,4 +846,41 @@ export function addTrolley(bits: Bits, place: Place, isLoaded: boolean) {
   bits.add("box", 0xa8562e, 0, 0.21, 0.47, 0.27, 0.2, 0.33)
   bits.add("box", 0x3f6f8a, 0.01, 0.37, 0.48, 0.22, 0.13, 0.26, 0, 0.2)
   bits.add("box", 0x8a5ac0, -0.02, 0.47, 0.47, 0.17, 0.08, 0.2, 0, -0.25)
+}
+
+/** The boards of the Ski Lodge, as in blender/rooms/skiLodge.py, enlarged: how far before those who play the middle is, how high over
+ * their seats the lowest discs are, and how far apart they all are. */
+const DISCS = { ahead: 0.558, up: 0.333, apart: 0.085, wide: 0.066 }
+
+/** The discs that somebody has dropped into the board before it. They go right through that, so both sides show them. */
+export function addDiscs(bits: Bits, place: Place, discs: readonly Disc[], color: number) {
+  bits.from(place)
+  for (const { column, up, reached } of discs) {
+    const ahead = DISCS.ahead + (column - (BOARD.columns - 1) / 2) * DISCS.apart
+    const high = DISCS.up + up * DISCS.apart
+    const [from, along] = [{ ahead: 0.26, up: 0.3, side: 0.14 }, 1 - reached]
+    bits.add(
+      "disc",
+      color,
+      from.side * along,
+      high + (from.up - high) * along + reached * along * 0.3,
+      ahead + (from.ahead - ahead) * along,
+      DISCS.wide,
+      DISCS.wide,
+      0.074,
+      0,
+      Math.PI / 2,
+    )
+  }
+}
+
+/** A fish on a line, which hangs from the tip of a penguin's left flipper and wriggles. */
+export function addCatch(bits: Bits, place: Place, time: number, color: number) {
+  bits.from(place)
+  const [side, tip, swing] = [0.26, 0.53, Math.sin(time * 2.6) * 0.015]
+  const flap = Math.sin(time * 17) * 0.3 * Math.max(0, Math.sin(time * 1.9))
+  bits.add("stick", PAPER, side, tip - 0.2, 0.02, 0.012, 0.2, 0.012)
+  bits.add("ball", color, side + swing, tip - 0.32, 0.02, 0.16, 0.25, 0.08, 0, flap)
+  bits.add("ball", PAPER, side + swing + 0.03, tip - 0.26, 0.055, 0.035)
+  bits.add("cone", color, side + swing, tip - 0.505, 0.02, 0.17, 0.1, 0.04, 0, flap)
 }

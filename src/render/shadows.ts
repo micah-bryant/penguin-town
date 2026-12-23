@@ -12,13 +12,17 @@ export interface Shadows {
   top: number
   /** How many dots the shadow map has for each tile when it covers all of that. */
   sharpness: number
+  /** Where the sun is, seen from the middle. */
+  sun: readonly [x: number, y: number, z: number]
+  /** How many dots of the map the edges of shadows are blurred over. */
+  softness: number
   /** What is to be seen there: how far it goes from the middle to every side, and how high. All of it, if left out. */
   within?: { reach: number; high: number }
 }
 
 type Area = Pick<Shadows, "left" | "right" | "bottom" | "top">
 
-/** Where the sun is, seen from the middle. */
+/** Where the island's sun is. */
 export const SUN = [-22, 36, 18] as const
 /** How near to the sun and how far from it things cast shadows. */
 export const SUN_REACH = { near: 1, far: 100 }
@@ -29,7 +33,22 @@ export const ISLAND_SHADOWS: Shadows = {
   bottom: -29,
   top: 45,
   sharpness: 17,
+  sun: SUN,
+  softness: 1,
   within: { reach: 47, high: 7.5 },
+}
+/**
+ * Rooms are small, so their shadows can be sharper than the island's. Their sun comes from high up in front, where the wall
+ * is left out, so that the side walls don't shade the floor.
+ */
+export const ROOM_SHADOWS: Shadows = {
+  left: -9.75,
+  right: 9.75,
+  bottom: -9.75,
+  top: 9.75,
+  sharpness: 52.5,
+  sun: [-8, 36, 20],
+  softness: 2.5,
 }
 
 /**
@@ -114,11 +133,12 @@ export function shadowArea(camera: THREE.Camera, shadows: Shadows, area: Area): 
   return area
 }
 
-/** The sun, whose shadow map has one size for good. */
+/** A sun, whose shadow map has one size for good. */
 export function createSun(shadows: Shadows): THREE.DirectionalLight {
   const sun = new THREE.DirectionalLight(0xfffaf2)
-  sun.position.set(...SUN)
+  sun.position.set(...shadows.sun)
   sun.castShadow = true
+  sun.shadow.radius = shadows.softness
   const { left, right, bottom, top, sharpness } = shadows
   sun.shadow.mapSize.set(Math.round((right - left) * sharpness), Math.round((top - bottom) * sharpness))
   Object.assign(sun.shadow.camera, SUN_REACH)
@@ -129,7 +149,8 @@ export function createSun(shadows: Shadows): THREE.DirectionalLight {
 /** Makes the map cover an area. */
 function cover({ shadow }: THREE.DirectionalLight, area: Area) {
   Object.assign(shadow.camera, area).updateProjectionMatrix()
-  shadow.normalBias = (1.7 * (area.right - area.left)) / shadow.mapSize.x // 1.7 times as far as each dot covers
+  // Somewhat farther than the blur reaches, or surfaces would shade themselves.
+  shadow.normalBias = ((0.7 + shadow.radius) * (area.right - area.left)) / shadow.mapSize.x
 }
 
 /** Paint and other thin layers less than this over a surface on the island cast no shadow on it, from close by too. */

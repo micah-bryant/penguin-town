@@ -68,19 +68,28 @@ class Window(NamedTuple):
 
 
 def pierced(m, x1, x2, h, color, holes):
-    """A wall along X with its front at Y 0. `holes` are (x1, x2, z1, z2)."""
+    """A wall along X with its front at Y 0. `holes` are (x1, x2, z1, z2). It is one piece: faces between parts of it, though
+    hidden, would show as thin lines."""
+    xs = sorted({x1, x2, *(x for hole in holes for x in hole[:2])})
+    zs = sorted({0, h, *(z for hole in holes for z in hole[2:])})
 
-    def part(a, b, low, high):
-        if b > a and high > low:
-            with m.at((a + b) / 2, WALL_THICK / 2, low):
-                m.box(b - a, WALL_THICK, high - low, color)
+    def is_wall(i, k):
+        if not (0 <= i < len(xs) - 1 and 0 <= k < len(zs) - 1):
+            return False
+        x, z = (xs[i] + xs[i + 1]) / 2, (zs[k] + zs[k + 1]) / 2
+        return not any(a < x < b and low < z < high for a, b, low, high in holes)
 
-    for a, b, low, high in sorted(holes):
-        part(x1, a, 0, h)
-        part(a, b, 0, low)
-        part(a, b, high, h)
-        x1 = b
-    part(x1, x2, 0, h)
+    back = WALL_THICK
+    for i, k in itertools.product(range(len(xs) - 1), range(len(zs) - 1)):
+        if not is_wall(i, k):
+            continue
+        (a, b), (low, high) = xs[i : i + 2], zs[k : k + 2]
+        faces = [[(a, 0), (b, 0), low, high], [(b, back), (a, back), low, high]]
+        faces += [[(a, back), (a, 0), low, high]] * (not is_wall(i - 1, k)) + [[(b, 0), (b, back), low, high]] * (not is_wall(i + 1, k))
+        for left, right, down, up in faces:
+            m.sheet([[(*left, z), (*right, z)] for z in (down, up)], color)
+        for z, y1, y2 in ((high, 0, back),) * (not is_wall(i, k + 1)) + ((low, back, 0),) * (not is_wall(i, k - 1)):
+            m.sheet([[(a, y, z), (b, y, z)] for y in (y1, y2)], color)
 
 
 def glaze(m, window, wall, frame):
@@ -124,13 +133,13 @@ def glaze(m, window, wall, frame):
     if not arch:
         with m.at(0, -0.015, h):
             m.box(w + 0.14, 0.04, 0.07, frame)
-    with m.at(0, -0.05, -0.05):
-        m.box(w + 0.22, 0.17, 0.05, frame, bevel=0.01)
+    with m.at(0, -0.035, -0.04):
+        m.box(w + 0.22, 0.2, 0.055, frame, bevel=0.01)
     if window.curtains:
         m.tube([(-w / 2 - 0.2, -0.09, h + 0.1), (w / 2 + 0.2, -0.09, h + 0.1)], 0.018, GOLD, sides=6)
         for s in (-1, 1):
-            with m.at(s * (w / 2 + 0.03), -0.09, -0.12):
-                curtain(m, 0.24, h + 0.2, (window.curtains,), folds=4)
+            with m.at(s * (w / 2 + 0.03), -0.09, 0.025):
+                curtain(m, 0.24, h + 0.055, (window.curtains,), folds=4)
 
 
 def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = ()):

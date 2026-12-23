@@ -13,7 +13,13 @@ export interface Floor {
   tables?: Table[]
   /** The ways up onto a stage, each from the floor to its top, and those that lead off the aisle on the same floor. */
   stairs?: Point3[][]
+  /** The mat beside the front door, where those who come in shake off the snow. */
+  mat?: Point3 & { heading: number }
 }
+
+/** The way in, over the mat instead of past it. */
+export const overMat = ({ aisle, mat }: Floor, way: Point3[]): Point3[] =>
+  mat ? way.map((point) => (point === aisle[2] ? mat : point)) : way
 
 /** How far from the edge of a table penguins walk around it. */
 const ROUND_TABLE = 0.4

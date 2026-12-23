@@ -9,7 +9,9 @@ import {
   addBall,
   addBalloon,
   addCoffeeTray,
+  addCatch,
   addCups,
+  addDiscs,
   addBrush,
   addDrumsticks,
   addHeld,
@@ -181,7 +183,7 @@ export class CrowdLayer {
         )
         this.#gear[step.gear](pose, 0, step)
         where.tilt = undefined
-      } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
+      } else if (step?.gear && !stay?.hidden) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       const wears = walker.outing?.hangout.wears
       const held = heldAs(pose, step)
@@ -192,6 +194,7 @@ export class CrowdLayer {
         this.#penguins.bodyAt(this.#body)
         addCostume(this.bits, this.#body, wears)
       }
+      if (stay?.discs) addDiscs(this.bits, where, stay.discs, stay.color!)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw" && step?.gear !== "ball")
         addSnowball(this.bits, where, snowballAt(time, rest!.distance, rest!.hitUp))
@@ -259,6 +262,7 @@ export class CrowdLayer {
     },
     brush: (pose, time, { stay, y }) =>
       addBrush(this.bits, this.#where, pose === "pet" ? time : undefined, stay && stay.pet![0]!.y - y),
+    catch: (_, time, { stay }) => addCatch(this.bits, this.#where, time, stay!.color!),
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },
@@ -288,6 +292,7 @@ export class CrowdLayer {
 function heldAs(pose: Pose, step: Step | undefined): Pose {
   if (!step?.gear) return pose
   if (step.gear === "brush" && pose === "pet") return step.stay!.pet![0]!.y - step.y > HIGH_UP ? "groom" : pose
+  if (step.gear === "catch" && pose === "walk") return "lead"
   if (!IN_BOTH_FLIPPERS.has(step.gear)) return pose
   return pose === "walk" ? "carry" : pose === "stand" ? "hold" : pose
 }

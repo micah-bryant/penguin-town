@@ -49,6 +49,7 @@ def build(name, quality):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     model = Model(quality)
     decorated = name.removeprefix("holiday/")
+    model.is_room = decorated.startswith("rooms/")
     scale = getattr(script_of(decorated), "SCALE", ROOM_SCALE) if decorated.startswith("rooms/") else 1
     with model.at(scale=scale):
         script_of(name).build(model)

@@ -5,7 +5,7 @@ import type { Play, PlaySpot, Thing } from "../../src/sim/layout"
 import type { Point3 } from "../../src/sim/plan"
 import { type Activity, activityEntry } from "../../src/sim/rooms"
 import type { RoomPlan } from "../../src/sim/visitors"
-import { wayThrough } from "../../src/sim/ways"
+import { overMat, wayThrough } from "../../src/sim/ways"
 import { edgePointsOf, trianglesOf } from "./glb"
 
 // What the tests share to check that penguins keep clear of a model as they walk, stand and sit.
@@ -173,8 +173,12 @@ export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
   ]
   const all = new Map<string, [Point3, Point3]>()
   for (const [from, to] of trips) {
-    const way = [from, ...wayThrough(plan, from, to), to]
-    for (const [i, b] of way.slice(1).entries()) if (dist(way[i]!, b) > 0.01) all.set(named([way[i]!, b]), [way[i]!, b])
+    const straight = wayThrough(plan, from, to)
+    for (const points of from === plan.aisle[0] ? [straight, overMat(plan, straight)] : [straight]) {
+      const way = [from, ...points, to]
+      for (const [i, b] of way.slice(1).entries())
+        if (dist(way[i]!, b) > 0.01) all.set(named([way[i]!, b]), [way[i]!, b])
+    }
   }
   return [...all.values()]
 }

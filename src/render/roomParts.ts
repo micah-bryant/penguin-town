@@ -1,8 +1,10 @@
 import { type Cast, currentStep } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
+import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
+import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
 import type { Visitors } from "../sim/visitors"
 import type { Bits } from "./held"
@@ -72,6 +74,68 @@ function escalators(bits: Bits, time: number) {
       const edge = (z + deep / 2) * enlarged - 0.012
       bits.add("box", 0xd0b03a, side * x * enlarged, top - 0.01, edge, wide * enlarged, 0.026, 0.03)
     }
+}
+
+/** The Ski Lodge's fishing door, by its hinge, and its cuckoo clock, by the middle of that, as in blender/rooms/skiLodge.py. */
+const DOOR = { x: 1.39, y: 0.1, z: -2.13, wide: 0.52, high: 1.1, opens: 1.7 }
+const CLOCK = { x: 2.95, y: 1.52, z: 0.98, heading: (8 * Math.PI) / 180 }
+/** How often the cuckoo comes out, how long for, and how often it calls. */
+const CUCKOO = { every: 30, first: 12, lasts: 4.5, calls: 3 }
+
+/** Its colors: the edges of its window and its panel are darker than the rest, and the panel is paler. */
+const GREEN = { leaf: 0x8a9f58, edge: 0x55683a, panel: 0x9cb06e }
+
+/**
+ * A door with a half-round window, a panel and a golden knob on either side, so far around its hinge, as `door_leaf` in
+ * blender/gear.py. The hinge is on its left, and sizes are those in the room's script.
+ */
+function swingingDoor(
+  bits: Bits,
+  hinge: Point3,
+  { wide, high }: { wide: number; high: number },
+  heading: number,
+  { leaf, edge, panel }: typeof GREEN,
+) {
+  bits.from({ x: hinge.x * ENLARGED, y: hinge.y * ENLARGED, z: hinge.z * ENLARGED, heading })
+  const at = (
+    side: number,
+    up: number,
+    w: number,
+    tall: number,
+    deep: number,
+    color: number,
+    form: "box" | "ball" | "disc" = "box",
+  ) => bits.add(form, color, side * ENLARGED, up * ENLARGED, 0, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
+  const [middle, sill, pane] = [wide / 2, high * 0.71, wide * 0.49]
+  at(middle, high / 2, wide + 0.01, high + 0.01, 0.04, leaf)
+  // A round window through it, whose lower half is behind a board, with a hill in the snow.
+  at(middle, sill, pane + 0.055, pane + 0.055, 0.07, edge, "disc")
+  at(middle, sill, pane, pane, 0.074, 0xcfeafa, "disc")
+  at(middle + pane * 0.1, sill, pane * 0.72, pane * 0.5, 0.077, 0x8fb5a0, "disc")
+  at(middle, sill - pane / 3, wide * 0.64, pane * 0.67, 0.08, leaf)
+  at(middle, sill, wide * 0.66, 0.022, 0.09, edge)
+  at(middle, high * 0.27, wide * 0.62, high * 0.34, 0.07, edge)
+  at(middle, high * 0.27, wide * 0.62 - 0.03, high * 0.34 - 0.03, 0.076, panel)
+  at(wide * 0.87, high * 0.48, 0.055, 0.13, 0.06, 0xd9a83a)
+  at(wide * 0.87, high * 0.49, 0.05, 0.05, 0.13, 0xd9a83a, "ball")
+}
+
+function lodge(bits: Bits, time: number) {
+  swingingDoor(bits, DOOR, DOOR, doorAt(time) * -DOOR.opens, GREEN)
+
+  bits.from({ x: CLOCK.x * ENLARGED, y: CLOCK.y * ENLARGED, z: CLOCK.z * ENLARGED, heading: CLOCK.heading })
+  const swing = Math.sin(time * Math.PI) * 0.05
+  const swinging = (side: number, up: number, w: number, tall: number, deep: number) =>
+    bits.add("box", 0xd9a83a, side * ENLARGED, up * ENLARGED, 0.031, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
+  swinging(swing / 2, -0.24, 0.012, 0.2, 0.012)
+  swinging(swing, -0.35, 0.07, 0.07, 0.02)
+  const t = (time - CUCKOO.first + CUCKOO.every) % CUCKOO.every
+  const out = Math.min(1, Math.max(0, Math.min(t, CUCKOO.lasts - t) / 0.3))
+  if (time < CUCKOO.first || out === 0) return
+  const nod = Math.max(0, Math.sin((t / CUCKOO.lasts) * CUCKOO.calls * Math.PI * 2)) * 0.02
+  const ahead = (0.05 + out * 0.12) * ENLARGED
+  bits.add("ball", 0x3f8fd0, 0, (0.15 - nod) * ENLARGED, ahead, 0.11, 0.11, 0.15)
+  bits.add("cone", 0xf0a02e, 0, (0.15 - nod) * ENLARGED, ahead + 0.06, 0.04, 0.07, 0.04, Math.PI / 2)
 }
 
 /** The three fitting rooms of the Sport Shop: the middle of their front and which way that faces, how far apart they are, how
@@ -214,6 +278,7 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside)
   nightClub: danceFloor,
   theater: curtain,
   mall: escalators,
+  skiLodge: lodge,
   sportShop(bits, time, { all }) {
     fittingRooms(bits, time, all)
     basketball(bits, time, all)

@@ -50,6 +50,8 @@ interface ViewOptions {
   /** How far from the middle the point being looked at can move. */
   reach: number
   shadows: Shadows
+  /** How bright it is, unless only lamps shine. */
+  light: Light
   /** The closest and farthest the camera can get. */
   distances: readonly [min: number, max: number]
   /** How far the camera can go around to either side, in degrees. All the way if left out. */
@@ -73,9 +75,17 @@ export interface View {
   stop(): void
 }
 
-/** How bright the light from all round and the sun are, by day and where only lamps shine. */
-const DAYLIGHT = { sky: 1.6, sun: 1.75 }
-const LAMPLIGHT = { sky: 1.5, sun: 0.35 }
+/** How bright the light from all round and the sun are, and the color of what comes back up from the ground. */
+interface Light {
+  sky: number
+  ground: number
+  sun: number
+}
+export const DAYLIGHT: Light = { sky: 1.6, ground: 0xc4dcf0, sun: 1.75 }
+/** Rooms are lit more evenly, or their walls would be far darker than the same color on the floor. */
+export const ROOMLIGHT: Light = { sky: 2.15, ground: 0xf2f0ec, sun: 1.1 }
+/** Where only lamps shine. */
+const LAMPLIGHT: Light = { sky: 1.5, ground: 0xc4dcf0, sun: 0.35 }
 
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
   const { reach, distances, sideways = Infinity, keys } = options
@@ -117,10 +127,11 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   scene.background = new THREE.Color(SKY)
   scene.fog = new THREE.Fog(SKY, 160, 360)
   const sun = createSun(options.shadows)
-  const sky = new THREE.HemisphereLight(0xffffff, 0xc4dcf0)
+  const sky = new THREE.HemisphereLight()
   const setDark = (isDark: boolean) => {
-    const light = isDark ? LAMPLIGHT : DAYLIGHT
+    const light = isDark ? LAMPLIGHT : options.light
     sky.intensity = light.sky
+    sky.groundColor.set(light.ground)
     sun.intensity = light.sun
   }
   setDark(false)

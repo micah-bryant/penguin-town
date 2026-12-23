@@ -32,6 +32,7 @@ export type Gear =
   | "tuba"
   | "maracas"
   | "drumsticks"
+  | "catch"
 
 /** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {
@@ -83,14 +84,24 @@ export interface Stay {
   table?: { ahead: number; up: number } | undefined
   /** Shown above it when it starts. */
   bubble?: string | undefined
-  /** The color of what it eats, reads or digs up. */
+  /** The color of what it eats, reads, digs up, shakes off, plays with or has caught. */
   color?: number | undefined
+  /** Its discs in the board of four in a row before it: see fourInARow.ts. */
+  discs?: Disc[] | undefined
   /** How many coffees a barista has on the counter, the one being made included. */
   cups?: number | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
   aboard?: "wheel" | "stern" | "tube" | undefined
   /** Which goal it shoots at in the hockey match, which moves it about on the ice meanwhile: see Match. */
   shoots?: Side | undefined
+}
+
+/** A disc in a board of four in a row: its column, the one nearest to whoever dropped it being 0, how many rows up it is, and how far
+ * it has got from the flipper to the board, 0 to 1. */
+export interface Disc {
+  column: number
+  up: number
+  reached: number
 }
 
 /** What a penguin leaves in the snow for a while: an angel, or a snowman, as far as it is made. */
