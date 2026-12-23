@@ -261,20 +261,6 @@ def umbrella(m, colors, h=0.95, r=0.5):
             m.loft([[*rim, (0, 0, 0.2)], [(0, 0, 0.25)]], colors[k % len(colors)])
 
 
-def snowman(m, h=0.55):
-    for z, r in ((0.2, 0.24), (0.55, 0.17), (0.82, 0.12)):
-        with m.at(z=z * h):
-            m.ball(r * h, "#f4f9ff", sides=12)
-    with m.at(0, -0.11 * h, 0.82 * h), m.at(tilt=90):
-        m.cyl(0.025 * h, 0.14 * h, "#ee8d12", top=0.002, sides=6)
-    for x in (-0.04, 0.04):
-        with m.at(x * h, -0.11 * h, 0.87 * h):
-            m.ball(0.015 * h, "#22222a", sides=5)
-    with m.at(z=0.92 * h):
-        m.cyl(0.14 * h, 0.015, "#2c2c34", sides=12)
-        m.cyl(0.09 * h, 0.14 * h, "#2c2c34", sides=12)
-
-
 def skis(m, color):
     """A pair leaning on a wall behind the origin."""
     for x in (-0.05, 0.05):

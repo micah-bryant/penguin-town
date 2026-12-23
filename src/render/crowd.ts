@@ -5,7 +5,7 @@ import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
-  addApron,
+  addCostume,
   addDrumsticks,
   addHeld,
   addJackhammer,
@@ -84,6 +84,8 @@ export class CrowdLayer {
   #clock = 0
   /** Where a penguin is drawn, filled in again for each one rather than made anew every frame. */
   readonly #where: Place = { x: 0, y: 0, z: 0, heading: 0 }
+  /** Where the body of one that wears something is drawn, filled in the same way. */
+  readonly #body: Place = { x: 0, y: 0, z: 0, heading: 0, tilt: new THREE.Quaternion() }
   /** The way the surface under a penguin faces, and how it leans to stand square on it, filled in the same way. */
   readonly #normal = new THREE.Vector3()
   readonly #tilt = new THREE.Quaternion()
@@ -155,9 +157,13 @@ export class CrowdLayer {
         where.tilt = undefined
       } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
-      this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where))
+      const wears = walker.outing?.hangout.wears
+      this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where), wears === "snowman")
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
-      if (walker.outing?.hangout.hasApron) addApron(this.bits, where)
+      if (wears) {
+        this.#penguins.bodyAt(this.#body)
+        addCostume(this.bits, this.#body, wears)
+      }
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw") addSnowball(this.bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
       if (stay?.partner !== undefined)

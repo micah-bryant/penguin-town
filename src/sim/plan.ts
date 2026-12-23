@@ -93,6 +93,9 @@ export interface Trace {
  */
 export type Headcount = readonly [least: number, most: number]
 
+/** A waiter's apron, or the costume of the snowman in the play. */
+export type Costume = "apron" | "snowman"
+
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {
   /** No two that penguins are at meanwhile are the same, but for breaks outside a room. */
@@ -112,8 +115,8 @@ export interface Hangout {
   pet?: Resident | undefined
   /** What is left behind there, and where. */
   trace?: Pick<Trace, "kind" | "place"> | undefined
-  /** Whether whoever does this wears an apron, as a waiter does. */
-  hasApron?: boolean
+  /** What whoever does this has on all the time. */
+  wears?: Costume | undefined
 }
 
 export interface Resident {

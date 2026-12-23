@@ -1,3 +1,4 @@
+import { curtainAt } from "../sim/play"
 import type { RoomName } from "../sim/rooms"
 import type { Bits } from "./held"
 import { BEAT } from "./poses"
@@ -26,9 +27,27 @@ function danceFloor(lights: Bits, time: number) {
     }
 }
 
-const LIGHTS: Partial<Record<RoomName, (lights: Bits, time: number) => void>> = { nightClub: danceFloor }
+/** The curtain of the Theater: its middle, how far it goes to either side, how high it hangs and how far down, as in blender/rooms/theater.py. */
+const CURTAIN = { x: 0.55, z: -0.86, half: 2.6, bottom: 0.27, top: 1.65 }
+/** How many folds each half of it has, and how much of its width is left when it is open. */
+const [FOLDS, GATHERED] = [9, 0.17]
 
-/** Adds the lights of a room that change with the music, after so many seconds of it. */
-export function addRoomLights(bits: Bits, room: RoomName, time: number) {
-  LIGHTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time)
+/** Two halves in folds, which move apart and together. */
+function curtain(bits: Bits, time: number) {
+  const { x, z, half, bottom, top } = CURTAIN
+  const wide = (half * (1 - curtainAt(time) * (1 - GATHERED))) / FOLDS
+  for (const side of [-1, 1])
+    for (let k = 0; k < FOLDS; k++) {
+      const across = x + side * (half - (k + 0.5) * wide)
+      const color = k % 2 ? 0xc23a42 : 0xb02a34
+      const [w, deep] = [Math.max(0.07, wide * 1.15) * ENLARGED, 0.13 * ENLARGED]
+      bits.add("stick", color, across * ENLARGED, bottom * ENLARGED, z * ENLARGED, w, (top - bottom) * ENLARGED, deep)
+    }
+}
+
+const PARTS: Partial<Record<RoomName, (bits: Bits, time: number) => void>> = { nightClub: danceFloor, theater: curtain }
+
+/** Adds what changes in a room itself, such as its lights, after so many seconds there. */
+export function addRoomParts(bits: Bits, room: RoomName, time: number) {
+  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time)
 }

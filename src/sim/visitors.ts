@@ -3,6 +3,7 @@ import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 import { teach } from "./lessons"
+import { play } from "./play"
 import { type Floor, nearest, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -29,7 +30,7 @@ export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 /** What goes on in a room. */
 type Rules = Pick<
   RoomEntry,
-  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "hasWaiter"
+  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "hasPlay" | "hasWaiter"
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
@@ -135,7 +136,8 @@ export class Visitors extends Cast {
     super.advance(seconds)
     this.#pairUp()
     this.#perform()
-    const { hasLessons } = this.#room
+    const { hasLessons, hasPlay } = this.#room
+    if (hasPlay) play(this.clock, this.#spots, this.#knowsWhen)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()
@@ -246,7 +248,7 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, alone, gear, lap, bubble } = activityEntry(activity)
+    const { pose, seconds, inTime, alone, gear, lap, bubble, wears } = activityEntry(activity)
     const other = this.#opposite.get(spot)
     const stay: Stay = {
       pose: alone ?? pose,
@@ -271,7 +273,7 @@ export class Visitors extends Cast {
     // Up onto the edge right behind the start, clear of whoever stands at the next one.
     if (lane && from) way.push({ ...ahead(here, heading, -BEHIND_START), y: 0 })
     if (lane) return { key, steps: [...way, { ...here, stay }, ...this.#swim(lane)], pets: false }
-    if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false, hasApron: activity === "wait" }
+    if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false, wears }
     // It comes over once the penguin is there, and goes home when that is done.
     const steps = [...way, here, { ...here, lap, stay }, here]
     return { key, steps, pets: true, pet: { ...pet, meet: way.length, part: steps.length - 1 } }

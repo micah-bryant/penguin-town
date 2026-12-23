@@ -11,6 +11,7 @@ const FEATHERS = [
 /** The master in the Dojo is all in grey. */
 export const ROBE = 0x4b5563
 const MASTER = new THREE.Color(ROBE)
+const WHITE = new THREE.Color(0xf8fbff)
 /** How quickly a penguin turns to face a new way, and moves its limbs to a new pose, per second. */
 const TURN_SPEED = 9
 const LIMB_SPEED = 16
@@ -162,7 +163,8 @@ export class PenguinLayer {
 
   /**
    * Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame.
-   * One that is not `inView` goes on moving, but isn't drawn. Santa is never `far`, so that his suit goes with him.
+   * One that is not `inView` goes on moving, but isn't drawn. Santa is never `far`, so that his suit goes with him. One
+   * that plays a snowman `isWhite`, and never Santa.
    */
   place(
     i: number,
@@ -172,6 +174,7 @@ export class PenguinLayer {
     seconds: number,
     inView: boolean = true,
     far: boolean = false,
+    isWhite: boolean = false,
   ) {
     Object.assign(goal, STANDING)
     POSES[pose](time, goal)
@@ -182,18 +185,28 @@ export class PenguinLayer {
     now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
     if (!inView) return
 
-    const color = pose === "teach" ? MASTER : FEATHERS[i % FEATHERS.length]!
+    const color = isWhite ? WHITE : pose === "teach" ? MASTER : FEATHERS[i % FEATHERS.length]!
     compose(whole, x, y, z, 0, now.facing, 0)
     // Leaning square to a slope about its feet: compose has just left the place, turn and size in these.
     if (tilt) whole.compose(position, rotation.premultiply(tilt), scale)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
-    const isSanta = this.#santas.has(i) && pose !== "teach"
+    const isSanta = this.#santas.has(i) && pose !== "teach" && !isWhite
     for (const { name, joint, mesh, onlySantas, isFar } of this.#limbs) {
       if (isFar !== (far && !isSanta) || (onlySantas && !isSanta) || !hasRoom(mesh)) continue
       LIMBS[name](now, joint)
       if (mesh.instanceColor) mesh.setColorAt(mesh.count, color)
       mesh.setMatrixAt(mesh.count++, matrix)
     }
+  }
+
+  /** Fills in where the body of the one placed last is, and how it leans, for what it wears. */
+  bodyAt(place: Place) {
+    body.decompose(position, rotation, scale)
+    place.x = position.x
+    place.y = position.y
+    place.z = position.z
+    place.heading = 0 // which the turn has in it
+    place.tilt = (place.tilt ?? new THREE.Quaternion()).copy(rotation)
   }
 
   show() {

@@ -630,6 +630,27 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.lean = Math.sin(time * 2.7) * inTheAir * 0.07
     stance.turn = Math.sin(time * 0.9) * inTheAir * 0.6
   },
+  /** On tiptoe, flippers up like claws. */
+  sneak(time, stance) {
+    const step = Math.sin(time * 4)
+    stance.leftForward = 1.5 + step * 0.12
+    stance.rightForward = 1.5 - step * 0.12
+    stance.leftOut = stance.rightOut = 0.25
+    stance.leftStep = step * 0.06
+    stance.rightStep = -step * 0.06
+    stance.leftToes = Math.max(0, step) * 0.6
+    stance.rightToes = Math.max(0, -step) * 0.6
+    stance.bow = 0.14
+    stance.lean = step * 0.05
+  },
+  /** Startled in its seat, flippers before its eyes. */
+  gasp(time, stance) {
+    sit(stance)
+    stance.bow = -0.14 + Math.sin(time * 16) * 0.015
+    stance.stretch = 0.05
+    stance.leftForward = stance.rightForward = 1.7
+    stance.leftOut = stance.rightOut = -0.75
+  },
   /** A duel with cards: choosing one, slapping it down, and then falling over or cheering, with a bow at the end. */
   duel(time, stance) {
     const { t, isWinner, bow } = dueling(time)

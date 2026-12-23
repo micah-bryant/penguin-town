@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { CHRISTMAS } from "../christmas"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
-import type { Point3, Trace } from "../sim/plan"
+import type { Costume, Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
@@ -527,8 +527,18 @@ export function addSurfboard(bits: Bits, place: Place) {
   bits.from(place).add("ball", 0xf2c43a, 0, 0.03, 0, 0.3, 0.06, 0.8)
 }
 
-/** The apron of a waiter, which shows from the front and from the sides. */
-export function addApron(bits: Bits, where: Place) {
+/** What it has on, which shows from the front and from the sides at least. */
+export function addCostume(bits: Bits, where: Place, costume: Costume) {
   bits.from(where)
-  bits.add("ball", APRON, 0, 0.14, 0.02, 0.35, 0.3, 0.35)
+  if (costume === "apron") return bits.add("ball", APRON, 0, 0.14, 0.02, 0.35, 0.3, 0.35)
+  // Two balls of snow up to its face, with a carrot, buttons, a scarf and a black hat, unless it is Christmas.
+  bits.add("ball", SNOW, 0, 0.17, 0, 0.5, 0.36, 0.48)
+  bits.add("ball", SNOW, 0, 0.29, -0.01, 0.38, 0.2, 0.36)
+  for (const up of [0.13, 0.2]) bits.add("ball", HOLE, 0, up, 0.235, 0.035)
+  bits.add("cone", FISH, 0, 0.36, 0.16, 0.06, 0.2, 0.06, Math.PI / 2)
+  bits.add("stick", RED, 0, 0.3, 0, 0.385, 0.035, 0.37)
+  bits.add("box", RED, 0.08, 0.25, 0.19, 0.05, 0.13, 0.02, -0.25)
+  if (CHRISTMAS) return
+  bits.add("stick", HOLE, 0, 0.44, -0.01, 0.25, 0.015)
+  bits.add("stick", HOLE, 0, 0.45, -0.01, 0.18, 0.13)
 }

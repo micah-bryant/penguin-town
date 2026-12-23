@@ -21,6 +21,8 @@ export type Pose =
   | "plane"
   | "mix"
   | "propel"
+  | "sneak"
+  | "gasp"
   | "teach"
   | "drill"
   | "eat"

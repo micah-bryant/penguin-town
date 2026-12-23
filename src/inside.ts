@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { CrowdLayer } from "./render/crowd"
-import { addRoomLights } from "./render/roomLights"
+import { addRoomParts } from "./render/roomParts"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
 import { currentStep, type Walker } from "./sim/cast"
 import type { Point3 } from "./sim/plan"
@@ -139,7 +139,7 @@ export function createVisits(
     const { crowd } = on
     crowd.clear()
     crowd.draw(visitors, seconds)
-    addRoomLights(crowd.bits, name, visitors.clock)
+    addRoomParts(crowd.bits, name, visitors.clock)
     crowd.show()
     for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }

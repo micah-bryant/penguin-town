@@ -21,7 +21,8 @@ def build(m):
         with m.at(z=0.012):
             m.box(0.44, 4.1, 0.004, "#d9a83a")
 
-    # The stage: boards, curtains, footlights and a painted snowy set.
+    # The stage: boards, curtains, footlights and a painted snowy set. The game draws the curtain in front, which opens and
+    # closes (src/render/roomParts.ts).
     with m.at(0.55, 1.35):
         f.platform(m, 5.2, 1.6, STAGE, "#c48a52", f.WOOD_DARK, planks=("#c48a52", "#b87c46", "#cd955e"))
         with m.at(0, -0.81):
@@ -41,7 +42,7 @@ def build(m):
     for s in (-1, 1):
         with m.at(0.55 + s * 2.15, 1.75, STAGE):
             f.curtain(m, 0.75, H - STAGE - 0.28, (RED, "#c23a42"), folds=6)
-    with m.at(0.55, 1.3, H - 0.3):
+    with m.at(0.55, 0.78, H - 0.3):
         m.box(5.2, 0.12, 0.34, RED_DARK)
         for i in range(9):
             with m.at(-2.3 + i * 0.575, -0.07, 0.02):
@@ -50,8 +51,10 @@ def build(m):
                 )
         with m.at(0, -0.1, 0.18):
             m.text("SNOW SHOW", 0.15, f.GOLD, depth=0.02)
-    m.spot("act", -0.1, 1.2, STAGE, turn=12)
-    m.spot("act", 1.15, 1.3, STAGE, turn=-12)
+    # Where the actors dance in the end: the first of them in the middle.
+    m.spot("act", 0.55, 1.15, STAGE)
+    m.spot("act", -0.45, 1.15, STAGE)
+    m.spot("snowman", 1.55, 1.15, STAGE)
 
     # Seats in two blocks, facing the stage.
     for j in range(3):
@@ -63,7 +66,7 @@ def build(m):
                 with m.at(z=f.SEAT - 0.04):
                     m.box(0.4, 0.3, 0.05, RED, bevel=0.012)
                 with m.at(0, 0.15, 0.08, tilt=-8):
-                    m.box(0.4, 0.07, 0.36, RED, bevel=0.025)
+                    m.box(0.4, 0.07, 0.25, RED, bevel=0.025)
                 for s in (-1, 1):
                     with m.at(s * 0.22, 0.02):
                         m.box(0.04, 0.3, 0.24, f.GOLD)
@@ -81,7 +84,7 @@ def build(m):
         with m.at(s * W / 2, y, 1.2, turn=-s * 90):
             d.wall_lamp(m)
 
-    # The set gets a moon, stars, a painted house and a snowman.
+    # The set gets a moon, stars and a painted house.
     with m.at(0.55, D / 2 - 0.09, STAGE):
         with m.at(0.8, 0, 0.58):
             m.ball(0.13, "#fff2b0", scale=(1, 0.2, 1), sides=12, material="glow")
@@ -94,15 +97,13 @@ def build(m):
         for x, w, h, color in ((-0.13, 0.12, 0.2, "#6b3c22"), (0.12, 0.14, 0.13, "#ffe27a")):
             with m.at(x, -0.035, 0 if h > 0.15 else 0.1):
                 m.box(w, 0.01, h, color)
-    with m.at(1.6, 1.55, STAGE):
-        d.snowman(m, 0.5)
     # Spotlights on a bar, lights around the sign, and flowers at the edge of the stage.
     for i, color in enumerate(("#ffd84a", "#5fd8f0", "#f07ab8", "#5fd8f0", "#ffd84a")):
-        with m.at(-1.25 + i * 0.9, 0.75, H + 0.3, tilt=40):
+        with m.at(-1.25 + i * 0.9, 0.45, H + 0.3, tilt=40):
             m.cyl(0.09, 0.16, "#2c2c34", top=0.06, sides=10)
             with m.at(z=-0.012):
                 m.cyl(0.078, 0.012, color, sides=10, material="glow")
-    with m.at(0.55, 0.75, H + 0.38):
+    with m.at(0.55, 0.45, H + 0.38):
         m.box(4.6, 0.04, 0.04, f.METAL_DARK)
     for x in (-1.9, 3.0):
         with m.at(x, 0.62, STAGE):

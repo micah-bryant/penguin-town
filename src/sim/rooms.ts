@@ -1,5 +1,5 @@
 import { catalogEntry, type ThingType } from "./catalog"
-import type { Headcount, Gear } from "./plan"
+import type { Costume, Headcount, Gear } from "./plan"
 import { type Pose, TURNS } from "./pose"
 
 interface ActivityEntry {
@@ -16,6 +16,8 @@ interface ActivityEntry {
   between?: Pose
   /** With a pet in its lap. */
   lap?: true
+  /** What it has on all the time. */
+  wears?: Costume
   /** What it has with it, which it already carries on the way there. */
   gear?: Gear
 }
@@ -61,12 +63,13 @@ const ACTIVITIES = {
   lengths: { seconds: 12, pose: "stand", bubble: "🏊" },
   /** These belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
-  act: { seconds: Infinity, pose: "sway", inTime: true },
+  act: { seconds: Infinity, pose: "stand", inTime: true },
+  snowman: { seconds: Infinity, pose: "stand", inTime: true, wears: "snowman" },
   guard: { seconds: Infinity, pose: "sit" },
   teach: { seconds: Infinity, pose: "lecture" },
   master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
-  wait: { seconds: Infinity, pose: "stand" },
+  wait: { seconds: Infinity, pose: "stand", wears: "apron" },
 } satisfies Record<string, ActivityEntry>
 
 export type Activity = keyof typeof ACTIVITIES
@@ -116,6 +119,8 @@ export interface RoomEntry {
   hasWaiter?: true
   /** Those who `study` there do so together, with somebody who `teach`es. Only in a class do paper planes fly. */
   hasLessons?: "class" | "briefing"
+  /** A play goes on there, for those who `watch`. */
+  hasPlay?: true
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
@@ -249,7 +254,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["order", "eat"],
     ],
   },
-  theater: { headcount: [10, 16], visits: [["watch"], ["chat", "watch"]] },
+  theater: { headcount: [10, 16], hasPlay: true, visits: [["watch"], ["chat", "watch"]] },
   igloo: {
     headcount: [4, 7],
     visits: [

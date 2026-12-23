@@ -2,13 +2,13 @@ import * as THREE from "three"
 import { expect, test } from "vitest"
 import { Bits } from "../../src/render/held"
 import { BEAT, POSES, STANDING } from "../../src/render/poses"
-import { addRoomLights } from "../../src/render/roomLights"
+import { addRoomParts } from "../../src/render/roomParts"
 import { surfaceUnder, trianglesOf } from "./glb"
 
 /** The lights in a room after so many seconds. */
-function lightsOf(room: Parameters<typeof addRoomLights>[1], time: number) {
+function lightsOf(room: Parameters<typeof addRoomParts>[1], time: number) {
   const bits = new Bits(40)
-  addRoomLights(bits, room, time)
+  addRoomParts(bits, room, time)
   const lights = bits.meshes.find(({ material }) => material instanceof THREE.MeshBasicMaterial)!
   expect(bits.meshes.every((mesh) => mesh === lights || mesh.count === 0)).toBe(true)
   return lights
