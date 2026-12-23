@@ -10,12 +10,13 @@ import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Step } from "../../src/sim/plan"
 import { addHeld, Bits, OPPONENT } from "../../src/render/held"
-import { dueling, POSES, SPRINT, STANDING } from "../../src/render/poses"
-import { DUEL } from "../../src/sim/pose"
+import { dueling, fitting, POSES, SPRINT, STANDING } from "../../src/render/poses"
+import { DUEL, TURNS } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
+import { stepsAt } from "../../src/sim/escalator"
 import { LESSON } from "../../src/sim/lessons"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
@@ -176,6 +177,59 @@ test("a pizza is carried whole, and gets less on the table, which is as far away
     expect(y).toBeCloseTo(0.17 * 1.5)
     expect(z).toBeCloseTo(0.3 * 1.5)
   }
+})
+
+/** The different numbers of pieces in some pictures, in order. */
+const countsOf = (pictures: THREE.Vector3[][]) => [...new Set(pictures.map(({ length }) => length))]
+
+test("lunch is carried on a tray, and is then eaten from the flippers", () => {
+  const { crowd, see } = guestAt("lunch")
+  const { onItsWay, busy } = see(crowd.bits.meshes)
+  expect(countsOf(onItsWay.slice(1))).toEqual([7]) // the tray, two for the drink and four for the burger
+  expect(countsOf(busy)).toEqual([7])
+  const highest = ({ length }: THREE.Vector3[], i: number) => Math.max(...busy[i]!.slice(0, length).map(({ y }) => y))
+  expect(Math.max(...busy.map(highest))).toBeGreaterThan(0.3) // up at its beak
+})
+
+/** How what a guest carries stands around it, on the way and once it has settled down, and how high the highest piece is. */
+function carrying(activity: "parcels" | "balloon") {
+  const visitors = new Visitors(single(activity), { visits: [["order", activity]], headcount: [0, 1] })
+  const guest = visitors.all[0]!
+  const { crowd, draw } = layer()
+  const at = { x: 0, y: 0, z: 0 }
+  const seen = { way: new Set<string>(), rest: new Set<string>(), highest: 0 }
+  watch(visitors, 60, () => {
+    if (!guest.outing!.hangout.key.startsWith(activity) || (guest.rest && guest.rest.time < 1)) return
+    draw(visitors)
+    visitors.locate(guest, at)
+    const pieces = crowd.bits.meshes.flatMap(drawn)
+    seen.highest = Math.max(seen.highest, ...pieces.map(({ y }) => y))
+    const places = pieces.map(({ x, z }) => `${(x - at.x).toFixed(3)} ${(z - at.z).toFixed(3)}`)
+    seen[guest.rest ? "rest" : "way"].add(places.join())
+  })
+  return seen
+}
+
+test("parcels sway on the way and stand still beside whoever sits, a balloon is low enough for the door", () => {
+  const [parcels, balloon] = [carrying("parcels"), carrying("balloon")]
+  expect(parcels.way.size).toBeGreaterThan(20)
+  expect(parcels.rest.size).toBe(1)
+  expect(balloon.rest.size).toBeGreaterThan(20)
+  expect(balloon.highest).toBeLessThan(0.75) // its middle; the door is 0.9 high
+})
+
+test("whoever tries on a hat has it on its head while it turns around", () => {
+  const { crowd } = layer()
+  for (const time of [1, 2, 3]) {
+    crowd.clear()
+    addHeld(crowd.bits, "fit", time, { x: 0, y: 0, z: 0, heading: 0 })
+    const hat = crowd.bits.meshes.flatMap(drawn)
+    expect(hat).toHaveLength(3)
+    for (const { y } of hat) expect(y).toBeGreaterThan(0.4)
+  }
+  crowd.clear()
+  addHeld(crowd.bits, "fit", TURNS.fit + 1, { x: 0, y: 0, z: 0, heading: 0 })
+  expect(crowd.bits.meshes.flatMap(drawn)).toEqual([])
 })
 
 test("whoever reads has a book", () => {
@@ -1008,27 +1062,31 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel"] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
-  const { plan } = await loadRoom(room)
-  const visitors = new Visitors(plan, ROOMS[room]!)
-  const [at, other] = [
-    { x: 0, y: 0, z: 0 },
-    { x: 0, y: 0, z: 0 },
-  ]
-  const wrong = new Set<string>()
-  watch(visitors, 1800, () => {
-    const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
-    for (const walker of visitors.all) {
-      if (walker.rest) continue
-      visitors.locate(walker, at)
-      for (const each of busy) {
-        visitors.locate(each, other)
-        if (Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
+test.each(["spa", "igloo", "hotel", "mall"] as const)(
+  "in the %s, nobody walks through anybody who is busy",
+  async (room) => {
+    const { plan } = await loadRoom(room)
+    const visitors = new Visitors(plan, ROOMS[room]!)
+    const [at, other] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+    ]
+    const wrong = new Set<string>()
+    watch(visitors, 1800, () => {
+      const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
+      for (const walker of visitors.all) {
+        if (walker.rest) continue
+        visitors.locate(walker, at)
+        for (const each of busy) {
+          visitors.locate(each, other)
+          const isOnOneFloor = Math.abs(at.y - other.y) < 0.7
+          if (isOnOneFloor && Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
+        }
       }
-    }
-  })
-  expect([...wrong]).toEqual([])
-})
+    })
+    expect([...wrong]).toEqual([])
+  },
+)
 
 test("in the Spa, the whole class does the same exercise at the same moment as whoever leads it", async () => {
   const { plan } = await loadRoom("spa")
@@ -1204,6 +1262,124 @@ test("in the Hotel, the trolley goes through nobody who is busy, and pets that a
   expect([...wrong]).toEqual([])
 })
 
+test("in the Mall, penguins ride up on the left and down on the right, each on a step of its own", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const deck = Math.max(...plan.aisle.map(({ y }) => y))
+  const at = { x: 0, y: 0, z: 0 }
+  const rides = { up: 0, down: 0 }
+  const wrong = new Set<string>()
+  let longestWait = 0
+  const waits = new Map<Walker, number>()
+  watch(visitors, 900, () => {
+    const steps = stepsAt(visitors.clock)
+    const taken = new Set<string>()
+    for (const walker of visitors.all) {
+      const { fromY, toY, progress, rest } = walker
+      if (rest || Math.abs(toY - fromY) < 0.5) {
+        waits.delete(walker)
+        continue
+      }
+      const way = toY > fromY ? "up" : "down"
+      visitors.locate(walker, at)
+      if (Math.sign(at.x) !== (way === "up" ? -1 : 1)) wrong.add(`${way} on the wrong side`)
+      if (progress === 0) {
+        waits.set(walker, (waits.get(walker) ?? 0) + STEP)
+        longestWait = Math.max(longestWait, waits.get(walker)!)
+        continue
+      }
+      rides[way]++
+      const step = steps.findIndex((share) => Math.abs(share - progress) < 0.001)
+      if (step < 0) wrong.add("between two steps")
+      for (const near of [step - 2, step - 1, step, step + 1, step + 2])
+        if (taken.has(`${way} ${near}`)) wrong.add("two closer than three steps")
+      taken.add(`${way} ${step}`)
+      const risen = way === "up" ? progress : 1 - progress
+      if (Math.abs(at.y - risen * deck) > 0.001) wrong.add("in the air")
+    }
+  })
+  expect(rides.up).toBeGreaterThan(1000)
+  expect(rides.down).toBeGreaterThan(1000)
+  expect([...wrong]).toEqual([])
+  expect(longestWait).toBeLessThan(6)
+})
+
+test("in the Mall, whoever bought a balloon or parcels keeps them all the way out of the door", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const bought = new Map<Walker, string>()
+  /** What those have with them who are on their way out, after what they did last. */
+  const seen = new Set<string>()
+  watch(visitors, 900, () => {
+    for (const walker of visitors.all) {
+      const { key } = walker.outing!.hangout
+      const step = currentStep(walker)
+      const [did] = (bought.get(walker) ?? "").split(" ")
+      if (key !== AWAY) bought.set(walker, key)
+      else if (walker.rest) bought.delete(walker)
+      else if (!step?.stay && (did === "balloon" || did === "parcels")) seen.add(`${did}: ${step?.gear}`)
+    }
+  })
+  expect(seen).toEqual(new Set(["balloon: balloon", "parcels: parcels"]))
+})
+
+test("in the Mall, whoever has ordered at the counter upstairs never leaves with nothing", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const last = new Map<Walker, string>()
+  const seen = new Set<string>()
+  watch(visitors, 900, () => {
+    for (const walker of visitors.all) {
+      const { key, steps } = walker.outing!.hangout
+      if (key === AWAY && last.get(walker)?.startsWith("order")) seen.add(`${steps[0]!.gear}`)
+      last.set(walker, key)
+    }
+  })
+  expect(seen).toEqual(new Set(["balloon", "parcels"]))
+})
+
+test("in the Mall, whoever rides an escalator stands on a step that is drawn there", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const bits = new Bits(60)
+  const boxes = bits.meshes.find(({ geometry }) => geometry instanceof THREE.BoxGeometry)!
+  const [at, matrix, box] = [{ x: 0, y: 0, z: 0 }, new THREE.Matrix4(), new THREE.Box3()]
+  let rides = 0
+  const off = new Set<string>()
+  watch(visitors, 300, () => {
+    bits.clear()
+    addRoomParts(bits, "mall", visitors.clock)
+    for (const walker of visitors.all) {
+      if (walker.progress === 0 || Math.abs(walker.toY - walker.fromY) < 0.5) continue
+      visitors.locate(walker, at)
+      rides++
+      const isOnOne = Array.from({ length: boxes.count }, (_, i) => {
+        boxes.getMatrixAt(i, matrix)
+        box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1)).applyMatrix4(matrix)
+        const isUnder = at.x > box.min.x && at.x < box.max.x && at.z > box.min.z - 0.01 && at.z < box.max.z + 0.01
+        return isUnder && Math.abs(at.y - box.max.y) < 0.02
+      }).some(Boolean)
+      if (!isOnOne) off.add(`${walker.progress.toFixed(2)} of the way to ${walker.toY.toFixed(1)}`)
+    }
+  })
+  expect(rides).toBeGreaterThan(500)
+  expect([...off]).toEqual([])
+})
+
+test("of two who try on hats, one at a time has one on, and the other one likes it or not", () => {
+  const answers = new Set<string>()
+  const wrong = new Set<number>()
+  for (let time = 0; time < 6 * TURNS.fit; time += 0.1) {
+    const [one, other] = [fitting(time + TURNS.fit), fitting(time)]
+    const answer = one.nod > 0.1 ? "nods" : Math.abs(one.shake) > 0.1 ? "shakes its head" : "waits"
+    answers.add(answer)
+    if (one.isOn && other.isOn) wrong.add(time)
+    if (answer !== "waits" && !other.isOn) wrong.add(time)
+  }
+  expect([...wrong]).toEqual([])
+  expect(answers).toEqual(new Set(["waits", "nods", "shakes its head"]))
+})
+
 test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits inside something", async (room) => {
   const { plan } = await loadRoom(room)
   const isInside = solidsOf(`rooms/${room}`)
@@ -1224,12 +1400,12 @@ test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits in
 
 const isAt = (point: { x: number; z: number }, x: number, z: number) => point.x === x && point.z === z
 
-test.each(["rooftop", "mineShack"] as const)("in the %s, nobody walks through anything solid", async (room) => {
+test.each(["rooftop", "mineShack", "mall"] as const)("in the %s, nobody walks through anything solid", async (room) => {
   const { plan } = await loadRoom(room)
   const isInside = solidsOf(`rooms/${room}`)
   const visitors = new Visitors(plan, ROOMS[room]!)
   const at = { x: 0, y: 0, z: 0 }
-  const seats = plan.spots.filter(({ y }) => y > 0)
+  const seats = plan.spots.filter((spot) => !plan.aisle.some(({ y }) => Math.abs(y - spot.y) < 0.01))
   const outside = plan.aisle.slice(0, 2)
   /** Where somebody has been, to a tenth of a tile, as they all go the same ways. */
   const walked = new Map<string, boolean>()

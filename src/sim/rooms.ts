@@ -20,6 +20,8 @@ interface ActivityEntry {
   wears?: Costume
   /** What it has with it, which it already carries on the way there. */
   gear?: Gear
+  /** Whether it goes home with that. */
+  takesHome?: true
 }
 
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
@@ -27,7 +29,12 @@ const ACTIVITIES = {
   order: { seconds: 4, pose: "stand" },
   eat: { seconds: 30, pose: "eat", gear: "pizza" },
   drink: { seconds: 20, pose: "drink", gear: "mug" },
+  buyLunch: { seconds: 4, pose: "stand", bubble: "🍔" },
+  lunch: { seconds: 35, pose: "munch", gear: "tray" },
   browse: { seconds: 5, pose: "stand" },
+  tryHat: { seconds: 30, pose: "fit", bubble: "🎩", turns: TURNS.fit, alone: "stand" },
+  balloon: { seconds: 20, pose: "stand", bubble: "🎈", gear: "balloon", takesHome: true },
+  parcels: { seconds: 24, pose: "sit", gear: "parcels", takesHome: true },
   sit: { seconds: 16, pose: "sit" },
   read: { seconds: 25, pose: "read" },
   game: { seconds: 40, pose: "ponder", bubble: "🎲", turns: TURNS.ponder, alone: "sit" },
@@ -125,6 +132,8 @@ export interface RoomEntry {
   order?: string
   /** Lit by lamps only, as nobody dances by daylight. */
   isDark?: true
+  /** Its aisle goes up and down by escalators. */
+  hasEscalators?: true
   /** Somebody brings the food to the tables, and nobody eats before that. */
   hasWaiter?: true
   /** Those who `study` there do so together, with somebody who `teach`es. Only in a class do paper planes fly. */
@@ -260,12 +269,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   mall: {
-    headcount: [7, 13],
+    headcount: [10, 15],
     order: "🛍️",
+    hasEscalators: true,
     visits: [
-      ["browse", "browse", "order"],
-      ["browse", "chat", "order", "eat"],
-      ["order", "eat"],
+      ["browse", "tryHat", "order", "balloon"],
+      ["tryHat", "browse", "order", "parcels"],
+      ["buyLunch", "lunch", "browse"],
+      ["chat", "buyLunch", "lunch"],
     ],
   },
   theater: { headcount: [10, 16], program: "play", visits: [["watch"], ["chat", "watch"]] },

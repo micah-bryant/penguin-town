@@ -2,6 +2,7 @@ import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, sta
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { board, ridden } from "./escalator"
 import { teach } from "./lessons"
 import { play } from "./play"
 import { attend } from "./salon"
@@ -34,7 +35,15 @@ export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 /** What goes on in a room. */
 type Rules = Pick<
   RoomEntry,
-  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "program" | "hasWaiter"
+  | "visits"
+  | "order"
+  | "headcount"
+  | "hasEscalators"
+  | "sellsPets"
+  | "hasConcerts"
+  | "hasLessons"
+  | "program"
+  | "hasWaiter"
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
@@ -143,6 +152,7 @@ export class Visitors extends Cast {
   override advance(seconds: number) {
     for (const walker of this.all) keepRight(walker, walker.rest || currentStep(walker)?.gait ? 0 : ASIDE, seconds)
     super.advance(seconds)
+    if (this.#room.hasEscalators) board(this.all, this.clock, seconds)
     this.#pairUp()
     this.#perform()
     const { hasLessons, program } = this.#room
@@ -227,17 +237,21 @@ export class Visitors extends Cast {
     const last = this.#spots.get(walker)
     const todo = this.#todo.get(walker) ?? []
     this.#spots.delete(walker)
-    // Whoever is alone somewhere gets company first, but nobody lets the food get cold.
-    let spot = last?.activity === "order" ? undefined : this.#company(last)
+    const hasOrdered = last !== undefined && isOrder(last.activity)
+    let bought = last && activityEntry(last.activity).takesHome ? activityEntry(last.activity).gear : undefined
+    // Whoever is alone somewhere gets company first, but nobody lets the food get cold, or puts down what it has bought.
+    let spot = hasOrdered || bought ? undefined : this.#company(last)
     while (todo.length > 0 && !spot) {
       const activity = todo.shift()!
       spot = this.#freeSpot(activity, last)
-      if (!spot && activity === "order") todo.length = 0 // too long a queue, and nothing to eat without
+      // With no free place to stay a while, it takes that home at once.
+      if (!spot && hasOrdered && activityEntry(activity).takesHome) bought = activityEntry(activity).gear
+      if (!spot && isOrder(activity)) todo.length = 0 // too long a queue, and nothing to eat without
     }
     const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
     if (spot) this.#spots.set(walker, spot)
     walker.outing = {
-      hangout: spot ? this.#doing(spot, from, last?.activity === "order") : this.#away(wayThrough(this.#plan, from)),
+      hangout: spot ? this.#doing(spot, from, hasOrdered) : this.#away(this.#way(from), bought),
       step: -1,
     }
     this.onward(walker)
@@ -273,11 +287,10 @@ export class Visitors extends Cast {
     }
     const here = { x, y, z }
     const isServed = gear === "pizza" && this.#room.hasWaiter === true
-    const carried = (gear === "pizza" || gear === "mug") && (isServed || !isFromCounter) ? undefined : gear
+    const carried =
+      (gear === "pizza" || gear === "mug" || gear === "tray") && (isServed || !isFromCounter) ? undefined : gear
     if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
-    const way: Step[] = (from ? wayThrough(this.#plan, from, spot) : []).map((point) =>
-      Object.assign({ gear: carried }, point),
-    )
+    const way: Step[] = (from ? this.#way(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
     const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
     const key = `${activity} ${this.#plan.spots.indexOf(spot)}`
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
@@ -387,11 +400,16 @@ export class Visitors extends Cast {
     this.onward(walker)
   }
 
-  /** The way out, and a break out of sight. */
-  #away(way: Point3[]): Hangout {
+  #way(from: Point3, to?: Point3): Step[] {
+    const way = wayThrough(this.#plan, from, to)
+    return this.#room.hasEscalators ? ridden(from, way) : way
+  }
+
+  /** The way out, with what it takes home, and a break out of sight. */
+  #away(way: Step[], gear?: Gear): Hangout {
     const { x, y, z } = this.#plan.aisle[0]!
     const stay = { pose: "stand", seconds: Math.random() * LONGEST_BREAK, heading: 0, hidden: true } as const
-    return { key: AWAY, steps: [...way, { x, y, z, stay }], pets: false }
+    return { key: AWAY, steps: [...way.map((step) => ({ ...step, gear })), { x, y, z, stay }], pets: false }
   }
 
   /**
@@ -449,6 +467,8 @@ function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
     .filter((other) => looksAt(spot, other) && looksAt(other, spot))
     .toSorted((a, b) => far(a) - far(b))[0]
 }
+
+const isOrder = (activity: Activity) => activity === "order" || activity === "buyLunch"
 
 /** A hop from one place to another, so high over the higher one. */
 const hopOver = (from: Point3, to: Point3, high: number): Step[] => [

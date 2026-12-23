@@ -72,6 +72,31 @@ export const digging = (time: number) => during(time % 1.8, 0.5, 1.6)
 /** How far a mug is up at the beak, 0 to 1. */
 export const sipping = (time: number) => during(time % 4, 1, 2.4)
 
+/** How far up lunch is, 0 to 1, how far a mouth full is chewed, and how many bites are gone. */
+export function munching(time: number) {
+  const t = time % 3.5
+  return { up: during(t, 0, 1.3), chewing: t > 1.3 ? during(t % 0.6, 0, 0.6) : 0, bites: Math.floor(time / 3.5) }
+}
+
+/**
+ * Two before a shelf of hats, one after the other: whether it has a hat on, and which; how far it is turned around in it,
+ * and how far its flippers are up at the brim. The other one nods or shakes its head.
+ */
+export function fitting(time: number) {
+  const turnLasts = TURNS.fit
+  const round = Math.floor(time / (2 * turnLasts))
+  const t = time % (2 * turnLasts)
+  const isOn = t > 0.4 && t < turnLasts - 0.4
+  const hold = during(t, 0, 0.8) + during(t, turnLasts - 0.8, turnLasts)
+  const turn = FULL_TURN * smooth(clamp((t - 1) / 2.6))
+  const answers = during(t, turnLasts + 2.2, turnLasts + 4.4)
+  const wag = Math.sin((t - turnLasts) * 8) * answers
+  const likes = round % 3 !== 1
+  return { isOn, round, hold, turn, nod: likes ? Math.abs(wag) * 0.22 : 0, shake: likes ? 0 : wag * 0.4 }
+}
+
+const smooth = (share: number) => share * share * (3 - 2 * share)
+
 /** Lying on its belly, its feet up behind it and its head raised a little to see where it is going. */
 function lie(stance: Stance) {
   stance.bow = 1.3
@@ -318,6 +343,21 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = 0.8 + sip * 0.7
     stance.leftOut = -0.35
     stance.bow = -sip * 0.16
+  },
+  /** Lunch in both flippers, up at its beak for each bite. */
+  munch(time, stance) {
+    sit(stance)
+    const { up, chewing } = munching(time)
+    stance.leftForward = stance.rightForward = 0.55 + up * 0.85
+    stance.leftOut = stance.rightOut = -0.35
+    stance.bow = 0.08 + chewing * 0.05
+  },
+  /** Trying on a hat and turning around in it, then nodding or shaking its head at the other one's. */
+  fit(time, stance) {
+    const { turn, hold, nod, shake } = fitting(time)
+    stance.turn = turn + shake
+    stance.leftOut = stance.rightOut = hold * 1.9
+    stance.bow = nod
   },
   doze(time, stance) {
     sit(stance)

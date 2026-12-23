@@ -6,11 +6,12 @@ type Table = Point3 & { radius: number }
 
 /** What there is to walk along, up and around. */
 export interface Floor {
-  /** The line penguins walk along. It starts out of sight, beyond the door, and may end in a ring, where it comes to a point again. */
+  /** The line penguins walk along. It starts out of sight, beyond the door, and may end in a ring, where it comes to a point again.
+   * Where the ring goes up or down there is an escalator, which only goes the way the ring does. */
   aisle: Point3[]
   /** What is round and in the way, which they walk around. */
   tables?: Table[]
-  /** The ways up onto a stage, each from the floor to its top, and those that lead off the aisle on the floor. */
+  /** The ways up onto a stage, each from the floor to its top, and those that lead off the aisle on the same floor. */
   stairs?: Point3[][]
 }
 
@@ -38,7 +39,7 @@ export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Poi
   return way
 }
 
-/** The points of the aisle from one of them to another, the shorter way round if it ends in a ring. */
+/** The points of the aisle from one of them to another, the shorter way round if it ends in a ring, but never against an escalator. */
 function alongAisle(aisle: Point3[], first: number, end: number): Point3[] {
   const [from, to] = [Math.min(first, end), Math.max(first, end)]
   let points = aisle.slice(from, to + 1)
@@ -50,19 +51,22 @@ function alongAisle(aisle: Point3[], first: number, end: number): Point3[] {
       aisle.slice(start, to + 1),
       [...aisle.slice(joint, start + 1).toReversed(), ...aisle.slice(to, -1).toReversed()],
     ]
-    points = [...line, ...(lengthOf(oneWay) <= lengthOf(otherWay) ? oneWay : otherWay)]
+    const [along, against] = first <= end ? [oneWay, otherWay] : [otherWay, oneWay]
+    points = [...line, ...(isLevel(against) && lengthOf(against) < lengthOf(along) ? against : along)]
   }
   return first <= end ? points : points.toReversed()
 }
 
 export const isSamePlace = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01
 
+const isLevel = (points: Point3[]) => points.every(({ y }) => Math.abs(y - points[0]!.y) < ON_STAGE)
+
 const lengthOf = (points: Point3[]) =>
   points.slice(1).reduce((sum, { x, z }, i) => sum + Math.hypot(x - points[i]!.x, z - points[i]!.z), 0)
 
-const isFlat = (flight: Point3[]) => flight.at(-1)!.y < ON_STAGE
+const isFlat = (flight: Point3[]) => isLevel([flight[0]!, flight.at(-1)!])
 
-/** The way from the aisle to a place that is off it: up the stairs of a stage, or as far as is nearest along one on the floor. */
+/** The way from the aisle to a place that is off it: up the stairs of a stage, or as far as is nearest along one on the same floor. */
 function offAisle(aisle: Point3[], stairs: Point3[][], place: Point3): Point3[] {
   const flat = stairs.filter(isFlat)
   const point = nearest([...aisle, ...flat.flat()], place)

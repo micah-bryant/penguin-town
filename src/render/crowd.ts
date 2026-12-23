@@ -5,12 +5,15 @@ import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
+  addBalloon,
   addDrumsticks,
   addHeld,
   addJackhammer,
+  addParcels,
   addRolled,
   addSnowball,
   addSurfboard,
+  addTray,
   addTrolley,
   addTrace,
   addVolleyball,
@@ -33,6 +36,7 @@ const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
 const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
+const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** On edge under the left flipper, with its wheels to the body. */
 const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
@@ -223,6 +227,12 @@ export class CrowdLayer {
     mug: (pose) => {
       if (pose === "walk") this.#add("mug", IN_FLIPPER)
     },
+    tray: (pose, _, { stay }) => {
+      if (pose === "walk") addTray(this.bits, this.#where, TRAY_IN_FLIPPERS, true)
+      if (pose === "munch") addTray(this.bits, this.#where, stay!.table!, false)
+    },
+    parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
+    balloon: () => addBalloon(this.bits, this.#where, this.#clock),
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },

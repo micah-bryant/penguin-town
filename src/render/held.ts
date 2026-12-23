@@ -13,10 +13,12 @@ import {
   drying,
   dueling,
   during,
+  fitting,
   flying,
   HIT,
   maracasAt,
   mixing,
+  munching,
   type Offset,
   pressing,
   pulling,
@@ -178,6 +180,18 @@ const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
 const BRASS = 0xd9a514
 const [DOUGH, CRUST, CHEESE] = [0xf3dfb2, 0xd9a355, 0xf2c443]
 
+const HATS = [0xf07ab8, 0x5fd0e8, 0xe9c22f, 0x8a5ac0]
+const [BUN, MEAT, LETTUCE] = [0xdb9a4c, 0x6b3a22, 0x6fbf45]
+/** How high the seat of the Mall's bench is: SEAT in blender/furniture.py, enlarged. */
+const BENCH = 0.238
+/** From the bottom up, with how wide each is. */
+const PARCELS = [
+  { color: 0x5fd0e8, size: 0.25 },
+  { color: 0xf07ab8, size: 0.22 },
+  { color: 0xe9c22f, size: 0.2 },
+  { color: 0x8a5ac0, size: 0.15 },
+]
+
 /** A flame, a splash or a snowball, so big. */
 function addElement(bits: Bits, card: keyof typeof FACES, time: number, up: number, ahead: number, size: number) {
   if (card === "fire") {
@@ -289,6 +303,29 @@ const HELD: Partial<
     bits.add("light", PAPER, 0, 0.475, 0.23, 0.07, 0.04, 0.05)
     if (time % 4.5 > 3 && time % 4.5 < 3.14)
       bits.add("light", PAPER, 0, 0.475, 0.27, 0.24, 0.24, 0.02, 0, 0, Math.PI / 4)
+  },
+  // Its hat, or glasses at Christmas, when everybody has a hat already.
+  fit(bits, time) {
+    const { isOn, round, turn } = fitting(time)
+    if (!isOn) return
+    const color = HATS[round % HATS.length]!
+    if (!CHRISTMAS) {
+      bits.add("stick", color, 0, 0.43, -0.01, 0.34, 0.018)
+      bits.add("stick", HOLE, 0, 0.445, -0.01, 0.2, 0.03)
+      return bits.add("stick", color, 0, 0.475, -0.01, 0.19, 0.1)
+    }
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+    const [up, ahead] = [0.37, 0.13]
+    for (const side of [-0.052, 0.052])
+      bits.add("ball", color, side * cos + ahead * sin, up, ahead * cos - side * sin, 0.105, 0.09, 0.03, 0, turn)
+    bits.add("box", HOLE, ahead * sin, up + 0.02, ahead * cos, 0.2, 0.014, 0.014, 0, turn)
+  },
+  // A burger, which gets smaller.
+  munch(bits, time) {
+    const { up, bites } = munching(time)
+    const size = Math.max(0, 1 - bites / 10)
+    if (size === 0) return
+    addBurger(bits, 0.24 + up * 0.08, 0.25 - up * 0.03, 0.55 + size * 0.45)
   },
   duel(bits, time) {
     const { t, card, isWinner, bow } = dueling(time)
@@ -459,6 +496,44 @@ const HELD: Partial<
     bits.add("stick", 0x4a4b45, 0, LID + 0.029, 0, 0.62, 0.006, 0.62, 0.08)
     bits.add("ball", 0x8d907f, 0, LID + 0.037, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
   },
+}
+
+function addBurger(bits: Bits, up: number, ahead: number, size: number) {
+  bits.add("ball", BUN, 0, up, ahead, 0.13 * size, 0.05 * size)
+  bits.add("stick", MEAT, 0, up + 0.012 * size, ahead, 0.13 * size, 0.022 * size)
+  bits.add("stick", LETTUCE, 0, up + 0.034 * size, ahead, 0.145 * size, 0.01 * size)
+  bits.add("ball", BUN, 0, up + 0.045 * size, ahead, 0.13 * size, 0.09 * size)
+}
+
+/** Adds a tray with something to drink, and with a burger on it as long as nobody has that in its flippers. */
+export function addTray(bits: Bits, place: Place, { ahead, up }: Offset, hasBurger: boolean) {
+  bits.from(place)
+  bits.add("box", RED, 0, up + 0.01, ahead, 0.27, 0.016, 0.19)
+  bits.add("stick", PAPER, -0.085, up + 0.018, ahead + 0.03, 0.055, 0.09)
+  bits.add("stick", WAVE, -0.085, up + 0.1, ahead + 0.03, 0.012, 0.05)
+  if (hasBurger) addBurger(bits, up + 0.035, ahead, 1)
+}
+
+/** Adds a tower of parcels, which sways more the higher up while they are carried, or which stands on the floor. */
+export function addParcels(bits: Bits, place: Place, time: number | undefined) {
+  bits.from(place)
+  let up = time === undefined ? -BENCH : 0.14
+  for (const [k, { color, size }] of PARCELS.entries()) {
+    const sway = time === undefined ? 0 : Math.sin(time * 5 - k * 0.5) * 0.009 * k * k
+    const [side, ahead] = time === undefined ? [0.2, 0.34] : [sway, 0.29]
+    const turn = Math.sin(k * 2.4) * 0.25
+    bits.add("box", color, side, up + size * 0.35, ahead, size, size * 0.7, size, 0, turn, -sway * 2)
+    bits.add("box", PAPER, side, up + size * 0.35, ahead, size * 0.18, size * 0.72, size * 1.02, 0, turn, -sway * 2)
+    up += size * 0.7
+  }
+}
+
+/** Adds a balloon on a string, which sways over whoever holds it. The string is short enough for the door of the Mall. */
+export function addBalloon(bits: Bits, place: Place, time: number) {
+  const lean = Math.sin(time * 1.4) * 0.09
+  bits.from(place)
+  bits.add("stick", PAPER, 0.2, 0.2, 0.08, 0.01, 0.37, 0.01, 0, 0, -lean)
+  bits.add("ball", RED, 0.2 + Math.sin(lean) * 0.5, 0.2 + Math.cos(lean) * 0.5, 0.08, 0.27, 0.32)
 }
 
 /** Adds a hockey stick that rests on the ice, or that is `raised` in front after a shot. */

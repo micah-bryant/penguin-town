@@ -1,14 +1,14 @@
 """The mall at Christmas, dressed in the style of the original's Christmas Party of 2008 (it has no picture of its
 own): garland with red bows along the balcony's railing, the two round topiaries downstairs turned into little trees
 with bulbs, a star and a present each, Santa hats on the two dummies, and upstairs garland along the top of the back wall,
-bulbs along the roof of the kiosk and a wreath over the door."""
+bulbs along the roof of the kiosk and a wreath over the doors."""
 
 import itertools
 import math
 
 from furniture import D, H
 from holiday.kit import BULBS, GOLD, RED, WHITE, bulb_at, light_string, present, room_bow, santa_hat, star, swag, wreath
-from rooms.mall import EDGE, UP
+from rooms.mall import DOOR, EDGE, ROUND, UP
 
 PLANT = 0.95
 """The height of the topiaries in blender/rooms/mall.py, whose balls come from furniture.plant."""
@@ -30,8 +30,10 @@ def topiary(m, h, seed):
 
 def build(m):
     rail = (EDGE + 0.03 - 0.04, UP + 0.36)
-    for x1, x2, spans, bows in ((-3.1, -1.1, 3, (3,)), (-0.38, 0.38, 1, ()), (1.1, 3.1, 3, (0,))):
+    for x1, x2, spans, bows in ((-3.1, -1.1, 3, (2,)), (1.1, 3.1, 3, (1,))):
         swag(m, (x1, rail[0], rail[1]), (x2, rail[0], rail[1]), spans, bows=bows, droop=0.08)
+    for (x1, y1), (x2, y2) in itertools.pairwise(ROUND[::3]):
+        swag(m, (x1, y1 - 0.04, rail[1]), (x2, y2 - 0.04, rail[1]), 1, droop=0.04)
 
     for s, seed in ((-1, 0), (1, 3)):
         with m.at(s * 1.35, 0.45):
@@ -53,8 +55,8 @@ def build(m):
     for k, (x1, x2) in enumerate(itertools.pairwise(hooks)):
         swag(m, (x1, D / 2 - 0.08, H + 0.1), (x2, D / 2 - 0.08, H + 0.1), 1, bows=(1,) if k == 2 else (), droop=0.1)
 
-    # A wreath over the door upstairs, below the flags.
-    with m.at(-2.45, D / 2 - 0.03, UP + 1.25):
+    # A wreath over the doors, on the balcony.
+    with m.at(DOOR, EDGE - 0.02, UP + 0.16):
         wreath(m, 0.14, ribbon=False, baubles=False)
         with m.at(0, -0.08, -0.14):
             room_bow(m, 0.24)

@@ -1,3 +1,4 @@
+import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { curtainAt } from "../sim/play"
 import type { RoomName } from "../sim/rooms"
 import type { Bits } from "./held"
@@ -45,7 +46,32 @@ function curtain(bits: Bits, time: number) {
     }
 }
 
-const PARTS: Partial<Record<RoomName, (bits: Bits, time: number) => void>> = { nightClub: danceFloor, theater: curtain }
+/** The Mall's escalators: how far to either side, where they start and end, how high they go and how wide a step is, as in blender/rooms/mall.py, and how much that is enlarged. */
+const ESCALATORS = { x: 0.75, foot: 0.42, head: -0.74, up: 0.62, wide: 0.5, enlarged: 1.7 }
+
+/** The steps go up on the left and down on the right, each with a yellow edge. */
+function escalators(bits: Bits, time: number) {
+  const { x, foot, head, up, wide, enlarged } = ESCALATORS
+  const half = 0.5 / ESCALATOR.steps
+  for (const side of [-1, 1])
+    for (const share of stepsAt(time)) {
+      const middle = side < 0 ? share : 1 - share
+      // Those at the ends are partly under the floor already.
+      const [front, back] = [Math.max(0, middle - half), Math.min(1, middle + half)]
+      if (back <= front) continue
+      const top = up * Math.min(1, middle) * enlarged - 0.006
+      const [z, deep] = [foot + ((head - foot) * (front + back)) / 2, (foot - head) * (back - front)]
+      bits.add("box", 0x5a626e, side * x * enlarged, top - 0.08, z * enlarged, wide * enlarged, 0.16, deep * enlarged)
+      const edge = (z + deep / 2) * enlarged - 0.012
+      bits.add("box", 0xd0b03a, side * x * enlarged, top - 0.01, edge, wide * enlarged, 0.026, 0.03)
+    }
+}
+
+const PARTS: Partial<Record<RoomName, (bits: Bits, time: number) => void>> = {
+  nightClub: danceFloor,
+  theater: curtain,
+  mall: escalators,
+}
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there. */
 export function addRoomParts(bits: Bits, room: RoomName, time: number) {

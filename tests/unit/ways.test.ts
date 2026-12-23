@@ -61,3 +61,14 @@ test("where the aisle ends in a ring, the way goes the shorter way round, also f
   expect(wayThrough({ aisle: ring }, left)).toEqual([left, top, door])
   expect(wayThrough({ aisle: ring }, door, right)).toEqual([door, top, right])
 })
+
+test("where a ring goes up or down, it is followed only the way it goes, however long that is", () => {
+  const [door, foot, head, far, top, bottom] = [at(-3, 5), at(-1, 2), at(-1, 0, 1), at(0, -1, 1), at(1, 0, 1), at(1, 2)]
+  const ring = [door, foot, head, far, top, bottom, foot]
+  expect(wayThrough({ aisle: ring }, foot, top)).toEqual([foot, head, far, top])
+  expect(wayThrough({ aisle: ring }, bottom, top)).toEqual([bottom, foot, head, far, top])
+  expect(wayThrough({ aisle: ring }, head, foot)).toEqual([head, far, top, bottom, foot])
+  expect(wayThrough({ aisle: ring }, head)).toEqual([head, far, top, bottom, foot, door])
+  expect(wayThrough({ aisle: ring }, top, head)).toEqual([top, far, head]) // on one floor both ways are open
+  expect(wayThrough({ aisle: ring }, foot, bottom)).toEqual([foot, bottom])
+})

@@ -137,7 +137,7 @@ class Model:
             self.spot(f"stairs_{name}", *point)
 
     def side_way(self, name, *points):
-        """A way that leads off the aisle on the floor, to places that can't be reached straight from it."""
+        """A way that leads off the aisle on the same floor, to places that can't be reached straight from it."""
         self.stairs(name, *points)
 
     def lane(self, name, start, near, far, out):
