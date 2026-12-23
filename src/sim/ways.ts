@@ -6,7 +6,7 @@ type Table = Point3 & { radius: number }
 
 /** What there is to walk along, up and around. */
 export interface Floor {
-  /** The line penguins walk along. It starts out of sight, beyond the door. */
+  /** The line penguins walk along. It starts out of sight, beyond the door, and may end in a ring, where it comes to a point again. */
   aisle: Point3[]
   /** What is round and in the way, which they walk around. */
   tables?: Table[]
@@ -24,7 +24,7 @@ export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Poi
   let [down, up] = [offAisle(aisle, stairs, from), to ? offAisle(aisle, stairs, to) : []]
   const first = aisle.indexOf(nearest(aisle, down[0] ?? from))
   const end = to ? aisle.indexOf(nearest(aisle, up[0] ?? to)) : 0
-  let along = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+  let along = alongAisle(aisle, first, end)
   // Between two places on the same way it isn't followed back to the aisle.
   const shared = down.filter((point, i) => point === up[i]).length
   if (shared > 0) [down, along, up] = [down.slice(shared), [down[shared - 1]!], up.slice(shared)]
@@ -37,6 +37,28 @@ export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Poi
   if (to) way.pop()
   return way
 }
+
+/** The points of the aisle from one of them to another, the shorter way round if it ends in a ring. */
+function alongAisle(aisle: Point3[], first: number, end: number): Point3[] {
+  const [from, to] = [Math.min(first, end), Math.max(first, end)]
+  let points = aisle.slice(from, to + 1)
+  const joint = aisle.findIndex((point) => isSamePlace(point, aisle.at(-1)!))
+  if (joint < aisle.length - 1 && to > joint) {
+    const start = Math.max(from, joint)
+    const line = aisle.slice(from, start)
+    const [oneWay, otherWay] = [
+      aisle.slice(start, to + 1),
+      [...aisle.slice(joint, start + 1).toReversed(), ...aisle.slice(to, -1).toReversed()],
+    ]
+    points = [...line, ...(lengthOf(oneWay) <= lengthOf(otherWay) ? oneWay : otherWay)]
+  }
+  return first <= end ? points : points.toReversed()
+}
+
+export const isSamePlace = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01
+
+const lengthOf = (points: Point3[]) =>
+  points.slice(1).reduce((sum, { x, z }, i) => sum + Math.hypot(x - points[i]!.x, z - points[i]!.z), 0)
 
 const isFlat = (flight: Point3[]) => flight.at(-1)!.y < ON_STAGE
 

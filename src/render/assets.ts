@@ -186,6 +186,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
       if (kind === "petHome") plan.pets.push(place)
+      else if (kind === "lift") plan.lift = place
       else if (kind === "petFloor") plan.pets.push({ ...place, roams: PLAY_FLOOR })
       else if (kind === "petRacer") plan.pets.push({ ...place, round })
       else if (kind === "petRound")

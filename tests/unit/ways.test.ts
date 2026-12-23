@@ -49,3 +49,15 @@ test("a place on a stage is reached by its nearest stairs, and left by them", ()
   expect(wayThrough({ aisle, stairs }, at(0, 0), at(6.5, 3, 0.5)).slice(-2)).toEqual(stairs[1])
   expect(wayThrough({ aisle, stairs }, at(3.5, 3, 0.5)).slice(0, 2)).toEqual(stairs[0]!.toReversed())
 })
+
+test("where the aisle ends in a ring, the way goes the shorter way round, also from the door", () => {
+  const [door, top, right, bottom, left] = [at(0, -6), at(0, -4), at(3, 0), at(0, 4), at(-3, 0)]
+  const ring = [door, top, right, bottom, left, top]
+  expect(wayThrough({ aisle: ring }, right, left)).toHaveLength(3)
+  expect(wayThrough({ aisle: ring }, top, left)).toEqual([top, left])
+  expect(wayThrough({ aisle: ring }, left, top)).toEqual([left, top])
+  expect(wayThrough({ aisle: ring }, at(-0.1, 4.1), top)).toHaveLength(3)
+  expect(wayThrough({ aisle: ring }, door, left)).toEqual([door, top, left])
+  expect(wayThrough({ aisle: ring }, left)).toEqual([left, top, door])
+  expect(wayThrough({ aisle: ring }, door, right)).toEqual([door, top, right])
+})

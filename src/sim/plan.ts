@@ -16,6 +16,8 @@ export type Gear =
   | "skateboard"
   | "surfboard"
   | "pizza"
+  | "trolley"
+  | "luggage"
   | "mug"
   | "jackhammer"
   | "guitar"
@@ -93,8 +95,8 @@ export interface Trace {
  */
 export type Headcount = readonly [least: number, most: number]
 
-/** A waiter's apron, the costume of the snowman in the play, or an outfit of the fashion show. */
-export type Costume = "apron" | "snowman" | "dandy" | "party" | "diva" | "royal" | "movie"
+/** A waiter's apron, a bellhop's cap and buttons, the costume of the snowman in the play, or an outfit of the fashion show. */
+export type Costume = "apron" | "bellhop" | "snowman" | "dandy" | "party" | "diva" | "royal" | "movie"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

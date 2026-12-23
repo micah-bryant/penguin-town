@@ -203,6 +203,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
         "lead",
         "guard",
         "cook",
+        "bellhop",
         "wait",
         "master",
         "teach",

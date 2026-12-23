@@ -1007,7 +1007,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo"] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
+test.each(["spa", "igloo", "hotel"] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
   const [at, other] = [
@@ -1152,4 +1152,53 @@ test("in the Pet Shop's first picture, no pet that somebody pets hangs in the ai
       if (rest?.pose === "pet" && pet) heights.push(pet.y - toY)
   expect(heights.length).toBeGreaterThan(200)
   expect(Math.max(...heights)).toBeLessThan(0.035)
+})
+
+test("in the Hotel, the bellhop takes luggage to the lift and the empty trolley back, over and over", async () => {
+  const { plan } = await loadRoom("hotel")
+  const visitors = new Visitors(plan, ROOMS.hotel!)
+  const bellhop = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("bellhop"))!
+  const seen: string[] = []
+  const { crowd, draw } = layer()
+  const at = new THREE.Vector3()
+  /** How many pieces are drawn of its trolley, luggage, cap and buttons. */
+  const pieces = { luggage: new Set<number>(), trolley: new Set<number>() }
+  watch(visitors, 300, () => {
+    if (!bellhop.rest && bellhop.length < 0.02) return // it has just stopped, or sets off
+    draw(visitors)
+    visitors.locate(bellhop, at)
+    const near = crowd.bits.meshes.flatMap(drawn).filter((piece) => piece.distanceTo(at) < 0.95)
+    pieces[currentStep(bellhop)!.gear as "luggage" | "trolley"].add(near.length)
+    const isAtLift = Math.hypot(bellhop.toX - plan.lift!.x, bellhop.toZ - plan.lift!.z) < 0.01
+    const now = `${currentStep(bellhop)!.gear} ${bellhop.rest ? (isAtLift ? "at the lift" : "at the door") : "on the way"}`
+    if (now !== seen.at(-1)) seen.push(now)
+  })
+  const round = ["luggage at the door", "luggage on the way", "trolley at the lift", "trolley on the way"]
+  expect(seen.length).toBeGreaterThan(24)
+  for (const [i, each] of seen.entries()) expect(each).toBe(round[i % 4])
+  expect(pieces).toEqual({ luggage: new Set([19]), trolley: new Set([16]) })
+})
+
+test("in the Hotel, the trolley goes through nobody who is busy, and pets that are petted stay on top of their beds", async () => {
+  const { plan } = await loadRoom("hotel")
+  const visitors = new Visitors(plan, ROOMS.hotel!)
+  const bellhop = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("bellhop"))!
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  let petted = 0
+  const check = () => {
+    visitors.locate(bellhop, at)
+    const [sin, cos] = [Math.sin(bellhop.heading), Math.cos(bellhop.heading)]
+    for (const { rest, toX, toZ, outing, pet } of visitors.all) {
+      if (!rest || rest === bellhop.rest || outing!.hangout.key === AWAY) continue
+      const [x, z] = [toX - at.x, toZ - at.z]
+      const [aside, ahead] = [Math.abs(x * cos - z * sin), x * sin + z * cos]
+      if (aside < 0.27 && ahead > 0 && ahead < 0.82) wrong.add(outing!.hangout.key)
+      if (rest.pose === "pet" && pet && ++petted && pet.home!.y - pet.y > 0.05) wrong.add("a pet in the rim")
+    }
+  }
+  check() // the first picture is the only one with less motion
+  watch(visitors, 1800, check)
+  expect(petted).toBeGreaterThan(1000)
+  expect([...wrong]).toEqual([])
 })

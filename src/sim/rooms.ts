@@ -79,6 +79,7 @@ const ACTIVITIES = {
   master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
+  bellhop: { seconds: Infinity, pose: "stand", gear: "luggage", wears: "bellhop" },
 } satisfies Record<string, ActivityEntry>
 
 export type Activity = keyof typeof ACTIVITIES
@@ -243,9 +244,10 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       { to: "rooftop", label: "Lift to the roof" },
     ],
     visits: [
-      ["order", "sleep"],
-      ["order", "eat"],
+      ["order", "pet", "drink"],
+      ["order", "sit", "drink"],
       ["chat", "order", "sit"],
+      ["pet", "sit"],
     ],
   },
   skiLodge: {

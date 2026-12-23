@@ -175,6 +175,7 @@ export const OPPONENT = 0.87
 
 const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
+const BRASS = 0xd9a514
 const [DOUGH, CRUST, CHEESE] = [0xf3dfb2, 0xd9a355, 0xf2c443]
 
 /** A flame, a splash or a snowball, so big. */
@@ -566,4 +567,17 @@ export function addJackhammer(bits: Bits, place: Place, time: number) {
 
 export function addSurfboard(bits: Bits, place: Place) {
   bits.from(place).add("ball", 0xf2c43a, 0, 0.03, 0, 0.3, 0.06, 0.8)
+}
+
+/** A golden trolley before whoever pushes it, with luggage on it or none. */
+export function addTrolley(bits: Bits, place: Place, isLoaded: boolean) {
+  bits.from(place)
+  bits.add("box", BRASS, 0, 0.09, 0.48, 0.34, 0.03, 0.46)
+  for (const side of [-0.13, 0.13]) for (const ahead of [0.31, 0.65]) bits.add("ball", HOLE, side, 0.04, ahead, 0.07)
+  for (const ahead of [0.27, 0.69]) bits.add("stick", BRASS, 0, 0.09, ahead, 0.028, 0.6)
+  bits.add("box", BRASS, 0, 0.7, 0.48, 0.03, 0.03, 0.45)
+  if (!isLoaded) return
+  bits.add("box", 0xa8562e, 0, 0.21, 0.47, 0.27, 0.2, 0.33)
+  bits.add("box", 0x3f6f8a, 0.01, 0.37, 0.48, 0.22, 0.13, 0.26, 0, 0.2)
+  bits.add("box", 0x8a5ac0, -0.02, 0.47, 0.47, 0.17, 0.08, 0.2, 0, -0.25)
 }

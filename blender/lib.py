@@ -127,7 +127,7 @@ class Model:
         self.spot(f"door_{room}", x, y, z)
 
     def aisle(self, *points):
-        """The line penguins walk along between spots. It starts where they come in."""
+        """The line penguins walk along between spots. It starts where they come in. It ends in a ring if it comes to one of its points again."""
         for point in points:
             self.spot("aisle", *point)
 

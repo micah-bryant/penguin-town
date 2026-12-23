@@ -1,7 +1,7 @@
 """The hotel lobby at Christmas, dressed in the style of the original's rooms at its Christmas parties: lit garland
 winding up the two columns by the entrance and over the reception and coat check signs, the topiaries by the
 columns lit like little trees with stars on top, a wreath beside the lift, presents by the columns and a Santa hat
-hung on the luggage trolley."""
+on the pet in the fountain."""
 
 import math
 
@@ -40,8 +40,8 @@ def build(m):
             with m.at(BALLS[-1][0], BALLS[-1][1], BALLS[-1][2] + BALLS[-1][3] + 0.08):
                 star(m, 0.08)
 
-        # A present between the column and the topiary.
-        with m.at(s * 0.95, 1.72, turn=s * 15):
+        # A present before the column, clear of the trolley.
+        with m.at(s * 0.68, 1.69, turn=s * 15):
             gift(m, 0.15, 0.15, 0.11, RED if s < 0 else "#2f7fe6", GOLD if s < 0 else FUR)
 
     # Garland over each sign, from lamp to lamp (signs 1.35 wide, 1.5 up, with lamps 0.8 either side).
@@ -53,6 +53,6 @@ def build(m):
     with m.at(-W / 2, 1.38, 1.65, turn=90), m.at(y=-0.045):
         wreath(m, 0.1)
 
-    # A Santa hat hung on top of the luggage trolley's handle.
-    with m.at(-1.12, 1.15, turn=25), m.at(0, 0, 0.8, tilt=-10):
-        santa_hat(m, 0.07)
+    # A Santa hat on the hair of the pet in the fountain.
+    with m.at(0.03, 0.1, 0.88, tilt=-8, lean=9):
+        santa_hat(m, 0.17)

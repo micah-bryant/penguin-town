@@ -745,6 +745,12 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = stance.rightOut = 0.15 - fun * 0.35 // before the belly, clear of those beside it
     stance.lean = Math.sin(time * 1.3) * 0.03
   },
+  /** Pushing a trolley. */
+  cart(time, stance) {
+    waddle(time * 1.7, stance)
+    stance.leftForward = stance.rightForward = 1.15
+    stance.bow = 0.14
+  },
   /** Startled in its seat, flippers before its eyes. */
   gasp(time, stance) {
     sit(stance)

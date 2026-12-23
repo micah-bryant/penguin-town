@@ -11,6 +11,7 @@ import {
   addRolled,
   addSnowball,
   addSurfboard,
+  addTrolley,
   addTrace,
   addVolleyball,
   Bits,
@@ -216,6 +217,8 @@ export class CrowdLayer {
       if (pose === "walk") addPizza(slices, this.#where, PIZZA_IN_FLIPPER, 0)
       if (pose === "eat") addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
     },
+    trolley: () => addTrolley(this.bits, this.#where, false),
+    luggage: () => addTrolley(this.bits, this.#where, true),
     // The pose of drinking has a mug of its own, which goes up and down.
     mug: (pose) => {
       if (pose === "walk") this.#add("mug", IN_FLIPPER)

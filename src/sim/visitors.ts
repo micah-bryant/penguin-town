@@ -1,12 +1,12 @@
 import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
 import { PET_COLORS, petAt, type PetHome } from "./pets"
-import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
+import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 import { teach } from "./lessons"
 import { play } from "./play"
 import { attend } from "./salon"
 import { show } from "./show"
-import { type Floor, nearest, wayThrough } from "./ways"
+import { isSamePlace, type Floor, nearest, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
 export interface Spot extends Point3 {
@@ -22,6 +22,8 @@ export interface RoomPlan extends Floor {
   spots: Spot[]
   /** The lanes of a pool. */
   lanes?: Lane[]
+  /** Where the bellhop takes luggage. */
+  lift?: Point3 & { heading: number }
   /** Where pets live. */
   pets: PetHome[]
 }
@@ -36,8 +38,8 @@ type Rules = Pick<
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, stairs, the lanes of a pool, and tables to walk around. */
-export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane", "table"]
+ * for that, stairs, the lanes of a pool, tables to walk around, and where the bellhop goes. */
+export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane", "table", "lift"]
 
 const WALKING_SPEED = 1.7
 /** How far behind the start of a lane penguins step up onto the edge of the pool. */
@@ -49,6 +51,8 @@ export const APPLAUSE = 9
 const AT_TABLE = 0.95
 /** How long the waiter is at the counter between two guests, at least. */
 const AT_COUNTER = 1
+/** How long the bellhop waits at the door for the next luggage, in seconds. */
+const AT_DOOR = 7
 /** How long two who race wait at the start once both are there, in seconds. */
 const COUNTDOWN = 2.2
 /** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
@@ -148,6 +152,7 @@ export class Visitors extends Cast {
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()
+    this.#carry()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
@@ -343,30 +348,43 @@ export class Visitors extends Cast {
       const share = Math.max(0, 1 - AT_TABLE / far)
       const beside = { x: last.x + (table.x - last.x) * share, y: last.y, z: last.z + (table.z - last.z) * share }
       const heading = Math.atan2(table.x - beside.x, table.z - beside.z)
-      const [there, home]: Step[] = [
-        { ...beside, stay: { pose: "stand", seconds: 1.4, heading } }, // the pizza is on the table by then
-        { x: post.x, y: post.y, z: post.z, stay: { pose: "stand", seconds: Infinity, heading: post.heading } },
-      ]
-      waiter.outing = {
-        hangout: {
-          ...waiter.outing!.hangout,
-          steps: [
-            ...[...way, beside].map(({ x, y, z }): Step => ({ x, y, z, gear: "pizza" })),
-            there!,
-            ...way.toReversed(),
-            home!,
-          ],
-        },
-        step: -1,
-      }
-      waiter.rest = undefined
-      this.onward(waiter)
+      // The pizza is on the table by the time it stands there.
+      const there: Step = { ...beside, stay: { pose: "stand", seconds: 1.4, heading } }
+      const home: Step = { ...at(post), stay: { pose: "stand", seconds: Infinity, heading: post.heading } }
+      this.#errand(waiter, [
+        ...[...way, beside].map(({ x, y, z }): Step => ({ x, y, z, gear: "pizza" })),
+        there,
+        ...way.toReversed(),
+        home,
+      ])
     } else if (waiter.rest && this.#served) {
       const eating = { pose: "eat", seconds: activityEntry("eat").seconds } as const
       Object.assign(currentStep(this.#served)!.stay!, eating) // by which the pizza gets less
       Object.assign(this.#served.rest!, eating, { time: 0 })
       this.#served = undefined
     }
+  }
+
+  /** The bellhop takes the luggage of those who come from the door to the lift, and the empty trolley back. */
+  #carry() {
+    const { lift } = this.#plan
+    if (!lift) return
+    const [bellhop, post] = [...this.#spots].find(([, { activity }]) => activity === "bellhop") ?? []
+    if (!bellhop || !post || bellhop.rest?.seconds !== Infinity || bellhop.rest.time < AT_DOOR) return
+    const way = wayThrough(this.#plan, post, lift)
+    this.#errand(bellhop, [
+      ...[...way, lift].map(pushing("luggage")),
+      { ...at(lift), gear: "trolley", stay: { pose: "stand", seconds: 5, heading: lift.heading } },
+      ...[...way.toReversed(), post].map(pushing("trolley")),
+      { ...at(post), gear: "luggage", stay: { pose: "stand", seconds: Infinity, heading: post.heading } },
+    ])
+  }
+
+  /** Sends somebody who belongs to the room off at once, on a way that ends where it began. */
+  #errand(walker: Walker, steps: Step[]) {
+    walker.outing = { hangout: { ...walker.outing!.hangout, steps }, step: -1 }
+    walker.rest = undefined
+    this.onward(walker)
   }
 
   /** The way out, and a break out of sight. */
@@ -438,7 +456,11 @@ const hopOver = (from: Point3, to: Point3, high: number): Step[] => [
   { ...to, gait: "hop", speed: 2 },
 ]
 
-const isSamePlace = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01
+const at = ({ x, y, z }: Point3): Point3 => ({ x, y, z })
+
+const pushing =
+  (gear: Gear) =>
+  ({ x, y, z }: Point3): Step => ({ x, y, z, gait: "cart", gear })
 
 /** What a penguin on a break is doing. */
 export const AWAY = "away"
