@@ -11,6 +11,7 @@ import {
   type Vector,
   type Visit,
   walk,
+  withCompany,
 } from "../plan"
 
 // The Snow Forts, the Ice Rink and Sled Mountain.
@@ -120,8 +121,12 @@ function halfUp([x, y, up = 0]: Point): Vector {
   return [x / length, y / length, (up + 1) / length]
 }
 
-/** Throws snowballs at the middle of the penguin on another spot. */
-const throwAt = (from: Point, [x, y, up = 0]: Point): Plan => stayAt(from, "throw", 25, [x, y, up + 0.17])
+/**
+ * Throws snowballs at the middle of the penguin on another spot, which is there on the visit of that number, for as long as
+ * MEETINGS says.
+ */
+const throwAt = (from: Point, [x, y, up = 0]: Point, company: number): Plan =>
+  withCompany(stayAt(from, "throw", 25, [x, y, up + 0.17]), company)
 
 /** Where two penguins throw snowballs at each other on Sled Mountain's summit. */
 const [LEFT_THROWER, RIGHT_THROWER]: [Point, Point] = [
@@ -217,10 +222,10 @@ export const SNOW: Plans = {
     ways: [{ door: [0, -3.5], via: [] }],
     hub: [0.3, -2.72],
     visits: [
-      { way: INTO_RED_FORT, doing: [throwAt(RED_THROWERS[0]!, BLUE_THROWERS[0]!)] },
-      { way: [PAST_THE_TURRET, walk(-0.6, -2.62)], doing: [throwAt(RED_THROWERS[1]!, BLUE_THROWERS[1]!)] },
-      { way: [...PAST_RED_FORT, ...BEHIND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[0]!, RED_THROWERS[0]!)] },
-      { way: [...PAST_RED_FORT, ...ROUND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[1]!, RED_THROWERS[1]!)] },
+      { way: INTO_RED_FORT, doing: [throwAt(RED_THROWERS[0]!, BLUE_THROWERS[0]!, 2)] },
+      { way: [PAST_THE_TURRET, walk(-0.6, -2.62)], doing: [throwAt(RED_THROWERS[1]!, BLUE_THROWERS[1]!, 3)] },
+      { way: [...PAST_RED_FORT, ...BEHIND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[0]!, RED_THROWERS[0]!, 0)] },
+      { way: [...PAST_RED_FORT, ...ROUND_BLUE_FORT], doing: [throwAt(BLUE_THROWERS[1]!, RED_THROWERS[1]!, 1)] },
       { way: PAST_RED_FORT, doing: [stayAt([1, -1], "throw", 20, TARGET)] },
     ],
   },
@@ -249,8 +254,8 @@ export const SNOW: Plans = {
     hub: [2.75, -3.1],
     visits: [
       sledRuns(RUNS[0]!, ON_THE_BENCH),
-      sledRuns(RUNS[1]!, [throwAt(LEFT_THROWER, RIGHT_THROWER)]),
-      sledRuns(RUNS[2]!, [throwAt(RIGHT_THROWER, LEFT_THROWER)]),
+      sledRuns(RUNS[1]!, [throwAt(LEFT_THROWER, RIGHT_THROWER, 2)]),
+      sledRuns(RUNS[2]!, [throwAt(RIGHT_THROWER, LEFT_THROWER, 1)]),
     ],
   },
 }

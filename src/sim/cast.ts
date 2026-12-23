@@ -1,4 +1,5 @@
 import { SEA_LEVEL } from "./coast"
+import { meetingAt } from "./company"
 import { hop, land, movePet, type Pet, petAt, PET_COLORS, playOn, turnPet, waitAtHome, TRICK_CHANCE } from "./pets"
 import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
 import { type Pose, RALLY } from "./pose"
@@ -51,6 +52,11 @@ export interface Rest {
   hitUp?: number | undefined
 }
 
+/**
+ * How much later the one of two leaves than the other, in seconds. In much less, the first may just be passing the place
+ * of the second on a detour, and then they walk away as one.
+ */
+const PARTING = 2.6
 /** How far behind a penguin its pet stays, in tiles. */
 export const PET_DISTANCE = 0.36
 /** How far around a pet others have to be for it to get out its toy. */
@@ -81,6 +87,8 @@ export abstract class Cast {
   /** How high the water is that they swim in. */
   readonly water: number = SEA_LEVEL
   protected together: Together[] = []
+  /** The stays of those who have found company. */
+  readonly #met = new WeakSet<Rest>()
 
   /**
    * Says where a penguin goes next that has just got to a tile, while it strolls or is on its way to something. The step it
@@ -92,9 +100,14 @@ export abstract class Cast {
 
   /** What there is to see to now and then. */
   protected everySecond() {}
+  /** Sends somebody who is free to do this, so that whoever does the other half of it isn't alone. */
+  protected abstract call(key: string): void
 
   advance(seconds: number) {
-    if (Math.floor(this.clock) !== Math.floor(this.clock + seconds)) this.everySecond()
+    if (Math.floor(this.clock) !== Math.floor(this.clock + seconds)) {
+      this.everySecond()
+      for (const { company, calls } of this.#lonely()) if (Math.random() < calls) this.call(company)
+    }
     this.clock += seconds
     for (const each of this.together) each.advance(seconds, this.all)
     this.#melt(seconds)
@@ -109,6 +122,55 @@ export abstract class Cast {
     for (const walker of this.all) {
       this.#advance(walker, seconds)
       if (walker.pet) this.#bringPet(walker, walker.pet, seconds)
+    }
+    this.meet()
+  }
+
+  /** What is needed for those who can't or shouldn't do something alone, by its key, and how eagerly they call for that. */
+  #lonely(): { company: string; calls: number }[] {
+    const taken = new Set(this.all.map(({ outing }) => outing?.hangout.key))
+    return this.all.flatMap((walker) => {
+      const stay = nextTogether(walker)
+      const hasMet = walker.rest !== undefined && this.#met.has(walker.rest)
+      if (!stay || hasMet) return []
+      const missing = stay.company!.filter((key) => !taken.has(key))
+      return missing.map((company) => ({ company, calls: meetingAt(stay)!.calls }))
+    })
+  }
+
+  /** What somebody is needed for right now, by its key. */
+  protected wanted(): Set<string> {
+    return new Set(this.#lonely().map(({ company }) => company))
+  }
+
+  /**
+   * Two who came to do something together do it for as long as it takes from when the second one is there, and leave right
+   * after each other. One is a turn ahead of the other, and neither has a clock below zero, which not every pose can take.
+   */
+  protected meet() {
+    for (const walker of this.all) {
+      const { rest } = walker
+      const stay = rest && currentStep(walker)?.stay
+      const both = meetingAt(stay)?.both
+      if (!rest || !stay || !both) continue
+      const other = this.all.find(({ outing }) => outing?.hangout.key === stay.company![0])
+      const theirs = other?.rest && currentStep(other)?.stay
+      const isThere = theirs?.company?.[0] === walker.outing!.hangout.key
+      rest.pose = isThere ? stay.pose : both.alone
+      if (this.#met.has(rest)) continue
+      if (!isThere) {
+        const isComing = other !== undefined && nextTogether(other) !== undefined
+        rest.seconds = isComing ? both.waits.coming : both.waits.nobody
+        continue
+      }
+      // Those who are at it from the start began a while ago, and go on to the end.
+      const since = Math.min(rest.time, other!.rest!.time)
+      stay.offset = this.clock - since
+      theirs.offset = stay.offset - both.ahead
+      for (const each of [rest, other!.rest!]) {
+        each.seconds = each.time + both.seconds - (since % both.seconds) + (each === rest ? PARTING : 0)
+        this.#met.add(each)
+      }
     }
   }
 
@@ -286,6 +348,10 @@ export abstract class Cast {
     return { ...walker, pet }
   }
 }
+
+/** Where on its way through what it is out to do a penguin needs somebody else, if that is still to come. */
+const nextTogether = ({ outing }: Walker): Stay | undefined =>
+  outing?.hangout.steps.slice(Math.max(0, outing.step)).find(({ stay }) => meetingAt(stay))?.stay
 
 /** Straight up, for a penguin on level ground. */
 const UP: Direction = { x: 0, y: 1, z: 0 }

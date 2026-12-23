@@ -566,6 +566,11 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightOut = during(t, 3, 5.5) * 1.6
     stance.turn = during(t, 3, 5.5) * -0.5
   },
+  /** Walking ahead of visitors with the flag up, for so many tiles. */
+  lead(tiles, stance) {
+    POSES.walk(tiles, stance)
+    stance.leftOut = 1.7
+  },
   /** A chat between two, who take turns: talking with its flippers, then listening with a nod now and then. */
   chat(time, stance) {
     const turn = TURNS.chat

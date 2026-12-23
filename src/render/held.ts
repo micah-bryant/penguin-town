@@ -476,11 +476,8 @@ const HELD: Partial<
     bits.add("box", 0xd9a04a, 0.03, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
     for (const side of [0, 0.05]) bits.add("ball", 0xa8321f, side, up + 0.012, ahead - 0.02 + side * 0.8, 0.035, 0.015)
   },
-  guide(bits, time) {
-    const wave = Math.sin(time * 6) * 0.12
-    bits.add("stick", WOOD, 0.22, 0.3, 0, 0.022, 0.42, 0.022)
-    bits.add("box", RED, 0.32, 0.64, 0, 0.2, 0.13, 0.012, 0, wave)
-  },
+  guide: addFlag,
+  lead: (bits, tiles) => addFlag(bits, tiles * 2),
   hockey: (bits) => addStick(bits, 0),
   shoot: (bits, time) => addStick(bits, Math.max(0, 1 - time / 0.45)),
   celebrate(bits, time) {
@@ -534,6 +531,13 @@ export function addBalloon(bits: Bits, place: Place, time: number) {
   bits.from(place)
   bits.add("stick", PAPER, 0.2, 0.2, 0.08, 0.01, 0.37, 0.01, 0, 0, -lean)
   bits.add("ball", RED, 0.2 + Math.sin(lean) * 0.5, 0.2 + Math.cos(lean) * 0.5, 0.08, 0.27, 0.32)
+}
+
+/** Adds the flag that a guide holds up. */
+function addFlag(bits: Bits, time: number) {
+  const wave = Math.sin(time * 6) * 0.12
+  bits.add("stick", WOOD, 0.22, 0.3, 0, 0.022, 0.42, 0.022)
+  bits.add("box", RED, 0.32, 0.64, 0, 0.2, 0.13, 0.012, 0, wave)
 }
 
 /** Adds a hockey stick that rests on the ice, or that is `raised` in front after a shot. */

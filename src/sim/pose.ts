@@ -63,6 +63,7 @@ export type Pose =
   | "cheer"
   | "talk"
   | "guide"
+  | "lead"
   | "snack"
   | "toast"
   | "read"
@@ -85,5 +86,5 @@ export const RALLY = 2.6
 /** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
 export const DUEL = { round: 6, rounds: 5 }
 
-/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to strike, and to have the other hand of cards. */
-export const TURNS = { chat: 3.2, ponder: 4, fit: 5, swing: 0.45, duel: DUEL.round * DUEL.rounds }
+/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to throw, to strike, and to have the other hand of cards. */
+export const TURNS = { chat: 3.2, ponder: 4, fit: 5, throw: 1.9, swing: 0.45, duel: DUEL.round * DUEL.rounds }

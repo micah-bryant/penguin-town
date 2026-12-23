@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { PENGUINS, REACH } from "../../src/life"
 import { RIDE_SECONDS } from "../../src/sim/boat"
+import { currentStep } from "../../src/sim/cast"
 import { PLAY_SPOTS } from "../../src/sim/layout"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { heightAt, isOpen, TOWN, wayTo } from "../../src/sim/town"
@@ -56,4 +57,33 @@ test("in time, no place on the island gets too many penguins, and none is left w
     }
   }
   expect([...few].filter(([, share]) => share > 0.4)).toEqual([])
+})
+
+test("what takes two is mostly done by two: snowball fights, volleyball and the boat", () => {
+  const { walkers } = settled()
+  const [fights, rallies] = [
+    { alone: 0, both: 0 },
+    { alone: 0, both: 0 },
+  ]
+  let [rides, wasOut] = [0, true]
+  for (let i = 0; i < 9000; i++) {
+    walkers.advance(0.1)
+    const busy = walkers.all.filter(({ outing }) => outing && outing.step >= 0)
+    const doing = (pose: string) =>
+      busy.filter((walker) => walker.rest?.pose === pose && currentStep(walker)?.stay?.company)
+    for (const walker of doing("throw")) {
+      const [other] = currentStep(walker)!.stay!.company!
+      const isThere = doing("throw").some(({ outing }) => outing!.hangout.key === other)
+      fights[isThere ? "both" : "alone"]++
+    }
+    const players = doing("volley").length
+    if (players > 0) rallies[players === 2 ? "both" : "alone"]++
+    const isOut = walkers.sailing !== undefined
+    if (isOut && !wasOut) rides++
+    wasOut = isOut
+  }
+  expect(fights.both).toBeGreaterThan(5000)
+  expect(fights.alone).toBeLessThan(fights.both / 50) // only while the other one is just turning away
+  expect(rallies.both).toBeGreaterThan(rallies.alone)
+  expect(rides).toBeGreaterThan(5) // in 15 minutes
 })

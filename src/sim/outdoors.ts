@@ -134,7 +134,7 @@ function toStep(
     step.normal = { x: (to.x - from.x) / size, y: (to.y - from.y) / size, z: (to.z - from.z) / size }
   }
   if (!stay) return step
-  const { look, pet, partner, aim, aimUp, ...rest } = stay
+  const { look, pet, partner, company, aim, aimUp, ...rest } = stay
   const { heading } = facing(at, look, toIsland)
   const stops = pet?.map(([to, slide]) => Object.assign(toIsland(to), { slide }))
   return {
@@ -146,6 +146,7 @@ function toStep(
       heading,
       pet: stops,
       partner: partner === undefined ? undefined : keyOf(partner),
+      company: company?.map(keyOf),
     },
   }
 }

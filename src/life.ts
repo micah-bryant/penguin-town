@@ -8,7 +8,9 @@ import { LONGEST_STEP, type View } from "./render/scene"
 import { createSnowfall } from "./render/snowfall"
 import { RIDE_SECONDS } from "./sim/boat"
 import { hangoutsAt } from "./sim/outdoors"
-import { PLAY_SPOTS } from "./sim/layout"
+import { PLAY_SPOTS, TOUR_STOPS } from "./sim/layout"
+import type { Hangout } from "./sim/plan"
+import { tourBy } from "./sim/tour"
 import { heightAt, isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
 import { Walkers } from "./sim/walkers"
 
@@ -30,6 +32,13 @@ const MOST_BITS = 600
 /** What penguins have with them that is a model of its own. */
 export const GEAR_MODELS = ["pet", "petGrumpy", "petToothy", "tube", "liftChair", "skateboard", "speedboat"] as const
 export type GearModels = Record<(typeof GEAR_MODELS)[number], Model>
+
+/** The guided tour of the island, clear of what penguins do there. */
+export function islandTour(hangouts: readonly Hangout[]) {
+  const places = TOUR_STOPS.map(({ at, look }) => ({ at, sight: TOWN.find(({ type }) => type === look) }))
+  const busy = hangouts.flatMap(({ steps }) => steps.filter(({ stay }) => stay))
+  return tourBy(places, { isOpen, isOnWay, heightAt, busy, reach: REACH })
+}
 
 /**
  * Everything that only makes the island feel alive: strolling penguins and their pets, and falling snow.
@@ -75,7 +84,8 @@ export function bringToLife(
   }
 
   const rink = TOWN.find(({ type }) => type === "iceRink")
-  walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS, rink)
+  const hangouts = hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo)
+  walkers.settle(PENGUINS, hangouts, RIDE_SECONDS, rink, islandTour(hangouts))
   drawPenguins(0)
   // Nobody moves then, but the view does, and with it who is in it and who is far away.
   if (isStill) return () => drawPenguins(0)

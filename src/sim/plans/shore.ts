@@ -1,7 +1,7 @@
 import { BERTH, BOAT_SIZE, HITCH, KEEL, TUBE_PLACE } from "../boat"
 import { catalogEntry, type ThingType } from "../catalog"
 import { SEA_LEVEL } from "../coast"
-import { aboard, glide, hopTo, type Plans, type Point, stayAt, type Visit, walk } from "../plan"
+import { aboard, glide, hopTo, type Plans, type Point, stayAt, type Visit, walk, withCompany } from "../plan"
 
 // The Cove, the Dock, the Dojo's rock and the Iceberg.
 
@@ -221,7 +221,7 @@ export const SHORE: Plans = {
       // At the wheel: the driver comes aboard in front of the front seats, and steps back onto the cushion.
       {
         way: [...ONTO_PIER, ...intoBoat(-2.45, -1.865)],
-        doing: [aboard(stayAt([-2.45, -2.07, DOCK.boatSeat], "steer", 70, [-2.45, 1]), "wheel")],
+        doing: [withCompany(aboard(stayAt([-2.45, -2.07, DOCK.boatSeat], "steer", 70, [-2.45, 1]), "wheel"), 5)],
       },
       // On the cushions at the stern, by the gap behind the front seats.
       {
@@ -233,7 +233,10 @@ export const SHORE: Plans = {
         way: [...ONTO_PIER, walk(-1.18, -2.52, DOCK.pier), walk(...OFF_PIER)],
         doing: [
           ...hopTo(OFF_PIER, ON_TUBE),
-          aboard(stayAt(ON_TUBE, "tow", 70, [BERTH[0] / BOAT_SIZE, (BERTH[1] - HITCH) / BOAT_SIZE]), "tube"),
+          withCompany(
+            aboard(stayAt(ON_TUBE, "tow", 70, [BERTH[0] / BOAT_SIZE, (BERTH[1] - HITCH) / BOAT_SIZE]), "tube"),
+            3,
+          ),
           ...hopTo(ON_TUBE, OFF_PIER, 0.3),
         ],
       },

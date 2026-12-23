@@ -199,7 +199,7 @@ function grinding(): Visit {
 
 /** Two on either side of the net. Each hits the ball halfway between the hits of the other, or keeps it up alone. */
 const playing = (at: Point, look: Point, partner: number, offset: number): Plan =>
-  staying(stayAt(at, "volley", 30, look), { partner, offset })
+  staying(stayAt(at, "volley", 45, look), { partner, company: [partner], offset })
 const [NEAR_SIDE, FAR_SIDE]: Point[] = [
   [-0.15, -0.62],
   [-0.15, 0.62],
@@ -279,6 +279,14 @@ const upTheLighthouse = (round: number[], out: number, poses: [Pose, number][]):
     stayAt(onGallery(round.at(-1)!, out), pose, seconds, onGallery(round.at(-1)!, 9)),
   ),
 })
+
+/** Where those who go on the guided tour wait before the booth, out of the way of others who come. */
+const GUESTS_AT: Point[] = [
+  [-0.25, -0.92],
+  [0.6, -1.4],
+  [-0.85, -1.35],
+  [-1.02, -0.28],
+]
 
 export const PROPS: Plans = {
   lighthouse: {
@@ -379,14 +387,23 @@ export const PROPS: Plans = {
     ],
   },
   fishDogCart: { ...inFront(0.95), visits: [buying([0.2, -0.95], [-0.1, -0.62], [-0.55, -0.75], 0xdba05a)] },
+  // The guide by the bell, with a flag, and those who wait for the tour.
   toursBooth: {
-    headcount: [1, 3],
+    headcount: [1, 5],
     ...inFront(1.3),
     visits: [
-      // The guide by the bell, with a flag, and two to listen.
-      { way: [walk(0.65, -0.95)], doing: [stayAt([0.62, -0.68], "guide", 45, [0, -1.9])] },
-      { doing: [stayAt([-0.35, -1.1], "stand", 22, [0.62, -0.68]), stayAt([-0.35, -1.1], "wave", 2, [0.62, -0.68])] },
-      { doing: [stayAt([0.15, -1.45], "stand", 25, [0.62, -0.68])] },
+      {
+        way: [walk(0.65, -0.95)],
+        doing: [
+          staying(stayAt([0.62, -0.68], "guide", 200, [0, -1.9]), {
+            tour: "guide",
+            company: GUESTS_AT.map((_, i) => i + 1),
+          }),
+        ],
+      },
+      ...GUESTS_AT.map((at): Visit => ({
+        doing: [staying(stayAt(at, "stand", 200, [0.62, -0.68]), { tour: "guest", company: [0] })],
+      })),
     ],
   },
   picnicBlanket: {

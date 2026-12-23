@@ -1,0 +1,40 @@
+import type { Stay } from "./plan"
+import { type Pose, TURNS } from "./pose"
+
+/** How something is done that takes two or more. */
+interface Meeting {
+  /** The chance in each second that somebody who is free is called to whoever is alone, 1 for at once. */
+  calls: number
+  /** For two who wait for each other. */
+  both?: {
+    /** How long they stay, once both are there. */
+    seconds: number
+    /** By how many seconds one is ahead of the other, for things done in turns. */
+    ahead: number
+    /** How the first one waits, and for how many seconds: while the other one is on its way, and while nobody is. */
+    alone: Pose
+    waits: { coming: number; nobody: number }
+  }
+}
+
+const FOR_A_WHILE = { coming: 60, nobody: 30 }
+
+/** Everything that takes two or more, on the island and in rooms, by what they do. These are plain numbers, tuned by eye. */
+export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
+  chat: { calls: 0.05, both: { seconds: 16, ahead: TURNS.chat, alone: "stand", waits: FOR_A_WHILE } },
+  ponder: { calls: 0.05, both: { seconds: 40, ahead: TURNS.ponder, alone: "sit", waits: { coming: 60, nobody: 40 } } },
+  fit: { calls: 0.05, both: { seconds: 30, ahead: TURNS.fit, alone: "stand", waits: FOR_A_WHILE } },
+  duel: { calls: 0.1, both: { seconds: 30, ahead: TURNS.duel, alone: "stand", waits: FOR_A_WHILE } },
+  // A snowball fight, for which somebody may have to come up a mountain.
+  throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },
+  volley: { calls: 1 },
+  // The boat, which leaves with somebody at the wheel and somebody on the tube: see Crew.
+  steer: { calls: 1 },
+  tow: { calls: 1 },
+  // The guided tour, for which a guide and some guests gather: see Tour.
+  tour: { calls: 0.3 },
+}
+
+/** What takes others at this stay, if anything. */
+export const meetingAt = (stay: Stay | undefined): Meeting | undefined =>
+  stay?.company && MEETINGS[stay.tour ? "tour" : stay.pose]

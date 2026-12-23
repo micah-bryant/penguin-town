@@ -1,10 +1,11 @@
-import { Cast, keepRight, pick, PET_DISTANCE, type Rest, standingAt, type Walker } from "./cast"
+import { Cast, currentStep, keepRight, pick, PET_DISTANCE, type Rest, standingAt, type Walker } from "./cast"
 import { Crew, isBoatTrip } from "./crew"
 import { Match } from "./hockey"
 import type { Thing } from "./layout"
 import { PET_COLORS, petAt } from "./pets"
 import type { Hangout, Point3, Step } from "./plan"
 import type { Pose } from "./pose"
+import { isTour, type Route, Tour } from "./tour"
 
 /** How much penguins like to step on a tile. 0 means they can't. */
 export type Appeal = (x: number, z: number) => number
@@ -34,6 +35,7 @@ export const CROWD = 3
 const ASIDE = 0.16
 /** How near another penguin that is out at something may be to a tile that one wants to stroll to. */
 const ROOM = 0.45
+const NO_TOUR: Route = { tiles: [], stops: new Map() }
 /** Seconds to wait when another penguin stands where it wants to go. */
 const WAIT = 1
 
@@ -47,6 +49,7 @@ export class Walkers extends Cast {
   #hangouts: readonly Hangout[] = []
   #crew = new Crew(0)
   #match = new Match()
+  #tour = new Tour(NO_TOUR)
   /** For each tile a place is entered from, how many steps every tile is from it. */
   readonly #distances = new Map<string, Int32Array>()
 
@@ -61,12 +64,13 @@ export class Walkers extends Cast {
 
   /**
    * Call once, at the start: puts so many penguins on the island, and says what there is to do outdoors. A ride of the
-   * boat, if there is one, takes `rideSeconds`, and hockey is played at the `rink`, if there is one.
+   * boat, if there is one, takes `rideSeconds`, hockey is played at the `rink`, and the guided `tour` goes its way.
    */
-  settle(count: number, hangouts: readonly Hangout[] = [], rideSeconds = 0, rink?: Thing) {
+  settle(count: number, hangouts: readonly Hangout[] = [], rideSeconds = 0, rink?: Thing, tour: Route = NO_TOUR) {
     this.#crew = new Crew(rideSeconds)
     this.#match = new Match(rink)
-    this.together = [this.#crew, this.#match]
+    this.#tour = new Tour(tour)
+    this.together = [this.#crew, this.#match, this.#tour]
     this.#hangouts = hangouts
     this.house(hangouts)
     for (const hangout of hangouts)
@@ -89,6 +93,7 @@ export class Walkers extends Cast {
       this.all.push({ ...standingAt(x, y, z, heading, speed), rest, pet })
     }
     this.#match.advance(0, this.all)
+    this.meet()
   }
 
   /** How many seconds ago the Dock's boat left for a ride, while it is out. Those aboard are where it is. */
@@ -109,7 +114,9 @@ export class Walkers extends Cast {
   /** Between two tiles it goes up or down one step after another. */
   override locate(walker: Walker, at: Point3) {
     super.locate(walker, at)
-    if (walker.fromY !== walker.toY && !walker.outing) at.y = this.#heightAt(at.x, at.z)
+    const isOnTiles = walker.fromY !== walker.toY && !walker.outing
+    if (isOnTiles || (walker.rest?.seconds === Infinity && currentStep(walker)?.stay?.tour))
+      at.y = this.#heightAt(at.x, at.z)
   }
 
   /** Keeps to the right while another penguin comes toward it from tile to tile, and else to the middle. */
@@ -124,8 +131,8 @@ export class Walkers extends Cast {
     walker.length = 1
     if (outing) {
       const { door } = outing.hangout
-      // Without the boat there, it strolls on.
-      if (this.sailing !== undefined && isBoatTrip(outing.hangout)) walker.outing = undefined
+      // Without the boat or the guide there, it strolls on.
+      if (this.#hasLeft(outing.hangout)) walker.outing = undefined
       else if (door!.x === x && door!.z === z) return this.onward(walker)
     } else if (Math.random() < OUTING_CHANCE) this.#setOff(walker)
     else if (Math.random() < REST_CHANCE && this.#isRoomy(walker)) return this.#rest(walker)
@@ -252,8 +259,21 @@ export class Walkers extends Cast {
   /** Where there are too few, the nearest penguin that isn't out to do anything yet goes there. */
   protected override everySecond() {
     const wanting = this.#wanting().filter(({ door }) => door)
-    if (wanting.length === 0) return
-    const hangout = pick(wanting)
+    if (wanting.length > 0) this.#send(pick(wanting))
+  }
+
+  /** The nearest penguin that isn't out to do anything yet comes, unless the boat or the tour has left. */
+  protected call(key: string) {
+    const hangout = this.#freeHangouts().find((each) => each.key === key)
+    if (hangout && !this.#hasLeft(hangout)) this.#send(hangout)
+  }
+
+  /** Whether this is a trip of the boat or the tour, which is out. */
+  #hasLeft(hangout: Hangout): boolean {
+    return (this.sailing !== undefined && isBoatTrip(hangout)) || (this.#tour.isOut && isTour(hangout))
+  }
+
+  #send(hangout: Hangout) {
     const distances = this.#distances.get(doorKey(hangout))!
     let nearest: { walker: Walker; steps: number } | undefined
     for (const walker of this.all) {
@@ -267,6 +287,9 @@ export class Walkers extends Cast {
   /** For a new penguin: a free place that can't be walked to, or where there are too few, else sometimes another. */
   #startingOuting(): { hangout: Hangout; step: number } | undefined {
     const canStart = (hangout: Hangout) => startsOf(hangout).length > 0
+    const wanted = this.wanted()
+    const company = this.#freeHangouts().find(({ key }) => wanted.has(key))
+    if (company) return { hangout: company, step: company.steps.findIndex(({ stay }) => stay?.company !== undefined) }
     const free = this.#freeHangouts().filter(canStart)
     const stranded = free.filter((hangout) => !hangout.door)
     const wanting = stranded.length > 0 ? stranded : this.#wanting().filter(canStart)
@@ -328,8 +351,9 @@ const isLeaving = (steps: readonly Step[], step: number) => {
   return last >= 0 && step > last
 }
 
-/** Whether it is on its way from tile to tile. */
-const isStrolling = ({ rest, outing }: Walker) => !rest && (outing?.step ?? -1) < 0
+/** Whether it is on its way from tile to tile, by itself or on the tour. */
+const isStrolling = ({ rest, outing }: Walker) =>
+  rest ? rest.pose === "walk" || rest.pose === "lead" : (outing?.step ?? -1) < 0
 
 /** Whether two penguins walk toward each other or past each other, each from tile to tile. */
 const isPassing = (walker: Walker, other: Walker) =>

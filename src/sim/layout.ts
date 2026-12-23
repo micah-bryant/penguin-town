@@ -396,6 +396,31 @@ export const AT_CHRISTMAS: readonly Thing[] = [
   at("logCabin", 20.2, 17),
 ]
 
+/**
+ * Where the guided tour goes: by which tiles, and what it stops to look at from there. It begins and ends by its booth, and
+ * goes back the way it came only where there is no other.
+ */
+export const TOUR_STOPS: readonly { at: readonly [x: number, z: number]; look?: ThingType }[] = [
+  { at: [-17, -4] },
+  { at: [-18, -6], look: "sledMountain" },
+  { at: [-3, -5] },
+  { at: [-3, -10] },
+  { at: [-5, -11], look: "iceRink" },
+  { at: [-4, -9] },
+  { at: [-2, -2], look: "snowForts" },
+  { at: [12, -3], look: "petPark" },
+  { at: [16, -5], look: "school" },
+  { at: [15, -3] },
+  { at: [16, 9], look: "mall" },
+  { at: [25, 10], look: "cove" },
+  { at: [10, 15], look: "forestCave" },
+  { at: [-4, 15], look: "igloo" },
+  { at: [-17, 16], look: "dock" },
+  { at: [-12, 6], look: "nightClub" },
+  { at: [-25, 3], look: "lighthouse" },
+  { at: [-20, -3] },
+]
+
 const play = (type: Play, x: number, z: number, turn = 0): PlaySpot => ({ type, x, z, turn })
 
 /** A spot on the edge of the snow, so many degrees round the island from the east by the south, facing the sea. */

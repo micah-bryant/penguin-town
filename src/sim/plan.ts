@@ -70,6 +70,10 @@ export interface Stay {
   offset?: number | undefined
   /** What it is that the other one of a pair does, by the key of that. */
   partner?: string | undefined
+  /** What others do together with it, by the keys of that: see MEETINGS. */
+  company?: readonly string[] | undefined
+  /** What it is on the guided tour, for which it waits there: see Tour. */
+  tour?: "guide" | "guest" | undefined
   /** Where on the table before it its food is, seen from the penguin. */
   table?: { ahead: number; up: number } | undefined
   /** Shown above it when it starts. */
@@ -140,11 +144,12 @@ export type Point = readonly [x: number, y: number, up?: number]
 export type Plan = Omit<Step, "x" | "y" | "z" | "normal" | "stay"> & {
   at: Point
   normal?: Point
-  stay?: Omit<Stay, "heading" | "pet" | "partner"> & {
+  stay?: Omit<Stay, "heading" | "pet" | "partner" | "company"> & {
     look: Point
     pet?: PetPlan[] | undefined
     /** The number of the other one's visit. */
     partner?: number
+    company?: readonly number[]
   }
 }
 /** A point on a pet's way, and how fast it slides there if it doesn't hop. */
@@ -209,6 +214,9 @@ export function stayAt(at: Point, pose: Pose, seconds: number, look: Point): Pla
  */
 export const playAt = (at: Point, seconds: number, pet: Point, route?: PetPlan[]): Plan =>
   withPet(stayAt(at, "pet", seconds, pet), route)
+
+/** Does it with those who are there on the visits of these numbers. */
+export const withCompany = (plan: Plan, ...company: number[]): Plan => ({ ...plan, stay: { ...plan.stay!, company } })
 
 /** Sits in the boat, or on the tube behind it. */
 export const aboard = (plan: Plan, part: Stay["aboard"]): Plan => ({ ...plan, stay: { ...plan.stay!, aboard: part } })

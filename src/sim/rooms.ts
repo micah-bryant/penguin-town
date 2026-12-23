@@ -1,17 +1,17 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { type Pose, TURNS } from "./pose"
+import type { Pose } from "./pose"
 
 interface ActivityEntry {
+  /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
   seconds: number
   pose: Pose
   /** Shown above the penguin when it starts. */
   bubble?: string
   /** All in the room who do this keep the same time. */
   inTime?: true
-  /** Done by two who face each other, in turns of so many seconds. `alone` is how one waits for the other. */
-  turns?: number
-  alone?: Pose
+  /** Done by two who face each other: see MEETINGS. */
+  forTwo?: true
   /** What it does between two songs at a concert. */
   between?: Pose
   /** With a pet in its lap. */
@@ -32,12 +32,12 @@ const ACTIVITIES = {
   buyLunch: { seconds: 4, pose: "stand", bubble: "🍔" },
   lunch: { seconds: 35, pose: "munch", gear: "tray" },
   browse: { seconds: 5, pose: "stand" },
-  tryHat: { seconds: 30, pose: "fit", bubble: "🎩", turns: TURNS.fit, alone: "stand" },
+  tryHat: { seconds: 30, pose: "fit", bubble: "🎩", forTwo: true },
   balloon: { seconds: 20, pose: "stand", bubble: "🎈", gear: "balloon", takesHome: true },
   parcels: { seconds: 24, pose: "sit", gear: "parcels", takesHome: true },
   sit: { seconds: 16, pose: "sit" },
   read: { seconds: 25, pose: "read" },
-  game: { seconds: 40, pose: "ponder", bubble: "🎲", turns: TURNS.ponder, alone: "sit" },
+  game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
@@ -54,11 +54,11 @@ const ACTIVITIES = {
   guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar", inTime: true, between: "bow" },
   tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba", inTime: true, between: "bow" },
   maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true, between: "bow" },
-  chat: { seconds: 16, pose: "chat", bubble: "💬", turns: TURNS.chat, alone: "stand" },
+  chat: { seconds: 16, pose: "chat", bubble: "💬", forTwo: true },
   dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true, between: "wave" },
   throw: { seconds: 15, pose: "throw" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
-  duel: { seconds: 30, pose: "duel", bubble: "🃏", turns: TURNS.duel, alone: "stand" },
+  duel: { seconds: 30, pose: "duel", bubble: "🃏", forTwo: true },
   experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
   gadget: { seconds: 20, pose: "propel", bubble: "⚙️" },
   exercise: { seconds: 32, pose: "aerobics", bubble: "💪", inTime: true },

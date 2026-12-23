@@ -332,6 +332,20 @@ test("whoever is alone gets company, but not from somebody with food from the co
   expect(together).toBeGreaterThan(4 * alone)
 })
 
+test("somebody on a break comes in when another one is alone at something for two", () => {
+  const visitors = new Visitors(boardRoom("duel"), { visits: [["duel"]], headcount: [0, 2] })
+  let [duels, wasDueling] = [0, false]
+  watch(visitors, 600, () => {
+    // Only a call ends the break of the second one.
+    const guest = visitors.all.slice(1).find((walker) => busyWith(walker) === AWAY)
+    if (guest && guest.rest!.time < 0.05) guest.rest!.seconds = Infinity
+    const isDueling = visitors.all.every(({ rest }) => rest?.pose === "duel")
+    if (isDueling && !wasDueling) duels++
+    wasDueling = isDueling
+  })
+  expect(duels).toBeGreaterThan(3)
+})
+
 test("whoever finds no company at a board only sits there, and leaves in the end", () => {
   const visitors = opened([["game"]], 1, boardRoom("game"))
   const guest = visitors.all[0]!

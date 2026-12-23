@@ -2,6 +2,7 @@ import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, sta
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
 import { teach } from "./lessons"
 import { play } from "./play"
@@ -64,13 +65,6 @@ const AT_COUNTER = 1
 const AT_DOOR = 7
 /** How long two who race wait at the start once both are there, in seconds. */
 const COUNTDOWN = 2.2
-/** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
-const PATIENCE = 30
-/**
- * How much later the one leaves than the other, in seconds. In much less, the first may just be passing the place of the
- * second on a detour, and then they walk away as one.
- */
-const PARTING = 2.6
 /** How far apart two can be who face each other, in tiles, and how far they may look past each other, in radians. */
 const FACING = { far: 1.35, past: 0.6 }
 /** Seconds a penguin stays away between visits, at most. */
@@ -95,8 +89,6 @@ export class Visitors extends Cast {
   #served: Walker | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
-  /** The stays of those who have found company. */
-  readonly #accompanied = new WeakSet<Rest>()
   /** The stays at a concert or in a lesson of which it is known how long they last. */
   readonly #knowsWhen = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
@@ -128,6 +120,7 @@ export class Visitors extends Cast {
     // For the first picture, which is the only one with less motion.
     if (room.program === "show") show(0, this.#spots)
     attend(this.#spots)
+    this.meet()
   }
 
   /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
@@ -153,7 +146,6 @@ export class Visitors extends Cast {
     for (const walker of this.all) keepRight(walker, walker.rest || currentStep(walker)?.gait ? 0 : ASIDE, seconds)
     super.advance(seconds)
     if (this.#room.hasEscalators) board(this.all, this.clock, seconds)
-    this.#pairUp()
     this.#perform()
     const { hasLessons, program } = this.#room
     if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
@@ -166,31 +158,6 @@ export class Visitors extends Cast {
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
-  /**
-   * Two who face each other do what they came for together, for as long as it takes from when the second one is there.
-   * The one is always a turn ahead of the other, and neither has a clock below zero, which not every pose can take.
-   */
-  #pairUp() {
-    for (const [walker, spot] of this.#spots) {
-      const other = this.#opposite.get(spot)
-      if (!other || !walker.rest) continue
-      const partner = this.#at(other)
-      const rest = partner?.rest
-      const { pose, alone = pose, seconds, turns = 0 } = activityEntry(spot.activity)
-      walker.rest.pose = rest ? pose : alone
-      if (!rest || this.#accompanied.has(walker.rest)) continue
-      // Those who are at it when the room opens began a while ago, and go on to the end.
-      const since = Math.min(walker.rest.time, rest.time)
-      const start = this.clock - since
-      currentStep(walker)!.stay!.offset = start
-      currentStep(partner!)!.stay!.offset = start - turns
-      for (const each of [walker.rest, rest]) {
-        each.seconds = each.time + seconds - (since % seconds) + (each === rest ? 0 : PARTING)
-        this.#accompanied.add(each)
-      }
-    }
-  }
-
   #at(spot: Spot): Walker | undefined {
     for (const [walker, taken] of this.#spots) if (taken === spot) return walker
     return undefined
@@ -198,11 +165,20 @@ export class Visitors extends Cast {
 
   /** A free spot opposite somebody who is there alone, or on the way there. */
   #company(not?: Spot): Spot | undefined {
-    const spots = [...this.#spots].flatMap(([{ rest }, spot]) => {
-      const other = this.#opposite.get(spot)
-      return other && other !== not && !(rest && this.#accompanied.has(rest)) && !this.#at(other) ? [other] : []
-    })
+    const wanted = this.wanted()
+    if (not && this.#opposite.has(not)) wanted.delete(this.#keyOf(this.#opposite.get(not)!)) // it was the one who was alone
+    const spots = this.#plan.spots.filter((spot) => spot !== not && wanted.has(this.#keyOf(spot)))
     return spots.length > 0 ? pick(spots) : undefined
+  }
+
+  #keyOf(spot: Spot): string {
+    return `${spot.activity} ${this.#plan.spots.indexOf(spot)}`
+  }
+
+  /** Whoever is on a break comes in early, and goes to whoever is alone. */
+  protected call() {
+    const rest = this.all.find(isAway)?.rest
+    if (rest) rest.seconds = rest.time
   }
 
   /** Somebody comes in early when it gets too quiet. */
@@ -274,11 +250,12 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, alone, gear, lap, bubble, wears } = activityEntry(activity)
+    const { pose, seconds, inTime, forTwo, gear, lap, bubble, wears } = activityEntry(activity)
     const other = this.#opposite.get(spot)
     const stay: Stay = {
-      pose: alone ?? pose,
-      seconds: other ? Math.max(seconds, PATIENCE) : seconds,
+      pose: forTwo && !other ? MEETINGS[pose]!.both!.alone : pose,
+      seconds,
+      company: other && [this.#keyOf(other)],
       offset: inTime ? 0 : undefined,
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
@@ -292,7 +269,7 @@ export class Visitors extends Cast {
     if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
     const way: Step[] = (from ? this.#way(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
     const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
-    const key = `${activity} ${this.#plan.spots.indexOf(spot)}`
+    const key = this.#keyOf(spot)
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
     const lane = activity === "lengths" ? this.#plan.lanes?.find(([start]) => isSamePlace(start, spot)) : undefined
     // Up onto the edge right behind the start, clear of whoever stands at the next one.
@@ -458,7 +435,7 @@ export class Visitors extends Cast {
 
 /** The nearest spot for the same thing that faces a spot and that it faces, if that is something for two. */
 function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
-  if (activityEntry(spot.activity).turns === undefined) return undefined
+  if (!activityEntry(spot.activity).forTwo) return undefined
   const looksAt = (from: Spot, to: Spot) =>
     Math.cos(from.heading - Math.atan2(to.x - from.x, to.z - from.z)) > Math.cos(FACING.past)
   const far = (other: Spot) => Math.hypot(other.x - spot.x, other.y - spot.y, other.z - spot.z)
