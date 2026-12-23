@@ -1,12 +1,17 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Headcount, Gear } from "./plan"
-import type { Pose } from "./pose"
+import { type Pose, TURNS } from "./pose"
 
 interface ActivityEntry {
   seconds: number
   pose: Pose
   /** Shown above the penguin when it starts. */
   bubble?: string
+  /** All in the room who do this keep the same time. */
+  inTime?: true
+  /** Done by two who face each other, in turns of so many seconds. `alone` is how one waits for the other. */
+  turns?: number
+  alone?: Pose
   /** With a pet in its lap. */
   lap?: true
   /** What it has with it, which it already carries on the way there. */
@@ -21,7 +26,7 @@ const ACTIVITIES = {
   browse: { seconds: 5, pose: "stand" },
   sit: { seconds: 16, pose: "sit" },
   read: { seconds: 25, pose: "read" },
-  game: { seconds: 30, pose: "sit", bubble: "🎲" },
+  game: { seconds: 40, pose: "ponder", bubble: "🎲", turns: TURNS.ponder, alone: "sit" },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
@@ -32,23 +37,23 @@ const ACTIVITIES = {
   sleep: { seconds: 30, pose: "doze", bubble: "💤" },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
   cuddle: { seconds: 20, pose: "sit", bubble: "❤️", lap: true },
-  play: { seconds: 25, pose: "play", bubble: "🎵" },
-  drum: { seconds: 30, pose: "play", bubble: "🥁" },
-  sing: { seconds: 25, pose: "sway", bubble: "🎤" },
-  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar" },
-  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba" },
-  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas" },
-  chat: { seconds: 10, pose: "stand", bubble: "💬" },
-  dance: { seconds: 24, pose: "dance", bubble: "🎵" },
+  play: { seconds: 25, pose: "play", bubble: "🎵", inTime: true },
+  drum: { seconds: 30, pose: "play", bubble: "🥁", inTime: true },
+  sing: { seconds: 25, pose: "sway", bubble: "🎤", inTime: true },
+  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar", inTime: true },
+  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba", inTime: true },
+  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true },
+  chat: { seconds: 16, pose: "chat", bubble: "💬", turns: TURNS.chat, alone: "stand" },
+  dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true },
   throw: { seconds: 15, pose: "throw" },
-  train: { seconds: 18, pose: "swing", bubble: "💪" },
+  train: { seconds: 18, pose: "swing", bubble: "💪", turns: TURNS.swing },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** These two belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
-  act: { seconds: Infinity, pose: "sway" },
+  act: { seconds: Infinity, pose: "sway", inTime: true },
 } satisfies Record<string, ActivityEntry>
 
 export type Activity = keyof typeof ACTIVITIES
@@ -92,6 +97,8 @@ export interface RoomEntry {
   headcount: Headcount
   /** What penguins ask for at the counter. */
   order?: string
+  /** Lit by lamps only, as nobody dances by daylight. */
+  isDark?: true
   /** Whoever has been at the counter leaves with a pet. */
   sellsPets?: true
   /** Each visit follows one of these lists. */
@@ -157,7 +164,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   petShop: {
-    headcount: [6, 11],
+    headcount: [4, 7],
     order: "🐾",
     sellsPets: true,
     visits: [
@@ -178,15 +185,17 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   nightClub: {
-    headcount: [10, 16],
+    headcount: [12, 18],
+    isDark: true,
     doors: [
       { to: "danceLounge", label: "Go upstairs" },
       { to: "boilerRoom", label: "A hollow speaker?" },
     ],
     visits: [
-      ["dance", "drink"],
+      ["dance", "dance", "drink"],
       ["dance", "chat", "dance"],
-      ["sit", "dance"],
+      ["sit", "dance", "dance"],
+      ["dance", "dance"],
     ],
   },
   hotel: {

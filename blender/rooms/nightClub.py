@@ -18,13 +18,20 @@ def build(m):
 
     # The dance floor.
     with m.at(0, -0.74):
-        m.box(3.15, 2.15, 0.05, "#24262f")
+        corners = [(1.62, 0.6), (1.14, 1.11), (-1.14, 1.11), (-1.62, 0.6), (-1.62, -0.6), (-1.14, -1.11), (1.14, -1.11), (1.62, -0.6)]
+        m.loft([[(x, y, z) for x, y in corners] for z in (0, 0.05)], "#24262f")
         for i in range(6):
             for j in range(4):
+                color = TILES[(i * 2 + j * 3) % 5]
                 with m.at(-1.27 + i * 0.508, -0.77 + j * 0.513, 0.05):
-                    m.box(0.46, 0.465, 0.012, TILES[(i * 2 + j * 3) % 5], material="glow")
-        for i in range(8):
-            m.spot("dance", -1.2 + (i % 4) * 0.8, -0.5 + (i // 4) * 0.95, 0.06, turn=(i * 47) % 90 - 45)
+                    if i in (0, 5) and j in (0, 3):  # cut off
+                        x, y = (0.23 if i == 0 else -0.23), (0.2325 if j == 0 else -0.2325)
+                        cut = [(x, y), (-x, y), (x, -y)] if x * y > 0 else [(x, y), (x, -y), (-x, y)]
+                        m.loft([[(*p, z) for p in cut] for z in (0, 0.012)], color, material="glow")
+                    else:
+                        m.box(0.46, 0.465, 0.012, color, material="glow")  # the game lights these up in time
+        for i in range(12):  # all facing the player, and nobody right behind another
+            m.spot("dance", -1.15 + (i % 4) * 0.7 + (i // 4 % 2) * 0.2, -0.72 + (i // 4) * 0.7, 0.06)
 
     # The DJ's stage, with a wall of screens behind.
     with m.at(0, 1.5):
@@ -146,6 +153,6 @@ def build(m):
                 d.fern(m, 0.34, CYAN, count=9)
     with m.at(2.4, -1.0, f.TABLE), m.at(0.0, 0.12):
         d.bottles(m, 2, (CYAN, PINK), h=0.14)
-    for x, y, z in ((-0.35, -1.55, 0.06), (2.5, 1.1, 0.014)):
-        with m.at(x, y, z):
+    for x, y, z, turn in ((-2.2, -1.4, 0, 90), (2.5, 1.1, 0.014, 0)):
+        with m.at(x, y, z, turn=turn):
             d.chat(m)

@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { CrowdLayer } from "./render/crowd"
+import { addRoomLights } from "./render/roomLights"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
 import { currentStep, type Walker } from "./sim/cast"
 import type { Point3 } from "./sim/plan"
@@ -134,10 +135,11 @@ export function createVisits(
     for (const [i, place] of places.entries()) drawDoor(on, i, place)
   }
 
-  function draw(on: Stage, visitors: Visitors, seconds: number) {
+  function draw(on: Stage, name: RoomName, visitors: Visitors, seconds: number) {
     const { crowd } = on
     crowd.clear()
     crowd.draw(visitors, seconds)
+    addRoomLights(crowd.bits, name, visitors.clock)
     crowd.show()
     for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }
@@ -189,13 +191,14 @@ export function createVisits(
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
+      view.setDark(entry.isDark === true)
       const visitors = new Visitors(plan, entry)
       lookAtRoom(view, room, dialog.canvas)
       dialog.showStatus("")
       view.start((seconds) => {
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
-        draw(ready, visitors, step)
+        draw(ready, name, visitors, step)
         drawDoors(ready, places)
       })
     } catch (error) {

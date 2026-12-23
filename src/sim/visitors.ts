@@ -1,4 +1,4 @@
-import { ahead, Cast, keepRight, PET_DISTANCE, pick, standingAt, type Walker } from "./cast"
+import { ahead, Cast, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
@@ -28,6 +28,12 @@ type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets">
 export const PET_MARKS = ["petHome", "petFloor", "petRacer", "petRound"]
 
 const WALKING_SPEED = 1.7
+/** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
+const PATIENCE = 30
+/** How much later the one leaves than the other, in seconds. */
+const PARTING = 0.5
+/** How far apart two can be who face each other, in tiles, and how far they may look past each other, in radians. */
+const FACING = { far: 1.35, past: 0.6 }
 /** Seconds a penguin stays away between visits, at most. */
 const LONGEST_BREAK = 25
 /** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
@@ -43,6 +49,10 @@ export class Visitors extends Cast {
   readonly #room: Rules
   /** The spot each is at or heading for, which nobody else can use meanwhile. */
   readonly #spots = new Map<Walker, Spot>()
+  /** The spot that somebody at another one faces, and is faced from: for chats, board games and training. */
+  readonly #opposite = new Map<Spot, Spot>()
+  /** The stays of those who have found company. */
+  readonly #accompanied = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
 
@@ -54,6 +64,10 @@ export class Visitors extends Cast {
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
+    for (const spot of plan.spots) {
+      const other = opposite(spot, plan.spots)
+      if (other) this.#opposite.set(spot, other)
+    }
     for (const spot of plan.spots) if (activityEntry(spot.activity).seconds === Infinity) this.#settle(spot)
     const [least, most] = room.headcount
     const inside = least + Math.floor(Math.random() * (most - least + 1))
@@ -66,8 +80,13 @@ export class Visitors extends Cast {
     this.#visit(newcomer)
   }
 
-  /** Puts a new penguin halfway through a visit, if there is a free spot for that. */
+  /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
   #start(): boolean {
+    const company = this.#company()
+    if (company) {
+      this.#settle(company)
+      return true
+    }
     const starts = this.#room.visits.flatMap((visit) =>
       visit.flatMap((activity, k) => {
         const spot = this.#freeSpot(activity)
@@ -83,7 +102,38 @@ export class Visitors extends Cast {
   override advance(seconds: number) {
     for (const walker of this.all) keepRight(walker, walker.rest ? 0 : ASIDE, seconds)
     super.advance(seconds)
+    this.#pairUp()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
+  }
+
+  /** Two who face each other do what they came for together, for as long as it takes from when the second one is there. */
+  #pairUp() {
+    for (const [walker, spot] of this.#spots) {
+      const other = this.#opposite.get(spot)
+      if (!other || !walker.rest) continue
+      const rest = this.#at(other)?.rest
+      const { pose, alone = pose, seconds } = activityEntry(spot.activity)
+      walker.rest.pose = rest ? pose : alone
+      if (!rest || this.#accompanied.has(walker.rest)) continue
+      for (const each of [walker.rest, rest]) {
+        each.seconds = each.time + seconds + (each === rest ? 0 : PARTING) // or they'd walk away as one
+        this.#accompanied.add(each)
+      }
+    }
+  }
+
+  #at(spot: Spot): Walker | undefined {
+    for (const [walker, taken] of this.#spots) if (taken === spot) return walker
+    return undefined
+  }
+
+  /** A free spot opposite somebody who is there alone, or on the way there. */
+  #company(not?: Spot): Spot | undefined {
+    const spots = [...this.#spots].flatMap(([{ rest }, spot]) => {
+      const other = this.#opposite.get(spot)
+      return other && other !== not && !(rest && this.#accompanied.has(rest)) && !this.#at(other) ? [other] : []
+    })
+    return spots.length > 0 ? pick(spots) : undefined
   }
 
   /** Somebody comes in early when it gets too quiet. */
@@ -118,7 +168,8 @@ export class Visitors extends Cast {
     const last = this.#spots.get(walker)
     const todo = this.#todo.get(walker) ?? []
     this.#spots.delete(walker)
-    let spot: Spot | undefined
+    // Whoever is alone somewhere gets company first, but nobody lets the food get cold.
+    let spot = last?.activity === "order" ? undefined : this.#company(last)
     while (todo.length > 0 && !spot) {
       const activity = todo.shift()!
       spot = this.#freeSpot(activity, last)
@@ -152,10 +203,13 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, gear, lap, bubble } = activityEntry(activity)
+    const { pose, seconds, inTime, turns, alone, gear, lap, bubble } = activityEntry(activity)
+    const other = this.#opposite.get(spot)
+    const isSecond = other !== undefined && this.#plan.spots.indexOf(other) < this.#plan.spots.indexOf(spot)
     const stay: Stay = {
-      pose,
-      seconds,
+      pose: alone ?? pose,
+      seconds: other ? Math.max(seconds, PATIENCE) : seconds,
+      offset: inTime ? 0 : turns && (isSecond ? turns : 0),
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
       aim: pose === "throw" ? THROW_DISTANCE : undefined,
@@ -191,7 +245,8 @@ export class Visitors extends Cast {
   #freeSpot(activity: Activity, not?: Spot): Spot | undefined {
     const taken = new Set(this.#spots.values())
     const free = this.#plan.spots.filter((spot) => spot.activity === activity && spot !== not && !taken.has(spot))
-    return free.length > 0 ? pick(free) : undefined
+    const isAccompanied = free.filter((spot) => this.#opposite.has(spot) && this.#at(this.#opposite.get(spot)!))
+    return free.length > 0 ? pick(isAccompanied.length > 0 ? isAccompanied : free) : undefined
   }
 
   /** The pet that lives nearest to a spot and that nobody else is out to play with, if possible one that isn't busy with its toy. */
@@ -209,6 +264,18 @@ export class Visitors extends Cast {
     )
     return free.find((pet) => pet.home === home)
   }
+}
+
+/** The nearest spot for the same thing that faces a spot and that it faces, if that is something for two. */
+function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
+  if (activityEntry(spot.activity).turns === undefined) return undefined
+  const looksAt = (from: Spot, to: Spot) =>
+    Math.cos(from.heading - Math.atan2(to.x - from.x, to.z - from.z)) > Math.cos(FACING.past)
+  const far = (other: Spot) => Math.hypot(other.x - spot.x, other.y - spot.y, other.z - spot.z)
+  return spots
+    .filter((other) => other !== spot && other.activity === spot.activity && far(other) < FACING.far)
+    .filter((other) => looksAt(spot, other) && looksAt(other, spot))
+    .toSorted((a, b) => far(a) - far(b))[0]
 }
 
 /** What a penguin on a break is doing. */

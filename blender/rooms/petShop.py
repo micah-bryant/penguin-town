@@ -90,7 +90,7 @@ def build(m):
         (2.96, 1.85, 0.02), (2.3, 1.66, 0.02), (-2.2, 1.6, 0.02),
     ):  # fmt: skip
         m.spot("petRound", *spot)
-    for x, y, turn in ((-2.95, 1.42, 40), (-2.7, 1.12, 20), (-3.0, 1.02, 60)):
+    for x, y, turn in ((-2.95, 1.42, 40), (-2.7, 1.12, 20)):
         m.spot("petRacer", x, y, turn=turn)
     with m.at(0, -0.3, -0.009):
         f.rug(m, 1.55, 1.2, "#7fd0a8", sides=32)
@@ -111,7 +111,7 @@ def build(m):
         with m.at(-0.05, z=0.016, scale=1.35):
             m.ball(0.3, "#4f9fd8", scale=(1.2, 0.7, 0.03), sides=18)
             m.loft([[(0.22, -0.05, z), (0.5, -0.18, z), (0.43, 0, z), (0.5, 0.18, z), (0.22, 0.05, z)] for z in (0, 0.01)], "#4f9fd8")
-    for x, y, turn in ((-0.05, -0.3, 30), (-0.45, 0.0, -60), (0.5, -0.65, 120), (-0.35, -0.75, -20), (0.5, 0.05, 200)):
+    for x, y, turn in ((-0.05, -0.3, 30), (-0.5, 0.0, -60), (0.5, -0.6, 120)):
         m.spot("petFloor", x, y, 0.02, turn=turn)
     m.spot("pet", 0.4, -0.95, 0.02, turn=150)
     m.spot("pet", -0.85, 0.1, 0.02, turn=100)
@@ -149,9 +149,6 @@ def build(m):
     for x, y, r, color in ((-2.66, -0.15, 0.42, "#b86ad0"), (2.66, -1.2, 0.46, "#4b68c9"), (-1.75, -1.68, 0.46, "#f07ab8")):
         with m.at(x, y):
             m.lathe([(r * 0.9, 0), (r, 0.07), (r, 0.19), (r * 0.82, 0.2), (r * 0.77, 0.07), (0, 0.06)], color, sides=18)
-    m.spot("petHome", -2.66, -0.15, 0.06, turn=70)
-    with m.at(-2.75, -0.95, 0.13):
-        m.ball(0.13, "#e04438", sides=12)
 
     # Right: the till, food sacks and a little house.
     with m.at(2.35, 0.95, turn=-90):
@@ -184,9 +181,7 @@ def build(m):
                 m.ball(0.06, ("#f5d83a", "#ffffff", "#f07ab8")[i % 3], scale=(1, 0.4, 1), sides=8)
     for x, y, color, h in (
         (-0.75, 1.9, "#f07ab8", 1.3),
-        (0.8, 1.9, "#e0564a", 1.2),
         (2.5, 2.0, "#8a5ac0", 1.25),
-        (2.62, 1.85, "#5fc0e0", 1.05),
     ):
         with m.at(x, y):
             d.balloon(m, color, h)
@@ -218,18 +213,16 @@ def build(m):
             m.lathe([(0.09, 0), (0.06, 0.12), (0, 0.12)], "#e4c47e", sides=8)
         with m.at(-0.2, 0, 0.1):
             d.bucket(m, "#e0564a", 0.06)
-    for x, y, color in ((1.7, 0.25, "#f07ab8"), (-2.3, -1.0, "#3fb8c8"), (-2.95, -0.75, "#f5d83a")):
-        with m.at(x, y, 0.09):
-            m.ball(0.09, color, sides=10)
+    with m.at(-2.8, -0.9, 0.12):
+        m.ball(0.12, "#e04438", sides=12)
     # Bowls of food, more places for pets, and flowers.
-    for x, y in ((-2.0, -0.55), (-0.3, -1.98), (2.05, -0.8), (-1.1, 1.18)):
+    for x, y in ((-0.3, -1.98), (-1.1, 1.18)):
         with m.at(x, y):
             m.lathe([(0.15, 0), (0.18, 0.08), (0.15, 0.08), (0, 0.06)], "#e0564a", sides=12)
             with m.at(z=0.06):
                 m.ball(0.12, "#a8703f", scale=(1, 1, 0.4), sides=8)
-    for x, y, turn in ((2.62, -1.12, -30), (2.74, -1.36, -70), (-1.85, -1.68, 25), (-1.6, -1.72, -15)):
+    for x, y, turn in ((2.66, -1.2, -50), (-1.75, -1.68, 5)):
         m.spot("petHome", x, y, 0.06, turn=turn)
-    m.spot("petHome", -0.82, 1.1, turn=-20)
     # Cushions to sit on with a pet.
     for x, y, turn, color in ((-1.95, 0.3, 70, "#8a5ac0"), (1.85, -0.35, -80, "#3f78c4"), (-0.95, -1.74, 20, "#e8822e")):
         with m.at(x, y):

@@ -1,4 +1,4 @@
-import { type Pose, RALLY } from "../sim/pose"
+import { type Pose, RALLY, TURNS } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -94,7 +94,7 @@ function wave(t: number, start: number, end: number): number {
 
 /** The dance from the original game: a waddling turn, two big circles, a wave on each side and two bows. */
 function dance(time: number, stance: Stance) {
-  const t = time % 8
+  const t = ((time * BEAT) / Math.PI / 1.5) % 8 // all of it takes 12 beats
   if (t < 2.6) {
     waddle(t * 2.3, stance)
     stance.turn = (-FULL_TURN / 2) * (clamp((t - 0.5) / 0.5) + clamp((t - 2) / 0.5)) // it stays turned away for a second
@@ -134,9 +134,13 @@ function throwSnowball(time: number, stance: Stance) {
   }
 }
 
+/** The tempo of all who make music or move to it, in radians a second. Whatever they do repeats after a whole number of its beats, which
+ * are half a turn each. */
+export const BEAT = 4.5
+
 /** How far a musician has turned, and tipped the instrument, in time with the music. */
 export function rocking(time: number) {
-  return { turn: Math.sin(time * 2.2) * 0.35, tip: Math.sin(time * 4.4) * 0.3 }
+  return { turn: Math.sin((time * BEAT) / 2) * 0.35, tip: Math.sin(time * BEAT) * 0.3 }
 }
 
 /** Where something is, seen from a penguin. All but `ahead` and `up` can be left out. */
@@ -156,7 +160,7 @@ export function maracasAt(time: number): Offset[] {
   return [1, -1].map((side) => ({
     ahead: 0.16,
     side: side * 0.2,
-    up: 0.24 + side * Math.sin(time * 9) * 0.05,
+    up: 0.24 + side * Math.sin(time * BEAT * 2) * 0.05,
     tip: -side * 0.35,
   }))
 }
@@ -235,11 +239,11 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = 0.7 + Math.sin(time * 6) * 0.25
   },
   play(time, stance) {
-    const beat = Math.sin(time * 9)
+    const beat = Math.sin(time * BEAT * 2)
     stance.leftForward = 0.9 + beat * 0.3
     stance.rightForward = 0.9 - beat * 0.3
     stance.leftOut = stance.rightOut = -0.2
-    stance.lean = Math.sin(time * 4.5) * 0.08
+    stance.lean = Math.sin(time * BEAT) * 0.08
   },
   strum(time, stance) {
     stance.turn = rocking(time).turn
@@ -247,29 +251,29 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = 0.1 + rocking(time).tip * 0.6
     stance.leftForward = 0.85
     stance.rightForward = 0.75
-    stance.rightOut = -0.35 + Math.sin(time * 13) * 0.2
+    stance.rightOut = -0.35 + Math.sin(time * BEAT * 3) * 0.2
   },
   blow(time, stance) {
     stance.turn = rocking(time).turn
-    stance.bow = -0.08 + Math.sin(time * 4.4) * 0.14
-    stance.stretch = Math.sin(time * 4.4) * 0.04
+    stance.bow = -0.08 + Math.sin(time * BEAT) * 0.14
+    stance.stretch = Math.sin(time * BEAT) * 0.04
     stance.leftForward = stance.rightForward = 0.8
     stance.leftOut = stance.rightOut = -0.1
   },
   shake(time, stance) {
-    const beat = Math.sin(time * 9)
-    waddle(time * 0.7, stance)
+    const beat = Math.sin(time * BEAT * 2)
+    waddle((time * BEAT) / FULL_TURN, stance)
     stance.leftForward = 1 + beat * 0.3
     stance.rightForward = 1 - beat * 0.3
     stance.leftOut = stance.rightOut = 0.25
   },
   sway(time, stance) {
-    stance.lean = Math.sin(time * 3) * 0.12
-    stance.leftOut = 0.5 + Math.sin(time * 3) * 0.4
-    stance.rightOut = 0.5 - Math.sin(time * 3) * 0.4
+    stance.lean = Math.sin((time * BEAT) / 2) * 0.12
+    stance.leftOut = 0.5 + Math.sin((time * BEAT) / 2) * 0.4
+    stance.rightOut = 0.5 - Math.sin((time * BEAT) / 2) * 0.4
   },
   swing(time, stance) {
-    const strike = during(time % 0.9, 0, 0.9)
+    const strike = during(time % (2 * TURNS.swing), 0, 2 * TURNS.swing)
     stance.bow = 0.45 - strike * 0.55
     stance.leftForward = stance.rightForward = 0.7 + strike * 1.5
     stance.leftOut = stance.rightOut = -0.3
@@ -427,6 +431,26 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightForward = during(t, 0, 2.5) * 1.5
     stance.rightOut = during(t, 3, 5.5) * 1.6
     stance.turn = during(t, 3, 5.5) * -0.5
+  },
+  /** A chat between two, who take turns: talking with its flippers, then listening with a nod now and then. */
+  chat(time, stance) {
+    const turn = TURNS.chat
+    const t = ((time % (2 * turn)) + 2 * turn) % (2 * turn)
+    if (t < turn) return this.talk(time, stance)
+    stance.bow = 0.04 + during(t, turn + 0.6, turn + 1.1) * 0.16 + during(t, turn + 1.9, turn + 2.4) * 0.16
+    stance.lean = Math.sin(time * 0.9) * 0.05
+  },
+  /** At a board game: leaning over it, and reaching out for a move when it is its turn. */
+  ponder(time, stance) {
+    sit(stance)
+    const turn = TURNS.ponder
+    const t = ((time % (2 * turn)) + 2 * turn) % (2 * turn)
+    const thinking = during(t, turn + 0.6, 2 * turn - 0.6)
+    const move = during(t, 2.2, 3.4)
+    stance.bow = 0.12 + move * 0.2 + Math.sin(time * 1.1) * 0.03
+    stance.leftForward = 0.35 + move * 1.1
+    stance.rightForward = 0.35 + thinking * 1.35 // to its chin while it is the other one's turn
+    stance.rightOut = -thinking * 0.3
   },
   /** Eating on its feet. */
   snack(time, stance) {

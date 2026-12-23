@@ -237,3 +237,46 @@ test("doors show their names only when pointed at, and when out of view become m
   await expect(spa.locator("span")).toHaveCSS("opacity", "1")
   await page.screenshot({ path: "test-results/inside-doors.png" })
 })
+
+/** What a picture of the middle of the room shows at 20 by 20 points spread evenly over it, each as red, green and blue. */
+async function colors(page: Page): Promise<number[][]> {
+  const bytes = (await picture(page)).toString("base64")
+  return page.evaluate(async (base64) => {
+    const file = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([file]))
+    const context = new OffscreenCanvas(20, 20).getContext("2d")!
+    context.imageSmoothingEnabled = false
+    context.drawImage(image, 0, 0, 20, 20)
+    const { data } = context.getImageData(0, 0, 20, 20)
+    return Array.from({ length: 400 }, (_, i) => Array.from(data.slice(i * 4, i * 4 + 3)))
+  }, bytes)
+}
+
+const brightness = (points: number[][]) => points.flat().reduce((sum, value) => sum + value, 0) / (points.length * 3)
+
+test("the Night Club is dark, and the next room is as bright as ever", async ({ page }) => {
+  await visit(page, "Igloo")
+  const before = brightness(await colors(page))
+  await page.getByRole("button", { name: "Go outside" }).click()
+  await goInside(page, "Night Club")
+  await arrivedIn(page, "Night Club")
+  expect(brightness(await colors(page))).toBeLessThan(before * 0.75)
+  await page.getByRole("button", { name: "Go outside" }).click()
+  await goInside(page, "Igloo")
+  await arrivedIn(page, "Igloo")
+  expect(Math.abs(brightness(await colors(page)) - before)).toBeLessThan(before * 0.1)
+})
+
+test("the Night Club's floor changes color with the music", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await visit(page, "Night Club")
+  /** The glowing colors seen at each point so far. */
+  const seen = Array.from({ length: 400 }, () => new Set<string>())
+  const changing = async () => {
+    const now = await colors(page)
+    for (const [i, color] of now.entries())
+      if (Math.max(...color) > 230 && Math.max(...color) - Math.min(...color) > 150) seen[i]!.add(color.join())
+    return seen.filter(({ size }) => size > 2).length
+  }
+  await expect.poll(changing, { timeout: 50_000 }).toBeGreaterThan(15)
+})

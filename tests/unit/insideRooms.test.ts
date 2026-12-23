@@ -246,3 +246,33 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
   expect([through.size, back.size]).toEqual([racers.length, racers.length])
   expect(new Set([...bought].map(({ color }) => color)).size).toBeGreaterThan(1)
 })
+
+test.each(["boilerRoom", "spa", "hotel", "attic"] as const)(
+  "in the %s, two who had company don't walk away inside each other",
+  async (name) => {
+    const { plan } = await loadRoom(name)
+    const visitors = new Visitors(plan, ROOMS[name]!)
+    /** What each did last, and for how long two who did the same have walked in the same place. */
+    const last = new Map<number, string>()
+    const merged = new Map<string, number>()
+    let longest = 0
+    watch(visitors, 1200, () => {
+      for (const [i, { rest, outing }] of visitors.all.entries())
+        if (rest) last.set(i, outing!.hangout.key.split(" ")[0]!)
+      const walking = visitors.all.flatMap((walker, i) => {
+        const at = { x: 0, y: 0, z: 0 }
+        visitors.locate(walker, at)
+        return walker.rest || !["chat", "game"].includes(last.get(i)!) ? [] : [[i, at] as const]
+      })
+      for (const [i, a] of walking)
+        for (const [j, b] of walking) {
+          if (i >= j || last.get(i) !== last.get(j)) continue
+          const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
+          const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
+          merged.set(`${i} ${j}`, time)
+          longest = Math.max(longest, time)
+        }
+    })
+    expect(longest).toBeLessThan(1.5)
+  },
+)

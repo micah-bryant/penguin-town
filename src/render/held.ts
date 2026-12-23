@@ -7,11 +7,12 @@ import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
 import { digging, during, type Offset, pulling, sipping } from "./poses"
 
-/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. */
+/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines. */
 const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
   box: () => new THREE.BoxGeometry(1, 1, 1),
+  light: () => new THREE.BoxGeometry(1, 1, 1),
   // A sixth of a ball, from end to end along Z.
   wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
 }
@@ -34,14 +35,24 @@ export class Bits {
 
   constructor(most: number) {
     const mesh = (form: Form) => {
-      const made = new THREE.InstancedMesh(FORMS[form](), new THREE.MeshLambertMaterial(), most)
+      const made = new THREE.InstancedMesh(
+        FORMS[form](),
+        form === "light" ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial(),
+        most,
+      )
       made.setColorAt(0, tint) // makes room for the colors
-      made.castShadow = true
+      made.castShadow = form !== "light"
       made.frustumCulled = false
       made.count = 0
       return made
     }
-    this.#meshes = { ball: mesh("ball"), stick: mesh("stick"), box: mesh("box"), wedge: mesh("wedge") }
+    this.#meshes = {
+      ball: mesh("ball"),
+      stick: mesh("stick"),
+      box: mesh("box"),
+      light: mesh("light"),
+      wedge: mesh("wedge"),
+    }
   }
 
   get meshes(): THREE.InstancedMesh[] {

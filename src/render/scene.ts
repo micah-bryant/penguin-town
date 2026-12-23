@@ -65,11 +65,17 @@ export interface View {
   renderer: THREE.WebGLRenderer
   /** Calls `update` before drawing each frame, with the seconds since the last one. */
   start(update: (seconds: number) => void): void
+  /** Whether only lamps shine, and hardly any sun. */
+  setDark(isDark: boolean): void
   /** Draws again soon, even when nothing moves. Call when something changed that isn't from the player's input. */
   refresh(): void
   /** Stops drawing, and frees the shadow map, which the next picture makes again. */
   stop(): void
 }
+
+/** How bright the light from all round and the sun are, by day and where only lamps shine. */
+const DAYLIGHT = { sky: 1.6, sun: 1.75 }
+const LAMPLIGHT = { sky: 1.5, sun: 0.35 }
 
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
   const { reach, distances, sideways = Infinity, keys } = options
@@ -111,7 +117,14 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   scene.background = new THREE.Color(SKY)
   scene.fog = new THREE.Fog(SKY, 160, 360)
   const sun = createSun(options.shadows)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6), sun)
+  const sky = new THREE.HemisphereLight(0xffffff, 0xc4dcf0)
+  const setDark = (isDark: boolean) => {
+    const light = isDark ? LAMPLIGHT : DAYLIGHT
+    sky.intensity = light.sky
+    sun.intensity = light.sun
+  }
+  setDark(false)
+  scene.add(sky, sun)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
@@ -156,6 +169,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     controls,
     renderer,
     refresh: noteInput,
+    setDark,
     start(update) {
       isRunning = true
       let last = performance.now()

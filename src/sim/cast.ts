@@ -115,13 +115,14 @@ export abstract class Cast {
       if (pet) this.residents.set(pet.key, petAt(pet.home, this.residents.size % PET_COLORS, pet.home))
   }
 
-  /** Whether a pet has stopped somewhere with nobody near. */
+  /** Whether a pet has stopped somewhere with nobody near, and no other one plays: one at a time is enough to watch. */
   #hasRoomToPlay(pet: Pet): boolean {
     const isNear = (x: number, z: number) => Math.hypot(x - pet.x, z - pet.z) < PLAY_ROOM
     return (
       pet.route.length === 0 &&
-      pet.playing === undefined &&
-      ![...this.residents.values()].some((other) => other !== pet && isNear(other.x, other.z)) &&
+      ![...this.residents.values()].some(
+        (other) => other.playing !== undefined || (other !== pet && isNear(other.x, other.z)),
+      ) &&
       !this.all.some(({ toX, toZ }) => isNear(toX, toZ))
     )
   }

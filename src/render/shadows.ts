@@ -116,7 +116,7 @@ export function shadowArea(camera: THREE.Camera, shadows: Shadows, area: Area): 
 
 /** The sun, whose shadow map has one size for good. */
 export function createSun(shadows: Shadows): THREE.DirectionalLight {
-  const sun = new THREE.DirectionalLight(0xfffaf2, 1.75)
+  const sun = new THREE.DirectionalLight(0xfffaf2)
   sun.position.set(...SUN)
   sun.castShadow = true
   const { left, right, bottom, top, sharpness } = shadows

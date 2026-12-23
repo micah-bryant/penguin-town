@@ -38,11 +38,11 @@ const HOPS_PER_SECOND = 2.2
 /** How many times a second, by chance, a pet waiting at home gives a hop. */
 const HOP_CHANCE = 0.3
 /** And how many times a second it sets off to somewhere near its home, or on its round. */
-const ROAM_CHANCE = 0.35
-const ROUND_CHANCE = 0.2
+const ROAM_CHANCE = 0.2
+const ROUND_CHANCE = 0.1
 
 /** How many times a second a pet on a play floor gets out its toy, if there is room, and for how long it plays. */
-export const TRICK_CHANCE = 0.3
+export const TRICK_CHANCE = 0.1
 export const TRICK_SECONDS = 9
 
 /** How far pets on a play floor wander from their own place there, and how many tiles a second they race. */

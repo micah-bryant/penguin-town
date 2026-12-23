@@ -6,6 +6,8 @@ export type Pose =
   | "wave"
   | "dance"
   | "throw"
+  | "chat"
+  | "ponder"
   | "drill"
   | "eat"
   | "drink"
@@ -51,3 +53,6 @@ export type Pose =
 
 /** Seconds between one penguin's hits of the ball in a volleyball rally. The other one hits it halfway between. */
 export const RALLY = 2.6
+
+/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move and to strike. */
+export const TURNS = { chat: 3.2, ponder: 4, swing: 0.45 }

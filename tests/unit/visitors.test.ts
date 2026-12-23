@@ -255,3 +255,108 @@ test.each([
     expect(seen.slice(0, 5)).toEqual(["walks alone", "order alone", after, `${AWAY} alone`, "walks alone"])
   },
 )
+
+/** Two chairs that face each other over a board, one more with its back to them, and a door beside the counter. */
+const boardRoom = (what: Activity): RoomPlan => ({
+  ...room,
+  spots: [
+    { ...spot(what, 1, 1), heading: Math.PI / 2 },
+    { ...spot(what, 2, 1), heading: -Math.PI / 2 },
+    { ...spot(what, 2.5, 1), heading: Math.PI / 2 },
+    spot("order", -1, 0),
+  ],
+})
+
+/** For how much longer a penguin is busy, in seconds. */
+const left = ({ rest }: Walker) => rest!.seconds - rest!.time
+
+test.each(["chat", "game", "train"] as const)(
+  "for a %s, two come together, begin at once, and leave right after each other",
+  (what) => {
+    const visitors = opened([[what], ["order", what]], 3, boardRoom(what))
+    /** For each picture with both there, by how much their times left differ. */
+    const together: number[] = []
+    let [alone, pictures] = [0, 0]
+    watch(visitors, 600, () => {
+      const pair = visitors.all.filter((walker) => busyWith(walker) === what && walker.toX < 2.2)
+      if (pair.length === 2) together.push(Math.abs(left(pair[0]!) - left(pair[1]!)))
+      if (pair.length === 1) alone++
+      pictures++
+    })
+    expect(together.length).toBeGreaterThan(alone)
+    expect(Math.max(...together)).toBeLessThan(0.6)
+    expect(together.length / pictures).toBeGreaterThan(0.3)
+  },
+)
+
+test("whoever chats talks and listens in turn with the other one, and stands still alone", () => {
+  const visitors = opened([["chat"], ["order", "chat"]], 3, boardRoom("chat"))
+  const [poses, offsets] = [new Set<string>(), new Set<string>()]
+  watch(visitors, 300, () => {
+    const pair = visitors.all.filter((walker) => busyWith(walker) === "chat" && walker.toX < 2.2)
+    poses.add(`${pair.length}: ${pair.map(({ rest }) => rest!.pose).join()}`)
+    if (pair.length === 2)
+      offsets.add(
+        pair
+          .map((walker) => currentStep(walker)!.stay!.offset)
+          .toSorted()
+          .join(),
+      )
+  })
+  poses.delete("0: ")
+  expect([...poses].toSorted()).toEqual(["1: stand", "2: chat,chat"])
+  expect([...offsets]).toEqual(["0,3.2"])
+})
+
+test("whoever is alone gets company, but not from somebody with food from the counter, and never from two at once", () => {
+  const plan = boardRoom("game")
+  plan.spots.push(...[1, 2, 3, 4].map((x) => spot("eat", x, 3)), spot("browse", 0, 2))
+  // Only the first kind of guest comes to play, one at a time, so the others have to keep it company.
+  const visitors = opened([["game"], ["order", "eat"], ["browse"]], 5, plan)
+  const last = new Map<Walker, string>()
+  const next = new Map<string, Set<string>>()
+  let [alone, together] = [0, 0]
+  watch(visitors, 1200, () => {
+    for (const walker of visitors.all) {
+      const what = walker.outing!.hangout.key.split(" ")[0]!
+      const before = last.get(walker)
+      if (before && before !== what) next.set(before, (next.get(before) ?? new Set()).add(what))
+      last.set(walker, what)
+    }
+    const seated = visitors.all.filter((walker) => busyWith(walker) === "game" && walker.toX < 2.2).length
+    if (seated === 1) alone++
+    if (seated === 2) together++
+  })
+  expect(next.get("order")).toEqual(new Set(["eat"]))
+  expect(next.get("eat")).toEqual(new Set([AWAY, "game"]))
+  expect(next.get("browse")).toContain("game")
+  expect(together).toBeGreaterThan(4 * alone)
+})
+
+test("whoever finds no company at a board only sits there, and leaves in the end", () => {
+  const visitors = opened([["game"]], 1, boardRoom("game"))
+  const guest = visitors.all[0]!
+  const poses = new Set<string | undefined>()
+  let breaks = 0
+  watch(visitors, 400, () => {
+    if (busyWith(guest) === "game") poses.add(guest.rest!.pose)
+    if (busyWith(guest) === AWAY && guest.rest!.time < 0.05) breaks++
+  })
+  expect([...poses]).toEqual(["sit"])
+  expect(breaks).toBeGreaterThan(3)
+})
+
+test("all who dance or make music in a room keep the same time, whenever they came", () => {
+  const plan = { ...room, spots: [spot("dance", 1, 1), spot("dance", 2, 1), spot("drum", 1, 3), spot("eat", 3, 3)] }
+  const visitors = opened([["dance"], ["drum"], ["eat"]], 4, plan)
+  const offsets = new Map<string, Set<number | undefined>>()
+  watch(visitors, 200, () => {
+    for (const walker of visitors.all) {
+      const what = busyWith(walker)
+      if (what) offsets.set(what, (offsets.get(what) ?? new Set()).add(currentStep(walker)!.stay!.offset))
+    }
+  })
+  expect(offsets.get("dance")).toEqual(new Set([0]))
+  expect(offsets.get("drum")).toEqual(new Set([0]))
+  expect(offsets.get("eat")).toEqual(new Set([undefined]))
+})
