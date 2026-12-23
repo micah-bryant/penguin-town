@@ -48,7 +48,8 @@ const ACTIVITIES = {
   chat: { seconds: 16, pose: "chat", bubble: "💬", turns: TURNS.chat, alone: "stand" },
   dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true, between: "wave" },
   throw: { seconds: 15, pose: "throw" },
-  train: { seconds: 18, pose: "swing", bubble: "💪", turns: TURNS.swing },
+  train: { seconds: 18, pose: "swing", bubble: "💪" },
+  duel: { seconds: 30, pose: "duel", bubble: "🃏", turns: TURNS.duel, alone: "stand" },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
@@ -59,6 +60,7 @@ const ACTIVITIES = {
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "sway", inTime: true },
   guard: { seconds: Infinity, pose: "sit" },
+  master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
   wait: { seconds: Infinity, pose: "stand" },
 } satisfies Record<string, ActivityEntry>
@@ -258,8 +260,8 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   dojo: {
     headcount: [6, 10],
     visits: [
-      ["train", "chat", "sit"],
-      ["train", "train"],
+      ["duel", "chat", "sit"],
+      ["duel", "duel"],
     ],
   },
   lighthouse: {

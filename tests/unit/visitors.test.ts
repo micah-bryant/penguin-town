@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { currentStep, type Walker } from "../../src/sim/cast"
+import { TURNS } from "../../src/sim/pose"
 import { type Activity, activityEntry } from "../../src/sim/rooms"
 import { AWAY, type RoomPlan, Visitors } from "../../src/sim/visitors"
 import { seedChance } from "./luck"
@@ -270,7 +271,7 @@ const boardRoom = (what: Activity): RoomPlan => ({
 /** For how much longer a penguin is busy, in seconds. */
 const left = ({ rest }: Walker) => rest!.seconds - rest!.time
 
-test.each(["chat", "game", "train"] as const)(
+test.each(["chat", "game", "duel"] as const)(
   "for a %s, two come together, begin at once, and leave right after each other",
   (what) => {
     const visitors = opened([[what], ["order", what]], 3, boardRoom(what))
@@ -289,23 +290,21 @@ test.each(["chat", "game", "train"] as const)(
   },
 )
 
-test("whoever chats talks and listens in turn with the other one, and stands still alone", () => {
-  const visitors = opened([["chat"], ["order", "chat"]], 3, boardRoom("chat"))
-  const [poses, offsets] = [new Set<string>(), new Set<string>()]
+test.each([
+  ["chat", TURNS.chat],
+  ["duel", TURNS.duel],
+] as const)("in a %s, one is a turn ahead of the other, and whoever is alone stands still", (what, turn) => {
+  const visitors = opened([[what], ["order", what]], 3, boardRoom(what))
+  const [poses, ahead] = [new Set<string>(), new Set<string>()]
   watch(visitors, 300, () => {
-    const pair = visitors.all.filter((walker) => busyWith(walker) === "chat" && walker.toX < 2.2)
+    const pair = visitors.all.filter((walker) => busyWith(walker) === what && walker.toX < 2.2)
     poses.add(`${pair.length}: ${pair.map(({ rest }) => rest!.pose).join()}`)
-    if (pair.length === 2)
-      offsets.add(
-        pair
-          .map((walker) => currentStep(walker)!.stay!.offset)
-          .toSorted()
-          .join(),
-      )
+    const [one, other] = pair.map((walker) => currentStep(walker)!.stay!.offset!)
+    if (pair.length === 2) ahead.add(Math.abs(one! - other!).toFixed(3))
   })
   poses.delete("0: ")
-  expect([...poses].toSorted()).toEqual(["1: stand", "2: chat,chat"])
-  expect([...offsets]).toEqual(["0,3.2"])
+  expect([...poses].toSorted()).toEqual(["1: stand", `2: ${what},${what}`])
+  expect([...ahead]).toEqual([turn.toFixed(3)])
 })
 
 test("whoever is alone gets company, but not from somebody with food from the counter, and never from two at once", () => {

@@ -8,7 +8,9 @@ import { CrowdLayer } from "../../src/render/crowd"
 import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Step } from "../../src/sim/plan"
-import { Bits } from "../../src/render/held"
+import { addHeld, Bits, OPPONENT } from "../../src/render/held"
+import { dueling } from "../../src/render/poses"
+import { DUEL } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
@@ -268,15 +270,16 @@ test.each(["boilerRoom", "spa", "hotel", "attic", "surfShop", "dojo", "sportShop
     const { plan } = await loadRoom(name)
     const visitors = new Visitors(plan, ROOMS[name]!)
     /** What each did last, where and until when, and for how long two partners have walked in the same place. */
-    const last = new Map<number, { what: string; at: THREE.Vector3; until: number }>()
+    const last = new Map<number, { what: string; at: THREE.Vector3; heading: number; until: number }>()
     const merged = new Map<string, number>()
     let longest = 0
     watch(visitors, 1200, () => {
-      for (const [i, { rest, outing, toX, toY, toZ }] of visitors.all.entries())
+      for (const [i, { rest, outing, toX, toY, toZ, heading }] of visitors.all.entries())
         if (rest)
           last.set(i, {
             what: outing!.hangout.key.split(" ")[0]!,
             at: new THREE.Vector3(toX, toY, toZ),
+            heading,
             until: visitors.clock,
           })
       const walking = visitors.all.flatMap((walker, i) => {
@@ -287,9 +290,13 @@ test.each(["boilerRoom", "spa", "hotel", "attic", "surfShop", "dojo", "sportShop
       for (const [i, a] of walking)
         for (const [j, b] of walking) {
           const [one, other] = [last.get(i)!, last.get(j)!]
+          // Close by and face to face, unlike those on the mat beside theirs.
           const werePartners =
-            one.what === other.what && one.at.distanceTo(other.at) < 1.4 && Math.abs(one.until - other.until) < 3
-          if (i >= j || !["chat", "game"].includes(one.what) || !werePartners) continue
+            one.what === other.what &&
+            one.at.distanceTo(other.at) < 1.4 &&
+            Math.cos(one.heading - other.heading) < -0.5 &&
+            Math.abs(one.until - other.until) < 3
+          if (i >= j || !["chat", "game", "duel"].includes(one.what) || !werePartners) continue
           const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
           const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
           merged.set(`${i} ${j}`, time)
@@ -299,6 +306,40 @@ test.each(["boilerRoom", "spa", "hotel", "attic", "surfShop", "dojo", "sportShop
     expect(longest).toBeLessThan(1.5)
   },
 )
+
+test("in the Dojo, two on a mat duel in whole rounds, as far apart as what they throw flies, and one of them wins each", async () => {
+  const { plan } = await loadRoom("dojo")
+  const visitors = new Visitors(plan, ROOMS.dojo!)
+  const since = new Map<Walker, number>()
+  /** How far off a whole round each duel begins and ends, and how many of the two win, in each picture. */
+  const [starts, ends, winners]: [number[], number[], number[]] = [[], [], []]
+  /** How far off a whole round each was last. */
+  const off = new Map<Walker, number>()
+  let lowest = Infinity
+  watch(visitors, 600, () => {
+    const all = visitors.all.filter(({ rest }) => rest?.pose === "duel")
+    for (const walker of since.keys()) if (!all.includes(walker) && since.delete(walker)) ends.push(off.get(walker)!)
+    for (const one of all) {
+      const far = ({ toX, toZ }: Walker) => Math.hypot(toX - one.toX, toZ - one.toZ)
+      const other = all.find((each) => each !== one && far(each) < 1)!
+      expect(far(other)).toBeCloseTo(OPPONENT)
+      const [own, others] = [one, other].map((each) => dueling(visitors.clock - currentStep(each)!.stay!.offset!))
+      const bits = new Bits(20)
+      addHeld(bits, "duel", visitors.clock - currentStep(one)!.stay!.offset!, { x: 0, y: 0, z: 0, heading: 0 })
+      lowest = Math.min(lowest, ...bits.meshes.flatMap(drawn).map(({ y }) => y))
+      off.set(one, Math.min(own!.t, DUEL.round - own!.t))
+      if (!since.has(one)) since.set(one, visitors.clock)
+      // Those who are at it from the first picture on are somewhere in it.
+      if (since.get(one) === visitors.clock && visitors.clock > 1) starts.push(off.get(one)!)
+      if (own!.t > 1 && own!.t < 5) winners.push(Number(own!.isWinner) + Number(others!.isWinner))
+    }
+  })
+  expect(starts.length).toBeGreaterThan(20)
+  expect(Math.max(...starts)).toBeLessThan(STEP)
+  expect(Math.max(...ends)).toBeLessThan(2 * STEP)
+  expect(new Set(winners)).toEqual(new Set([1]))
+  expect(lowest).toBeGreaterThan(0) // nothing bursts down through the mat
+})
 
 test("in the Lighthouse, a band plays one song together, bows while those who listen clap, and nobody leaves in the middle", async () => {
   const { plan } = await loadRoom("lighthouse")
@@ -478,7 +519,9 @@ test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a
   const waiter = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("wait"))!
   /** What each guest at a table was last seen doing. */
   const last = new Map<Walker, string>()
-  let [served, unserved, hungry] = [0, 0, 0]
+  let [served, unserved] = [0, 0]
+  /** Where the waiter stands between two guests. */
+  const posts = new Set<string>()
   const waits: number[] = []
   /** When each guest last sat down, and when those did who were served, one after the other. */
   const satDown = new Map<Walker, number>()
@@ -488,7 +531,6 @@ test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a
       const isAtTable = guest.rest && guest.outing!.hangout.key.startsWith("eat")
       const [before, now] = [last.get(guest), isAtTable ? guest.rest!.pose : ""]
       last.set(guest, now)
-      if (now === "sit") waits.push(guest.rest!.time)
       if (now === "sit" && before !== "sit") satDown.set(guest, visitors.clock)
       if (before === "sit" && now === "eat") {
         served++
@@ -498,14 +540,17 @@ test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a
         if (!waiter.rest || !isFacing || Math.hypot(x, z) > 1.2 || Math.hypot(x, z) < 0.7 || guest.rest!.time > 0.2)
           unserved++
         order.push(satDown.get(guest)!)
+        waits.push(visitors.clock - satDown.get(guest)!)
       }
-      if (before === "sit" && now === "") hungry++
     }
+    if (waiter.rest?.seconds === Infinity) posts.add(`${waiter.toX} ${waiter.toZ}`)
+    expect(visitors.all.filter(({ outing }) => outing?.hangout.hasApron)).toEqual([waiter])
   })
   expect(served).toBeGreaterThan(50)
   expect(unserved).toBe(0)
+  const { x, z } = plan.spots.find(({ activity }) => activity === "wait")!
+  expect([...posts]).toEqual([`${x} ${z}`])
   expect(order).toEqual(order.toSorted((a, b) => a - b)) // whoever has waited longest comes first
-  expect(hungry / served).toBeLessThan(0.03)
   expect(waits.reduce((sum, time) => sum + time, 0) / waits.length).toBeLessThan(20)
 })
 

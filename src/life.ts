@@ -25,7 +25,7 @@ const WAY_APPEAL = 4
 const appeal = (x: number, z: number) => (isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0)
 /** More pets than can be about: one for each penguin, and the few that live at the Pet Park. */
 const MOST_PETS = PENGUINS + 10
-/** Room for this many balls, sticks and boxes each, more than are ever drawn at once. */
+/** Room for this many balls, sticks, cones and boxes each, more than are ever drawn at once. */
 const MOST_BITS = 600
 /** What penguins have with them that is a model of its own. */
 export const GEAR_MODELS = ["pet", "petGrumpy", "petToothy", "tube", "liftChair", "skateboard", "speedboat"] as const

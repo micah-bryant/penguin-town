@@ -192,7 +192,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
-    const residents = (["staff", "act", "guard", "cook", "wait"] satisfies Activity[]).filter((each) =>
+    const residents = (["staff", "act", "guard", "cook", "wait", "master"] satisfies Activity[]).filter((each) =>
       places.includes(each),
     )
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])

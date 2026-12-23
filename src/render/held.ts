@@ -5,13 +5,14 @@ import { BLADE } from "../sim/hockey"
 import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
-import type { Place } from "./penguins"
-import { baking, cooking, digging, during, maracasAt, type Offset, pulling, sipping } from "./poses"
+import { type Place, ROBE } from "./penguins"
+import { baking, cooking, digging, dueling, during, HIT, maracasAt, type Offset, pulling, sipping } from "./poses"
 
-/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines. */
+/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, and a cone stands on its base. */
 const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
+  cone: () => new THREE.ConeGeometry(0.5, 1, 10).translate(0, 0.5, 0),
   box: () => new THREE.BoxGeometry(1, 1, 1),
   light: () => new THREE.BoxGeometry(1, 1, 1),
   // A sixth of a ball, from end to end along Z.
@@ -27,7 +28,7 @@ const angles = new THREE.Euler(0, 0, 0, "YXZ")
 const tint = new THREE.Color()
 
 /**
- * Balls, sticks and boxes of any size and color, for everything small that penguins hold, throw or leave behind. Each
+ * Balls, sticks, cones and boxes of any size and color, for everything small that penguins hold, throw or leave behind. Each
  * form is drawn at once, however many things are made of it.
  */
 export class Bits {
@@ -50,6 +51,7 @@ export class Bits {
     this.#meshes = {
       ball: mesh("ball"),
       stick: mesh("stick"),
+      cone: mesh("cone"),
       box: mesh("box"),
       light: mesh("light"),
       wedge: mesh("wedge"),
@@ -144,7 +146,32 @@ const LID = 0.51
 /** How high the top of the open hole is drawn, which is over the cover that lies there. */
 const HOLE_TOP = 0.036
 
-const [DOUGH, CRUST, APRON] = [0xf3dfb2, 0xd9a355, 0x2b2b2f]
+const [CARD, FLAME, GLOW, WAVE] = [0x2f62a8, 0xf0701e, 0xffd23e, 0x3f9fe0]
+const FACES = { fire: RED, water: WAVE, snow: 0xe4f0fb }
+/** What flies about when each hits, and how high. */
+const BURSTS = {
+  fire: { color: FLAME, high: 0.4 },
+  water: { color: WAVE, high: 0.3 },
+  snow: { color: SNOW, high: 0.2 },
+}
+/** How far apart the two in a duel stand. */
+export const OPPONENT = 0.87
+
+const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
+const [DOUGH, CRUST, CHEESE, APRON] = [0xf3dfb2, 0xd9a355, 0xf2c443, 0x2b2b2f]
+
+/** A flame, a splash or a snowball, so big. */
+function addElement(bits: Bits, card: keyof typeof FACES, time: number, up: number, ahead: number, size: number) {
+  if (card === "fire") {
+    // A drop with its tip up, and yellow below.
+    bits.add("ball", GLOW, 0, up - size * 0.2, ahead, size * 0.9)
+    bits.add("ball", FLAME, 0, up, ahead, size)
+    bits.add("cone", FLAME, 0, up + size * 0.1, ahead, size * 0.94, size * (1.2 + Math.sin(time * 21) * 0.15))
+  } else if (card === "water") {
+    bits.add("ball", WAVE, 0, up, ahead, size)
+    spray(bits, time, DROP, 0, up, ahead, size * 0.3, 0.1)
+  } else bits.add("ball", SNOW, 0, up, ahead, size)
+}
 
 /** What a penguin has in its flippers, or stirs up, in each of the poses that go with something. */
 const HELD: Partial<
@@ -171,6 +198,47 @@ const HELD: Partial<
     for (const side of [-1, 1])
       bits.add("ball", FOAM, side * (0.17 + wave), 0.005, 0.12 - wave, 0.1, 0.03, 0.3, 0, side * -0.35)
     bits.add("ball", FOAM, 0, 0.005, -0.1, 0.16, 0.05, 0.16)
+  },
+  duel(bits, time) {
+    const { t, card, isWinner, bow } = dueling(time)
+    const [sin, cos] = [Math.sin(bow), Math.cos(bow)]
+    // A fan of cards in one flipper, and the one it plays, which goes down before it.
+    for (const k of [-1, 0, 1])
+      bits.add(
+        "box",
+        CARD,
+        0.2 + k * 0.045,
+        0.27 * cos - 0.21 * sin,
+        0.21 * cos + 0.27 * sin,
+        0.075,
+        0.11,
+        0.008,
+        bow - 0.3,
+        0,
+        -k * 0.35,
+      )
+    if (t > 1.9 && t < 5.1) {
+      const down = Math.min(1, (t - 1.9) / 0.3)
+      bits.add("box", FACES[card], -0.1 * (1 - down), 0.4 * (1 - down) + 0.012, 0.3, 0.12, 0.012, 0.17)
+    }
+    if (!isWinner || t < 2.3 || t > 4.7) return
+    // What is on it rises, flies at the other one, and bursts there.
+    const [rise, fly] = [Math.min(1, (t - 2.3) / 0.5), Math.max(0, (t - 2.8) / (HIT - 2.8))]
+    if (fly < 1)
+      return addElement(bits, card, time, 0.12 + rise * 0.33, 0.3 + fly * (OPPONENT - 0.4), 0.08 + rise * 0.14)
+    const { color, high } = BURSTS[card]
+    const size = 0.1 * Math.min(1, (4.7 - t) / 0.6)
+    spray(bits, time, color, 0, 0.3, OPPONENT - 0.1, size, high)
+    if (card === "fire") spray(bits, time + 0.4, GLOW, 0, 0.25, OPPONENT - 0.1, size * 0.7, high)
+  },
+  // A robe down to its feet, tied with a belt, a white beard, and a wide straw hat, unless it is Christmas.
+  teach(bits) {
+    bits.add("ball", ROBE, 0, 0.15, 0.02, 0.43, 0.36, 0.44)
+    bits.add("stick", BAND, 0, 0.13, 0.02, 0.47, 0.025, 0.48)
+    bits.add("ball", PAPER, 0, 0.21, 0.2, 0.13, 0.2, 0.08, -0.15)
+    if (CHRISTMAS) return
+    bits.add("cone", STRAW, 0, 0.42, -0.02, 0.5, 0.17)
+    bits.add("stick", BAND, 0, 0.42, -0.02, 0.45, 0.012)
   },
   cook(bits, time) {
     if (!CHRISTMAS) {
@@ -216,7 +284,12 @@ const HELD: Partial<
       bits.add("stick", WOOD, side * 0.12, 0.3, ahead * 0.12, 0.026, far - 0.12, 0.026, Math.PI / 2, turn)
       bits.add("box", WOOD, side * far, 0.3, ahead * far, 0.3, 0.014, 0.3, 0, turn)
       bits.add("stick", oven < 0.5 ? DOUGH : CRUST, side * far, 0.307, ahead * far, 0.28, 0.02, 0.28)
-      bits.add("stick", RED, side * far, 0.327, ahead * far, 0.23, 0.005, 0.23)
+      bits.add("stick", oven < 0.5 ? RED : CHEESE, side * far, 0.327, ahead * far, 0.23, 0.005, 0.23)
+      if (oven >= 0.5)
+        for (const k of [0, 1, 2, 3, 4]) {
+          const [x, z] = [side * far + Math.sin(k * 1.257) * 0.07, ahead * far + Math.cos(k * 1.257) * 0.07]
+          bits.add("stick", RED, x, 0.331, z, 0.045, 0.004, 0.045)
+        }
     }
   },
   shiver(bits, time) {

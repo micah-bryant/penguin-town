@@ -46,7 +46,7 @@ type GearModel = keyof typeof MOST_EACH
 interface CrowdSize {
   penguins: number
   pets: number
-  /** Balls, sticks and boxes, so many of each. */
+  /** Balls, sticks, cones and boxes, so many of each. */
   bits: number
 }
 

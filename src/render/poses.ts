@@ -1,4 +1,4 @@
-import { type Pose, RALLY, TURNS } from "../sim/pose"
+import { DUEL, type Pose, RALLY, TURNS } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -160,6 +160,26 @@ export interface Offset {
 /** How far a musician bows, in radians, and how much of that it has bowed right now, 0 to 1. */
 export const DEEPEST_BOW = 0.5
 export const bowing = (time: number) => during(time % 4.5, 0.6, 2.8)
+
+type Element = "fire" | "water" | "snow"
+/** What each element beats. */
+const BEATS: Record<Element, Element> = { fire: "snow", snow: "water", water: "fire" }
+/** The cards of one of the two in each round, and after those the other one's. */
+const CARDS: Element[] = ["fire", "fire", "water", "snow", "snow", "snow", "water", "fire", "fire", "water"]
+/** When in a round the winner's card hits the other one. */
+export const HIT = 3.3
+
+const cardIn = (k: number) => CARDS[k % CARDS.length]!
+
+/** How far a round of a duel is, in seconds, which card this one plays in it, whether that wins, and how far it bows. */
+export function dueling(time: number): { t: number; card: Element; isWinner: boolean; bow: number } {
+  const round = Math.floor(time / DUEL.round)
+  const card = cardIn(round)
+  const t = time - round * DUEL.round
+  const isWinner = BEATS[card] === cardIn(round + DUEL.rounds)
+  const fall = isWinner ? 0 : during(t, HIT, 5.1) * 0.75
+  return { t, card, isWinner, bow: 0.05 + Math.sin(t * 2) * 0.02 + during(t, 5.1, 6) * 0.5 - fall }
+}
 
 /**
  * What a pizza chef is at, and how far it is with that, 0 to 1: tossing dough, spreading sauce on it, or baking it. All
@@ -460,7 +480,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   /** A chat between two, who take turns: talking with its flippers, then listening with a nod now and then. */
   chat(time, stance) {
     const turn = TURNS.chat
-    const t = ((time % (2 * turn)) + 2 * turn) % (2 * turn)
+    const t = time % (2 * turn)
     if (t < turn) return this.talk(time, stance)
     stance.bow = 0.04 + during(t, turn + 0.6, turn + 1.1) * 0.16 + during(t, turn + 1.9, turn + 2.4) * 0.16
     stance.lean = Math.sin(time * 0.9) * 0.05
@@ -469,7 +489,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   ponder(time, stance) {
     sit(stance)
     const turn = TURNS.ponder
-    const t = ((time % (2 * turn)) + 2 * turn) % (2 * turn)
+    const t = time % (2 * turn)
     const thinking = during(t, turn + 0.6, 2 * turn - 0.6)
     const move = during(t, 2.2, 3.4)
     stance.bow = 0.12 + move * 0.2 + Math.sin(time * 1.1) * 0.03
@@ -506,6 +526,32 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     const up = toss === undefined ? 0 : during(toss, 0, 0.35) + during(toss, 0.7, 1) * 0.6
     stance.leftForward = stance.rightForward = 0.85 + up * 1.1
     if (sauce !== undefined) stance.leftOut = Math.sin(sauce * FULL_TURN * 3) * 0.25
+  },
+  /** A duel with cards: choosing one, slapping it down, and then falling over or cheering, with a bow at the end. */
+  duel(time, stance) {
+    const { t, isWinner, bow } = dueling(time)
+    const slap = during(t, 1.7, 2.7)
+    stance.leftForward = 1
+    stance.leftOut = -0.1
+    stance.rightForward = 0.35 + slap * 1.9
+    stance.bow = bow
+    const after = during(t, HIT, 5.1)
+    if (isWinner) {
+      stance.lift = after * Math.abs(Math.sin(t * 9)) * 0.07
+      stance.rightOut = after * 1.6
+    } else {
+      stance.rightOut = after * 1.3
+      stance.leftToes = stance.rightToes = after * 0.7
+    }
+  },
+  /** An old master on a cushion, breathing slowly, who now and then points something out. */
+  teach(time, stance) {
+    sit(stance)
+    const point = during(time % 11, 7, 9.5)
+    stance.stretch = Math.sin(time * 1.4) * 0.02
+    stance.bow = 0.06 + point * 0.05
+    stance.leftForward = 0.35 + point * 1.1
+    stance.rightForward = 0.35
   },
   /** Eating on its feet. */
   snack(time, stance) {

@@ -57,7 +57,7 @@ def snowflake(m, r):
 def build(m):
     # Garland along the beam under the high windows at the back, and along the tops of the side walls.
     beam = H - 0.42
-    garland(m, [(-W / 2 + 0.1 + k * (W - 0.2) / 8, D / 2 - 0.1, beam) for k in range(9)])
+    garland(m, [(-W / 2 + 0.1 + k * (W - 0.2) / 8, D / 2 - 0.2, beam) for k in range(9)])  # clear of the door's frame
     for s in (-1, 1):  # held up over the side doors, with no bulbs there, so the wreaths hang clear of it
         garland(m, [(s * (W / 2 - 0.08), y, H - 0.08) for y in (-2.1, -0.9, DOOR_Y, 1.25, 2.12)], clear=(s * (W / 2 - 0.08), DOOR_Y))
 

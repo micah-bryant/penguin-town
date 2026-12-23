@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { POSES, snowballAt, STANDING } from "../../src/render/poses"
-import type { Pose } from "../../src/sim/pose"
+import { baking, dueling, POSES, snowballAt, STANDING } from "../../src/render/poses"
+import { DUEL, type Pose, TURNS } from "../../src/sim/pose"
 
 test.each(Object.keys(POSES) as Pose[])("%s only ever moves a penguin by believable amounts", (pose) => {
   const most = { turn: 0, distance: 0, angle: 0 }
@@ -38,4 +38,24 @@ test("a snowball thrown at a height of its own goes up over a wall and hits it t
   expect(snowballAt(1.59, distance, hitUp)!.up).toBeCloseTo(hitUp, 0)
   expect(snowballAt(1.7, distance, hitUp)).toMatchObject({ ahead: distance, up: hitUp })
   expect(snowballAt(1.3, distance, hitUp)!.up).toBeGreaterThan(snowballAt(1.3, distance)!.up + 0.3)
+})
+
+test("in a duel, one of the two wins each round, by the element that beats the other's, and both win some", () => {
+  const wins = new Set<string>()
+  for (let round = 0; round < 4 * DUEL.rounds; round++) {
+    const time = (round + 0.5) * DUEL.round
+    const [one, other] = [dueling(time), dueling(time + TURNS.duel)]
+    expect(one.t).toBeCloseTo(DUEL.round / 2)
+    expect(one.isWinner).toBe(!other.isWinner)
+    wins.add(one.isWinner ? `one: ${one.card} beats ${other.card}` : `other: ${other.card} beats ${one.card}`)
+  }
+  const ways = ["fire beats snow", "snow beats water", "water beats fire"]
+  expect(wins).toEqual(new Set(ways.flatMap((way) => [`one: ${way}`, `other: ${way}`])))
+})
+
+test("the chef has turned all the way around to the oven whenever the pizza is on its way in or out", () => {
+  const reaching = Array.from({ length: 101 }, (_, k) => baking(k / 100)).filter(({ reach }) => reach > 0)
+  for (const { turn } of reaching) expect(turn).toBeCloseTo(Math.PI)
+  expect(Math.max(...reaching.map(({ reach }) => reach))).toBeCloseTo(1)
+  expect(baking(0).turn).toBe(0)
 })

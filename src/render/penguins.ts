@@ -8,6 +8,9 @@ import { POSES, STANDING, type Stance } from "./poses"
 const FEATHERS = [
   0x2f55c8, 0xd23b36, 0x2f9a48, 0xf08a28, 0x7d45b5, 0xe870ad, 0x2aa6b8, 0x3b3f4a, 0xe9c22f, 0x8a5a34,
 ].map((color) => new THREE.Color(color))
+/** The master in the Dojo is all in grey. */
+export const ROBE = 0x4b5563
+const MASTER = new THREE.Color(ROBE)
 /** How quickly a penguin turns to face a new way, and moves its limbs to a new pose, per second. */
 const TURN_SPEED = 9
 const LIMB_SPEED = 16
@@ -179,15 +182,16 @@ export class PenguinLayer {
     now.facing += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, TURN_SPEED * seconds)
     if (!inView) return
 
+    const color = pose === "teach" ? MASTER : FEATHERS[i % FEATHERS.length]!
     compose(whole, x, y, z, 0, now.facing, 0)
     // Leaning square to a slope about its feet: compose has just left the place, turn and size in these.
     if (tilt) whole.compose(position, rotation.premultiply(tilt), scale)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
-    const isSanta = this.#santas.has(i)
+    const isSanta = this.#santas.has(i) && pose !== "teach"
     for (const { name, joint, mesh, onlySantas, isFar } of this.#limbs) {
       if (isFar !== (far && !isSanta) || (onlySantas && !isSanta) || !hasRoom(mesh)) continue
       LIMBS[name](now, joint)
-      if (mesh.instanceColor) mesh.setColorAt(mesh.count, FEATHERS[i % FEATHERS.length]!)
+      if (mesh.instanceColor) mesh.setColorAt(mesh.count, color)
       mesh.setMatrixAt(mesh.count++, matrix)
     }
   }

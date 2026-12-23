@@ -1,37 +1,110 @@
 """Dark wood and straw mats, a red gate with the master's cushion, stone doors and training mats."""
 
+import math
+
 import decor as d
 import furniture as f
 from furniture import D, H, W
 
 WOOD, WOOD_DARK = "#6b4a38", "#4a3226"
 STRAW, STRAW_DARK = "#d9bd74", "#c4a65c"
-RED = "#a8323a"
+RED, RED_BRICK = "#a8323a", "#9a6a5c"
 STONE, STONE_DARK = "#5f7a84", "#3f5660"
 
 
-def statue(m, color):
-    """A stone penguin holding its flippers together."""
+def statue(m, color, dark, raised=-1):
+    """A stone penguin in a robe and a headband, one flipper raised: its right one, or its left one for 1."""
     m.box(0.5, 0.42, 0.3, STONE_DARK)
     with m.at(z=0.3):
-        m.lathe([(0.2, 0), (0.24, 0.2), (0.18, 0.45), (0.14, 0.56), (0.15, 0.68), (0.08, 0.8), (0, 0.82)], color, sides=14)
-        with m.at(0, -0.15, 0.62):
-            m.ball(0.06, color, scale=(1.1, 1.3, 0.6), sides=8)
         for s in (-1, 1):
-            with m.at(s * 0.16, -0.12, 0.3, lean=s * 20, tilt=-30):
-                m.ball(0.15, color, scale=(0.4, 0.5, 1.2), sides=8)
+            with m.at(s * 0.1, -0.13, 0.03):
+                m.ball(0.08, dark, scale=(1, 1.4, 0.5), sides=8)
+        m.lathe([(0.22, 0.02), (0.25, 0.08), (0.23, 0.22), (0.2, 0.36), (0.13, 0.48)], color, sides=14)
+        m.lathe([(0.24, 0.17), (0.255, 0.19), (0.25, 0.23), (0.22, 0.25)], dark, sides=14)
+        with m.at(0, 0, 0.58):
+            m.ball(0.165, color, scale=(1, 0.95, 1), sides=12)
+        with m.at(0, 0, 0.62):
+            m.lathe([(0.15, -0.02), (0.17, 0), (0.168, 0.05), (0.14, 0.06)], dark, sides=12)
+        for s in (-1, 1):
+            m.tube([(0.02, 0.15, 0.64), (0.08 * s, 0.24, 0.56), (0.12 * s, 0.27, 0.45)], 0.02, dark, sides=4)
+            with m.at(s * 0.055, -0.15, 0.6, lean=s * 20):  # narrow eyes
+                m.box(0.06, 0.02, 0.022, dark)
+            with m.at(s * 0.06, -0.205, 0.33, lean=-s * 32):  # the collar
+                m.box(0.035, 0.03, 0.17, dark)
+        with m.at(0, -0.17, 0.555):
+            m.ball(0.075, color, scale=(1.3, 1.2, 0.55), sides=10)
+        for points in (
+            [(-0.17, -0.02, 0.4), (-0.24, -0.14, 0.3), (-0.1, -0.26, 0.27)],
+            [(0.17, -0.02, 0.4), (0.29, -0.12, 0.42), (0.31, -0.2, 0.6)],
+        ):
+            m.tube([(x * raised, y, z) for x, y, z in points], 0.055, color, sides=6)
 
 
-def stone_door(m, color, mark, frame=STONE_DARK):
-    """A round-marked double door facing -Y."""
+def flame(m, color, material="glow"):
+    outline = [
+        (0, -0.15),
+        (0.09, -0.12),
+        (0.12, -0.03),
+        (0.08, 0.06),
+        (0.07, 0),
+        (0.01, 0.17),
+        (-0.05, 0.03),
+        (-0.08, 0.08),
+        (-0.12, -0.03),
+        (-0.09, -0.12),
+    ]
+    m.slab(outline, 0.02, color, material=material)
+
+
+def waves(m, color, material="glow"):
+    for z in (-0.06, 0.04):
+        m.tube([(-0.13 + 0.0325 * k, 0, z + 0.022 * math.sin(k * math.pi / 2)) for k in range(9)], 0.013, color, sides=4, material=material)
+
+
+def snowflake(m, color, material="glow"):
+    for k in range(3):
+        with m.at(lean=60 * k), m.at(z=-0.15):
+            m.box(0.025, 0.02, 0.3, color, material=material)
+        for s in (-1, 1):
+            for side in (-1, 1):
+                with m.at(lean=60 * k), m.at(z=s * 0.09), m.at(lean=side * 50 + (180 if s < 0 else 0)):
+                    m.box(0.02, 0.018, 0.06, color, material=material)
+
+
+def stone_door(m, color, mark, sign, frame=STONE_DARK):
+    """A double door facing -Y, under a heavy lintel and up two steps, with the sign of its element."""
     m.box(1.0, 0.12, 1.35, frame)
+    with m.at(z=1.35):
+        m.box(1.12, 0.2, 0.09, frame)
     for s in (-1, 1):
-        with m.at(s * 0.21, -0.07, 0.04):
-            m.box(0.4, 0.06, 1.2, color)
-    with m.at(0, -0.11, 0.72, tilt=90):
-        m.lathe([(0.26, 0), (0.26, 0.04), (0.2, 0.05), (0, 0.05)], STONE_DARK, sides=20)
-        with m.at(z=0.05):
-            m.cyl(0.17, 0.01, mark, sides=14, material="glow")
+        with m.at(s * 0.21, -0.07, 0.1):
+            m.box(0.4, 0.06, 1.14, color)
+        with m.at(s * 0.46, -0.08):
+            m.box(0.1, 0.14, 1.35, frame)
+    for k in (0, 1):
+        with m.at(0, -0.2 + 0.06 * k, 0.05 * k):
+            m.box(0.98 - 0.06 * k, 0.34 - 0.12 * k, 0.05, frame)
+    with m.at(0, -0.1, 0.74, tilt=90):
+        m.lathe([(0.27, 0), (0.27, 0.04), (0.22, 0.05), (0, 0.03)], STONE_DARK, sides=20)
+    with m.at(0, -0.155, 0.74):
+        sign(m, mark)
+
+
+def drop(r, far):
+    """The outline of a round drop `far` ahead of its tip, which is at the origin."""
+    turn = math.acos(r / far)
+    return [(0, 0)] + [(r * math.sin(a), far - r * math.cos(a)) for a in (turn + (math.tau - 2 * turn) * k / 14 for k in range(15))]
+
+
+def badge(m):
+    """The signs of the three elements on the floor, water behind, fire and snow in front, in one ring of stone."""
+    for k, (rim, r, far) in enumerate((("#8f979c", 0.33, 0.36), (RED_BRICK, 0.28, 0.35), (None, 0.24, 0.34))):
+        for turn, own in ((0, "#6f95c5"), (120, "#a8505a"), (-120, "#e8f0f8")):
+            with m.at(turn=turn), m.at(z=0.01 * (k + 1), tilt=-90):
+                m.slab(drop(r, far), 0.01, rim or own)
+    for turn, sign, color in ((0, waves, "#a9c4e6"), (120, flame, "#6f2f3a"), (-120, snowflake, "#9fb3c8")):
+        with m.at(turn=turn), m.at(0, 0.35, 0.034, turn=-turn), m.at(tilt=-90):
+            sign(m, color, material="body")
 
 
 def build(m):
@@ -80,20 +153,23 @@ def build(m):
             for x in (-0.03, 0.03):
                 with m.at(x, 0, 0.1, lean=x * 300):
                     m.cyl(0.006, 0.2, f.WOOD_DARK, sides=4)
-    m.spot("staff", 0, 0.92, 0.17)
+    m.spot("master", 0, 0.92, 0.17)
 
     # Three doors: fire, water and snow, each with statues.
     with m.at(0, D / 2):
-        stone_door(m, STONE, "#5fc6ee")
-    for s, color, mark, body, frame in ((-1, "#8a4a30", "#ff9a2e", "#a3603a", "#5f2f20"), (1, "#8f9ab4", "#eaf6ff", "#a9b4c8", "#b9bfd4")):
+        stone_door(m, STONE, "#5fc6ee", waves)
+    for s, color, mark, sign, body, dark, frame in (
+        (-1, "#8a4a30", "#ff9a2e", flame, "#a3603a", "#6b3a24", "#5f2f20"),
+        (1, "#8f9ab4", "#eaf6ff", snowflake, "#a9b4c8", "#71809c", "#b9bfd4"),
+    ):
         with m.at(s * W / 2, 0.35, turn=-s * 90):
-            stone_door(m, color, mark, frame)
+            stone_door(m, color, mark, sign, frame)
         for y in (1.25, -0.6):
             with m.at(s * 2.85, y, turn=-s * 90):
-                statue(m, body)
+                statue(m, body, dark)
     for s in (-1, 1):
-        with m.at(s * 0.74, 1.95):
-            statue(m, STONE)
+        with m.at(s * 0.8, 1.93):
+            statue(m, STONE, STONE_DARK, raised=-s)  # the inner one, clear of the doorway
         with m.at(s * 2.1, 2.08):
             f.column(m, 0.09, 1.45, RED, f.GOLD)
 
@@ -101,17 +177,13 @@ def build(m):
     for s in (-1, 1):
         for y in (-0.35, -1.1):
             with m.at(s * 1.75, y, 0.002):
-                m.box(0.95, 0.5, 0.05, "#2f62a8", bevel=0.05)
+                m.box(0.95, 0.5, 0.05, "#2f62a8", bevel=0.02)
                 with m.at(0, 0, 0.05):
                     m.box(0.02, 0.46, 0.003, "#4f86cc")
                 for k in (-1, 1):
-                    m.spot("train", k * 0.28, 0, 0.05, turn=-k * 90)
-    with m.at(0, -0.55, 0.017):
-        for k, color in enumerate(("#6f95c5", "#c4564a", "#e8f0f8")):
-            with m.at((k - 1) * 0.42, 0):
-                m.cyl(0.3, 0.012 + k * 0.012, STONE, sides=18)
-                with m.at(z=0.012 + k * 0.012):
-                    m.cyl(0.25, 0.008, color, sides=18)
+                    m.spot("duel", k * 0.28, 0, 0.05, turn=-k * 90)
+    with m.at(0, -0.65, 0.013):
+        badge(m)
     for x in (-0.5, 0.5):
         m.spot("sit", x, 0.15, 0.015, turn=180)
 

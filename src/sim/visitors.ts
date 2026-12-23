@@ -38,8 +38,7 @@ const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
 export const SONG = 40.5
 export const APPLAUSE = 9
-/** How long a guest waits for its food at most, in seconds, and how near to its seat the waiter comes. */
-const HUNGRY = 90
+/** How near to the seat of a guest the waiter comes. */
 const AT_TABLE = 0.95
 /** How long the waiter is at the counter between two guests, at least. */
 const AT_COUNTER = 1
@@ -70,7 +69,7 @@ export class Visitors extends Cast {
   /** The spot each is at or heading for, which nobody else can use meanwhile. */
   readonly #spots = new Map<Walker, Spot>()
   override readonly water: number
-  /** The spot that somebody at another one faces, and is faced from: for chats, board games and training. */
+  /** The spot that somebody at another one faces, and is faced from: for chats, board games and duels. */
   readonly #opposite = new Map<Spot, Spot>()
   /** Whom the waiter is on the way to. */
   #served: Walker | undefined
@@ -137,17 +136,26 @@ export class Visitors extends Cast {
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
-  /** Two who face each other do what they came for together, for as long as it takes from when the second one is there. */
+  /**
+   * Two who face each other do what they came for together, for as long as it takes from when the second one is there.
+   * The one is always a turn ahead of the other, and neither has a clock below zero, which not every pose can take.
+   */
   #pairUp() {
     for (const [walker, spot] of this.#spots) {
       const other = this.#opposite.get(spot)
       if (!other || !walker.rest) continue
-      const rest = this.#at(other)?.rest
-      const { pose, alone = pose, seconds } = activityEntry(spot.activity)
+      const partner = this.#at(other)
+      const rest = partner?.rest
+      const { pose, alone = pose, seconds, turns = 0 } = activityEntry(spot.activity)
       walker.rest.pose = rest ? pose : alone
       if (!rest || this.#accompanied.has(walker.rest)) continue
+      // Those who are at it when the room opens began a while ago, and go on to the end.
+      const since = Math.min(walker.rest.time, rest.time)
+      const start = this.clock - since
+      currentStep(walker)!.stay!.offset = start
+      currentStep(partner!)!.stay!.offset = start - turns
       for (const each of [walker.rest, rest]) {
-        each.seconds = each.time + seconds + (each === rest ? 0 : PARTING)
+        each.seconds = each.time + seconds - (since % seconds) + (each === rest ? 0 : PARTING)
         this.#accompanied.add(each)
       }
     }
@@ -232,13 +240,12 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, turns, alone, gear, lap, bubble } = activityEntry(activity)
+    const { pose, seconds, inTime, alone, gear, lap, bubble } = activityEntry(activity)
     const other = this.#opposite.get(spot)
-    const isSecond = other !== undefined && this.#plan.spots.indexOf(other) < this.#plan.spots.indexOf(spot)
     const stay: Stay = {
       pose: alone ?? pose,
       seconds: other ? Math.max(seconds, PATIENCE) : seconds,
-      offset: inTime ? 0 : turns && (isSecond ? turns : 0),
+      offset: inTime ? 0 : undefined,
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
       aim: pose === "throw" ? THROW_DISTANCE : undefined,
@@ -247,7 +254,7 @@ export class Visitors extends Cast {
     const here = { x, y, z }
     const isServed = gear === "pizza" && this.#room.hasWaiter === true
     const carried = (gear === "pizza" || gear === "mug") && (isServed || !isFromCounter) ? undefined : gear
-    if (isServed && from) Object.assign(stay, { pose: "sit", seconds: HUNGRY }) // until it is brought
+    if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
     const way: Step[] = (from ? wayThrough(this.#plan, from, spot) : []).map((point) =>
       Object.assign({ gear: carried }, point),
     )
@@ -340,12 +347,9 @@ export class Visitors extends Cast {
       waiter.rest = undefined
       this.onward(waiter)
     } else if (waiter.rest && this.#served) {
-      const { rest, outing } = this.#served
-      if (rest?.pose === "sit" && outing!.hangout.key.startsWith("eat")) {
-        const eating = { pose: "eat", seconds: activityEntry("eat").seconds } as const
-        Object.assign(currentStep(this.#served)!.stay!, eating) // by which the pizza gets less
-        Object.assign(rest, eating, { time: 0 })
-      }
+      const eating = { pose: "eat", seconds: activityEntry("eat").seconds } as const
+      Object.assign(currentStep(this.#served)!.stay!, eating) // by which the pizza gets less
+      Object.assign(this.#served.rest!, eating, { time: 0 })
       this.#served = undefined
     }
   }

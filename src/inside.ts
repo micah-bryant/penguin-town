@@ -12,7 +12,7 @@ import { createRoomDialog } from "./ui/roomDialog"
 export const MOST_PENGUINS = 40
 const BUBBLE_SECONDS = 3
 const BUBBLE_HEIGHT = 0.62
-/** Room for this many balls, sticks and boxes each, more than are ever drawn at once in a room. */
+/** Room for this many balls, sticks, cones and boxes each, more than are ever drawn at once in a room. */
 const MOST_BITS = 300
 /** More pets than live in any room and are bought there at once. */
 export const MOST_PETS = 40

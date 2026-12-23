@@ -11,6 +11,8 @@ export type Pose =
   | "bow"
   | "clap"
   | "cook"
+  | "duel"
+  | "teach"
   | "drill"
   | "eat"
   | "drink"
@@ -58,5 +60,8 @@ export type Pose =
 /** Seconds between one penguin's hits of the ball in a volleyball rally. The other one hits it halfway between. */
 export const RALLY = 2.6
 
-/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move and to strike. */
-export const TURNS = { chat: 3.2, ponder: 4, swing: 0.45 }
+/** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
+export const DUEL = { round: 6, rounds: 5 }
+
+/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to strike, and to have the other hand of cards. */
+export const TURNS = { chat: 3.2, ponder: 4, swing: 0.45, duel: DUEL.round * DUEL.rounds }
