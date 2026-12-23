@@ -54,6 +54,8 @@ const ACTIVITIES = {
   duel: { seconds: 30, pose: "duel", bubble: "🃏", turns: TURNS.duel, alone: "stand" },
   experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
   gadget: { seconds: 20, pose: "propel", bubble: "⚙️" },
+  salon: { seconds: 25, pose: "sit", bubble: "💇" },
+  photograph: { seconds: 27, pose: "photo", bubble: "📷", inTime: true },
   announce: { seconds: 14, pose: "talk", bubble: "📣" },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
@@ -67,6 +69,8 @@ const ACTIVITIES = {
   snowman: { seconds: Infinity, pose: "stand", inTime: true, wears: "snowman" },
   guard: { seconds: Infinity, pose: "sit" },
   teach: { seconds: Infinity, pose: "lecture" },
+  model: { seconds: Infinity, pose: "stand", inTime: true },
+  style: { seconds: Infinity, pose: "stand" },
   master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
@@ -119,8 +123,8 @@ export interface RoomEntry {
   hasWaiter?: true
   /** Those who `study` there do so together, with somebody who `teach`es. Only in a class do paper planes fly. */
   hasLessons?: "class" | "briefing"
-  /** A play goes on there, for those who `watch`. */
-  hasPlay?: true
+  /** What goes on there for those who `watch`. */
+  program?: "play" | "show"
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
@@ -164,10 +168,13 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   giftShop: {
     headcount: [7, 12],
     order: "🎁",
+    program: "show",
     visits: [
-      ["browse", "browse", "order"],
-      ["browse", "chat", "dance"],
-      ["sit", "browse", "order"],
+      ["browse", "watch", "order"],
+      ["browse", "chat", "photograph"],
+      ["salon", "browse", "order"],
+      ["watch", "browse"],
+      ["sit", "order"],
     ],
   },
   sportShop: {
@@ -254,7 +261,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["order", "eat"],
     ],
   },
-  theater: { headcount: [10, 16], hasPlay: true, visits: [["watch"], ["chat", "watch"]] },
+  theater: { headcount: [10, 16], program: "play", visits: [["watch"], ["chat", "watch"]] },
   igloo: {
     headcount: [4, 7],
     visits: [

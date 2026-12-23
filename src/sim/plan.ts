@@ -93,8 +93,8 @@ export interface Trace {
  */
 export type Headcount = readonly [least: number, most: number]
 
-/** A waiter's apron, or the costume of the snowman in the play. */
-export type Costume = "apron" | "snowman"
+/** A waiter's apron, the costume of the snowman in the play, or an outfit of the fashion show. */
+export type Costume = "apron" | "snowman" | "dandy" | "party" | "diva" | "royal" | "movie"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

@@ -10,7 +10,7 @@ import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Step } from "../../src/sim/plan"
 import { addHeld, Bits, OPPONENT } from "../../src/render/held"
-import { dueling } from "../../src/render/poses"
+import { dueling, POSES, STANDING } from "../../src/render/poses"
 import { DUEL } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
@@ -18,6 +18,7 @@ import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/si
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
 import { LESSON } from "../../src/sim/lessons"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
+import { OUTFITS, TURN } from "../../src/sim/show"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 
@@ -884,4 +885,112 @@ test("in the Theater, those who watch are startled, clap in the end, and leave w
   expect(seen.get("rejoice")).toEqual(new Set(["gasp"]))
   expect(open.length).toBeGreaterThan(20)
   expect(Math.max(...open)).toBe(0)
+})
+
+test("in the Gift Shop, one model at a time walks the runway, in something else each time, and changes behind the wall", async () => {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, ROOMS.giftShop!)
+  const models = visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("model"))
+  expect(models).toHaveLength(3)
+  const star = plan.spots.find(({ activity }) => activity === "model")!
+  /** The inside of the back wall. */
+  const wall = (-4.4 / 2) * star.scale
+  const last = new Map<Walker, { z: number; wears: string | undefined }>()
+  const outfits = models.map(() => new Set<string | undefined>())
+  let [most, farthest, onStar] = [0, 0, 0]
+  const changes: number[] = []
+  watch(visitors, 15 * TURN.ends, () => {
+    most = Math.max(most, models.filter(({ toZ }) => toZ > wall).length)
+    onStar += models.filter(({ toZ }) => toZ === star.z).length > 0 ? 1 : 0
+    for (const [i, walker] of models.entries()) {
+      const before = last.get(walker)
+      const { wears } = walker.outing!.hangout
+      outfits[i]!.add(wears)
+      if (before) farthest = Math.max(farthest, Math.abs(walker.toZ - before.z))
+      if (before && before.wears !== wears) changes.push(walker.toZ)
+      last.set(walker, { z: walker.toZ, wears })
+    }
+  })
+  expect(most).toBe(1)
+  expect(farthest / STEP).toBeLessThan(1.3) // tiles a second
+  expect((onStar * STEP) / (15 * TURN.ends)).toBeGreaterThan(0.3)
+  for (const worn of outfits) expect(worn.size).toBe(OUTFITS.length)
+  expect(Math.max(...changes)).toBeLessThan(wall - 0.2)
+})
+
+test("in the Gift Shop, each model turns once around, waves and bows deep on the star, and is hidden behind the wall", async () => {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, ROOMS.giftShop!)
+  const models = visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("model"))
+  const star = plan.spots.find(({ activity }) => activity === "model")!
+  const stance = { ...STANDING }
+  for (const walker of models) {
+    // Beginning on its way to the star, so that each is seen from the start of its turn to the end.
+    while (walker.rest!.pose !== "walk" || walker.heading !== 0) visitors.advance(STEP)
+    const most = { turn: 0, wave: 0, bow: 0 }
+    let first: number | undefined
+    let wrong = 0
+    watch(visitors, TURN.ends - 1, () => {
+      const { stay } = currentStep(walker)!
+      const { pose } = walker.rest!
+      POSES[pose](visitors.clock - stay!.offset!, Object.assign(stance, STANDING))
+      if (pose === "twirl") first ??= stance.turn
+      most.turn = Math.max(most.turn, stance.turn)
+      if (pose === "wave") most.wave += stance.leftOut > 1 ? STEP : 0
+      most.bow = Math.max(most.bow, stance.bow)
+      const behind = -walker.toZ / star.scale - 2.2 // the wall, which is 0.12 thick
+      if (stay!.hidden ? behind < 0 : behind > 0.12) wrong++
+    })
+    expect(wrong).toBe(0)
+    expect(first).toBeLessThan(0.4)
+    expect(most.turn).toBeGreaterThan(Math.PI * 2 - 0.4)
+    expect(most.turn).toBeLessThan(Math.PI * 2 + 0.1)
+    expect(most.wave).toBeGreaterThan(1.2)
+    expect(most.bow).toBeGreaterThan(0.45)
+  }
+})
+
+test("in the Gift Shop's first picture, one model waves from the star and the others are out of sight", async () => {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, ROOMS.giftShop!)
+  const models = visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("model"))
+  const states = models.map((walker) => (currentStep(walker)!.stay!.hidden ? "hidden" : walker.rest!.pose))
+  expect(states).toEqual(["wave", "hidden", "hidden"])
+})
+
+test("in the Gift Shop, those on the poufs clap for whoever waves and bows", async () => {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, ROOMS.giftShop!)
+  const seen = new Set<string>()
+  watch(visitors, 300, () => {
+    const isShowing = visitors.all.some(
+      ({ rest, outing }) => outing!.hangout.key.startsWith("model") && /wave|bow/.test(rest!.pose),
+    )
+    for (const { rest, outing } of visitors.all)
+      if (rest && outing!.hangout.key.startsWith("watch")) seen.add(`${rest.pose} ${isShowing}`)
+  })
+  expect(seen).toEqual(new Set(["clap true", "sit false"]))
+})
+
+test("a camera flashes for a moment, and at most once in four seconds", () => {
+  const flashes: number[] = []
+  let wasOn = false
+  for (let time = 0; time < 60; time += 1 / 60) {
+    const bits = new Bits(20)
+    addHeld(bits, "photo", time, { x: 0, y: 0, z: 0, heading: 0 })
+    const isOn = bits.meshes.flatMap(drawn).length > 3 // more than the camera itself
+    if (isOn && !wasOn) flashes.push(time)
+    wasOn = isOn
+  }
+  expect(flashes.length).toBeGreaterThan(10)
+  for (const [i, time] of flashes.slice(1).entries()) expect(time - flashes[i]!).toBeGreaterThan(4)
+})
+
+test("in the Gift Shop, hair is dried only while somebody sits there for that", async () => {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, ROOMS.giftShop!)
+  const doing = (what: string) => visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith(what))
+  const seen = new Set<string>()
+  watch(visitors, 900, () => seen.add(`${doing("style")!.rest!.pose} ${doing("salon") ? "somebody" : "nobody"}`))
+  expect(seen).toEqual(new Set(["style somebody", "stand nobody"]))
 })

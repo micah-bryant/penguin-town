@@ -4,6 +4,7 @@ import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 import { teach } from "./lessons"
 import { play } from "./play"
+import { show } from "./show"
 import { type Floor, nearest, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -30,7 +31,7 @@ export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 /** What goes on in a room. */
 type Rules = Pick<
   RoomEntry,
-  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "hasPlay" | "hasWaiter"
+  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "program" | "hasWaiter"
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
@@ -110,6 +111,7 @@ export class Visitors extends Cast {
     const newcomer = standingAt(x, y, z, 0, WALKING_SPEED)
     this.all.push(newcomer)
     this.#visit(newcomer)
+    if (room.program === "show") show(0, this.#spots) // or all models would stand on the star
   }
 
   /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
@@ -136,8 +138,9 @@ export class Visitors extends Cast {
     super.advance(seconds)
     this.#pairUp()
     this.#perform()
-    const { hasLessons, hasPlay } = this.#room
-    if (hasPlay) play(this.clock, this.#spots, this.#knowsWhen)
+    const { hasLessons, program } = this.#room
+    if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
+    if (program === "show") show(this.clock, this.#spots)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()

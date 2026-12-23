@@ -193,7 +193,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (
-      ["staff", "act", "snowman", "guard", "cook", "wait", "master", "teach"] satisfies Activity[]
+      ["staff", "act", "snowman", "model", "style", "guard", "cook", "wait", "master", "teach"] satisfies Activity[]
     ).filter((each) => places.includes(each))
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])
     expect(new Set(places)).toEqual(needed) // nothing is missing, and nothing is marked in vain

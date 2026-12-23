@@ -200,6 +200,9 @@ export const propelled = (time: number) => {
   return share * share * (3 - 2 * share) * (0.5 + Math.sin(t * 5) * 0.03)
 }
 
+/** How far to the side a hair dryer is held. */
+export const drying = (time: number) => Math.sin(time * 2.2) * 0.3
+
 /** How far a paper plane has been swung forward, 0 to 1, whether it has left the flipper, and how far it has flown, 0 to 1. */
 export const flying = (time: number) => ({
   aim: clamp((time - 0.7) / 0.25),
@@ -642,6 +645,27 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightToes = Math.max(0, -step) * 0.6
     stance.bow = 0.14
     stance.lean = step * 0.05
+  },
+  /** Turning around slowly to be seen from all sides, flippers out. */
+  twirl(time, stance) {
+    stance.turn = time * 2.6
+    stance.leftOut = stance.rightOut = 0.9 + Math.sin(time * 5) * 0.1
+    stance.lean = Math.sin(time * 5) * 0.06
+  },
+  /** Drying somebody's hair: the dryer goes to and fro in one flipper, and the other one fluffs it up. */
+  style(time, stance) {
+    stance.rightForward = 1.45 + Math.sin(time * 2.2) * 0.15
+    stance.rightOut = drying(time)
+    stance.leftForward = 1.3 + Math.sin(time * 7) * 0.18
+    stance.leftOut = -0.1
+    stance.lean = Math.sin(time * 1.1) * 0.08
+  },
+  /** Looking through a camera, now from one side and now from the other. */
+  photo(time, stance) {
+    stance.leftForward = stance.rightForward = 1.55
+    stance.leftOut = stance.rightOut = -0.75
+    stance.bow = 0.08 + during(time % 5, 2, 4) * 0.2
+    stance.lean = Math.sin(time * 0.8) * 0.12
   },
   /** Startled in its seat, flippers before its eyes. */
   gasp(time, stance) {

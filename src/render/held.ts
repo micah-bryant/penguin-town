@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { CHRISTMAS } from "../christmas"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
-import type { Costume, Point3, Trace } from "../sim/plan"
+import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
@@ -10,6 +10,7 @@ import {
   baking,
   cooking,
   digging,
+  drying,
   dueling,
   during,
   flying,
@@ -173,7 +174,7 @@ export const OPPONENT = 0.87
 
 const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
-const [DOUGH, CRUST, CHEESE, APRON] = [0xf3dfb2, 0xd9a355, 0xf2c443, 0x2b2b2f]
+const [DOUGH, CRUST, CHEESE] = [0xf3dfb2, 0xd9a355, 0xf2c443]
 
 /** A flame, a splash or a snowball, so big. */
 function addElement(bits: Bits, card: keyof typeof FACES, time: number, up: number, ahead: number, size: number) {
@@ -247,6 +248,24 @@ const HELD: Partial<
     bits.add("stick", STEEL, 0, 0.46, 0, 0.022, 0.14)
     for (const turn of [0, Math.PI / 2])
       bits.add("box", GLOW, 0, 0.6 + turn * 0.002, 0, 0.5, 0.012, 0.055, 0, time * 22 + turn)
+  },
+  // A hair dryer, and the warm air from it.
+  style(bits, time) {
+    const side = -0.17 - drying(time) * 0.25
+    bits.add("stick", IRON, side, 0.33, 0.25, 0.08, 0.14, 0.08, Math.PI / 2)
+    bits.add("box", HOLE, side, 0.29, 0.28, 0.03, 0.09, 0.035)
+    for (const k of [0, 0.5]) {
+      const t = (time * 1.7 + k) % 1
+      bits.add("ball", FOAM, side, 0.34 + t * 0.03, 0.4 + t * 0.16, 0.03 + t * 0.03)
+    }
+  },
+  // A camera with a flash, which goes off now and then.
+  photo(bits, time) {
+    bits.add("box", HOLE, 0, 0.39, 0.23, 0.19, 0.12, 0.08)
+    bits.add("stick", STEEL, 0, 0.385, 0.26, 0.085, 0.06, 0.085, Math.PI / 2)
+    bits.add("light", PAPER, 0, 0.475, 0.23, 0.07, 0.04, 0.05)
+    if (time % 4.5 > 3 && time % 4.5 < 3.14)
+      bits.add("light", PAPER, 0, 0.475, 0.27, 0.24, 0.24, 0.02, 0, 0, Math.PI / 4)
   },
   duel(bits, time) {
     const { t, card, isWinner, bow } = dueling(time)
@@ -525,20 +544,4 @@ export function addJackhammer(bits: Bits, place: Place, time: number) {
 
 export function addSurfboard(bits: Bits, place: Place) {
   bits.from(place).add("ball", 0xf2c43a, 0, 0.03, 0, 0.3, 0.06, 0.8)
-}
-
-/** What it has on, which shows from the front and from the sides at least. */
-export function addCostume(bits: Bits, where: Place, costume: Costume) {
-  bits.from(where)
-  if (costume === "apron") return bits.add("ball", APRON, 0, 0.14, 0.02, 0.35, 0.3, 0.35)
-  // Two balls of snow up to its face, with a carrot, buttons, a scarf and a black hat, unless it is Christmas.
-  bits.add("ball", SNOW, 0, 0.17, 0, 0.5, 0.36, 0.48)
-  bits.add("ball", SNOW, 0, 0.29, -0.01, 0.38, 0.2, 0.36)
-  for (const up of [0.13, 0.2]) bits.add("ball", HOLE, 0, up, 0.235, 0.035)
-  bits.add("cone", FISH, 0, 0.36, 0.16, 0.06, 0.2, 0.06, Math.PI / 2)
-  bits.add("stick", RED, 0, 0.3, 0, 0.385, 0.035, 0.37)
-  bits.add("box", RED, 0.08, 0.25, 0.19, 0.05, 0.13, 0.02, -0.25)
-  if (CHRISTMAS) return
-  bits.add("stick", HOLE, 0, 0.44, -0.01, 0.25, 0.015)
-  bits.add("stick", HOLE, 0, 0.45, -0.01, 0.18, 0.13)
 }

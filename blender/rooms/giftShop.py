@@ -15,9 +15,17 @@ CLOTHES = ("#d9482f", "#e8a32e", "#3f78c4", "#8a3fa0", "#4e9a46", "#c93a78")
 def build(m):
     f.floor(m, ("#a8693c", "#94592f", "#b5744a"), tile=0.32, planks=True)
     f.walls(m, PURPLE, PURPLE_DARK, door=(1.35, 0.6, 1.2))
-    m.aisle((1.35, 1.0), (1.1, 0.2), (0.6, -0.75), (-0.9, -0.75), (-1.35, 0.2), (-1.3, 1.2))
+    m.aisle((1.35, 1.0), (1.45, 0.1), (1.2, -0.85), (-0.9, -0.85), (-1.35, 0.2), (-1.3, 1.2))
 
-    # The tiled floor and stage, under two spotlights.
+    # The tiled floor and stage, with pools of light from the spotlights on it.
+    for x, y, r, color in (
+        (-1.35, 0.05, 0.3, "#4f9a92"),
+        (-1.15, 0.95, 0.28, "#6f8a78"),
+        (0.62, 1.35, 0.22, "#5a7fb0"),
+        (0.55, 0.55, 0.26, "#7d8f6a"),
+    ):
+        with m.at(x, y, 0.012):
+            m.cyl(r, 0.002, color, sides=20)
     with m.at(-0.35, 0.35):
         for s, shade, z in ((1.0, "#264f5d", 0.008), (0.96, TEAL[1], 0.012)):
             corners = [(-1.6, -0.7), (-0.95, -1.35), (0.95, -1.35), (1.6, -0.7), (1.6, 1.8), (-1.6, 1.8)]
@@ -29,13 +37,22 @@ def build(m):
                 f.star(m, 0.48, f.GOLD)
         with m.at(0, 1.2):
             m.box(0.75, 1.3, 0.1, "#8e8e92")
-        m.spot("dance", -0.2, 0, 0.14)
-        m.spot("dance", 0.22, 0.05, 0.14)
+        for _ in range(3):  # they take turns on it (src/sim/show.ts)
+            m.spot("model", z=0.14)
     with m.at(-0.35, D / 2):
         with m.at(0, -0.03):
             m.box(1.1, 0.06, 1.5, BRICK)
         with m.at(0, -0.06):
             f.bricks(m, 0.9, 1.4, "#c47c66", 9)
+        # The way out onto the runway, with a curtain drawn to its sides.
+        with m.at(0, -0.075, 0.1):
+            m.box(0.62, 0.02, 0.78, "#1d1626")
+            for s in (-1, 1):
+                for k in range(3):
+                    with m.at(s * (0.33 - k * 0.06), -0.025 - 0.01 * (k % 2)):
+                        m.cyl(0.035, 0.8, ("#6a3f9a", "#7d4fb0")[k % 2], sides=8)
+            with m.at(0, -0.04, 0.8):
+                m.box(0.82, 0.05, 0.05, f.GOLD)
     for s in (-1, 1):
         with m.at(-0.35 + s * 0.82, 1.85):
             f.speaker(m, 0.62)
@@ -53,16 +70,23 @@ def build(m):
             with m.at(z=0.15, scale=0.62):
                 f.palm(m, 1.7)
 
-    # A big yellow fish hangs at the upper left.
-    with m.at(-2.7, 0.35, H - 0.2):
-        for x in (-0.15, 0.15):
+    # A great golden fish hangs at the upper left, in glasses for films in three dimensions.
+    with m.at(-2.3, 0.42, H - 0.32, turn=-25):
+        for x in (-0.25, 0.25):
             with m.at(x):
-                m.cyl(0.006, 0.5, f.METAL, sides=4)
-        m.ball(0.24, "#f2c42e", scale=(1.3, 0.5, 0.8), sides=14)
-        with m.at(0.28, 0, 0, tilt=90):
-            m.loft([[(0, 0, z), (0.2, -0.16, z), (0.14, 0, z), (0.2, 0.16, z)] for z in (-0.02, 0.02)], "#e0a51e")
-        with m.at(-0.18, -0.11, 0.03):
-            m.ball(0.035, "#ffffff", sides=7)
+                m.cyl(0.008, 0.6, f.METAL, sides=4)
+        m.ball(0.42, "#f2c42e", scale=(1.35, 0.55, 0.82), sides=18)
+        with m.at(0.5, 0, 0.06, tilt=90):
+            m.loft([[(0, 0, z), (0.34, -0.3, z), (0.22, 0, z), (0.34, 0.26, z)] for z in (-0.03, 0.03)], "#d9a01c")
+        with m.at(0.02, 0, 0.3):
+            m.slab([(-0.2, 0), (0.24, 0), (0.3, 0.16), (0.05, 0.13)], 0.03, "#d9a01c", back_face=True)
+        with m.at(-0.3, -0.22, 0.08):
+            m.box(0.44, 0.02, 0.17, "#f7f7f7")
+            for x, color in ((-0.11, "#d8322e"), (0.11, "#2f62c8")):
+                with m.at(x, -0.012, 0.035):
+                    m.box(0.16, 0.012, 0.1, color, material="glow")
+        with m.at(-0.34, -0.17, -0.13):
+            m.box(0.2, 0.02, 0.02, "#b9820f")
 
     # Left: clothes on the walls, and a make-up mirror with two chairs.
     with m.at(-2.1, D / 2):
@@ -84,7 +108,9 @@ def build(m):
                         m.ball(0.045, "#ffe9a0", sides=8, material="glow")
         for x in (-0.38, 0.38):
             with m.at(x, -0.72, turn=180):
-                f.sofa(m, 1, "#9c2f3c", "sit", dark="#6f1f2b")
+                f.sofa(m, 1, "#9c2f3c", "salon" if x > 0 else "sit", dark="#6f1f2b")
+
+    d.staff(m, -2.42, 0.06, what="style")  # beside the chair, on a box to reach over its arm
 
     # Front: two round racks.
     for x in (-1.1, 0.35):
@@ -106,8 +132,14 @@ def build(m):
     with m.at(W / 2, -0.7, turn=-90):
         f.shelf(m, 1.2, 1.1, 3, f.WOOD, ("#f1dfb0", "#c93a78", "#3fa3b8", "#e8a32e"), per_row=5, seed=2)
     m.spot("browse", 2.65, -0.7, turn=90)
-    with m.at(1.75, -1.6):
-        m.cyl(0.2, 0.2, "#6b8f3a", sides=14)
+    # Two poufs beside the star, and room for whoever takes pictures.
+    with m.at(0.68, -0.28, turn=-65):
+        m.lathe([(0.17, 0), (0.21, 0.05), (0.21, 0.17), (0.16, 0.22), (0, 0.21)], "#6b8f3a", sides=14)
+        m.spot("watch", z=0.21)
+    with m.at(0.88, 0.2, turn=-85):
+        m.box(0.36, 0.36, 0.21, "#5a5638", bevel=0.03)
+        m.spot("watch", z=0.21)
+    m.spot("photograph", -0.62, -0.5, 0.012, turn=165)
     for x in (2.0, 2.6):
         with m.at(x, -0.25, H):
             f.hanging_lamp(m, 0.15, "#e8a32e")
@@ -130,8 +162,6 @@ def build(m):
             a = i * 1.05
             with m.at(0.15 * math.cos(a), 0.15 * math.sin(a), 0.55 + 0.4 * (i % 2)):
                 d.hat(m, color)
-    with m.at(1.3, -1.85, turn=15):
-        m.box(0.32, 0.32, 0.18, "#4a4632", bevel=0.03)
     with m.at(1.75, 1.95, turn=5):
         d.boxes(m, ("#e870ad", "#f1dfb0", "#4b78c9"), 0.22)
     # Bottles and brushes by the mirror, bags and a book on the counter.
@@ -152,5 +182,5 @@ def build(m):
         m.box(0.6, 0.32, 0.012, "#4a3f6a")
     f.string_lights(m, [(-3.15, 1.9, 1.85), (-3.1, 0.2, 1.8), (-3.1, -1.9, 1.85)], ("#ffe36a", "#ff9ac4", "#9ae0ff"))
     f.string_lights(m, [(3.15, 1.9, 1.85), (3.1, 0.2, 1.8), (3.1, -1.9, 1.85)], ("#ffe36a", "#ff9ac4", "#9ae0ff"))
-    with m.at(0.6, 0.95, 0.012):
+    with m.at(0.72, 1.0, 0.012):
         d.chat(m)

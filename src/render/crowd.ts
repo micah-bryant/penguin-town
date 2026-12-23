@@ -5,7 +5,6 @@ import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
-  addCostume,
   addDrumsticks,
   addHeld,
   addJackhammer,
@@ -16,6 +15,7 @@ import {
   addVolleyball,
   Bits,
 } from "./held"
+import { addCostume } from "./costumes"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
 import { bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt } from "./poses"
 import { addTrick } from "./tricks"
@@ -160,7 +160,7 @@ export class CrowdLayer {
       const wears = walker.outing?.hangout.wears
       this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where), wears === "snowman")
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
-      if (wears) {
+      if (wears && isSeen) {
         this.#penguins.bodyAt(this.#body)
         addCostume(this.bits, this.#body, wears)
       }
