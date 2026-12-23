@@ -1,3 +1,4 @@
+import { BALL } from "../sim/ball"
 import { DUEL, type Pose, RALLY, TURNS } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
@@ -294,6 +295,14 @@ export function snowballAt(time: number, distance: number, hitUp?: number): Offs
   const arc = (hitUp === undefined ? 1.6 : LOB * distance) * way * (1 - way)
   if (way < 1) return { ahead: distance * way, up: 0.5 + way * (end - 0.5) + arc, side: 0.26 * (1 - way) }
   return { ahead: distance, up: end, size: 1.8 * (1 - (t - LANDING) / 0.25) }
+}
+
+/** Where a ball is that is thrown the same way for a pet: at its feet first, and bouncing where it lands in the end. */
+export function ballAt(time: number, distance: number): Offset {
+  if (time < SCOOP) return { ahead: BALL.ahead, side: BALL.side, up: BALL.radius }
+  if (time < LANDING) return snowballAt(time, distance, BALL.radius)!
+  const bounces = Math.max(0, 1 - (time - LANDING) / 0.8)
+  return { ahead: distance, up: BALL.radius + Math.abs(Math.sin((time - LANDING) * 9)) * bounces * 0.16 }
 }
 
 /**
@@ -789,6 +798,11 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = stance.rightForward = 0.3 + fun * (0.9 + ha * 0.6)
     stance.leftOut = stance.rightOut = 0.15 - fun * 0.35 // before the belly, clear of those beside it
     stance.lean = Math.sin(time * 1.3) * 0.03
+  },
+  /** Brushing a pet that sits higher up than itself. */
+  groom(time, stance) {
+    stance.bow = 0.15
+    stance.leftForward = 1.45 + Math.sin(time * 6) * 0.2
   },
   /** Pushing a trolley. */
   cart(time, stance) {

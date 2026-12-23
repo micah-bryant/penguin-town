@@ -180,7 +180,10 @@ export abstract class Cast {
       if (pet) this.residents.set(pet.key, petAt(pet.home, this.residents.size % PET_COLORS, pet.home))
   }
 
-  /** Whether a pet has stopped somewhere with nobody near, and no other one plays: one at a time is enough to watch. */
+  /**
+   * Whether a pet has stopped somewhere with nobody near, and no other one plays, not with a guest's ball either: one at a
+   * time is enough to watch.
+   */
   #hasRoomToPlay(pet: Pet): boolean {
     const isNear = (x: number, z: number) => Math.hypot(x - pet.x, z - pet.z) < PLAY_ROOM
     return (
@@ -188,7 +191,7 @@ export abstract class Cast {
       ![...this.residents.values()].some(
         (other) => other.playing !== undefined || (other !== pet && isNear(other.x, other.z)),
       ) &&
-      !this.all.some(({ toX, toZ }) => isNear(toX, toZ))
+      !this.all.some((walker) => isNear(walker.toX, walker.toZ) || currentStep(walker)?.gear === "ball")
     )
   }
 
@@ -307,6 +310,11 @@ export abstract class Cast {
     return other !== undefined && other.rest!.time < RALLY / 2
   }
 
+  /** The points by which a pet goes to somebody or home again, if not straight there. */
+  protected petWay(_pet: Pet, _to: Point3): Point3[] {
+    return []
+  }
+
   /** Where the pet that lives by what it is doing joins it, unless it brought its own, and where that goes home. */
   #meetOrPart(walker: Walker, { hangout: { steps, pet: resident }, step }: { hangout: Hangout; step: number }) {
     if (step === resident?.meet && !walker.pet) {
@@ -314,9 +322,10 @@ export abstract class Cast {
       const here = { x: walker.fromX, y: walker.fromY, z: walker.fromZ }
       // Up into a lap it goes from in front of that, and not through the penguin.
       const next = steps[step + 1]
-      walker.pet.route = next?.lap && next.stay ? [ahead(here, next.stay.heading, PET_DISTANCE)] : []
+      const beside = next?.lap && next.stay ? [ahead(here, next.stay.heading, PET_DISTANCE)] : []
+      walker.pet.route = [...this.petWay(walker.pet, here), ...beside]
     } else if (step === resident?.part && walker.pet?.home) {
-      walker.pet.route = [walker.pet.home]
+      walker.pet.route = [...this.petWay(walker.pet, walker.pet.home), walker.pet.home]
       walker.pet = undefined
     }
   }

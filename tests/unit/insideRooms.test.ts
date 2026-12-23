@@ -46,6 +46,11 @@ function watch(visitors: Visitors, seconds: number, look: () => void) {
   }
 }
 
+const isStaff = ({ outing }: Walker) => {
+  const activity = outing!.hangout.key.split(" ")[0]
+  return activity !== AWAY && activityEntry(activity as Activity).seconds === Infinity
+}
+
 const isAway = ({ rest, outing }: Walker) => rest !== undefined && outing!.hangout.key === AWAY
 
 test.each(Object.keys(ROOMS) as RoomName[])("the %s has places for as many guests as it says", async (name) => {
@@ -283,7 +288,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const [least, most] = ROOMS[name]!.headcount
     for (let k = 0; k < 20; k++) {
       const { all } = new Visitors(plan, ROOMS[name]!)
-      const guests = all.filter((walker) => !isAway(walker) && walker.rest?.seconds !== Infinity).length
+      const guests = all.filter((walker) => !isAway(walker) && !isStaff(walker)).length
       expect(guests).toBeGreaterThanOrEqual(least)
       expect(guests).toBeLessThanOrEqual(most)
     }
@@ -308,7 +313,6 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
 
   const { pets: mesh, draw } = layer()
   const [through, back] = [new Set(), new Set()]
-  const bought = new Set<Pet>()
   watch(visitors, 200, () => {
     for (const racer of racers) {
       if (racer.x > 4 && racer.y > 1.5) through.add(racer)
@@ -316,11 +320,141 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
     }
     draw(visitors)
     const sold = visitors.all.flatMap(({ pet }) => (pet && !pet.home ? [pet] : []))
-    for (const pet of sold) bought.add(pet)
-    expect(drawn(mesh)).toHaveLength(pets.length + sold.length) // each of them once, those with a guest too
+    expect(drawn(mesh)).toHaveLength(visitors.residents.size + sold.length) // each of them once, those with a guest too
   })
   expect([through.size, back.size]).toEqual([racers.length, racers.length])
-  expect(new Set([...bought].map(({ color }) => color)).size).toBeGreaterThan(1)
+})
+
+/** The Pet Shop, with its keeper and those there who are busy with something. */
+async function petShop() {
+  const { plan } = await loadRoom("petShop")
+  const visitors = new Visitors(plan, ROOMS.petShop!)
+  const busy = (what: string) =>
+    visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${what} `))
+  const keeper = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("staff"))!
+  return { plan, visitors, busy, keeper }
+}
+
+const placesOf = (pets: Iterable<Pet>) => new Map([...pets].map((pet) => [pet, { x: pet.x, y: pet.y, z: pet.z }]))
+
+test("in the Pet Shop, a pet hops over from its place to whoever has ordered, leaves with it, and another one moves in", async () => {
+  const { plan, visitors, busy, keeper } = await petShop()
+  let before = placesOf(visitors.residents.values())
+  const [bought, movedIn] = [new Set<Pet>(), new Set<Pet>()]
+  let isEmpty = 0
+  let longest = 0
+  const first = new Set(visitors.residents.values())
+  /** Those that nobody can buy, such as the racers. */
+  const kept = [...first].filter(({ home }) => !home!.isForSale)
+  let served: Walker[] = []
+  watch(visitors, 1200, () => {
+    for (const guest of served) expect(guest.rest !== undefined || guest.pet !== undefined).toBe(true) // none leaves without
+    served = busy("order")
+    const taken = visitors.all.flatMap(({ pet }) => (pet && !pet.home ? [pet] : []))
+    const buyers = busy("order").filter(({ pet }) => pet)
+    expect(buyers.length).toBeLessThan(2)
+    expect(buyers.length > 0 && keeper.rest?.seconds !== Infinity).toBe(false) // it is at the counter
+    for (const pet of taken) {
+      // Somebody's own as of now, it is still about where it was in the shop.
+      const was =
+        before.get(pet) ?? [...before.values()].find(({ x, y, z }) => Math.hypot(x - pet.x, y - pet.y, z - pet.z) < 0.3)
+      longest = Math.max(longest, was ? Math.hypot(pet.x - was.x, pet.y - was.y, pet.z - was.z) : Infinity)
+      if (!buyers.some((buyer) => buyer.pet === pet)) bought.add(pet)
+    }
+    for (const pet of visitors.residents.values()) if (!first.has(pet) && pet.route.length === 0) movedIn.add(pet)
+    if (visitors.residents.size < plan.pets.length) isEmpty += STEP
+    expect(visitors.residents.size + taken.length).toBeLessThanOrEqual(plan.pets.length + 1)
+    before = placesOf([...visitors.residents.values(), ...taken])
+  })
+  expect(bought.size).toBeGreaterThan(5)
+  expect(movedIn.size).toBeGreaterThan(5)
+  expect(isEmpty).toBeGreaterThan(100)
+  expect(longest).toBeLessThan(0.35) // it never leaps
+  expect(kept.length).toBeGreaterThan(5)
+  expect(kept.filter((pet) => bought.has(pet))).toEqual([])
+})
+
+test("in the Pet Shop, no pet of the hutch hops through its walls or anything else", async () => {
+  const { visitors } = await petShop()
+  const isInside = solidsOf("rooms/petShop")
+  const through = new Map<string, boolean>()
+  watch(visitors, 1200, () => {
+    for (const { x, y, z, home, route } of visitors.residents.values()) {
+      const isAtHome = Math.hypot(x - home!.x, z - home!.z) < 0.7
+      if (home!.y < 0.15 || home!.round || route.length === 0 || isAtHome) continue
+      const place = [x, y, z].map((each) => each.toFixed(1)).join()
+      if (!through.has(place)) through.set(place, isInside([x, y + 0.12, z]))
+    }
+  })
+  expect(through.size).toBeGreaterThan(100)
+  expect([...through].filter(([, isThrough]) => isThrough).map(([place]) => place)).toEqual([])
+})
+
+test("in the Pet Shop, the keeper goes to brush one pet after another, and is at the counter for longer than away", async () => {
+  const { visitors, keeper } = await petShop()
+  const { crowd, draw } = layer()
+  const brushed = new Set<Pet>()
+  let furthest = 0
+  const [atCounter, brushing]: [number[], number[]] = [[0], []]
+  watch(visitors, 1800, () => {
+    const { rest, pet, toX, toY, toZ } = keeper
+    if (rest?.seconds === Infinity) atCounter[atCounter.length - 1]! += STEP
+    else if (atCounter.at(-1)! > 0) atCounter.push(0)
+    if (rest?.pose !== "pet" || rest.time < 2) return
+    brushed.add(pet!)
+    brushing.push(Math.hypot(pet!.x - toX, pet!.z - toZ))
+    draw(visitors)
+    const near = drawn(crowd.bits.meshes[3]!).map(({ x, y, z }) =>
+      Math.hypot(pet!.x - x, pet!.y + 0.15 - y, pet!.z - z),
+    )
+    furthest = Math.max(furthest, Math.min(...near))
+    expect(pet!.y - toY).toBeLessThan(0.35)
+    expect(Math.cos(keeper.heading - Math.atan2(pet!.x - toX, pet!.z - toZ))).toBeCloseTo(1)
+  })
+  expect(brushed.size).toBeGreaterThan(2)
+  expect(Math.max(...brushing)).toBeLessThan(0.4)
+  expect(furthest).toBeLessThan(0.16) // the brush is on the pet, however high that is
+  expect(atCounter.length).toBeGreaterThan(8)
+  expect(Math.min(...atCounter.slice(0, -1))).toBeGreaterThan(35)
+})
+
+test("in the Pet Shop, a pet brings back the ball that is thrown for it, while no other one plays, and its friend takes the ball home", async () => {
+  const { visitors, busy } = await petShop()
+  /** What each guest does with the ball. */
+  const seen = new Map<Walker, string[]>()
+  const { crowd, draw } = layer()
+  const color = new THREE.Color()
+  let takenHome = 0
+  watch(visitors, 1800, () => {
+    const throwers = busy("fetch")
+    const leaving = visitors.all.filter(({ rest, outing }) => !rest && outing!.hangout.key === AWAY)
+    takenHome += leaving.filter((walker) => currentStep(walker)?.gear === "ball").length
+    expect(throwers.length).toBeLessThan(2)
+    draw(visitors)
+    const balls = crowd.bits.meshes.flatMap((mesh) =>
+      drawn(mesh).filter((_, i) => {
+        mesh.getColorAt(i, color)
+        return color.getHex() === 0xd2ee3c
+      }),
+    )
+    expect(balls.length).toBe(
+      visitors.all.filter((walker) => currentStep(walker)?.gear === "ball" && !isAway(walker)).length,
+    )
+    for (const thrower of throwers) {
+      const { rest, pet } = thrower
+      const isPlaying = [...visitors.residents.values()].some(({ playing }) => playing !== undefined)
+      expect(rest!.pose !== "stand" && isPlaying).toBe(false)
+      const far = balls[0]!.distanceTo(new THREE.Vector3(thrower.toX, thrower.toY, thrower.toZ))
+      const now = pet?.carries ? "carried" : far > 1.5 ? "far" : undefined
+      if (!seen.has(thrower)) seen.set(thrower, [])
+      const list = seen.get(thrower)!
+      if (now && list.at(-1) !== now) list.push(now)
+    }
+  })
+  expect(takenHome).toBeGreaterThan(20)
+  const all = [...seen.values()].flat()
+  expect(all.length).toBeGreaterThan(20)
+  for (const list of seen.values()) for (const [i, each] of list.entries()) expect(each).toBe(["far", "carried"][i % 2])
 })
 
 test.each([
@@ -1062,7 +1196,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall"] as const)(
+test.each(["spa", "igloo", "hotel", "mall", "petShop"] as const)(
   "in the %s, nobody walks through anybody who is busy",
   async (room) => {
     const { plan } = await loadRoom(room)
@@ -1400,28 +1534,31 @@ test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits in
 
 const isAt = (point: { x: number; z: number }, x: number, z: number) => point.x === x && point.z === z
 
-test.each(["rooftop", "mineShack", "mall"] as const)("in the %s, nobody walks through anything solid", async (room) => {
-  const { plan } = await loadRoom(room)
-  const isInside = solidsOf(`rooms/${room}`)
-  const visitors = new Visitors(plan, ROOMS[room]!)
-  const at = { x: 0, y: 0, z: 0 }
-  const seats = plan.spots.filter((spot) => !plan.aisle.some(({ y }) => Math.abs(y - spot.y) < 0.01))
-  const outside = plan.aisle.slice(0, 2)
-  /** Where somebody has been, to a tenth of a tile, as they all go the same ways. */
-  const walked = new Map<string, boolean>()
-  watch(visitors, 1200, () => {
-    for (const walker of visitors.all) {
-      if (walker.rest) continue
-      visitors.locate(walker, at)
-      const { x, y, z } = at
-      const isGettingUp = seats.some((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.75)
-      const { fromX, fromZ, toX, toZ } = walker
-      const isAtDoor = outside.some((point) => isAt(point, fromX, fromZ) || isAt(point, toX, toZ))
-      if (isGettingUp || isAtDoor || y < 0) continue // or in the water
-      const place = [x, y, z].map((each) => each.toFixed(1)).join()
-      if (!walked.has(place)) walked.set(place, isInside([x, y + 0.15, z]) || isInside([x, y + 0.3, z]))
-    }
-  })
-  expect(walked.size).toBeGreaterThan(100)
-  expect([...walked].filter(([, isWrong]) => isWrong).map(([place]) => place)).toEqual([])
-})
+test.each(["rooftop", "mineShack", "mall", "petShop"] as const)(
+  "in the %s, nobody walks through anything solid",
+  async (room) => {
+    const { plan } = await loadRoom(room)
+    const isInside = solidsOf(`rooms/${room}`)
+    const visitors = new Visitors(plan, ROOMS[room]!)
+    const at = { x: 0, y: 0, z: 0 }
+    const seats = plan.spots.filter((spot) => !plan.aisle.some(({ y }) => Math.abs(y - spot.y) < 0.01))
+    const outside = plan.aisle.slice(0, 2)
+    /** Where somebody has been, to a tenth of a tile, as they all go the same ways. */
+    const walked = new Map<string, boolean>()
+    watch(visitors, 1200, () => {
+      for (const walker of visitors.all) {
+        if (walker.rest) continue
+        visitors.locate(walker, at)
+        const { x, y, z } = at
+        const isGettingUp = seats.some((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.75)
+        const { fromX, fromZ, toX, toZ } = walker
+        const isAtDoor = outside.some((point) => isAt(point, fromX, fromZ) || isAt(point, toX, toZ))
+        if (isGettingUp || isAtDoor || y < 0) continue // or in the water
+        const place = [x, y, z].map((each) => each.toFixed(1)).join()
+        if (!walked.has(place)) walked.set(place, isInside([x, y + 0.15, z]) || isInside([x, y + 0.3, z]))
+      }
+    })
+    expect(walked.size).toBeGreaterThan(100)
+    expect([...walked].filter(([, isWrong]) => isWrong).map(([place]) => place)).toEqual([])
+  },
+)

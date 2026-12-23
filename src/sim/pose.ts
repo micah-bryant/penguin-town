@@ -72,6 +72,7 @@ export type Pose =
   | "shampoo"
   | "laugh"
   | "cart"
+  | "groom"
   | "peek"
   | "steer"
   | "tow"

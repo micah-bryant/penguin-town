@@ -22,6 +22,8 @@ export type Gear =
   | "tray"
   | "parcels"
   | "balloon"
+  | "ball"
+  | "brush"
   | "jackhammer"
   | "guitar"
   | "tuba"

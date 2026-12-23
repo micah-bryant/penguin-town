@@ -166,7 +166,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
   const doors: Room["doors"] = {}
   const games: Room["games"] = []
-  const plan: RoomPlan = { spots: [], aisle: [], tables: [], pets: [] }
+  const plan: RoomPlan = { spots: [], aisle: [], tables: [], pets: [], petCare: [] }
   const stairs: Record<string, Point3[]> = {}
   const lanes: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
@@ -187,7 +187,9 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
       if (kind === "petHome") plan.pets.push(place)
       else if (kind === "lift") plan.lift = place
-      else if (kind === "petFloor") plan.pets.push({ ...place, roams: PLAY_FLOOR })
+      else if (kind === "petFloor") plan.pets.push({ ...place, roams: PLAY_FLOOR, isForSale: true })
+      else if (kind === "petForSale") plan.pets.push({ ...place, isForSale: true })
+      else if (kind === "petCare") plan.petCare!.push(place)
       else if (kind === "petRacer") plan.pets.push({ ...place, round })
       else if (kind === "petRound")
         round.push({ x, y, z, slide: y > 0.1 ? RACING : undefined }) // hops over the floor

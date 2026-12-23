@@ -1,11 +1,14 @@
 import * as THREE from "three"
 import { type Cast, currentStep, TRACE, type Walker } from "../sim/cast"
+import { BALL } from "../sim/ball"
 import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
+  addBall,
   addBalloon,
+  addBrush,
   addDrumsticks,
   addHeld,
   addJackhammer,
@@ -21,7 +24,7 @@ import {
 } from "./held"
 import { addCostume } from "./costumes"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
-import { bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt, sprinting } from "./poses"
+import { ballAt, bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt, sprinting } from "./poses"
 import { addTrick } from "./tricks"
 import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 
@@ -31,11 +34,14 @@ const HOP_HEIGHT = 0.07
 const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
 const CHAIR = { ahead: -0.04, up: 0 }
 const UNDERFOOT = { ahead: 0, up: 0 }
+/** From how high above the keeper's feet on it reaches up to a pet to brush it. */
+const HIGH_UP = 0.1
 const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
 /** How far whoever slides off a treadmill gets, from where on it goes down, and how much lower the floor is, as in blender/rooms/spa.py. */
 const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
+const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** On edge under the left flipper, with its wheels to the body. */
@@ -172,14 +178,25 @@ export class CrowdLayer {
       } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       const wears = walker.outing?.hangout.wears
-      this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where), wears === "snowman")
+      const isReachingUp = step?.gear === "brush" && pose === "pet" && stay!.pet![0]!.y - step.y > HIGH_UP
+      this.#penguins.place(
+        i,
+        where,
+        isReachingUp ? "groom" : pose,
+        time,
+        seconds,
+        isSeen,
+        isFar?.(where),
+        wears === "snowman",
+      )
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
       if (wears && isSeen) {
         this.#penguins.bodyAt(this.#body)
         addCostume(this.bits, this.#body, wears)
       }
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
-      if (pose === "throw") addSnowball(this.bits, where, snowballAt(time, rest!.distance, rest!.hitUp))
+      if (pose === "throw" && step?.gear !== "ball")
+        addSnowball(this.bits, where, snowballAt(time, rest!.distance, rest!.hitUp))
       if (stay?.partner !== undefined)
         addVolleyball(this.bits, where, rest!.time, beat!, partnerOf(cast, walker, stay.partner))
       if (pet && !pet.home) this.#addPet(pet) // the others are drawn above, wherever they are
@@ -190,6 +207,7 @@ export class CrowdLayer {
     if (pet.playing !== undefined)
       return this.#pets.add(pet, addTrick(this.bits, pet, pet.color, pet.playing), pet.color)
     this.#hopping.up = Math.abs(Math.sin(pet.hops * Math.PI)) * HOP_HEIGHT
+    if (pet.carries) addBall(this.bits, pet, { ahead: BALL.carried, up: this.#hopping.up + BALL.radius })
     this.#pets.add(pet, this.#hopping, pet.color)
   }
 
@@ -233,6 +251,13 @@ export class CrowdLayer {
     },
     parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
     balloon: () => addBalloon(this.bits, this.#where, this.#clock),
+    // Its pet has it when it does anything else.
+    ball: (pose, time, { stay }) => {
+      if (pose === "throw") addBall(this.bits, this.#where, ballAt(time, stay!.aim!))
+      if (pose === "walk" || pose === "stand") addBall(this.bits, this.#where, BALL_IN_FLIPPER)
+    },
+    brush: (pose, time, { stay, y }) =>
+      addBrush(this.bits, this.#where, pose === "pet" ? time : undefined, stay && stay.pet![0]!.y - y),
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },

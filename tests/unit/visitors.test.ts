@@ -245,15 +245,18 @@ test.each([
 ] as const)(
   "after the counter of a shop that sells pets (%s), a guest %s, and it comes back alone",
   (sellsPets, after) => {
-    const plan = petRoom("order")
-    const visitors = new Visitors(plan, { visits: [["order"]], headcount: [0, 1], sellsPets })
-    const guest = visitors.all[0]!
+    const plan = petRoom("order", [spot("staff", 3, 1)])
+    const pets = plan.pets.map((home) => ({ ...home, isForSale: true as const }))
+    const visitors = new Visitors({ ...plan, pets }, { visits: [["order"]], headcount: [0, 1], sellsPets })
+    const guest = visitors.all.at(-1)!
     const seen: string[] = []
     watch(visitors, 120, () => {
       const entry = `${busyWith(guest) ?? "walks"} ${guest.pet ? "with a pet" : "alone"}`
       if (seen.at(-1) !== entry) seen.push(entry)
     })
-    expect(seen.slice(0, 5)).toEqual(["walks alone", "order alone", after, `${AWAY} alone`, "walks alone"])
+    const comes = sellsPets ? ["order with a pet"] : []
+    const all = ["walks alone", "order alone", ...comes, after, `${AWAY} alone`, "walks alone"]
+    expect(seen.slice(0, all.length)).toEqual(all)
   },
 )
 

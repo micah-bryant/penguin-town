@@ -47,6 +47,8 @@ const ACTIVITIES = {
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
   sleep: { seconds: 30, pose: "doze", bubble: "💤" },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
+  /** A ball for a pet on the play floor, which brings it back: see ball.ts. */
+  fetch: { seconds: 20, pose: "stand", bubble: "🎾", gear: "ball", takesHome: true },
   cuddle: { seconds: 20, pose: "sit", bubble: "❤️", lap: true },
   play: { seconds: 25, pose: "play", bubble: "🎵", inTime: true, between: "bow" },
   drum: { seconds: 30, pose: "play", bubble: "🥁", gear: "drumsticks", inTime: true, between: "bow" },
@@ -142,7 +144,7 @@ export interface RoomEntry {
   program?: "play" | "show"
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
-  /** Whoever has been at the counter leaves with a pet. */
+  /** Whoever has been at the counter leaves with a pet, and the others are looked after: see petShop.ts. */
   sellsPets?: true
   /** Each visit follows one of these lists. */
   visits: Activity[][]
@@ -219,6 +221,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["browse", "pet", "order"],
       ["cuddle", "browse"],
       ["pet", "cuddle", "order"],
+      ["browse", "fetch"],
     ],
   },
   phoneOffice: {

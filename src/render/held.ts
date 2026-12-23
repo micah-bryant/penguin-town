@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { CHRISTMAS } from "../christmas"
+import { BALL } from "../sim/ball"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import type { Point3, Trace } from "../sim/plan"
@@ -177,7 +178,7 @@ export const OPPONENT = 0.87
 
 const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
-const BRASS = 0xd9a514
+const [BRASS, TENNIS] = [0xd9a514, 0xd2ee3c]
 const [DOUGH, CRUST, CHEESE] = [0xf3dfb2, 0xd9a355, 0xf2c443]
 
 const HATS = [0xf07ab8, 0x5fd0e8, 0xe9c22f, 0x8a5ac0]
@@ -531,6 +532,19 @@ export function addBalloon(bits: Bits, place: Place, time: number) {
   bits.from(place)
   bits.add("stick", PAPER, 0.2, 0.2, 0.08, 0.01, 0.37, 0.01, 0, 0, -lean)
   bits.add("ball", RED, 0.2 + Math.sin(lean) * 0.5, 0.2 + Math.cos(lean) * 0.5, 0.08, 0.27, 0.32)
+}
+
+/** Adds the ball that pets fetch. */
+export function addBall(bits: Bits, place: Place, { ahead, up, side = 0 }: Offset) {
+  bits.from(place).add("ball", TENNIS, side, up, ahead, 2 * BALL.radius)
+}
+
+/** Adds a brush in the left flipper, which goes to and fro with that while a pet is brushed. */
+export function addBrush(bits: Bits, place: Place, time: number | undefined, high = 0) {
+  const [up, ahead] = time === undefined ? [0.17, 0.16] : [0.2 + high + Math.sin(time * 6) * 0.045, 0.3]
+  bits.from(place)
+  bits.add("box", RED, 0.13, up, ahead, 0.05, 0.03, 0.17)
+  bits.add("box", PAPER, 0.13, up - 0.025, ahead + 0.03, 0.045, 0.03, 0.1)
 }
 
 /** Adds the flag that a guide holds up. */

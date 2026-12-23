@@ -1,10 +1,12 @@
 import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
-import { PET_COLORS, petAt, type PetHome } from "./pets"
+import { type Pet, PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
 import { teach } from "./lessons"
+import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
 import { play } from "./play"
 import { attend } from "./salon"
 import { show } from "./show"
@@ -28,6 +30,8 @@ export interface RoomPlan extends Floor {
   lift?: Point3 & { heading: number }
   /** Where pets live. */
   pets: PetHome[]
+  /** Where the keeper of a shop looks after pets: where the pet is then, facing the keeper. */
+  petCare?: (Point3 & { heading: number })[]
 }
 
 /** Where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far one. */
@@ -48,8 +52,20 @@ type Rules = Pick<
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, stairs, the lanes of a pool, tables to walk around, and where the bellhop goes. */
-export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane", "table", "lift"]
+ * for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, and where the
+ * bellhop goes. */
+export const OTHER_MARKS = [
+  "petHome",
+  "petForSale",
+  "petFloor",
+  "petRacer",
+  "petRound",
+  "petCare",
+  "stairs",
+  "lane",
+  "table",
+  "lift",
+]
 
 const WALKING_SPEED = 1.7
 /** How far behind the start of a lane penguins step up onto the edge of the pool. */
@@ -61,8 +77,12 @@ export const APPLAUSE = 9
 const AT_TABLE = 0.95
 /** How long the waiter is at the counter between two guests, at least. */
 const AT_COUNTER = 1
+/** From how near a pet hops straight to somebody, and from how high up on it is in the hutch of the Pet Shop. */
+const [NEARBY, IN_HUTCH] = [1, 0.15]
 /** How long the bellhop waits at the door for the next luggage, in seconds. */
 const AT_DOOR = 7
+/** How long the keeper of the Pet Shop stays at the counter before looking after another pet, and how long that takes. */
+const [KEEPS_SHOP, BRUSHES] = [40, 9]
 /** How long two who race wait at the start once both are there, in seconds. */
 const COUNTDOWN = 2.2
 /** How far apart two can be who face each other, in tiles, and how far they may look past each other, in radians. */
@@ -87,6 +107,8 @@ export class Visitors extends Cast {
   readonly #opposite = new Map<Spot, Spot>()
   /** Whom the waiter is on the way to. */
   #served: Walker | undefined
+  /** Who sells pets, where they are for sale. */
+  readonly #petShop: PetShop | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert or in a lesson of which it is known how long they last. */
@@ -100,6 +122,7 @@ export class Visitors extends Cast {
     this.#plan = plan
     this.water = plan.lanes?.[0]?.[1].y ?? 0
     this.#room = room
+    if (room.sellsPets) this.#petShop = new PetShop(plan)
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
@@ -155,6 +178,10 @@ export class Visitors extends Cast {
     this.#race()
     this.#serve()
     this.#carry()
+    this.#petShop?.advance(this.clock, this.#spots, this)
+    this.#tend()
+    for (const [walker, spot] of this.#spots)
+      if (spot.activity === "fetch") throwBall(walker, spot, activityEntry("fetch").seconds, this.clock, this)
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
@@ -196,11 +223,6 @@ export class Visitors extends Cast {
   protected finish(walker: Walker) {
     const spot = this.#spots.get(walker)
     if (!spot) return this.#visit(walker)
-    if (spot.activity === "order" && this.#room.sellsPets) {
-      const { heading } = walker
-      const behind = ahead({ x: walker.toX, y: walker.toY, z: walker.toZ }, heading, -PET_DISTANCE)
-      walker.pet ??= petAt({ ...behind, heading }, Math.floor(Math.random() * PET_COLORS))
-    }
     this.#next(walker)
   }
 
@@ -254,7 +276,7 @@ export class Visitors extends Cast {
     const other = this.#opposite.get(spot)
     const stay: Stay = {
       pose: forTwo && !other ? MEETINGS[pose]!.both!.alone : pose,
-      seconds,
+      seconds: activity === "order" && this.#room.sellsPets ? Infinity : seconds, // until it has its pet
       company: other && [this.#keyOf(other)],
       offset: inTime ? 0 : undefined,
       heading,
@@ -268,7 +290,9 @@ export class Visitors extends Cast {
       (gear === "pizza" || gear === "mug" || gear === "tray") && (isServed || !isFromCounter) ? undefined : gear
     if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
     const way: Step[] = (from ? this.#way(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
-    const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
+    const isFetch = activity === "fetch"
+    const pet = pose === "pet" || lap || isFetch ? this.#petNear(spot, isFetch) : undefined
+    if (isFetch) stay.pet = [seatFor(spot)]
     const key = this.#keyOf(spot)
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
     const lane = activity === "lengths" ? this.#plan.lanes?.find(([start]) => isSamePlace(start, spot)) : undefined
@@ -277,7 +301,7 @@ export class Visitors extends Cast {
     if (lane) return { key, steps: [...way, { ...here, stay }, ...this.#swim(lane)], pets: false }
     if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false, wears }
     // It comes over once the penguin is there, and goes home when that is done.
-    const steps = [...way, here, { ...here, lap, stay }, here]
+    const steps = [...way, { ...here, gear }, { ...here, gear, lap, stay }, { ...here, gear }]
     return { key, steps, pets: true, pet: { ...pet, meet: way.length, part: steps.length - 1 } }
   }
 
@@ -370,9 +394,43 @@ export class Visitors extends Cast {
     ])
   }
 
-  /** Sends somebody who belongs to the room off at once, on a way that ends where it began. */
-  #errand(walker: Walker, steps: Step[]) {
-    walker.outing = { hangout: { ...walker.outing!.hangout, steps }, step: -1 }
+  /** The keeper of the Pet Shop goes to brush one of the pets now and then, but not while somebody wants to buy one. */
+  #tend() {
+    const { petCare = [], pets } = this.#plan
+    const [keeper, post] = [...this.#spots].find(([, { activity }]) => activity === "staff") ?? []
+    if (petCare.length === 0 || keeper?.rest?.seconds !== Infinity || keeper.rest.time < KEEPS_SHOP) return
+    if ([...this.#spots.values()].some(({ activity }) => activity === "order")) return
+    const living = pets.filter(({ round }) => !round)
+    const free = petCare.flatMap((place) => {
+      // The one that lives there, if it is at home and has nothing else to do.
+      const home = nearest(living, place)
+      const near = this.#petNear(place)
+      const pet = near?.home === home ? this.residents.get(near.key)! : undefined
+      const isIdle = pet?.playing === undefined && (home.roams !== undefined || pet?.route.length === 0)
+      return pet && isIdle && isClear(this, pet, [place]) ? [{ place, near: near! }] : []
+    })
+    if (free.length === 0) return
+    const { place, near } = pick(free)
+    const beside = { ...ahead(place, place.heading, PET_DISTANCE), y: 0 }
+    const way = wayThrough(this.#plan, post!, beside)
+    const stay: Stay = { pose: "pet", seconds: BRUSHES, heading: place.heading + Math.PI, bubble: "❤️", pet: [place] }
+    const steps = [...way, beside, { ...beside, stay }, beside, ...way.toReversed()].map((step): Step =>
+      Object.assign({ gear: "brush" as const }, step),
+    )
+    steps.push({ ...at(post!), stay: { pose: "stand", seconds: Infinity, heading: post!.heading } })
+    this.#errand(keeper, steps, { ...near, meet: way.length, part: way.length + 2 })
+  }
+
+  /** In a shop, those that live in the hutch go by the paths, and not through its walls. */
+  protected override petWay(pet: Pet, to: Point3): Point3[] {
+    const isNear = Math.hypot(to.x - pet.x, to.z - pet.z) < NEARBY
+    if (!this.#room.sellsPets || pet.home!.y < IN_HUTCH || isNear) return []
+    return keepingRight(pet, wayThrough(this.#plan, pet, to))
+  }
+
+  /** Sends somebody who belongs to the room off at once, on a way that ends where it began, to a pet if there is one. */
+  #errand(walker: Walker, steps: Step[], pet?: Resident) {
+    walker.outing = { hangout: { ...walker.outing!.hangout, steps, pet }, step: -1 }
     walker.rest = undefined
     this.onward(walker)
   }
@@ -412,16 +470,22 @@ export class Visitors extends Cast {
   #freeSpot(activity: Activity, not?: Spot): Spot | undefined {
     const taken = new Set(this.#spots.values())
     const free = this.#plan.spots.filter((spot) => spot.activity === activity && spot !== not && !taken.has(spot))
+    if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
     const isAccompanied = free.filter((spot) => this.#opposite.has(spot) && this.#at(this.#opposite.get(spot)!))
     return free.length > 0 ? pick(isAccompanied.length > 0 ? isAccompanied : free) : undefined
   }
 
-  /** The pet that lives nearest to a spot and that nobody else is out to play with, if possible one that isn't busy with its toy. */
-  #petNear(spot: Spot): Pick<Resident, "key" | "home"> | undefined {
+  /**
+   * The pet that lives nearest to a spot and that nobody else is out to play with, if possible one that isn't busy with its
+   * toy. For some things it has to be one of the play floor.
+   */
+  #petNear(spot: Point3, isOnFloor = false): Pick<Resident, "key" | "home"> | undefined {
     const wanted = new Set(this.all.map(({ outing }) => outing?.hangout.pet?.key))
-    const all = [...this.residents].flatMap(([key, { home, playing }]) =>
-      home && !home.round && !wanted.has(key) ? [{ key, home, isPlaying: playing !== undefined }] : [],
-    )
+    const all = [...this.residents].flatMap(([key, pet]) => {
+      const { home, playing } = pet
+      if (!home || home.round || wanted.has(key) || (isOnFloor && !home.roams) || isMovingIn(pet)) return []
+      return [{ key, home, isPlaying: playing !== undefined }]
+    })
     if (all.length === 0) return undefined
     const idle = all.filter(({ isPlaying }) => !isPlaying)
     const free = idle.length > 0 ? idle : all

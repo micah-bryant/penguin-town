@@ -63,7 +63,9 @@ def cannon_booth(m):
 def build(m):
     f.floor(m, (FLOOR,), tile=W)
     f.walls(m, WALL, SKIRTING, door=(0.0, 0.85, 1.2))
-    m.aisle((0, 1.1), (1.1, 0.75), (1.35, -0.4), (0.7, -1.35), (-0.7, -1.35), (-1.35, -0.4), (-1.1, 0.75))
+    m.aisle((0, 1.1), (1.1, 0.75), (1.28, 0.1), (1.35, -0.4), (0.7, -1.35), (-0.7, -1.35), (-1.35, -0.4), (-1.1, 0.75), (0, 1.1))
+    m.side_way("hutch", (-1.1, 0.75), (-1.7, 1.0), (-2.1, 1.0), (-2.45, 1.0))
+    m.side_way("counter", (1.28, 0.1), (2.72, 0.2), (2.75, 0.6))
     # The two leaves of the front door, standing open.
     for s in (-1, 1):
         with m.at(s * 0.44, D / 2 - 0.02, turn=s * 68), m.at(-s * 0.2):
@@ -117,6 +119,7 @@ def build(m):
     m.spot("pet", -0.85, 0.1, 0.02, turn=100)
     m.spot("pet", 0.95, -0.5, 0.02, turn=-70)
     m.spot("pet", 0.2, 0.15, 0.02, turn=0)
+    m.spot("fetch", -0.88, -0.55, 0.02, turn=90)
 
     # Left: a little house for the pets, open in front, with a bed on its floor and a ledge under the sign.
     with m.at(-2.08, D / 2):
@@ -140,12 +143,18 @@ def build(m):
         with m.at(0, -0.6, 1.38):
             f.sign(m, "ADOPT A PET", 1.15, 0.2, "#f5e04a", "#3a2a1a", size=0.1)
         for x, y, z, turn in (
-            (-0.4, -0.3, 0.15, 25), (-0.26, -0.24, 0.15, -10), (0.02, -0.18, 0.1, 5), (0.24, -0.4, 0.1, -25), (0.5, -0.2, 0.1, -30),
-            (-0.02, -0.55, 0.1, 15), (0.46, -0.56, 0.1, -15), (-0.5, -0.66, 1.09, 10), (0.12, -0.66, 1.09, -5), (0.52, -0.66, 1.09, -20),
+            (-0.4, -0.3, 0.15, 25), (-0.26, -0.24, 0.15, -10), (0.02, -0.18, 0.1, 5), (0.5, -0.2, 0.1, -30),
+            (-0.5, -0.66, 1.09, 10), (0.12, -0.66, 1.09, -5), (0.52, -0.66, 1.09, -20),
         ):  # fmt: skip
             m.spot("petHome", x, y, z, turn=turn)
-    m.spot("browse", -2.3, 1.3, turn=180)
-    m.spot("browse", -1.85, 1.3, turn=180)
+        # Those in front can come out, and are for sale.
+        for x, y, turn in ((0.24, -0.4, -25), (-0.02, -0.55, 15), (0.46, -0.56, -15)):
+            m.spot("petForSale", x, y, 0.1, turn=turn)
+    m.spot("browse", -2.45, 1.3, turn=180)
+    m.spot("browse", -1.7, 1.3, turn=180)
+    # Where the keeper brushes a pet: in front of the hutch, on the rims of two beds, and on the play floor.
+    for x, y, z, turn in ((-2.1, 1.56, 0.1, 0), (2.43, -0.85, 0.19, -147), (-1.624, -1.282, 0.19, 162), (-0.35, -0.55, 0.02, -37)):
+        m.spot("petCare", x, y, z, turn=turn)
     for x, y, r, color in ((-2.66, -0.15, 0.42, "#b86ad0"), (2.66, -1.2, 0.46, "#4b68c9"), (-1.75, -1.68, 0.46, "#f07ab8")):
         with m.at(x, y):
             m.lathe([(r * 0.9, 0), (r, 0.07), (r, 0.19), (r * 0.82, 0.2), (r * 0.77, 0.07), (0, 0.06)], color, sides=18)
@@ -156,13 +165,13 @@ def build(m):
         with m.at(0.25, 0, 0.36):
             f.register(m, "#e8822e")
     d.staff(m, 2.75, 0.95, turn=-90)
-    m.spot("order", 1.9, 1.12, turn=90)
-    m.spot("order", 1.9, 0.7, turn=90)
+    m.spot("order", 1.9, 1.2, turn=90)
+    m.spot("order", 1.9, 0.66, turn=90)
     ice_corner(m)
     cannon_booth(m)
-    for y in (0.05, -0.35):
+    for y in (-0.2, -0.55):
         with m.at(2.85, y):
-            f.sack(m, 0.2, ("#d94b3a", "#3f78c4")[y < 0], "#ffffff")
+            f.sack(m, 0.2, ("#d94b3a", "#3f78c4")[y < -0.3], "#ffffff")
     with m.at(1.7, -1.78, scale=1.25):
         m.box(0.6, 0.5, 0.36, "#e8822e")
         with m.at(z=0.36):
@@ -203,7 +212,7 @@ def build(m):
                     with m.at(x, -0.015, z):
                         m.ball(0.06, color, scale=(1, 0.1, 1), sides=9)
     for i, color in enumerate(TOYS):
-        with m.at(-1.75 + 0.15 * (i % 3) + 0.05 * (i // 3), 0.85, 0.12 * (i // 3), turn=i * 13):
+        with m.at(-2.5 + 0.15 * (i % 3) + 0.05 * (i // 3), -0.95, 0.12 * (i // 3), turn=i * 13):
             m.box(0.11, 0.11, 0.11, color, bevel=0.008)
     with m.at(0.5, -1.95, turn=4):
         m.box(0.8, 0.36, 0.1, f.WOOD_LIGHT)
@@ -224,7 +233,7 @@ def build(m):
     for x, y, turn in ((2.66, -1.2, -50), (-1.75, -1.68, 5)):
         m.spot("petHome", x, y, 0.06, turn=turn)
     # Cushions to sit on with a pet.
-    for x, y, turn, color in ((-1.95, 0.3, 70, "#8a5ac0"), (1.85, -0.35, -80, "#3f78c4"), (-0.95, -1.74, 20, "#e8822e")):
+    for x, y, turn, color in ((-1.85, 0.2, 70, "#8a5ac0"), (1.95, -0.28, -80, "#3f78c4"), (-0.95, -1.74, 20, "#e8822e")):
         with m.at(x, y):
             m.lathe([(0.2, 0), (0.25, 0.05), (0.21, 0.11), (0, 0.12)], color, sides=14)
         m.spot("cuddle", x, y, 0.12, turn=turn)
@@ -233,5 +242,5 @@ def build(m):
     for x, y in ((2.9, -1.8),):
         with m.at(x, y):
             d.fern(m, 0.32, pot="#e8822e")
-    with m.at(1.35, 1.3):
+    with m.at(1.3, 1.36):
         d.chat(m)

@@ -12,6 +12,8 @@ export interface PetHome extends Point3 {
   roams?: number | undefined
   /** A round that it goes on now and then, back to its place in the end. */
   round?: readonly PetStop[] | undefined
+  /** Whether the one that lives there is for sale. */
+  isForSale?: true | undefined
 }
 
 /** A pet out with a penguin, or one that lives at a place. It never leaps: it goes everywhere itself. */
@@ -25,6 +27,8 @@ export interface Pet extends Point3 {
   route: PetStop[]
   /** For how many seconds it has been playing with its own toy, while it does. */
   playing?: number | undefined
+  /** Whether it has a ball that it brings back. */
+  carries?: true | undefined
   /** Where it lives, unless it is a penguin's own. */
   readonly home?: PetHome | undefined
 }
@@ -94,7 +98,7 @@ export function movePet(pet: Pet, seconds: number, goal?: PetStop, short = 0): b
     }
     time -= move / speed
     left -= move
-    if (move < toStop || pet.route.length === 0) break
+    if (toStop - move > 1e-6 || pet.route.length === 0) break
     pet.route.shift()
   }
   return true

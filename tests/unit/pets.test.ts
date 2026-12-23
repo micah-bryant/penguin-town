@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { type Hangout, type Point3 } from "../../src/sim/outdoors"
-import { type Pet, petAt } from "../../src/sim/pets"
+import { movePet, type Pet, petAt } from "../../src/sim/pets"
 import type { Thing } from "../../src/sim/layout"
 import { currentStep, PET_DISTANCE, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
@@ -221,4 +221,13 @@ test("pets keep to the park however it is turned", () => {
         expect(apart(back(stop), routes(visits[i]!)[k]!)).toBeLessThan(1e-9)
     }
   }
+})
+
+test("a pet that gets to within a hair of the end of its way has arrived", () => {
+  const pet = petAt({ x: 0, y: 0, z: 0, heading: 0 }, 0)
+  movePet(pet, FRAME, { x: 1, y: 0, z: 0 })
+  const step = pet.x
+  Object.assign(pet, { x: 0, route: [{ x: 30 * step + 5e-7, y: 0, z: 0 }] })
+  for (let i = 0; i < 40; i++) movePet(pet, FRAME)
+  expect(pet.route).toEqual([])
 })
