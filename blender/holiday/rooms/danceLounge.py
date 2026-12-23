@@ -45,7 +45,7 @@ def build(m):
             room_bow(m, 0.3)
 
     # Santa's big red sack of toys at the back on the right, between the last machine and the stairs.
-    with m.at(2.9, 0.86, turn=-30):
+    with m.at(2.94, 1.0, turn=-30, scale=0.8):
         sack(m)
 
     # Bulbs hung along the top of the fence the players throw from.

@@ -8,7 +8,7 @@ import { surfaceUnder, trianglesOf } from "./glb"
 /** The lights in a room after so many seconds. */
 function lightsOf(room: Parameters<typeof addRoomParts>[1], time: number) {
   const bits = new Bits(40)
-  addRoomParts(bits, room, time)
+  addRoomParts(bits, room, time, undefined)
   const lights = bits.meshes.find(({ material }) => material instanceof THREE.MeshBasicMaterial)!
   expect(bits.meshes.every((mesh) => mesh === lights || mesh.count === 0)).toBe(true)
   return lights

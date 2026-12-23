@@ -10,8 +10,10 @@ interface ActivityEntry {
   bubble?: string
   /** All in the room who do this keep the same time. */
   inTime?: true
-  /** Done by two who face each other: see MEETINGS. */
-  forTwo?: true
+  /** Done by two who face each other, or are beside each other: see MEETINGS. */
+  forTwo?: true | "beside"
+  /** What the other one of the two does, if not the same. */
+  other?: string
   /** What it does between two songs at a concert. */
   between?: Pose
   /** With a pet in its lap. */
@@ -43,7 +45,8 @@ const ACTIVITIES = {
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
-  arcade: { seconds: 25, pose: "play", bubble: "🕹️" },
+  arcade: { seconds: 25, pose: "play", bubble: "🕹️", forTwo: "beside", other: "cheerOn" },
+  cheerOn: { seconds: 25, pose: "talk", bubble: "👏", forTwo: "beside", other: "arcade" },
   study: { seconds: 35, pose: "sit", bubble: "✏️" },
   watch: { seconds: 35, pose: "sit", bubble: "👏", between: "clap" },
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
@@ -60,7 +63,10 @@ const ACTIVITIES = {
   maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true, between: "bow" },
   chat: { seconds: 16, pose: "chat", bubble: "💬", forTwo: true },
   dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true, between: "wave" },
-  throw: { seconds: 15, pose: "throw" },
+  throw: { seconds: 24, pose: "throw", forTwo: "beside" },
+  /** Watching the dancers of the Night Club through a window in the floor. */
+  lookDown: { seconds: 16, pose: "stoop", bubble: "👀" },
+  can: { seconds: 14, pose: "getCan", bubble: "🥤" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
   duel: { seconds: 30, pose: "duel", bubble: "🃏", forTwo: true },
   experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
@@ -148,6 +154,8 @@ export interface RoomEntry {
   program?: "play" | "show"
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
+  /** Two throw at its targets against each other, and games are played at its machines: see lounge.ts. */
+  hasMatches?: true
   /** Whoever has been at the counter leaves with a pet, and the others are looked after: see petShop.ts. */
   sellsPets?: true
   /** Each visit follows one of these lists. */
@@ -379,10 +387,12 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   danceLounge: {
     headcount: [8, 14],
     doors: [{ to: "nightClub", label: "Go downstairs" }],
+    hasMatches: true,
     visits: [
-      ["arcade", "drink"],
+      ["arcade", "lookDown"],
       ["throw", "chat", "arcade"],
-      ["browse", "drink", "throw"],
+      ["lookDown", "drink", "throw"],
+      ["can", "arcade"],
     ],
   },
   boilerRoom: {

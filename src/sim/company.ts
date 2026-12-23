@@ -19,6 +19,8 @@ interface Meeting {
 
 const FOR_A_WHILE = { coming: 60, nobody: 30 }
 
+const GAME = { seconds: 28, ahead: 0, waits: { coming: 60, nobody: 25 } }
+
 /** Everything that takes two or more, on the island and in rooms, by what they do. These are plain numbers, tuned by eye. */
 export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   chat: { calls: 0.05, both: { seconds: 16, ahead: TURNS.chat, alone: "stand", waits: FOR_A_WHILE } },
@@ -28,6 +30,9 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   duel: { calls: 0.1, both: { seconds: 30, ahead: TURNS.duel, alone: "stand", waits: FOR_A_WHILE } },
   // A snowball fight, for which somebody may have to come up a mountain.
   throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },
+  // A game at an arcade machine, which goes on alone too, and whoever cheers at it.
+  play: { calls: 0.05, both: { ...GAME, alone: "play" } },
+  talk: { calls: 1, both: { ...GAME, alone: "stand" } },
   volley: { calls: 1 },
   // The boat, which leaves with somebody at the wheel and somebody on the tube: see Crew.
   steer: { calls: 1 },

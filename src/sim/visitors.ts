@@ -7,6 +7,7 @@ import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
 import { teach } from "./lessons"
+import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
 import { play } from "./play"
 import { attend } from "./salon"
@@ -50,6 +51,7 @@ type Rules = Pick<
   | "hasLessons"
   | "program"
   | "hasWaiter"
+  | "hasMatches"
 >
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
@@ -94,8 +96,6 @@ const LONGEST_BREAK = 25
 const TO_TABLE = { ahead: 0.3, up: 0.17 }
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
 const ASIDE = 0.13
-/** How far the targets in the Dance Lounge are from where penguins throw at them. */
-const THROW_DISTANCE = 2.6
 
 /** The penguins in one room. They come in, follow a list of things to do, and leave again. */
 export class Visitors extends Cast {
@@ -110,6 +110,8 @@ export class Visitors extends Cast {
   #served: Walker | undefined
   /** Who sells pets, where they are for sale. */
   readonly #petShop: PetShop | undefined
+  /** What goes on in the Dance Lounge. */
+  readonly lounge: Lounge | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert or in a lesson of which it is known how long they last. */
@@ -124,6 +126,7 @@ export class Visitors extends Cast {
     this.water = plan.lanes?.[0]?.[1].y ?? 0
     this.#room = room
     if (room.sellsPets) this.#petShop = new PetShop(plan)
+    if (room.hasMatches) this.lounge = new Lounge()
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
@@ -146,6 +149,7 @@ export class Visitors extends Cast {
     attend(this.#spots)
     openBar(this.#spots)
     this.meet()
+    this.lounge?.advance(this.clock, this.#spots)
   }
 
   /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
@@ -183,6 +187,7 @@ export class Visitors extends Cast {
     this.#carry()
     this.#petShop?.advance(this.clock, this.#spots, this)
     this.#tend()
+    this.lounge?.advance(this.clock, this.#spots)
     for (const [walker, spot] of this.#spots)
       if (spot.activity === "fetch") throwBall(walker, spot, activityEntry("fetch").seconds, this.clock, this)
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
@@ -284,7 +289,6 @@ export class Visitors extends Cast {
       offset: inTime ? 0 : undefined,
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
-      aim: pose === "throw" ? THROW_DISTANCE : undefined,
       color: activity === "smoothie" ? pick(FLAVORS) : undefined,
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
@@ -504,15 +508,19 @@ export class Visitors extends Cast {
   }
 }
 
-/** The nearest spot for the same thing that faces a spot and that it faces, if that is something for two. */
+/**
+ * The nearest spot for the same thing, or for what the other one does, that faces a spot and that it faces, or is
+ * beside it, if that is something for two.
+ */
 function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
-  if (!activityEntry(spot.activity).forTwo) return undefined
+  const { forTwo, other: does = spot.activity } = activityEntry(spot.activity)
+  if (!forTwo) return undefined
   const looksAt = (from: Spot, to: Spot) =>
     Math.cos(from.heading - Math.atan2(to.x - from.x, to.z - from.z)) > Math.cos(FACING.past)
   const far = (other: Spot) => Math.hypot(other.x - spot.x, other.y - spot.y, other.z - spot.z)
   return spots
-    .filter((other) => other !== spot && other.activity === spot.activity && far(other) < FACING.far)
-    .filter((other) => looksAt(spot, other) && looksAt(other, spot))
+    .filter((other) => other !== spot && other.activity === does && far(other) < FACING.far)
+    .filter((other) => forTwo === "beside" || (looksAt(spot, other) && looksAt(other, spot)))
     .toSorted((a, b) => far(a) - far(b))[0]
 }
 

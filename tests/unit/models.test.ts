@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { SEA_LEVEL } from "../../src/sim/coast"
-import { type Activity, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
+import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
 import { OTHER_MARKS } from "../../src/sim/visitors"
 
@@ -191,7 +191,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
 
     const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
-    const planned = visits.flat()
+    const planned = visits.flat().flatMap((each) => [each, activityEntry(each).other ?? each])
     const residents = (
       [
         "staff",

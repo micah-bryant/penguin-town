@@ -1,5 +1,5 @@
 import { BALL } from "../sim/ball"
-import { BLEND, BREW, DUEL, type Pose, RALLY, TURNS, WIPE } from "../sim/pose"
+import { BLEND, BREW, CAN, DUEL, type Pose, RALLY, THROW, TURNS, WIPE } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -28,11 +28,11 @@ export type Stance = typeof STANDING
 const FULL_TURN = Math.PI * 2
 const STEPS_PER_TILE = 3
 /** A throw repeats after this many seconds. */
-const THROW_SECONDS = 3
+const THROW_SECONDS = THROW.every
 /** When the ball is picked up, let go of, and lands. */
 const SCOOP = 0.5
 const RELEASE = 1.05
-const LANDING = 1.6
+const LANDING = THROW.lands
 /** How steeply a snowball goes up when it has to clear a wall. */
 const LOB = 1.3
 
@@ -307,6 +307,15 @@ export function sinceMixed(time: number) {
   const { filled, slides, ends } = BLEND
   return time < slides ? time - filled : time - ends
 }
+
+/**
+ * How far whoever has a can from the drinks machine has turned toward the bin with it, and how far that is up at its
+ * beak, 0 to 1.
+ */
+export const drinkingCan = (time: number) => ({
+  turn: between(time, CAN.taken + 0.3, CAN.taken + 1.1) * 0.88,
+  sip: sipping(Math.max(0, time - CAN.taken - 0.6)),
+})
 
 /** When whoever mixes throws each piece of fruit into the blender, and how long that flies, in seconds. */
 export const TOSSES = [0.6, 1.6, 2.6]
@@ -981,6 +990,34 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightForward = 0.85 - Math.sin(time * 9) * 0.3
     stance.leftOut = stance.rightOut = -0.15
     stance.lean = Math.sin(time * 4.5) * 0.07
+  },
+  /** Bent forward with its flippers hanging: to look at what goes on below it, or because it has lost. */
+  stoop(time, stance) {
+    stance.bow = 0.46 + Math.sin(time * 1.3) * 0.04
+    stance.turn = Math.sin(time * 1.9) * 0.16
+    stance.leftForward = stance.rightForward = 0.42
+    stance.leftOut = stance.rightOut = 0.12
+  },
+  /**
+   * At a drinks machine in which a can sticks: pressing the button, pushing it, bumping it with its belly, taking the
+   * can out, drinking that and throwing it away.
+   */
+  getCan(time, stance) {
+    const { pushes, bumps, taken, thrown } = CAN
+    const push = pushes.reduce((sum, start) => sum + during(time, start, start + 0.9), 0)
+    const back = during(time, bumps - 0.5, bumps + 0.1)
+    const bump = during(time, bumps, bumps + 0.6)
+    const reach = during(time, taken - 0.7, taken + 0.6)
+    const { turn, sip } = drinkingCan(time)
+    const throws = during(time, thrown - 0.6, thrown + 0.4)
+    stance.turn = turn
+    const holds = time > taken && time < thrown ? 1 : 0
+    stance.bow = push * 0.3 - back * 0.25 + bump * 0.3 + reach * 0.5 - sip * 0.16
+    stance.lift = bump * 0.05
+    stance.rightForward = during(time, 0.2, 1) * 1.5 + push * 1.3
+    stance.leftForward = push * 1.3 + Math.max(reach * 0.6, holds * (0.8 + sip * 0.7), throws * 1.8)
+    stance.leftOut = holds * -0.35 + back * 0.4
+    stance.rightOut = back * 0.4
   },
   /** Looking round to all sides. */
   peek(time, stance) {

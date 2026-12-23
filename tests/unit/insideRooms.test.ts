@@ -8,14 +8,15 @@ import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
-import { dueling, fitting, POSES, SPRINT, STANDING, wiping } from "../../src/render/poses"
-import { BLEND, BREW, DUEL, TURNS } from "../../src/sim/pose"
+import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
+import { BLEND, BREW, CAN, DUEL, THROW, TURNS } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
 import { stepsAt } from "../../src/sim/escalator"
 import { LESSON } from "../../src/sim/lessons"
+import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
 import { loadFromDisk, solidsOf, surfaceUnder, trianglesOf } from "./glb"
@@ -258,13 +259,6 @@ test("a pet that plays is drawn with the toy of its own color", () => {
     addTrick(toy, pet, pet.color, 2)
     expect(crowd.bits.meshes.map(drawn)).toEqual(toy.meshes.map(drawn))
   }
-})
-
-test("a snowball flies all the way to the target, 2.6 ahead", () => {
-  const { crowd, see } = guestAt("throw")
-  const ahead = see(crowd.bits.meshes).busy.flatMap((balls) => balls.map(({ z }) => z))
-  expect(Math.max(...ahead)).toBeGreaterThan(2)
-  expect(Math.max(...ahead)).toBeLessThan(2.7)
 })
 
 test.each([
@@ -1086,7 +1080,7 @@ test("an experiment bubbles more and more, ends in a cloud, and has a flask only
 /** How far the curtain goes to the left and to the right after so many seconds, whichever way it is drawn. */
 function curtainOf(time: number) {
   const bits = new Bits(40)
-  addRoomParts(bits, "theater", time)
+  addRoomParts(bits, "theater", time, undefined)
   const folds = bits.meshes.flatMap((mesh) =>
     Array.from({ length: mesh.count }, (_, i) => {
       const matrix = new THREE.Matrix4()
@@ -1309,7 +1303,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop"] as const)(
+test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge"] as const)(
   "in the %s, nobody walks through anybody who is busy",
   async (room) => {
     const { plan } = await loadRoom(room)
@@ -1595,7 +1589,7 @@ test("in the Mall, whoever rides an escalator stands on a step that is drawn the
   const off = new Set<string>()
   watch(visitors, 300, () => {
     bits.clear()
-    addRoomParts(bits, "mall", visitors.clock)
+    addRoomParts(bits, "mall", visitors.clock, undefined)
     for (const walker of visitors.all) {
       if (walker.progress === 0 || Math.abs(walker.toY - walker.fromY) < 0.5) continue
       visitors.locate(walker, at)
@@ -1625,6 +1619,179 @@ test("of two who try on hats, one at a time has one on, and the other one likes 
   }
   expect([...wrong]).toEqual([])
   expect(answers).toEqual(new Set(["waits", "nods", "shakes its head"]))
+})
+
+/** The Dance Lounge, with those there who are busy with something, and what is drawn of its own parts in one form. */
+async function lounge() {
+  const { plan, games } = await loadRoom("danceLounge")
+  const visitors = new Visitors(plan, ROOMS.danceLounge)
+  const busy = (what: string) =>
+    visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${what} `))
+  const { crowd } = layer()
+  const parts = (form: number) => {
+    crowd.clear()
+    addRoomParts(crowd.bits, "danceLounge", visitors.clock, visitors.lounge!.match)
+    return crowd.bits.meshes[form]!
+  }
+  return { plan, games, visitors, busy, crowd, parts }
+}
+
+const onBothSides = (...each: string[]) => new Set([0, 1].flatMap((side) => each.map((what) => `${side} ${what}`)))
+
+/** How many bars are lit for each digit. */
+const BARS = [6, 2, 5, 5, 4, 5, 6, 3, 7, 6]
+
+test("in the Dance Lounge, red and blue throw in turns, a target tips when it is hit, the score counts that, and the winner celebrates", async () => {
+  const { visitors, busy, crowd, parts } = await lounge()
+  const targets = TARGETS.map(({ x, up, z }) => new THREE.Vector3(x, up, z).multiplyScalar(1.55))
+  const matrix = new THREE.Matrix4()
+  /** What was seen for each throw, at each end, and of the score. */
+  const [landed, tipped, ends] = [new Set<string>(), new Set<string>(), new Set<string>()]
+  const wrong = new Set<number>()
+  let mostInTheAir = 0
+  watch(visitors, 900, () => {
+    const { match } = visitors.lounge!
+    const players = busy("throw").filter((walker) => currentStep(walker)!.stay!.offset !== undefined)
+    if (!match || players.length < 2) return
+    const { clock } = visitors
+    const [red, blue] = [scoreOf(match, 0, clock), scoreOf(match, 1, clock)]
+    let inTheAir = 0
+    for (const walker of players) {
+      const side = Number(walker.toX > 0)
+      const { pose } = walker.rest!
+      const [own, other] = side ? [blue, red] : [red, blue]
+      if (pose === "rejoice" || pose === "stoop") ends.add(`${side} ${pose} ${own.points > other.points}`)
+      if (pose !== "throw") continue
+      const since = (clock - currentStep(walker)!.stay!.offset!) % THROW.every
+      const says = own.ago !== undefined && own.ago < 1 ? "hits" : "misses"
+      if (since > 1.05 && since < THROW.lands) inTheAir++
+      if (since > THROW.lands && since < THROW.lands + 0.15) {
+        crowd.clear()
+        crowd.draw(visitors, STEP)
+        const far = Math.min(...drawn(crowd.bits.meshes[0]!).map((ball) => ball.distanceTo(targets[side]!)))
+        landed.add(`${side} ${says} ${far < 0.1 ? "in the middle" : far > 0.35 && far < 0.9 ? "beside" : far}`)
+      } else if (since > 2 && since < 2.3) {
+        parts(0).getMatrixAt(side * 4, matrix)
+        const tall = new THREE.Vector3().setFromMatrixColumn(matrix, 1).y
+        tipped.add(`${side} ${says} ${tall < 0.2 ? "lies" : "stands"}`)
+      }
+    }
+    mostInTheAir = Math.max(mostInTheAir, inTheAir)
+    if (timeLeft(match, clock) < 0 && red.points === blue.points) ends.add("a draw")
+    const numbers = drawn(parts(4))
+    const lit = numbers.filter(({ y }) => y < 0.5)
+    const left = Math.max(0, Math.ceil(timeLeft(match, clock)))
+    // Two digits for no minutes, two dots, and two digits for the seconds.
+    const bars = 2 * BARS[0]! + 2 + BARS[Math.floor(left / 10)]! + BARS[left % 10]!
+    if (numbers.length - lit.length !== bars) wrong.add(clock)
+    for (const [side, { points }] of [red, blue].entries())
+      if (lit.filter(({ x }) => x > 0 === (side === 1)).length !== BARS[0]! + BARS[points]!) wrong.add(clock)
+  })
+  expect(landed).toEqual(onBothSides("hits in the middle", "misses beside"))
+  expect(tipped).toEqual(onBothSides("hits lies", "misses stands"))
+  expect(ends).toEqual(onBothSides("rejoice true", "stoop false"))
+  expect(mostInTheAir).toBe(1)
+  expect([...wrong]).toEqual([])
+})
+
+test("in the Dance Lounge, two at the targets are in the middle of a match in the first picture", async () => {
+  const { plan } = await loadRoom("danceLounge")
+  const pairs = Array.from({ length: 30 }, () => new Visitors(plan, ROOMS.danceLounge)).flatMap((visitors) => {
+    const players = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("throw "))
+    return players.length === 2 ? [{ match: visitors.lounge!.match, players }] : []
+  })
+  expect(pairs.length).toBeGreaterThan(5)
+  for (const { match, players } of pairs) {
+    expect(match).toBeDefined()
+    for (const { rest } of players) expect(rest!.distance).toBeGreaterThan(2)
+  }
+})
+
+test("in the Dance Lounge, a snowball that misses flies clear of the target, and one that hits lands on it", async () => {
+  const { visitors, busy } = await lounge()
+  const seen = new Set<string>()
+  watch(visitors, 300, () => {
+    for (const { rest, toX, toZ } of busy("throw")) {
+      if (rest!.pose !== "throw") continue
+      const side = Number(toX > 0)
+      const { x, up, z } = TARGETS[side]!
+      const ahead = Math.hypot(x * 1.55 - toX, z * 1.55 - toZ)
+      let least = Infinity
+      for (let time = 1.06; time < THROW.lands; time += 0.002) {
+        const ball = snowballAt(time, rest!.distance, rest!.hitUp)!
+        least = Math.min(least, Math.hypot(ball.ahead - ahead, ball.up - up * 1.55, ball.side!))
+      }
+      seen.add(
+        `${side} ${least < 0.05 ? "hits" : least > 0.17 * 1.55 + 0.05 ? "clear" : `grazes at ${least.toFixed(2)}`}`,
+      )
+    }
+  })
+  expect(seen).toEqual(onBothSides("hits", "clear"))
+})
+
+test("in the Dance Lounge, a friend cheers beside whoever plays at a machine, and one sees who has won in the end", async () => {
+  const { plan, games, visitors, busy } = await lounge()
+  expect(plan.spots.filter(({ activity }) => activity === "arcade").length).toBeLessThan(games.length) // one is free to play
+  /** What a player and its friend do together, during a game and at the end. */
+  const [during, ends] = [new Set<string>(), new Set<string>()]
+  let [cheered, alone] = [0, 0]
+  watch(visitors, 1200, () => {
+    for (const player of busy("arcade")) {
+      const friend = busy("cheerOn").find(({ toX, toZ }) => Math.hypot(toX - player.toX, toZ - player.toZ) < 1)
+      if (friend) cheered++
+      else alone++
+      const left = Math.min(...[player, friend].map((each) => (each ? each.rest!.seconds - each.rest!.time : Infinity)))
+      const poses = `${player.rest!.pose} ${friend?.rest!.pose ?? "alone"}`
+      if (left > 3) during.add(poses)
+      else if (left < 2.5) ends.add(poses)
+    }
+  })
+  expect(cheered).toBeGreaterThan(alone)
+  expect(during).toEqual(new Set(["play talk", "play rejoice", "play alone"]))
+  expect(ends).toEqual(new Set(["rejoice rejoice", "stoop talk", "rejoice alone", "stoop alone"]))
+})
+
+test("in the Dance Lounge, dancers bob under the window in the floor, and those who look down on them wave now and then", async () => {
+  const { visitors, busy, parts } = await lounge()
+  const triangles = trianglesOf("rooms/danceLounge")
+  const seen = new Set<string>()
+  const places = new Set<string>()
+  watch(visitors, 60, () => {
+    for (const { rest, toX, toZ, heading } of busy("lookDown")) {
+      seen.add(rest!.pose)
+      expect(Math.cos(heading - Math.atan2(-toX, 0.85 * 1.55 - toZ))).toBeCloseTo(1)
+    }
+    const dancers = drawn(parts(1))
+    expect(dancers.length).toBeGreaterThan(5)
+    places.add(dancers.map(({ z }) => z.toFixed(2)).join())
+  })
+  expect(seen).toEqual(new Set(["stoop", "wave"]))
+  expect(places.size).toBeGreaterThan(10)
+  for (const { x, y, z } of drawn(parts(1))) {
+    const over = y - surfaceUnder(triangles, [x, y, z], 0)
+    expect(over).toBeGreaterThan(0)
+    expect(over).toBeLessThan(0.02)
+  }
+})
+
+test("in the Dance Lounge, a can drops in the machine after a push, is drunk up, and flies into the bin without a jump", async () => {
+  const { visitors, busy, crowd } = await lounge()
+  while (!busy("can").some(({ rest }) => rest!.time < 0.1)) visitors.advance(1 / 60)
+  const stance = { ...STANDING }
+  POSES.getCan(CAN.pushes[0]! + 0.45, stance)
+  expect(Math.min(stance.leftForward, stance.rightForward)).toBeGreaterThan(1) // both flippers at the machine
+  const [guest] = busy("can")
+  const place = { x: guest!.toX, y: 0, z: guest!.toZ, heading: guest!.heading }
+  const way: THREE.Vector3[] = []
+  for (let time = 0; time < guest!.rest!.seconds; time += 1 / 60) {
+    crowd.clear()
+    addHeld(crowd.bits, "getCan", time, place)
+    const [can] = drawn(crowd.bits.meshes[1]!)
+    if (can) way.push(can)
+  }
+  expect(way[0]!.x).toBeLessThan(-2.6 * 1.55) // in the machine
+  expect(Math.max(...way.slice(1).map((at, i) => at.distanceTo(way[i]!)))).toBeLessThan(0.07)
+  expect(way.at(-1)!.distanceTo(new THREE.Vector3(-2.95, 0.15, 0.42).multiplyScalar(1.55))).toBeLessThan(0.12)
 })
 
 test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits inside something", async (room) => {

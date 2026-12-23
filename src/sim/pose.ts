@@ -80,6 +80,8 @@ export type Pose =
   | "hold"
   | "groom"
   | "peek"
+  | "stoop"
+  | "getCan"
   | "steer"
   | "tow"
   // In the hockey match.
@@ -89,6 +91,15 @@ export type Pose =
 
 /** Seconds between one penguin's hits of the ball in a volleyball rally. The other one hits it halfway between. */
 export const RALLY = 2.6
+
+/** How often a snowball is thrown, and how long after it began to be picked up it lands, in seconds. */
+export const THROW = { every: 3, lands: 1.6 }
+
+/**
+ * A can that sticks in the drinks machine, in seconds: when somebody pushes the machine twice, bumps it, when the can
+ * drops, when it is taken out, thrown into the bin once empty, and lands there.
+ */
+export const CAN = { pushes: [1.2, 2.3], bumps: 3.6, drops: 4.1, taken: 5.2, thrown: 12.9, gone: 13.5 }
 
 /** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
 export const DUEL = { round: 6, rounds: 5 }

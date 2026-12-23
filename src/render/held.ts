@@ -4,7 +4,7 @@ import { BALL } from "../sim/ball"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import type { Point3, Trace } from "../sim/plan"
-import { BLEND, BREW, type Pose, RALLY, TURNS } from "../sim/pose"
+import { BLEND, BREW, CAN, type Pose, RALLY, TURNS } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
 import {
@@ -12,6 +12,7 @@ import {
   brewing,
   cooking,
   digging,
+  drinkingCan,
   drying,
   dueling,
   during,
@@ -551,6 +552,23 @@ const HELD: Partial<
     bits.add("box", 0xd9a04a, 0.03, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
     for (const side of [0, 0.05]) bits.add("ball", 0xa8321f, side, up + 0.012, ahead - 0.02 + side * 0.8, 0.035, 0.015)
   },
+  /** A can, which drops in the machine, is taken out, drunk up and thrown into the bin beside that. */
+  getCan(bits, time) {
+    const { drops, taken, thrown, gone } = CAN
+    if (time < drops || time > gone) return
+    const { turn, sip } = drinkingCan(time)
+    const share = (from: number, to: number) => Math.min(1, Math.max(0, (time - from) / (to - from)))
+    const [falls, out, flies] = [share(drops, drops + 0.2) ** 2, share(taken, taken + 0.4), share(thrown, gone)]
+    // From the machine into its flipper, and from there straight ahead into the bin.
+    const far = OUTLET.ahead + (0.21 - sip * 0.02 - OUTLET.ahead) * out + (BIN.ahead - 0.21) * flies
+    const up = OUTLET.up + 0.16 * (1 - falls) + (0.02 + sip * 0.08) * out + (BIN.up - 0.17) * flies
+    const side = 0.04 * out * (1 - flies)
+    const tip = -sip * 0.7 - flies * 6
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+    const [x, y, z] = [side * cos + far * sin, up + 1.6 * flies * (1 - flies), far * cos - side * sin]
+    bits.add("stick", RED, x, y, z, 0.075, 0.115, 0.075, tip, turn)
+    bits.add("stick", STEEL, x, y, z, 0.06, 0.122, 0.06, tip, turn)
+  },
   guide: addFlag,
   lead: (bits, tiles) => addFlag(bits, tiles * 2),
   hockey: (bits) => addStick(bits, 0),
@@ -569,6 +587,13 @@ const HELD: Partial<
     bits.add("ball", 0x8d907f, 0, LID + 0.037, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
   },
 }
+
+/**
+ * Where the drinks machine of the Dance Lounge lets cans out, seen from whoever is before it, and the bin, once it has
+ * turned to that, as in blender/rooms/danceLounge.py.
+ */
+const OUTLET = { ahead: 0.33, up: 0.15 }
+const BIN = { ahead: 1.09, up: 0.24 }
 
 function addBurger(bits: Bits, up: number, ahead: number, size: number) {
   bits.add("ball", BUN, 0, up, ahead, 0.13 * size, 0.05 * size)
