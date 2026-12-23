@@ -87,3 +87,16 @@ test("a runner lies on its belly between sliding off and getting up", () => {
   for (const time of [lies, getsUp - 0.1]) expect(stanceOf("sprint", time).bow).toBeGreaterThan(1)
   for (const time of [5, getsUp + 0.1, returns + 0.1]) expect(Math.abs(stanceOf("sprint", time).bow)).toBeLessThan(0.2)
 })
+
+/** How far to and fro one goes in some seconds before the television. */
+function rocks(from: number, to: number) {
+  const bows = Array.from({ length: 40 }, (_, k) => stanceOf("laugh", from + ((to - from) * k) / 40).bow)
+  return Math.max(...bows) - Math.min(...bows)
+}
+
+test("those before the television sit still, and laugh every 12 seconds", () => {
+  for (const start of [0, 12, 24]) {
+    expect(rocks(start, start + 7)).toBeLessThan(0.01)
+    expect(rocks(start + 8.5, start + 10.5)).toBeGreaterThan(0.3)
+  }
+})

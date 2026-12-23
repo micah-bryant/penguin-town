@@ -268,48 +268,56 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
   expect(new Set([...bought].map(({ color }) => color)).size).toBeGreaterThan(1)
 })
 
-test.each(["boilerRoom", "spa", "hotel", "attic", "surfShop", "dojo", "sportShop", "school", "skiLodge"] as const)(
-  "in the %s, two who had company don't walk away inside each other",
-  async (name) => {
-    const { plan } = await loadRoom(name)
-    const visitors = new Visitors(plan, ROOMS[name]!)
-    /** What each did last, where and until when, and for how long two partners have walked in the same place. */
-    const last = new Map<number, { what: string; at: THREE.Vector3; heading: number; until: number }>()
-    const merged = new Map<string, number>()
-    let longest = 0
-    watch(visitors, 1200, () => {
-      for (const [i, { rest, outing, toX, toY, toZ, heading }] of visitors.all.entries())
-        if (rest)
-          last.set(i, {
-            what: outing!.hangout.key.split(" ")[0]!,
-            at: new THREE.Vector3(toX, toY, toZ),
-            heading,
-            until: visitors.clock,
-          })
-      const walking = visitors.all.flatMap((walker, i) => {
-        const at = { x: 0, y: 0, z: 0 }
-        visitors.locate(walker, at)
-        return walker.rest || !last.has(i) ? [] : [[i, at] as const]
-      })
-      for (const [i, a] of walking)
-        for (const [j, b] of walking) {
-          const [one, other] = [last.get(i)!, last.get(j)!]
-          // Close by and face to face, unlike those on the mat beside theirs.
-          const werePartners =
-            one.what === other.what &&
-            one.at.distanceTo(other.at) < 1.4 &&
-            Math.cos(one.heading - other.heading) < -0.5 &&
-            Math.abs(one.until - other.until) < 3
-          if (i >= j || !["chat", "game", "duel"].includes(one.what) || !werePartners) continue
-          const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
-          const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
-          merged.set(`${i} ${j}`, time)
-          longest = Math.max(longest, time)
-        }
+test.each([
+  "igloo",
+  "boilerRoom",
+  "spa",
+  "hotel",
+  "attic",
+  "surfShop",
+  "dojo",
+  "sportShop",
+  "school",
+  "skiLodge",
+] as const)("in the %s, two who had company don't walk away inside each other", async (name) => {
+  const { plan } = await loadRoom(name)
+  const visitors = new Visitors(plan, ROOMS[name]!)
+  /** What each did last, where and until when, and for how long two partners have walked in the same place. */
+  const last = new Map<number, { what: string; at: THREE.Vector3; heading: number; until: number }>()
+  const merged = new Map<string, number>()
+  let longest = 0
+  watch(visitors, 1200, () => {
+    for (const [i, { rest, outing, toX, toY, toZ, heading }] of visitors.all.entries())
+      if (rest)
+        last.set(i, {
+          what: outing!.hangout.key.split(" ")[0]!,
+          at: new THREE.Vector3(toX, toY, toZ),
+          heading,
+          until: visitors.clock,
+        })
+    const walking = visitors.all.flatMap((walker, i) => {
+      const at = { x: 0, y: 0, z: 0 }
+      visitors.locate(walker, at)
+      return walker.rest || !last.has(i) ? [] : [[i, at] as const]
     })
-    expect(longest).toBeLessThan(1.5)
-  },
-)
+    for (const [i, a] of walking)
+      for (const [j, b] of walking) {
+        const [one, other] = [last.get(i)!, last.get(j)!]
+        // Close by and face to face, unlike those on the mat beside theirs.
+        const werePartners =
+          one.what === other.what &&
+          one.at.distanceTo(other.at) < 1.4 &&
+          Math.cos(one.heading - other.heading) < -0.5 &&
+          Math.abs(one.until - other.until) < 3
+        if (i >= j || !["chat", "game", "duel"].includes(one.what) || !werePartners) continue
+        const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
+        const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
+        merged.set(`${i} ${j}`, time)
+        longest = Math.max(longest, time)
+      }
+  })
+  expect(longest).toBeLessThan(1.5)
+})
 
 test("in the Dojo, two on a mat duel in whole rounds, as far apart as what they throw flies, and one of them wins each", async () => {
   const { plan } = await loadRoom("dojo")
@@ -999,9 +1007,9 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test("in the Spa, nobody walks through anybody who is busy", async () => {
-  const { plan } = await loadRoom("spa")
-  const visitors = new Visitors(plan, ROOMS.spa!)
+test.each(["spa", "igloo"] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
+  const { plan } = await loadRoom(room)
+  const visitors = new Visitors(plan, ROOMS[room]!)
   const [at, other] = [
     { x: 0, y: 0, z: 0 },
     { x: 0, y: 0, z: 0 },
@@ -1083,4 +1091,65 @@ test("in the Spa, nobody walks through a treadmill or through whoever lies behin
     }
   })
   expect([...wrong]).toEqual([])
+})
+
+test("in the Igloo, all on the sofa laugh at the same moment, and all on the rug dance in step", async () => {
+  const { plan } = await loadRoom("igloo")
+  const visitors = new Visitors(plan, ROOMS.igloo!)
+  let [laughing, dancing] = [0, 0]
+  watch(visitors, 600, () => {
+    for (const pose of ["laugh", "dance"] as const) {
+      const all = visitors.all.filter(({ rest }) => rest?.pose === pose)
+      if (all.length < 2) continue
+      expect(new Set(all.map((walker) => currentStep(walker)!.stay!.offset))).toEqual(new Set([0]))
+      if (pose === "laugh") laughing += STEP
+      else dancing += STEP
+    }
+  })
+  expect(Math.min(laughing, dancing)).toBeGreaterThan(150)
+})
+
+test("in the Igloo, nobody walks through the table", async () => {
+  const { plan } = await loadRoom("igloo")
+  const visitors = new Visitors(plan, ROOMS.igloo!)
+  const { x, z, radius } = plan.tables![0]!
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      if (Math.hypot(at.x - x, at.z - z) < radius + 0.03) wrong.add(walker.outing!.hangout.key)
+    }
+  })
+  expect([...wrong]).toEqual([])
+})
+
+test("in the Igloo, the pet is petted in its basket, from the first picture on", async () => {
+  const { plan } = await loadRoom("igloo")
+  const [home] = plan.pets
+  const rooms = Array.from({ length: 20 }, () => new Visitors(plan, ROOMS.igloo!))
+  let petted = 0
+  for (const visitors of rooms) {
+    const look = () => {
+      if (!visitors.all.some(({ rest }) => rest?.pose === "pet")) return
+      const { x, y, z } = [...visitors.residents.values()][0]!
+      petted++
+      expect(Math.hypot(x - home!.x, y - home!.y, z - home!.z)).toBeLessThan(0.12)
+    }
+    look()
+    watch(visitors, 60, look)
+  }
+  expect(petted).toBeGreaterThan(500)
+})
+
+test("in the Pet Shop's first picture, no pet that somebody pets hangs in the air", async () => {
+  const { plan } = await loadRoom("petShop")
+  /** How far over the feet of whoever pets it each one is. */
+  const heights: number[] = []
+  for (let i = 0; i < 800; i++)
+    for (const { rest, pet, toY } of new Visitors(plan, ROOMS.petShop!).all)
+      if (rest?.pose === "pet" && pet) heights.push(pet.y - toY)
+  expect(heights.length).toBeGreaterThan(200)
+  expect(Math.max(...heights)).toBeLessThan(0.035)
 })

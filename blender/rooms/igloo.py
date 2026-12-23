@@ -81,7 +81,13 @@ def build(m):
     with m.at(z=-0.1):
         rim = [(RX * 1.06 * math.cos(a), RY * 1.06 * math.sin(a)) for a in (2 * math.pi * k / 36 for k in range(36))]
         m.loft([[(x, y, z) for x, y in rim] for z in (0, 0.098)], "#c9cbe0")
-    m.aisle((-2.6, 1.53), (-2.55, 1.5), (-1.85, 1.07), (-1.2, 0.75), (-0.75, 0.05), (0.5, -0.35), (-0.1, -0.8))
+    # Around the rug, where the party is, to the bed.
+    m.aisle(
+        (-2.6, 1.53), (-2.55, 1.5), (-1.85, 1.07), (-1.2, 0.75), (-0.92, -0.1), (-0.8, -0.8), (-0.35, -1.06), (0.95, -1.06), (1.3, -0.3)
+    )
+    m.side_way("sofa", (1.25, 0.12), (0.97, 0.12), (0.55, 0.12), (0.13, 0.12))
+    m.side_way("basket", (-1.3, -0.98), (-1.8, -1.0))
+    m.side_way("chair", (-1.6, 0.5), (-2.1, 0.05))
     dome(m)
     with m.at(-2.1, 1.21, turn=DOOR_TURN):
         way_in(m)
@@ -95,7 +101,7 @@ def build(m):
     with m.at(-0.55, 1.5):
         f.fireplace(m, stone="#8a94a6", w=0.95, h=0.75)
     with m.at(0.55, 0.55):
-        f.sofa(m, 3, "#4b78c9", "sit", dark="#35589a")
+        f.sofa(m, 3, "#4b78c9", "television", dark="#35589a")
     # A television on a box, seen from the sofa.
     with m.at(0.5, -1.6, turn=180):
         m.box(0.6, 0.3, 0.16, f.WOOD)
@@ -116,6 +122,7 @@ def build(m):
     # A table for two on the left, and music by the wall.
     with m.at(-1.75, -0.45):
         f.round_table(m, 0.3, f.WOOD_LIGHT, leg=f.WOOD_DARK)
+        m.table(0.3)
         for s in (-1, 1):
             with m.at(s * 0.44, 0, turn=-s * 90):
                 f.chair(m, "#e0622e", "eat")
@@ -123,8 +130,9 @@ def build(m):
         f.speaker(m, 0.6)
     with m.at(-2.55, 0.3):
         f.plant(m, 0.7)
-    m.spot("dance", -0.45, -0.95, turn=10)
-    m.spot("dance", 1.1, -1.05, turn=-20)
+    # The party is on the rug.
+    for x, y in ((-0.38, -0.3), (0.68, -0.3), (-0.1, -0.64), (0.4, -0.64)):
+        m.spot("dance", x, y, 0.018)
     lights = [at(k, 5.2, -0.04) for k in (3, 6, 10, 13)]
     f.string_lights(m, lights, ("#f03838", "#35c47a", "#ffd83a", "#4bb8f0"))
 
@@ -157,15 +165,19 @@ def build(m):
     for x in (-1.2, -1.07):
         with m.at(x, 1.2):
             d.boot(m, "#8a4a30")
-    # On the floor: cushions, a game, books, a guitar case and a basket for a pet.
-    for x, y, color in ((-0.75, -0.45, "#e9c22f"), (-0.35, -0.75, "#3f9a5a"), (1.05, -0.75, "#f07ab8")):
-        with m.at(x, y, 0.018):
+    # On the floor: cushions, a game, books and a basket for a pet.
+    for x, y, color in ((-1.47, -1.42, "#e9c22f"), (-0.87, -1.42, "#3f9a5a"), (1.72, -0.98, "#f07ab8")):
+        with m.at(x, y):
             d.cushion(m, color)
-    with m.at(0.15, -0.3, 0.018, turn=15):
-        m.box(0.3, 0.3, 0.025, "#2f6a4a")
+    for s in (-1, 1):
+        m.spot("game", -1.17 + s * 0.3, -1.42, 0.135, turn=-s * 90)
+    with m.at(-1.17, -1.42, 0.004, turn=4):
+        m.box(0.26, 0.26, 0.025, "#2f6a4a")
         for i in range(6):
             with m.at(-0.09 + 0.09 * (i % 3), -0.06 + 0.12 * (i // 3), 0.025):
                 m.cyl(0.02, 0.025, ("#d94b3a", "#f4f4f4")[i % 2], sides=7)
+    m.spot("petHome", -2.35, -0.95, 0.09, turn=70)  # in its basket
+    m.spot("pet", -2.05, -1.12, turn=-110)
     with m.at(1.3, -1.35):
         d.book_pile(m, ("#3f78c4", "#e9c22f", "#b8453c"))
     with m.at(-2.35, -0.95):

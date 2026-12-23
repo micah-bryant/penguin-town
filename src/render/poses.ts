@@ -734,6 +734,17 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = stance.rightOut = -0.15 + Math.sin(time * 4.5) * 0.1
     stance.bow = 0.38
   },
+  /** Watching television, where something funny happens every 12 seconds, at which all rock with laughter, flippers flapping. */
+  laugh(time, stance) {
+    sit(stance)
+    const fun = Math.min(1, during(time % 12, 7.5, 11.5) * 2)
+    const ha = Math.sin(time * 11)
+    stance.bow = 0.04 + fun * (ha * 0.2 - 0.08)
+    stance.lift += fun * Math.abs(ha) * 0.03
+    stance.leftForward = stance.rightForward = 0.3 + fun * (0.9 + ha * 0.6)
+    stance.leftOut = stance.rightOut = 0.15 - fun * 0.35 // before the belly, clear of those beside it
+    stance.lean = Math.sin(time * 1.3) * 0.03
+  },
   /** Startled in its seat, flippers before its eyes. */
   gasp(time, stance) {
     sit(stance)

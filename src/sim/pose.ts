@@ -67,6 +67,7 @@ export type Pose =
   | "recline"
   | "dig"
   | "shampoo"
+  | "laugh"
   | "peek"
   | "steer"
   | "tow"

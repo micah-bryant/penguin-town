@@ -57,6 +57,7 @@ const ACTIVITIES = {
   exercise: { seconds: 32, pose: "aerobics", bubble: "💪", inTime: true },
   sprint: { seconds: 20, pose: "sprint", bubble: "💦" },
   press: { seconds: 18, pose: "press", bubble: "💪" },
+  television: { seconds: 36, pose: "laugh", bubble: "📺", inTime: true },
   salon: { seconds: 25, pose: "sit", bubble: "💇" },
   photograph: { seconds: 27, pose: "photo", bubble: "📷", inTime: true },
   announce: { seconds: 14, pose: "talk", bubble: "📣" },
@@ -267,11 +268,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   theater: { headcount: [10, 16], program: "play", visits: [["watch"], ["chat", "watch"]] },
   igloo: {
-    headcount: [4, 7],
+    headcount: [7, 11],
     visits: [
-      ["eat", "sit"],
-      ["dance", "sleep"],
-      ["sit", "dance"],
+      ["dance", "television"],
+      ["eat", "dance"],
+      ["game", "dance"],
+      ["television", "sleep"],
+      ["dance", "game", "eat"],
+      ["pet", "dance"],
     ],
   },
   school: {

@@ -252,7 +252,7 @@ export abstract class Cast {
       const here = { x: walker.fromX, y: walker.fromY, z: walker.fromZ }
       // Up into a lap it goes from in front of that, and not through the penguin.
       const next = steps[step + 1]
-      walker.pet.route = [next?.lap && next.stay ? ahead(here, next.stay.heading, PET_DISTANCE) : here]
+      walker.pet.route = next?.lap && next.stay ? [ahead(here, next.stay.heading, PET_DISTANCE)] : []
     } else if (step === resident?.part && walker.pet?.home) {
       walker.pet.route = [walker.pet.home]
       walker.pet = undefined
@@ -276,10 +276,12 @@ export abstract class Cast {
     if (hangout.trace && stage) this.traces.set(hangout.key, { ...hangout.trace, stage, age: 0 })
     const pet = hangout.pet && this.residents.get(hangout.pet.key)
     if (!pet) return walker
-    // With its pet where that has got to by then.
+    // With its pet where that has got to by then. One that lives right there is still in its basket, and as high as that.
+    const share = Math.min(1, PET_DISTANCE / Math.max(0.01, Math.hypot(pet.x - x, pet.z - z)))
+    const up = y + Math.max(0, pet.y - y) * share
     const place = lap
       ? inLap({ x, y, z }, stay!.heading)
-      : (stay!.pet?.at(-1) ?? ahead({ x, y, z }, stay!.heading, PET_DISTANCE))
+      : (stay!.pet?.at(-1) ?? ahead({ x, y: up, z }, stay!.heading, PET_DISTANCE))
     Object.assign(pet, { x: place.x, y: place.y, z: place.z })
     return { ...walker, pet }
   }
