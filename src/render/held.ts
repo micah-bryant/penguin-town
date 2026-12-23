@@ -15,8 +15,10 @@ import {
   flying,
   HIT,
   maracasAt,
+  mixing,
   type Offset,
   pulling,
+  shaking,
   sipping,
 } from "./poses"
 
@@ -169,6 +171,7 @@ const BURSTS = {
 /** How far apart the two in a duel stand. */
 export const OPPONENT = 0.87
 
+const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
 const [DOUGH, CRUST, CHEESE, APRON] = [0xf3dfb2, 0xd9a355, 0xf2c443, 0x2b2b2f]
 
@@ -222,6 +225,28 @@ const HELD: Partial<
     for (const wing of [-1, 1])
       bits.add("box", PAPER, side + wing * 0.035, up, ahead, 0.07, 0.006, 0.17, tip, 0, wing * 0.25)
     bits.add("box", PAPER, side, up - 0.015, ahead, 0.006, 0.035, 0.17, tip)
+  },
+  // A flask with something green in it, which bubbles more and more and ends in a cloud.
+  mix(bits, time) {
+    const { shake, puff } = mixing(time)
+    if (puff === undefined) {
+      const up = 0.24 + shaking(time, shake)
+      bits.add("ball", GOO, 0, up, 0.29, 0.13, 0.12)
+      bits.add("stick", STEEL, 0, up + 0.04, 0.29, 0.045, 0.09)
+      return spray(bits, time, GOO, 0, up + 0.12, 0.29, 0.02 + shake * 0.035, 0.05 + shake * 0.14)
+    }
+    if (puff > 3) return
+    const size = (0.16 + Math.min(1, puff * 2) * 0.2) * Math.min(1, (3 - puff) / 1.2)
+    for (let k = 0; k < 5; k++) {
+      const [side, ahead] = [Math.sin(k * 2.4) * 0.17, 0.27 + Math.cos(k * 2.4) * 0.13]
+      bits.add("ball", k % 2 ? GOO : SMOKE, side, 0.45 + puff * 0.14 + (k % 3) * 0.08, ahead, size)
+    }
+  },
+  propel(bits, time) {
+    if (!CHRISTMAS) bits.add("ball", RED, 0, 0.47, 0, 0.17, 0.09, 0.17)
+    bits.add("stick", STEEL, 0, 0.46, 0, 0.022, 0.14)
+    for (const turn of [0, Math.PI / 2])
+      bits.add("box", GLOW, 0, 0.6 + turn * 0.002, 0, 0.5, 0.012, 0.055, 0, time * 22 + turn)
   },
   duel(bits, time) {
     const { t, card, isWinner, bow } = dueling(time)

@@ -19,6 +19,8 @@ export type Pose =
   | "raise"
   | "answer"
   | "plane"
+  | "mix"
+  | "propel"
   | "teach"
   | "drill"
   | "eat"

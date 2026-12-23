@@ -119,6 +119,7 @@ def build(m):
     right = [(2.4, 1.4, SIDES + 0.08), (2.2, 0.75, SIDES), (1.55, 0.35, STAGE), (0.95, -0.35)]
     left = [(0.0, -0.95), (-1.3, -1.0), (-1.4, -0.3), (-1.55, 0.35, STAGE), (-2.1, 0.8, SIDES)]
     m.aisle(*right, *left)
+    m.side_way("lab", (0.85, -0.6), (0.77, -1.25), (0.85, -2.15), (1.6, -2.17))  # past the bench to its front
     m.way_to("phoneOffice", 2.4, 1.05, 1.15)
 
     # Higher floors at both sides, with blue steps down to the middle.
@@ -188,6 +189,8 @@ def build(m):
                 with m.at((k % 3 - 1) * 0.1, -0.004, -0.01):
                     glow(m, 0.1, 0.09, ("#e0762b", "#c43a8a", "#f2c42e")[k % 3])
 
+    d.staff(m, 0, 1.68, STAGE, what="teach")
+
     # Consoles at the back left.
     with m.at(z=SIDES):
         with m.at(-W / 2, 1.05, turn=90):
@@ -215,6 +218,20 @@ def build(m):
         for x, w in ((1.72, 0.5), (2.98, 0.4)):
             with m.at(x, D / 2 - 0.16):
                 m.bush(w, 0.2, 0.3, "#3f9a6a", "#6fc48a", seed=x)
+        # A golden shield with our own sign over the bush, from which water springs into the pool.
+        with m.at(1.72, D / 2 - 0.24, 0.62):
+            shield = [(0, -0.26), (0.14, -0.14), (0.19, 0.05), (0.19, 0.17), (0, 0.21), (-0.19, 0.17), (-0.19, 0.05), (-0.14, -0.14)]
+            m.slab(shield, 0.06, f.GOLD, back_face=True)
+            for k in range(3):
+                with m.at(0, -0.012, 0.02, lean=60 * k), m.at(z=-0.11):
+                    m.box(0.028, 0.02, 0.22, "#fff3c0")
+            m.tube(
+                curve([(0.12, -0.04, 0.1), (0.24, -0.16, 0.12), (0.32, -0.28, -0.1), (0.34, -0.32, -0.57)], 8),
+                0.024,
+                "#9fe6ff",
+                sides=5,
+                material="glow",
+            )
 
     # The cell, with planks on chains, and the guard's desk in front of it.
     with m.at(-2.42, -0.35):
@@ -267,7 +284,7 @@ def build(m):
             f.chair(m, "#b5655a", "work", frame=STEEL)
 
     # The laboratory: a bench with bubbling flasks, and green screens of light along the wall.
-    with m.at(1.55, -1.55):
+    with m.at(1.55, -1.4):
         f.table(m, 1.15, 0.44, "#dfe8ec", leg=STEEL)
         with m.at(z=f.TABLE):
             for x, y, color, size in ((-0.46, 0.04, "#5fe06a", 0.1), (-0.28, -0.1, "#e05ad0", 0.085), (0.44, 0.02, "#4fd0e0", 0.1)):
@@ -284,7 +301,7 @@ def build(m):
             with m.at(0.1, -0.1, 0.002):
                 m.box(0.3, 0.16, 0.006, "#b9ccd4")
         for x in (-0.25, 0.3):
-            m.spot("tinker", x, -0.42, turn=180)
+            m.spot("experiment", x, -0.42, turn=180)
         with m.at(0.08, 0.34, 0.72, tilt=-16):  # the large screen behind it
             monitor(
                 m,
@@ -326,11 +343,29 @@ def build(m):
     m.tube(curve([(-1.5, -0.7, 0.03), (-1.2, -0.85, 0.03), (-1.15, -0.45, 0.03), (-1.3, 0.05, 0.03)], 12), 0.022, "#b8323a", sides=5)
     with m.at(2.85, -1.95):
         d.boxes(m, (STEEL, STEEL_LIGHT, "#8fa3ae"), size=0.26)
-    for x, y, high in ((-1.42, 1.55, 0.3), (1.42, 1.55, 0.3)):
-        with m.at(x * 0.9, y * 1.0, STAGE):
-            with m.at(z=0.0):
-                m.box(0.2, 0.34, high, "#b99a78")
-            with m.at(z=high):
-                d.book_pile(m, ("#c86a5a", TEAL, "#d9d2c0"), 2)
-    with m.at(-0.35, -1.75):
+    for s in (-1, 1):
+        with m.at(s * 1.28, 1.55, STAGE):
+            m.box(0.24, 0.4, 0.3, "#b99a78")
+            with m.at(z=0.3):
+                if s < 0:  # a reel of film, and notes
+                    with m.at(0, 0.09):
+                        for k in range(3):
+                            with m.at(z=k * 0.03):
+                                m.cyl(0.09, 0.022, ("#8f8a5a", "#a8a26c")[k % 2], sides=14)
+                        m.cyl(0.02, 0.12, STEEL_LIGHT, sides=8)
+                    for y, turn in ((-0.1, 12), (-0.12, -14)):
+                        with m.at(0.01, y, 0.002 if turn > 0 else 0.006, turn=turn):
+                            m.box(0.13, 0.16, 0.004, f.PAPER)
+                else:  # a radio, and a disc in its case
+                    with m.at(0, 0.07):
+                        m.box(0.2, 0.22, 0.09, STEEL_LIGHT, bevel=0.01)
+                        for x in (-0.03, 0.05):
+                            with m.at(x, -0.112, 0.045, tilt=90):
+                                m.cyl(0.018, 0.012, YELLOW, sides=8)
+                    with m.at(0, -0.13, 0):
+                        m.box(0.12, 0.12, 0.01, DARK)
+                        with m.at(z=0.01):
+                            m.cyl(0.045, 0.004, "#d8e6ee", sides=12)
+    with m.at(-0.55, -1.75):
         d.chat(m)
+    m.spot("gadget", 0.4, -1.4)

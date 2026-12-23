@@ -17,7 +17,7 @@ import {
   Bits,
 } from "./held"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
-import { bowing, DEEPEST_BOW, maracasAt, type Offset, rocking, snowballAt } from "./poses"
+import { bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt } from "./poses"
 import { addTrick } from "./tricks"
 import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 
@@ -144,6 +144,7 @@ export class CrowdLayer {
       if (stay?.aboard) carry?.(where, stay.aboard)
       const beat = stay?.offset === undefined ? undefined : cast.clock - stay.offset
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
+      if (pose === "propel") where.y += propelled(time)
       if (step?.gear && pose === "bow") {
         // What it plays goes down with it, and is still.
         where.tilt = this.#tilt.setFromAxisAngle(

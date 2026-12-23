@@ -135,7 +135,8 @@ export class Visitors extends Cast {
     super.advance(seconds)
     this.#pairUp()
     this.#perform()
-    if (this.#room.hasLessons) teach(this.clock, this.#spots, this.#knowsWhen)
+    const { hasLessons } = this.#room
+    if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without

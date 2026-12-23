@@ -17,9 +17,14 @@ export const LESSON = {
 /**
  * Has a class go on with its lesson: the teacher explains something and asks a question, for which the pupils raise a
  * flipper. One of them answers, all clap, and then the teacher writes on the board, with its back to whoever throws a
- * paper plane. Pupils leave between two lessons; `knowsWhen` holds the stays that have been told when.
+ * paper plane, if any fly there. Pupils leave between two lessons; `knowsWhen` holds the stays that have been told when.
  */
-export function teach(clock: number, spots: ReadonlyMap<Walker, { activity: Activity }>, knowsWhen: WeakSet<Rest>) {
+export function teach(
+  clock: number,
+  spots: ReadonlyMap<Walker, { activity: Activity }>,
+  knowsWhen: WeakSet<Rest>,
+  hasPlanes: boolean,
+) {
   const now = clock % LESSON.ends
   /** Those who have been there since the question at least, so that they stay the same when others come. */
   const asked: Walker[] = []
@@ -38,7 +43,7 @@ export function teach(clock: number, spots: ReadonlyMap<Walker, { activity: Acti
   // They take turns, as far as the class stays the same.
   const count = Math.floor(clock / LESSON.ends)
   if (now >= LESSON.listens && now < LESSON.praises) asked[count % asked.length]!.rest!.pose = "answer"
-  if (now < LESSON.plane || now >= LESSON.innocent) return
+  if (!hasPlanes || now < LESSON.plane || now >= LESSON.innocent) return
   const thrower = asked[(count + 1) % asked.length]!
   thrower.rest!.pose = "plane"
   currentStep(thrower)!.stay!.offset = clock - now + LESSON.plane

@@ -181,6 +181,25 @@ export function dueling(time: number): { t: number; card: Element; isWinner: boo
   return { t, card, isWinner, bow: 0.05 + Math.sin(t * 2) * 0.02 + during(t, 5.1, 6) * 0.5 - fall }
 }
 
+/** How hard a flask is shaken, 0 to 1, and for how long there has been smoke from it, in a trial of 16 seconds. */
+export function mixing(time: number): { shake: number; puff?: number } {
+  const t = time % 16
+  return t < 11 ? { shake: Math.max(0.4, t / 11) } : { shake: 0, puff: t - 11 }
+}
+
+/** How high a flask is just then that is shaken so hard. */
+export const shaking = (time: number, shake: number) => Math.sin(time * 13) * 0.04 * shake
+
+/**
+ * How high a propeller carries whoever wears it, in tiles: up once its bubble is gone, hovering for a while, and down again,
+ * every 10 seconds.
+ */
+export const propelled = (time: number) => {
+  const t = time % 10
+  const share = clamp(Math.min(t - 3, 9 - t) / 1.5)
+  return share * share * (3 - 2 * share) * (0.5 + Math.sin(t * 5) * 0.03)
+}
+
 /** How far a paper plane has been swung forward, 0 to 1, whether it has left the flipper, and how far it has flown, 0 to 1. */
 export const flying = (time: number) => ({
   aim: clamp((time - 0.7) / 0.25),
@@ -576,7 +595,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Standing up to answer. */
   answer(time, stance) {
-    stance.lift = 0.14
+    stance.stretch = 0.14
     stance.leftForward = 0.5 + Math.sin(time * 3.4) * 0.35
     stance.rightForward = 0.5 - Math.sin(time * 2.9) * 0.35
     stance.bow = 0.05 + Math.sin(time * 6) * 0.03
@@ -588,6 +607,28 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightForward = isAway ? 0.6 : 2.3 - aim * 1.3
     stance.bow = isAway ? 0.2 : -0.12 + aim * 0.3
     stance.leftForward = 0.6
+  },
+  /** Shaking a flask at a bench, until it goes off and it jumps back. */
+  mix(time, stance) {
+    const { shake, puff } = mixing(time)
+    if (puff === undefined) {
+      stance.leftForward = stance.rightForward = 1.1 + shaking(time, shake) * 4
+      stance.leftOut = stance.rightOut = -0.7 // the tips are at the flask
+      stance.bow = 0.05
+      return
+    }
+    const startled = during(puff, 0, 1.4)
+    stance.bow = -startled * 0.3
+    stance.stretch = during(puff, 0, 0.45) * 0.12
+    stance.leftOut = stance.rightOut = startled * 1.3
+  },
+  /** Trying out a propeller on its head, which lifts it off the ground, its feet dangling. */
+  propel(time, stance) {
+    const inTheAir = Math.min(1, propelled(time) * 4)
+    stance.leftOut = stance.rightOut = 0.3 + inTheAir * (0.7 + Math.sin(time * 9) * 0.25)
+    stance.leftToes = stance.rightToes = -inTheAir * 0.5
+    stance.lean = Math.sin(time * 2.7) * inTheAir * 0.07
+    stance.turn = Math.sin(time * 0.9) * inTheAir * 0.6
   },
   /** A duel with cards: choosing one, slapping it down, and then falling over or cheering, with a bow at the end. */
   duel(time, stance) {

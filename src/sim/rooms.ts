@@ -50,6 +50,8 @@ const ACTIVITIES = {
   throw: { seconds: 15, pose: "throw" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
   duel: { seconds: 30, pose: "duel", bubble: "🃏", turns: TURNS.duel, alone: "stand" },
+  experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
+  gadget: { seconds: 20, pose: "propel", bubble: "⚙️" },
   announce: { seconds: 14, pose: "talk", bubble: "📣" },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
@@ -112,8 +114,8 @@ export interface RoomEntry {
   isDark?: true
   /** Somebody brings the food to the tables, and nobody eats before that. */
   hasWaiter?: true
-  /** Those who `study` there have lessons together, with somebody who `teach`es. */
-  hasLessons?: true
+  /** Those who `study` there do so together, with somebody who `teach`es. Only in a class do paper planes fly. */
+  hasLessons?: "class" | "briefing"
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
@@ -259,7 +261,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   school: {
     headcount: [8, 14],
     order: "🍕",
-    hasLessons: true,
+    hasLessons: "class",
     visits: [
       ["study", "order", "eat"],
       ["study", "announce"],
@@ -322,10 +324,12 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   commandRoom: {
     headcount: [6, 11],
     doors: [{ to: "phoneOffice", label: "Back to the phones" }],
+    hasLessons: "briefing",
     visits: [
-      ["tinker", "study", "tinker"],
-      ["study", "chat"],
-      ["work", "tinker"],
+      ["tinker", "study", "gadget"],
+      ["study", "chat", "experiment"],
+      ["study", "work"],
+      ["experiment", "tinker"],
     ],
   },
   danceLounge: {

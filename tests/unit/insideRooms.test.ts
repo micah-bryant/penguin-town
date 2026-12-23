@@ -697,3 +697,66 @@ test("in the School, nobody walks through the back wall beside the door, or thro
   })
   expect([...wrong]).toEqual([])
 })
+
+test("in the Command Room, the whole table listens and answers as in a lesson, but nobody throws paper planes", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const seen = new Set<string>()
+  watch(visitors, 900, () => {
+    for (const { rest, outing } of visitors.all)
+      if (rest && /^(study|teach)/.test(outing!.hangout.key)) seen.add(rest.pose)
+  })
+  expect([...seen].toSorted()).toEqual(["answer", "ask", "chalk", "clap", "lecture", "raise", "sit", "write"])
+})
+
+test("a propeller lifts whoever wears it off the ground, all of it, and sets it down again", () => {
+  const visitors = new Visitors(single("gadget"), { visits: [["gadget"]], headcount: [0, 1] })
+  const { crowd, draw } = layer()
+  const meshes = new Set(crowd.bits.meshes)
+  crowd.group.traverse((each) => void (each instanceof THREE.InstancedMesh && meshes.add(each)))
+  /** How high the lowest thing drawn is in each picture, and in those right after it came or before it leaves. */
+  const [heights, ends]: [number[], number[]] = [[], []]
+  watch(visitors, 120, () => {
+    const { rest } = visitors.all[0]!
+    if (rest?.pose !== "propel") return
+    draw(visitors)
+    const pieces = [...meshes].flatMap(drawn)
+    expect(pieces).toHaveLength(5) // the penguin with its cap, and an axle with two blades
+    heights.push(Math.min(...pieces.map(({ y }) => y)))
+    if (rest.time < 0.5 || rest.time > rest.seconds - 0.5) ends.push(heights.at(-1)!)
+  })
+  expect(ends.length).toBeGreaterThan(5)
+  expect(Math.max(...ends)).toBeCloseTo(0)
+  expect(Math.max(...heights)).toBeGreaterThan(0.4)
+})
+
+test("in the Command Room, nobody walks through the bench in the lab, or through whoever tries out the propeller", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const bench = plan.spots.filter(({ activity }) => activity === "experiment")
+  const left = Math.min(...bench.map(({ x }) => x))
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    const flier = visitors.all.find(({ rest }) => rest?.pose === "propel")
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      // The bench stands right in front of those at it, and is a little wider than they are apart.
+      if (at.x > left - 0.4 && at.x < left + 1.2 && at.z < bench[0]!.z - 0.35 && at.z > bench[0]!.z - 0.95)
+        wrong.add(`the bench, ${walker.outing!.hangout.key}`)
+      if (flier && Math.hypot(at.x - flier.toX, at.z - flier.toZ) < 0.28) wrong.add("whoever flies")
+    }
+  })
+  expect([...wrong]).toEqual([])
+})
+
+test("an experiment bubbles more and more, ends in a cloud, and has a flask only until then", () => {
+  const { crowd, see } = guestAt("experiment")
+  const { busy } = see(crowd.bits.meshes)
+  expect(busy.length).toBeGreaterThan(300)
+  const counts = busy.map(({ length }) => length)
+  expect(new Set(counts.slice(0, 105))).toEqual(new Set([6])) // the flask, its neck and four bubbles
+  expect(new Set(counts.slice(112, 138))).toEqual(new Set([5])) // the cloud
+  expect(new Set(counts.slice(142, 158))).toEqual(new Set([0]))
+})
