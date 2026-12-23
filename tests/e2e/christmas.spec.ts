@@ -71,6 +71,7 @@ test("outside Christmas there is no music and nothing Christmassy is downloaded"
   await expect(page.getByRole("button", { name: "Buildings" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Mute music" })).toHaveCount(0)
   expect(fetched.filter((file) => file === "penguin.glb")).toHaveLength(1) // and not its Christmas decoration
+  expect(fetched.filter((file) => /giantSnowman|logCabin/.test(file))).toEqual([]) // which stand there only then
   expect(fetched.filter((file) => file.endsWith(".mp3"))).toEqual([])
   await page.getByRole("button", { name: "Buildings" }).click()
   await expect(page.getByText("Christmas music")).toHaveCount(0)
@@ -81,6 +82,7 @@ test("at Christmas the decorations come, and the music starts with the first key
   // A model and its decoration have the same file name, in two folders. The game waits for both before it starts.
   expect(fetched.filter((file) => file === "penguin.glb")).toHaveLength(2)
   expect(fetched.filter((file) => file === "nightClub.glb")).toHaveLength(2)
+  expect(fetched).toEqual(expect.arrayContaining(["giantSnowman.glb", "logCabin.glb"]))
   expect(fetched.filter((file) => file.endsWith(".mp3"))).toEqual([])
   await page.keyboard.press("Shift")
   await expectPlaying(page, BRIGHT)

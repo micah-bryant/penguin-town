@@ -196,6 +196,10 @@ export const withPet = (plan: Plan, pet?: PetPlan[]): Plan => ({ ...plan, stay: 
 export const glide = (points: Point[], gait: Pose, speed: number, gear?: Gear): Plan[] =>
   points.map((at) => ({ at, gait, speed, gear }))
 
+/** Rolls a snowball along points, from nothing to so far across. */
+export const rolling = (points: Point[], across: number): Plan[] =>
+  points.map((at, k) => ({ at, gait: "push", speed: 0.75, ball: 0.08 + ((across - 0.08) * (k + 1)) / points.length }))
+
 /** A point on a surface, and which way the surface faces there. */
 export interface Spot {
   at: Point

@@ -1,7 +1,9 @@
+import { CHRISTMAS } from "../christmas"
 import { catalogEntry, isThing } from "./catalog"
 import { beyondSnow } from "./coast"
 import {
   at,
+  AT_CHRISTMAS,
   BANKS,
   type Ground,
   ground,
@@ -13,9 +15,14 @@ import {
   type Thing,
   WAYS,
 } from "./layout"
-import { distanceTo, type Footprint, inset, isInside, type Spot } from "./shapes"
+import { distanceTo, type Footprint, inset, isInside, seenFrom, type Spot } from "./shapes"
 
-const banks = BANKS.map(({ outline }) => ground("bank", outline))
+/** What is there today and not always. */
+const guests = CHRISTMAS ? AT_CHRISTMAS : []
+
+/** Today's banks: one that a guest stands on is level ground, without its pines. */
+const heaps = BANKS.filter(({ outline }) => !guests.some(({ x, z }) => isInside(outline, [x, z])))
+const banks = heaps.map(({ outline }) => ground("bank", outline))
 
 /** The ground that isn't plain snow, each piece over the ones before it. */
 export const GROUNDS: readonly Ground[] = [...WAYS, ...SQUARES, ...banks]
@@ -78,14 +85,31 @@ function wood(outline: readonly Spot[], apart: number, [smallest, largest]: read
 /** Penguins walk up beside a slide in a bank, so no pine stands there. */
 const hasLane = ({ type }: Thing) => catalogEntry(type).inBank
 
-/** Everything that stands on the island. Pines are left out where they would touch something else, or the beach. */
+/** How far in front of a guest no tree stands, so that one sees it. */
+const OUTLOOK = 3.5
+
+/** Whether something would stand where a guest does, or is a tree that would hide it from the front. */
+const makesWay = ({ type, x, z }: Thing) =>
+  guests.some((guest) => {
+    const { width, depth } = catalogEntry(guest.type)
+    const [right, front] = seenFrom(guest, [x, z])
+    const outlook = type === "pineTree" || type === "tallPine" ? OUTLOOK : 0
+    return Math.abs(right) < width / 2 && front > -depth / 2 && front < depth / 2 + outlook
+  })
+
+const placed = [...PLACED.filter((thing) => !makesWay(thing)), ...guests]
+
+/** Everything that stands on the island today. Pines are left out where they would touch something else, or the beach. */
 export const TOWN: readonly Thing[] = [
-  ...PLACED,
-  ...BANKS.flatMap(({ outline, apart = 1, sizes = [0.8, 1.35] }) => wood(outline, apart, sizes)).filter(
-    (pine) =>
-      beyondSnow(pine.x, pine.z) < -pine.size &&
-      PLACED.every((thing) => distanceFrom(thing, [pine.x, pine.z]) > pine.size * 0.65 + (hasLane(thing) ? 0.5 : 0)),
-  ),
+  ...placed,
+  ...heaps
+    .flatMap(({ outline, apart = 1, sizes = [0.8, 1.35] }) => wood(outline, apart, sizes))
+    .filter(
+      (pine) =>
+        !makesWay(pine) &&
+        beyondSnow(pine.x, pine.z) < -pine.size &&
+        placed.every((thing) => distanceFrom(thing, [pine.x, pine.z]) > pine.size * 0.65 + (hasLane(thing) ? 0.5 : 0)),
+    ),
 ]
 
 /**

@@ -104,6 +104,9 @@ const CATALOG = {
   washtub: prop("Washtub", 0.7, 0.7),
   mineLantern: prop("Lantern", 0.95, 0.4),
   stairRail: prop("Handrail", 0.15, 0.85),
+  // Only at Christmas: AT_CHRISTMAS in layout.ts.
+  giantSnowman: prop("Giant Snowman", 1.5, 1.5), // its foot: penguins walk under its arms
+  logCabin: prop("Log Cabin", 3.5, 2.4),
 } satisfies Record<string, CatalogEntry>
 
 export type ThingType = keyof typeof CATALOG

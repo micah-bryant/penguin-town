@@ -348,6 +348,17 @@ export const PLACED: readonly Thing[] = [
   at("bush", -13, 9.6, 30),
 ]
 
+/**
+ * What stands on the island only at Christmas, where it stood at the original's Christmas Party of 2008. What is there
+ * otherwise makes way for it: see src/sim/town.ts.
+ */
+export const AT_CHRISTMAS: readonly Thing[] = [
+  // In the Ski Village, between the chairlift and the Ski Lodge.
+  at("giantSnowman", -9.05, -6.6),
+  // In the middle of the forest, open to the way round it.
+  at("logCabin", 11.35, 15.1),
+]
+
 const play = (type: Play, x: number, z: number, turn = 0): PlaySpot => ({ type, x, z, turn })
 
 /** A spot on the edge of the snow, so many degrees round the island from the east by the south, facing the sea. */

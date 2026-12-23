@@ -7,8 +7,9 @@ import { createGround } from "./render/ground"
 import { createIsland } from "./render/island"
 import { createView, ISLAND_SHADOWS, setBehindAGame, type View } from "./render/scene"
 import { createPicker, createTown } from "./render/town"
-import { THING_TYPES, type ThingType } from "./sim/catalog"
+import type { ThingType } from "./sim/catalog"
 import type { GameName } from "./sim/rooms"
+import { TOWN } from "./sim/town"
 import { createChristmasMusic } from "./music/christmas"
 import { createMusicControls, createMusicCredits } from "./ui/christmasMusic"
 import { createCheckers } from "./ui/checkers"
@@ -28,6 +29,8 @@ import { createStats } from "./ui/stats"
 
 /** How far from the middle the view can go, a little past the coast. */
 const REACH = 28
+/** What stands on the island today, once each: only that is downloaded. */
+const STANDING = [...new Set(TOWN.map(({ type }) => type))]
 /** The windows that games are played in. */
 const OPEN_GAME = "dialog.arcade[open], dialog.table-game[open], dialog.dark-room[open]"
 /** The games with sounds of their own, which the Christmas music makes way for. */
@@ -110,7 +113,7 @@ async function start() {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
     const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 95], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
-    const [models, penguin, gear] = await Promise.all([loadModels(THING_TYPES), loadPenguin(), loadModels(GEAR_MODELS)])
+    const [models, penguin, gear] = await Promise.all([loadModels(STANDING), loadPenguin(), loadModels(GEAR_MODELS)])
     problem = "Something went wrong. Reloading the page may help."
     startGame(canvas, view, { models, penguin, gear })
     status.hidden = true

@@ -22,10 +22,15 @@ function describeModel(name: string) {
   }
 }
 
-/** Trees that penguins walk under take less ground than their crowns, which reach this far. */
+/**
+ * What penguins walk under takes less ground than its model: trees under their crowns, and at Christmas the arms of the
+ * giant snowman and the eaves of the log cabin. They reach this far.
+ */
 const CROWNS: Partial<Record<ThingType, { width: number; depth: number }>> = {
   oakTree: { width: 2.85, depth: 2.15 },
   tallPine: { width: 1.55, depth: 1.55 },
+  giantSnowman: { width: 2.3, depth: 1.75 },
+  logCabin: { width: 3.8, depth: 2.8 },
 }
 /** Props that there are dozens of. */
 const MANY = new Set(["pineTree", "lampPost", "bench"])
@@ -47,7 +52,9 @@ test.each(THING_TYPES)(
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
     const most = MANY.has(type) ? 470 : { building: 4400, place: 5500, prop: 1500 }[kind]
-    expect(model.triangles).toBeLessThanOrEqual(type === "petGate" ? 2200 : most) // with two whole pets on its posts
+    // The gate has two whole pets on its posts, and one looks right into the cabin.
+    const more: Partial<Record<ThingType, number>> = { petGate: 2200, logCabin: 2500 }
+    expect(model.triangles).toBeLessThanOrEqual(more[type] ?? most)
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
 )

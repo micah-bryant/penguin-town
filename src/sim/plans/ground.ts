@@ -1,5 +1,5 @@
 import { SEA_LEVEL } from "../coast"
-import { arc, onItsBelly, type Plan, type Plans, type Point, stayAt, type Visit, walk } from "../plan"
+import { arc, onItsBelly, type Plan, type Plans, type Point, rolling, stayAt, type Visit, walk } from "../plan"
 import type { Pose } from "../pose"
 
 // The bare snow, and the sea off the edge of it. Where each of these is, is in src/sim/layout.ts. For what is done in the
@@ -45,10 +45,6 @@ function swim(): Plan[] {
 const BUILT: Point = [0, 0.75]
 const besideIt = (across: number): Point => [0, 0.75 - 0.23 - 0.06 - 0.13 - across]
 
-/** Rolls a snowball along points, from nothing to so far across. */
-const push = (points: Point[], across: number): Plan[] =>
-  points.map((at, k) => ({ at, gait: "push", speed: 0.75, ball: 0.08 + ((across - 0.08) * (k + 1)) / points.length }))
-
 /** Rolls three balls, each smaller than the last, puts them on each other, gives them a face, and steps back to look. */
 function snowman(): Plan[] {
   const lifted = (across: number, stage: number): Plan[] => [
@@ -58,7 +54,7 @@ function snowman(): Plan[] {
   return [
     { ...walk(0.9, -0.5), mark: 0 },
     walk(1.1, 0.1),
-    ...push(
+    ...rolling(
       [
         [1.05, -0.35],
         [0.7, -0.85],
@@ -74,10 +70,10 @@ function snowman(): Plan[] {
     { at: [0, 0.3], mark: 1 },
     walk(-0.6, -0.1),
     walk(-1.05, 0),
-    ...push([[-0.95, -0.5], [-0.5, -0.9], [0, -0.7], besideIt(0.33)], 0.33),
+    ...rolling([[-0.95, -0.5], [-0.5, -0.9], [0, -0.7], besideIt(0.33)], 0.33),
     ...lifted(0.33, 2),
     walk(0.6, -0.1),
-    ...push([[0.75, -0.5], [0.4, -0.75], [0, -0.5], besideIt(0.24)], 0.24),
+    ...rolling([[0.75, -0.5], [0.4, -0.75], [0, -0.5], besideIt(0.24)], 0.24),
     ...lifted(0.24, 3),
     { ...stayAt([0.2, 0.33], "decorate", 4, BUILT), mark: 4 },
     stayAt([0, -0.4], "stand", 2, BUILT),

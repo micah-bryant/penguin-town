@@ -18,7 +18,7 @@ A small browser game: a snowy penguin island to look around in, with a room insi
 - Two more machines play like the original's Bean Counters and Ice Fishing: **Coffee Catch** in the Coffee Shop and **Fishing Hole** in the Ski Lodge.
 - The boiler in the Boiler Room, below the Night Club, has **A Dark Room**, the text adventure by Michael Townsend and Doublespeak Games ([source](https://github.com/doublespeakgames/adarkroom), Mozilla Public License 2.0). Its files in `public/a-dark-room` are its own, unchanged, apart from Penguin Town's `index.html` and `penguin-town.js`, which load them without anything from other sites and keep its saves in your browser. It plays best on a wide screen, or a phone held sideways.
 - It works with a mouse, by touch or with the keyboard. The arrow keys move the view, and `Esc` leaves a room.
-- **Christmas**, from 1 to 30 December: every building, place and room is decorated as in the original's Christmas parties, every penguin wears a Santa hat, and one in fifty is Santa himself, with his suit and sack. Christmas songs play everywhere, calm ones in the Coffee Shop and the Book Room above it, and wait while A Dark Room is open. **Mute music** and a volume slider are at the top. The songs are played by Kevin MacLeod ([incompetech.com](https://incompetech.com)), from Wikimedia Commons, under Creative Commons Attribution licenses: each song's license and source are listed in **Buildings > Christmas music**. Add `?christmas=on` or `?christmas=off` to the address to see the island with or without it on any day.
+- **Christmas**, from 1 to 30 December: every building, place and room is decorated as in the original's Christmas parties, a giant snowman stands in the Ski Village and a log cabin with a fire in the forest, every penguin wears a Santa hat, and one in fifty is Santa himself, with his suit and sack. Christmas songs play everywhere, calm ones in the Coffee Shop and the Book Room above it, and wait while A Dark Room is open. **Mute music** and a volume slider are at the top. The songs are played by Kevin MacLeod ([incompetech.com](https://incompetech.com)), from Wikimedia Commons, under Creative Commons Attribution licenses: each song's license and source are listed in **Buildings > Christmas music**. Add `?christmas=on` or `?christmas=off` to the address to see the island with or without it on any day.
 
 There is no server. Your browser only keeps how loud the music is, whether it is muted, and your game of A Dark Room.
 
@@ -45,15 +45,15 @@ costs beside what is healthy. A container has no graphics chip, so only a real p
 On GitHub, each change runs only the browser tests it can affect, split over four machines; `scripts/pickTests.ts`
 decides which. A change to something every part of the game uses runs them all, and so does a weekly run.
 
-| Folder                      | What is in it                                                             |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `src/sim/`                  | The rules: the town, its coast, rooms, games. No drawing, no page code.   |
-| `src/render/`               | Everything drawn with Three.js.                                           |
-| `src/ui/`                   | Panels and buttons, in plain DOM.                                         |
-| `src/models/`               | The finished models, made by the scripts below.                           |
-| `src/pair/`                 | Two phones on the same Wi-Fi finding each other, and the moves they send. |
-| `blender/`                  | Python scripts that build the models.                                     |
-| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                          |
+| Folder                      | What is in it                                                                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/sim/`                  | The rules: the town, its coast, rooms, games. No drawing, no page code, though `town.ts` asks `src/christmas.ts` whether it is Christmas. |
+| `src/render/`               | Everything drawn with Three.js.                                                                                                           |
+| `src/ui/`                   | Panels and buttons, in plain DOM.                                                                                                         |
+| `src/models/`               | The finished models, made by the scripts below.                                                                                           |
+| `src/pair/`                 | Two phones on the same Wi-Fi finding each other, and the moves they send.                                                                 |
+| `blender/`                  | Python scripts that build the models.                                                                                                     |
+| `tests/unit/`, `tests/e2e/` | Tests of the rules, and tests in a real browser.                                                                                          |
 
 `src/main.ts` connects the parts, `src/life.ts` runs the penguins and the snow, and `src/inside.ts` shows the rooms. `src/sim/layout.ts` lists everything that stands on the island: where, which way it faces and how large.
 
@@ -66,4 +66,4 @@ The models are small (under 0.7 MB each), so they are stored in plain git. Git L
    `blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>`
 3. Add its entry to `src/sim/catalog.ts`, and say where it stands in `src/sim/layout.ts`. The unit tests check its size, position and triangle count.
 4. Write its room, `blender/rooms/<name>.py`, build `rooms/<name>` the same way, and add what happens there to `src/sim/rooms.ts`. `headcount` there says how many penguins are in the room, at least and at most. `m.spot("eat")` marks a place where a penguin can eat, `m.spot("petHome")` where a pet lives, `m.spot("petFloor")` where one lives that wanders about, `m.spot("petRacer")` where one lives that races, and each `m.spot("petRound")` a point of the round for that, in order. `m.aisle(...)` is the line penguins walk along, starting outside the door. A room that leads to others lists them as `doors` there, and `m.way_to("<other room>")` marks each. Outdoor places (`place` in the catalog) have no room. What penguins do outside at a place or building, as at the Snow Forts or on the Ice Rink, is in `src/sim/plans/`, written in the coordinates of its model script, with a `headcount` of its own where there is much to do. Rooms are enlarged after they are built, so that penguins look as small in them as in the original.
-5. For Christmas, `blender/holiday/<name>.py` (and `blender/holiday/rooms/<name>.py` for its room) builds the decorations, in the same coordinates as the model; the shared pieces, such as wreaths and strings of lights, are in `blender/holiday/kit.py`. Build it as `holiday/<name>`. At Christmas the game adds it to the model it decorates.
+5. For Christmas, `blender/holiday/<name>.py` (and `blender/holiday/rooms/<name>.py` for its room) builds the decorations, in the same coordinates as the model; the shared pieces, such as wreaths and strings of lights, are in `blender/holiday/kit.py`. Build it as `holiday/<name>`. At Christmas the game adds it to the model it decorates. What stands on the island only at Christmas has an ordinary model and catalog entry, and its place is in `AT_CHRISTMAS` in `src/sim/layout.ts`.

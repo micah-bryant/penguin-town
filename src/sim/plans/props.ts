@@ -6,6 +6,7 @@ import {
   type Plan,
   type Plans,
   type Point,
+  rolling,
   stayAt,
   type Visit,
   walk,
@@ -231,6 +232,28 @@ const inFront = (away: number): Pick<PlacePlan, "ways" | "hub"> => ({
   hub: [0, -away],
 })
 
+/** Where the wing chair in the log cabin is, and which way it faces: CHAIR_AT and SEAT in blender/models/logCabin.py. */
+const CHAIR: Point = [-0.8, 0]
+const beforeChair = (ahead: number, up?: number): Point => [CHAIR[0] + ahead * 0.643, CHAIR[1] - ahead * 0.766, up]
+const CUSHION = beforeChair(0.15, 0.35)
+/** How high the floor of the log cabin is, and the way in: under its eaves, just before that floor. */
+const CABIN_FLOOR = 0.04
+const INTO_THE_CABIN = walk(0.1, -0.9)
+
+/** With a mug in the wing chair by the fire, and then a book. */
+const inTheWingChair = (): Visit => {
+  const up = beforeChair(0.57, CABIN_FLOOR)
+  return {
+    way: [INTO_THE_CABIN, walk(...up)],
+    doing: [
+      ...hopTo(up, CUSHION, 0.24),
+      stayAt(CUSHION, "drink", 24, beforeChair(5)),
+      stayAt(CUSHION, "read", 24, beforeChair(5)),
+      ...hopTo(CUSHION, up, 0.24),
+    ],
+  }
+}
+
 export const PROPS: Plans = {
   snowSlide: {
     ways: [{ via: [] }],
@@ -353,6 +376,70 @@ export const PROPS: Plans = {
           stayAt([0, -1.2], "stand", 2.5, [0, 0]),
           stayAt([-0.12, -0.6], "decorate", 4, [0, 0]),
           stayAt([0, -1.2], "wave", 2, [0, 0]),
+        ],
+      },
+    ],
+  },
+  giantSnowman: {
+    headcount: [1, 3],
+    ...inFront(1.35),
+    visits: [
+      {
+        // Rolls a ball of snow, puts it on and pats it smooth, here and there.
+        way: [walk(1.25, -1.35)],
+        doing: [
+          ...rolling(
+            [
+              [1.6, -1.75],
+              [0.9, -2],
+              [0.1, -1.8],
+              [-0.35, -1.35],
+            ],
+            0.34,
+          ),
+          { ...stayAt([-0.35, -1.33], "lift", 1.2, [0, 0]), ball: 0.34 },
+          stayAt([-0.3, -0.98], "decorate", 9, [0, 0]),
+          stayAt([0.35, -0.98], "decorate", 6, [0, 0]),
+          stayAt([0, -1.7], "stand", 3, [0, 0]),
+        ],
+      },
+      // Tries to hit its hat.
+      { way: [walk(-0.3, -1.7)], doing: [stayAt([-0.35, -2], "throw", 21, [0.1, -0.35, 2.55])] },
+      {
+        way: [walk(-0.8, -1.5)],
+        doing: [
+          stayAt([-0.95, -1.8], "stand", 7, [0, 0]),
+          stayAt([-0.95, -1.8], "wave", 2, [0, 0]),
+          stayAt([-0.95, -1.8], "dance", 8, [0, 0]),
+        ],
+      },
+    ],
+  },
+  logCabin: {
+    headcount: [2, 4],
+    ...inFront(1.7),
+    visits: [
+      inTheWingChair(),
+      {
+        way: [INTO_THE_CABIN, walk(0.45, -0.45, CABIN_FLOOR)],
+        doing: [stayAt([0.67, 0.08, CABIN_FLOOR], "toast", 36, [0.88, 0.56])],
+      },
+      {
+        // Hangs something on the tree, and looks at it.
+        way: [INTO_THE_CABIN],
+        doing: [
+          stayAt([0.16, -0.2, CABIN_FLOOR], "decorate", 6, [-0.28, 0.62]),
+          stayAt([0.2, -0.48, CABIN_FLOOR], "stand", 4, [-0.28, 0.62]),
+          stayAt([0.16, -0.2, CABIN_FLOOR], "decorate", 4, [-0.28, 0.62]),
+        ],
+      },
+      {
+        // Behind the camera, which looks at the chair.
+        way: [walk(1.07, -1.6)],
+        doing: [
+          stayAt([1.07, -1.1], "stand", 8, CHAIR),
+          stayAt([1.07, -1.1], "wave", 2, CHAIR),
+          stayAt([1.07, -1.1], "stand", 6, CHAIR),
         ],
       },
     ],

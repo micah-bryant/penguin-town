@@ -29,7 +29,7 @@ test("everything is drawn where it stands, facing its way, as large as it is, an
     const corner = (i: number) => new THREE.Vector3().fromBufferAttribute(attributes.position!, index!.getX(i))
     return Array.from({ length: index!.count }, (_, i) => corner(i).toArray())
   }
-  for (const type of THING_TYPES) {
+  for (const type of new Set(TOWN.map((thing) => thing.type))) {
     const [middles, fronts]: [number[][], number[][]] = [[], []]
     for (const { x, z, turn, size, up } of TOWN.filter((thing) => thing.type === type)) {
       const angle = (turn * Math.PI) / 180
