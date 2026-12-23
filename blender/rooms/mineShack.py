@@ -70,12 +70,12 @@ def shed(m):
     with m.at(0, 2.1, 1.2):
         m.slab([(-0.6, 0), (0.6, 0), (0, 0.32)], 0.04, SHED_DARK)
     for k in range(4):  # wide steps on the left, and then up to the right
-        with m.at(-0.27, 1.98 + k * 0.13):
-            m.box(0.48, 0.14, DECK + 0.1 + k * 0.1, PLANK[k % 3])
+        with m.at(-0.33, 1.98 + k * 0.13):
+            m.box(0.38, 0.14, DECK + 0.1 + k * 0.1, PLANK[k % 3])
     for k in range(3):
         with m.at(0.06 + k * 0.15, 2.42, DECK + 0.46 + k * 0.12):
             m.box(0.16, 0.26, 0.05, PLANK[k % 3])
-    m.tube([(0.0, 1.95, DECK), (0.0, 1.95, 0.62), (0.0, 2.3, 0.95), (0.45, 2.3, 1.3)], 0.025, "#c98a4a", sides=5)
+    m.tube([(-0.13, 1.95, DECK), (-0.13, 1.95, 0.62), (-0.13, 2.3, 0.95), (0.45, 2.3, 1.3)], 0.025, "#c98a4a", sides=5)
     with m.at(0.43, 1.86, DECK, lean=10):
         d.pickaxe(m)
     with m.at(0.3, 1.66, DECK, lean=-14):  # a shovel
@@ -247,7 +247,7 @@ def build(m):
         for k in range(2):
             with m.at(-0.84 - k * 0.17):
                 m.box(0.17, 1.3 + k * 0.06, 0.2 * (2 - k) / 3, (PLANK[1], PLANK[0])[k])
-        for x, y in ((-0.72, 0.6), (-0.72, -0.6), (0.2, -0.62), (0.7, 0.62)):
+        for x, y in ((-0.72, -0.6), (0.2, -0.62), (0.7, 0.62)):
             with m.at(x, y):
                 log_post(m, 0.34)
         with m.at(0.66, -0.5):  # the end of a thick beam

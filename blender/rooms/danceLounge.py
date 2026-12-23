@@ -196,7 +196,14 @@ def table(m, seats):
 def build(m):
     f.floor(m, (FLOOR,), tile=W)
     f.walls(m, WALL, TRIM, side=SIDE)
-    m.aisle((2.86, 0.3, -0.6), (2.86, -0.85), (1.15, -0.2), (0.0, 0.05), (-1.15, -0.1), (-2.0, 0.1))
+    m.aisle((2.86, 0.3, -0.6), (2.86, -0.85), (2.35, -0.95), (1.15, -0.2), (0.0, 0.05), (-1.15, -0.1), (-2.0, 0.1))
+    # Past those who chat, and in between the chairs of the two tables.
+    m.side_way("arcade", (2.2, -0.1), (2.2, 0.55))
+    m.side_way("chat", (-0.85, -1.5))
+    m.side_way("lefta", (-1.8, -0.5), (-1.8, -1.02), (-1.5, -1.6), (-1.95, -1.9))
+    m.side_way("leftb", (-2.65, -0.7))
+    m.side_way("rightb", (2.85, -1.4), (2.6, -1.8))
+    m.side_way("rightc", (1.2, -1.2), (1.2, -1.95), (1.62, -2.05))
 
     with m.at(0, -0.85):
         for (rx, ry), color, z in zip(((2.15, 1.3), (1.65, 1.0), (1.15, 0.7)), RINGS, (0.006, 0.01, 0.014), strict=True):

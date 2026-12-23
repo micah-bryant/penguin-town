@@ -15,7 +15,10 @@ CLOTHES = ("#d9482f", "#e8a32e", "#3f78c4", "#8a3fa0", "#4e9a46", "#c93a78")
 def build(m):
     f.floor(m, ("#a8693c", "#94592f", "#b5744a"), tile=0.32, planks=True)
     f.walls(m, PURPLE, PURPLE_DARK, door=(1.35, 0.6, 1.2))
-    m.aisle((1.35, 1.0), (1.45, 0.1), (1.2, -0.85), (-0.9, -0.85), (-1.35, 0.2), (-1.3, 1.2))
+    m.aisle((1.35, 1.0), (1.4, 0.55), (1.45, 0.1), (1.2, -0.85), (-0.9, -0.85), (-1.35, 0.2), (-1.3, 1.2))
+    m.side_way("chat", (1.1, 0.55), (0.72, 0.62))
+    for name, y in (("mirrora", -0.4), ("mirrorb", -1.1)):  # between the chairs and around to their front
+        m.side_way(name, (-1.95, -0.75), (-2.66, -0.75), (-2.68, y))
 
     # The tiled floor and stage, with pools of light from the spotlights on it.
     for x, y, r, color in (
@@ -107,10 +110,10 @@ def build(m):
                     with m.at(-0.6 + i * 0.24, -0.04, z):
                         m.ball(0.045, "#ffe9a0", sides=8, material="glow")
         for x in (-0.38, 0.38):
-            with m.at(x, -0.72, turn=180):
+            with m.at(x, -0.9, turn=180):
                 f.sofa(m, 1, "#9c2f3c", "salon" if x > 0 else "sit", dark="#6f1f2b")
 
-    d.staff(m, -2.42, 0.06, what="style")  # beside the chair, on a box to reach over its arm
+    d.staff(m, -2.24, 0.06, what="style")  # beside the chair, on a box to reach over its arm
 
     # Front: two round racks.
     for x in (-1.1, 0.35):

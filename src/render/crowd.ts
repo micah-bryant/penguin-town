@@ -8,6 +8,8 @@ import type { Limb, Model } from "./assets"
 import {
   addBall,
   addBalloon,
+  addCoffeeTray,
+  addCups,
   addBrush,
   addDrumsticks,
   addHeld,
@@ -41,8 +43,12 @@ const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
 const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
+/** What a penguin carries before it, in both flippers. */
+const IN_BOTH_FLIPPERS = new Set<Gear>(["pizza", "tray", "coffee", "emptyTray", "parcels"])
 const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
+/** Over the edge of the sofa of whoever it is brought to. */
+const COFFEE_IN_FLIPPERS = { ahead: 0.29, up: 0.27 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** On edge under the left flipper, with its wheels to the body. */
 const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
@@ -178,17 +184,8 @@ export class CrowdLayer {
       } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       const wears = walker.outing?.hangout.wears
-      const isReachingUp = step?.gear === "brush" && pose === "pet" && stay!.pet![0]!.y - step.y > HIGH_UP
-      this.#penguins.place(
-        i,
-        where,
-        isReachingUp ? "groom" : pose,
-        time,
-        seconds,
-        isSeen,
-        isFar?.(where),
-        wears === "snowman",
-      )
+      const held = heldAs(pose, step)
+      this.#penguins.place(i, where, held, time, seconds, isSeen, isFar?.(where), wears === "snowman")
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
       if (wears && isSeen) {
         this.#penguins.bodyAt(this.#body)
@@ -249,6 +246,9 @@ export class CrowdLayer {
       if (pose === "walk") addTray(this.bits, this.#where, TRAY_IN_FLIPPERS, true)
       if (pose === "munch") addTray(this.bits, this.#where, stay!.table!, false)
     },
+    coffee: () => addCoffeeTray(this.bits, this.#where, COFFEE_IN_FLIPPERS, true, this.#clock),
+    emptyTray: () => addCoffeeTray(this.bits, this.#where, COFFEE_IN_FLIPPERS, false, this.#clock),
+    cups: (_, time, { stay }) => addCups(this.bits, this.#where, time, stay!.cups!),
     parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
     balloon: () => addBalloon(this.bits, this.#where, this.#clock),
     // Its pet has it when it does anything else.
@@ -281,6 +281,14 @@ export class CrowdLayer {
   #add(name: GearModel, at: Offset) {
     this.prop(name).add(this.#where, at)
   }
+}
+
+/** How a penguin holds itself in a pose with what it has with it at a step. */
+function heldAs(pose: Pose, step: Step | undefined): Pose {
+  if (!step?.gear) return pose
+  if (step.gear === "brush" && pose === "pet") return step.stay!.pet![0]!.y - step.y > HIGH_UP ? "groom" : pose
+  if (!IN_BOTH_FLIPPERS.has(step.gear)) return pose
+  return pose === "walk" ? "carry" : pose === "stand" ? "hold" : pose
 }
 
 /** The other one of a pair, if it is there too. */

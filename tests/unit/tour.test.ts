@@ -64,7 +64,7 @@ test("a guide leads some guests along all of it in a line, and then all of them 
   expect(line.length).toBeGreaterThan(TOUR.guests)
   expect(furthest).toBeGreaterThan(20) // on the other side of the island
   expect(seconds).toBeGreaterThan(route.tiles.length / TOUR.speed)
-  expect(poses).toEqual(new Set(["guide", "lead", "walk", "stand", "clap"]))
+  expect(poses).toEqual(new Set(["guide", "lead", "walk", "stand", "applaud"]))
   expect(closest).toBeGreaterThan(TOUR.apart * 0.6) // round a corner
   expect(longest).toBeLessThan(TOUR.speed * 0.1 + 0.06) // nobody jumps, though they step aside for others
   expect(highest).toBe(0)

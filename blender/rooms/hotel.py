@@ -57,11 +57,13 @@ def build(m):
         (1.2, 0.72),
         (0, 1.25),
     )
-    # Along the reception, to the lift, to the coats, and between the tables of the cafe.
+    # Along the reception, to the lift, to the coats, between the tables of the cafe, and to the sofa.
     m.side_way("desk", (-1.55, 0.62), (-2.3, 0.64))
     m.side_way("lift", (-1.6, 0.38), (-2.05, 0.38))
     m.side_way("coats", (1.68, 0.76), (2.1, 0.71))
-    m.side_way("cafe", (-1.45, -0.95), (-1.95, -0.97), (-2.42, -0.85), (-2.45, -0.4))
+    m.side_way("cafe", (-1.45, -0.95), (-1.54, -1.13), (-2.2, -0.93), (-2.42, -0.85), (-2.45, -0.4))
+    m.side_way("sofaa", (-0.86, -1.55), (-0.86, -2.05), (-0.42, -2.07), (0, -2.07))  # around its ends to the front
+    m.side_way("sofab", (0.86, -1.55), (0.86, -2.05), (0.42, -2.07))
     f.rug(m, 1.65, 1.5, GREEN, GREEN_LIGHT, sides=36)
     with m.at(0, 1.7, 0.002):
         m.box(0.8, 1.0, 0.016, GREEN)
@@ -150,12 +152,12 @@ def build(m):
         for s in (-1, 1):
             with m.at(s * 0.57, -0.57, 0.31):
                 carving(m, 0.075)
-    with m.at(0, -1.85):
+    with m.at(0, -1.75):
         f.sofa(m, 3, "#4f86a8", "sit", wood=WOOD, dark="#3a6a88")
 
     for s in (-1, 1):
-        with m.at(s * 0.95, -1.95):
-            m.bush(0.4, 0.25, 0.26, "#3f6b48", "#5a8a62")
+        with m.at(s * 1.2, -1.95):
+            m.bush(0.34, 0.25, 0.26, "#3f6b48", "#5a8a62")
 
     # Cafe on blue tiles, front left.
     with m.at(-2.2, -1.1):

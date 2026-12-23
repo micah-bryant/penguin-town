@@ -76,6 +76,8 @@ def build(m):
     m.aisle(
         (-0.7, 0.85),
         (-0.2, 0.2),
+        (-0.25, -0.35),
+        (0.07, -0.75),
         (0.3, -1.55),
         (1.95, -1.55),
         (2.35, -0.95),
@@ -134,6 +136,9 @@ def build(m):
     for x, y, turn in ((-1.55, 1.08, 149), (-2.45, -1.64, 0)):
         with m.at(x, y, turn=turn):
             f.steps(m, 0.55, 3, (STAGE - 0.004) / 3, 0.13, "#d9b98a", edge="#b08a58")
+    m.side_way("seatsa", (0.55, -0.75))
+    m.side_way("seatsb", (0.3, 0.15))
+    m.side_way("seatsc", (1.8, -1.2), (1.8, -0.55), (1.45, -0.53))
     m.stairs("back", (-1.28, 1.28), (-1.42, 1.18, STAGE / 2), (-1.72, 0.96, STAGE))
     m.stairs("front", (-0.1, -2.05), (-2.45, -2.0), (-2.45, -1.72, STAGE / 2), (-2.45, -1.3, STAGE))
     with m.at(-2.35, 0.3, STAGE, turn=30):
@@ -263,5 +268,5 @@ def build(m):
         for x in (-0.07, 0.08):
             with m.at(x, 0.02, f.TABLE):
                 f.cup(m)
-    with m.at(0.15, -0.35):
+    with m.at(0.27, -0.35):
         d.chat(m)

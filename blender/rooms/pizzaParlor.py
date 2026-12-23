@@ -56,7 +56,14 @@ def build(m):
     f.floor(m, (GREEN, GREEN_DARK), tile=0.55)
     windows = [f.Window("back", DOOR + s * 1.0, 0.3, 0.42, 0.85, bars=(0, 1)) for s in (-1, 1)]
     f.walls(m, WALL, WALL_DARK, door=(DOOR, 0.9, 1.15), step=0.08, windows=tuple(windows))
-    m.aisle((-0.75, 1.1), (-0.95, 0.1), (-0.95, -0.85), (0.6, -0.85), (1.6, -0.85), (2.0, -0.85))
+    m.aisle((-0.75, 1.1), (-0.95, 0.1), (-0.95, -0.85), (0.1, -0.95), (0.6, -0.85), (1.75, -0.85), (2.35, -0.95))
+    m.side_way("booth", (-1.72, -1.05))
+    # To the chairs of the round tables past their backs, between those who chat, and to the stage.
+    m.side_way("tablea", (-0.08, 0.9))
+    m.side_way("tableb", (0.68, -0.5))
+    m.side_way("tablec", (1.66, 0.03), (1.62, 0.41))
+    m.side_way("chat", (0.9, 1.5))
+    m.side_way("stage", (2.32, -0.12), (2.42, 0.25, 0.1))
 
     # Entrance: steel columns with red rings, and two wooden steps.
     for s in (-1, 1):
@@ -126,7 +133,7 @@ def build(m):
             f.stool(m, ORANGE)
 
     # Round tables.
-    for x, y, chairs in ((0.15, 0.25, (150, 250)), (1.35, 0.1, (180, 265))):
+    for x, y, chairs in ((0.15, 0.25, (150, 250)), (1.15, -0.05, (180, 265))):
         with m.at(x, y):
             f.round_table(m, 0.36, "#a3bf52")
             m.table(0.36)

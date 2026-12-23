@@ -20,6 +20,9 @@ export type Gear =
   | "luggage"
   | "mug"
   | "tray"
+  | "coffee"
+  | "emptyTray"
+  | "cups"
   | "parcels"
   | "balloon"
   | "ball"
@@ -82,6 +85,8 @@ export interface Stay {
   bubble?: string | undefined
   /** The color of what it eats, reads or digs up. */
   color?: number | undefined
+  /** How many coffees a barista has on the counter, the one being made included. */
+  cups?: number | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
   aboard?: "wheel" | "stern" | "tube" | undefined
   /** Which goal it shoots at in the hockey match, which moves it about on the ice meanwhile: see Match. */
@@ -104,8 +109,8 @@ export interface Trace {
  */
 export type Headcount = readonly [least: number, most: number]
 
-/** A waiter's apron, a bellhop's cap and buttons, the costume of the snowman in the play, or an outfit of the fashion show. */
-export type Costume = "apron" | "bellhop" | "snowman" | "dandy" | "party" | "diva" | "royal" | "movie"
+/** A waiter's apron, the one of the Coffee Shop, a bellhop's cap and buttons, the costume of the snowman in the play, or an outfit of the fashion show. */
+export type Costume = "apron" | "coffeeApron" | "bellhop" | "snowman" | "dandy" | "party" | "diva" | "royal" | "movie"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

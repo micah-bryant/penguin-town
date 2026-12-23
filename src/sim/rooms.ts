@@ -29,6 +29,7 @@ const ACTIVITIES = {
   order: { seconds: 4, pose: "stand" },
   eat: { seconds: 30, pose: "eat", gear: "pizza" },
   drink: { seconds: 20, pose: "drink", gear: "mug" },
+  smoothie: { seconds: 20, pose: "drink", bubble: "🥤" },
   buyLunch: { seconds: 4, pose: "stand", bubble: "🍔" },
   lunch: { seconds: 35, pose: "munch", gear: "tray" },
   browse: { seconds: 5, pose: "stand" },
@@ -37,6 +38,7 @@ const ACTIVITIES = {
   parcels: { seconds: 24, pose: "sit", gear: "parcels", takesHome: true },
   sit: { seconds: 16, pose: "sit" },
   read: { seconds: 25, pose: "read" },
+  news: { seconds: 30, pose: "share", bubble: "📰", forTwo: true },
   game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
@@ -87,6 +89,8 @@ const ACTIVITIES = {
   lead: { seconds: Infinity, pose: "aerobics", inTime: true },
   master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
+  barista: { seconds: Infinity, pose: "brew", gear: "cups", wears: "coffeeApron" },
+  mixer: { seconds: Infinity, pose: "blend", wears: "coffeeApron" },
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
   bellhop: { seconds: Infinity, pose: "stand", gear: "luggage", wears: "bellhop" },
 } satisfies Record<string, ActivityEntry>
@@ -136,7 +140,7 @@ export interface RoomEntry {
   isDark?: true
   /** Its aisle goes up and down by escalators. */
   hasEscalators?: true
-  /** Somebody brings the food to the tables, and nobody eats before that. */
+  /** Somebody brings pizza or coffee to the tables, and nobody eats or drinks before that. */
   hasWaiter?: true
   /** Those who `study` there do so together, with somebody who `teach`es. Only in a class do paper planes fly. */
   hasLessons?: "class" | "briefing"
@@ -157,11 +161,15 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   coffeeShop: {
     headcount: [9, 15],
     order: "☕",
+    hasWaiter: true,
     doors: [{ to: "bookRoom", label: "Go upstairs" }],
     visits: [
       ["order", "drink"],
-      ["chat", "order", "drink", "read"],
+      ["chat", "order", "drink", "news"],
       ["order", "game"],
+      ["smoothie", "game"],
+      ["news", "smoothie"],
+      ["smoothie", "read"],
     ],
   },
   pizzaParlor: {

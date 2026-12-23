@@ -126,7 +126,7 @@ export class Tour {
     if (sight) {
       walker.heading = Math.atan2(sight.x - x, sight.z - z)
       const isClapping = this.#looking < TOUR.claps
-      pose(rest, i === 0 ? "guide" : isClapping ? "clap" : "stand")
+      pose(rest, i === 0 ? "guide" : isClapping ? "applaud" : "stand")
     } else if (isWalking) {
       walker.heading = Math.atan2(b.x - a.x, b.z - a.z)
       pose(rest, i === 0 ? "lead" : "walk")

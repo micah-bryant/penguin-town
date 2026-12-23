@@ -2,6 +2,7 @@ import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, sta
 import { type Pet, PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { FLAVORS, give, openBar, takeCoffee, tendBar, waiting } from "./bar"
 import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
@@ -73,7 +74,7 @@ const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
 export const SONG = 40.5
 export const APPLAUSE = 9
-/** How near to the seat of a guest the waiter comes. */
+/** How near to the seat of a guest the waiter comes. With coffee, it stops right before that. */
 const AT_TABLE = 0.95
 /** How long the waiter is at the counter between two guests, at least. */
 const AT_COUNTER = 1
@@ -143,6 +144,7 @@ export class Visitors extends Cast {
     // For the first picture, which is the only one with less motion.
     if (room.program === "show") show(0, this.#spots)
     attend(this.#spots)
+    openBar(this.#spots)
     this.meet()
   }
 
@@ -174,6 +176,7 @@ export class Visitors extends Cast {
     if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
     if (program === "show") show(this.clock, this.#spots)
     attend(this.#spots)
+    tendBar(this.#spots, seconds)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()
@@ -282,10 +285,11 @@ export class Visitors extends Cast {
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
       aim: pose === "throw" ? THROW_DISTANCE : undefined,
+      color: activity === "smoothie" ? pick(FLAVORS) : undefined,
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
     const here = { x, y, z }
-    const isServed = gear === "pizza" && this.#room.hasWaiter === true
+    const isServed = activity === "smoothie" || (this.#room.hasWaiter === true && (gear === "pizza" || gear === "mug"))
     const carried =
       (gear === "pizza" || gear === "mug" || gear === "tray") && (isServed || !isFromCounter) ? undefined : gear
     if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
@@ -344,7 +348,7 @@ export class Visitors extends Cast {
     }
   }
 
-  /** The waiter takes a pizza from the counter to whoever has waited longest at a table, who then eats it, and goes back. */
+  /** The waiter takes a pizza or a coffee from the counter to whoever has waited longest at a table, and goes back. */
   #serve() {
     if (!this.#room.hasWaiter) return
     const found = [...this.#spots].find(([, { activity }]) => activity === "wait")
@@ -352,29 +356,32 @@ export class Visitors extends Cast {
     const [waiter, post] = found
     if (waiter.rest?.seconds === Infinity) {
       if (waiter.rest.time < AT_COUNTER) return
-      const waiting = [...this.#spots].filter(([{ rest }, { activity }]) => activity === "eat" && rest?.pose === "sit")
-      const [guest, table] = waiting.toSorted(([a], [b]) => b.rest!.time - a.rest!.time)[0] ?? []
-      if (!guest || !table) return
+      const guest = waiting(this.#spots, "eat", "drink")[0]
+      if (!guest) return
+      const table = this.#spots.get(guest)!
+      const isCoffee = table.activity === "drink"
+      if (isCoffee && !takeCoffee(this.#spots)) return
+      const [full, empty]: Gear[] = isCoffee ? ["coffee", "emptyTray"] : ["pizza"]
       this.#served = guest
       const way = wayThrough(this.#plan, post, table)
       const last = way.at(-1) ?? post
       const far = Math.hypot(table.x - last.x, table.z - last.z)
       const share = Math.max(0, 1 - AT_TABLE / far)
-      const beside = { x: last.x + (table.x - last.x) * share, y: last.y, z: last.z + (table.z - last.z) * share }
+      const beside = isCoffee
+        ? { ...ahead(table, table.heading, AT_TABLE), y: last.y }
+        : { x: last.x + (table.x - last.x) * share, y: last.y, z: last.z + (table.z - last.z) * share }
       const heading = Math.atan2(table.x - beside.x, table.z - beside.z)
-      // The pizza is on the table by the time it stands there.
-      const there: Step = { ...beside, stay: { pose: "stand", seconds: 1.4, heading } }
-      const home: Step = { ...at(post), stay: { pose: "stand", seconds: Infinity, heading: post.heading } }
+      // The guest has it by the time it stands there.
+      const there: Step = { ...beside, gear: empty, stay: { pose: "stand", seconds: 1.4, heading } }
+      const home: Step = { ...at(post), gear: empty, stay: { pose: "stand", seconds: Infinity, heading: post.heading } }
       this.#errand(waiter, [
-        ...[...way, beside].map(({ x, y, z }): Step => ({ x, y, z, gear: "pizza" })),
+        ...[...way, ...(isSamePlace(last, beside) ? [] : [beside])].map(carrying(full)),
         there,
-        ...way.toReversed(),
+        ...way.toReversed().map(carrying(empty)),
         home,
       ])
     } else if (waiter.rest && this.#served) {
-      const eating = { pose: "eat", seconds: activityEntry("eat").seconds } as const
-      Object.assign(currentStep(this.#served)!.stay!, eating) // by which the pizza gets less
-      Object.assign(this.#served.rest!, eating, { time: 0 })
+      give(this.#served, this.#spots.get(this.#served)!.activity)
       this.#served = undefined
     }
   }
@@ -518,6 +525,10 @@ const hopOver = (from: Point3, to: Point3, high: number): Step[] => [
 ]
 
 const at = ({ x, y, z }: Point3): Point3 => ({ x, y, z })
+
+const carrying =
+  (gear?: Gear) =>
+  ({ x, y, z }: Point3): Step => ({ x, y, z, gear })
 
 const pushing =
   (gear: Gear) =>

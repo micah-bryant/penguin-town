@@ -365,7 +365,7 @@ def build(m):
         with m.at(x, -1.42, turn=180):
             booth(m)
         for side, s in (("left", -1), ("right", 1)):  # in by its opening, and to either side of the table
-            m.side_way(f"{side}{'ab'[i]}", (x, -0.95), (x + s * 0.27, -1.05))
+            m.side_way(f"{side}{'ab'[i]}", (x, -0.95), (x + s * 0.31, -1.06))
     with m.at(2.45, -1.15, turn=-28):
         decks(m)
     with m.at(2.78, -0.32, turn=90):  # between the pot and the music

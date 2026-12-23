@@ -137,7 +137,12 @@ def build(m):
         hall="#5a2230",
         windows=(f.Window("left", 0.85, 0.5, 0.85, 1.1, arch=0.42), f.Window("left", -0.5, 0.5, 0.85, 1.1, arch=0.42)),
     )
-    m.aisle((2.2, 0.6), (0.5, 0.35), (-0.6, 0.3), (-1.0, -0.3))
+    m.aisle((2.2, 0.6), (0.5, 0.35), (0.3, 0.0), (-0.55, -0.05))
+    m.side_way("sofa", (2.3, 0.55), (2.44, -0.5), (2.44, -1.0), (2.44, -1.5))
+    m.side_way("games", (0.6, -0.55), (1.45, -0.72))
+    m.side_way("press", (-0.6, -0.1), (-1.1, -0.3))
+    # Up the slope and around the writers' desk. It ends a little high, to be as high as the seat there.
+    m.stairs("desk", (-0.65, 0.3), (-0.7, 0.75, OFFICE), (-0.7, 1.5, OFFICE + 0.03))
     m.way_to("coffeeShop", 1.95, 2.0, 0.6)
     carpet(m, -D / 2, 0.3)
     with m.at((SPLIT - W / 2) / 2, (0.72 + D / 2) / 2):

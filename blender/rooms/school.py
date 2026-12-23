@@ -66,7 +66,10 @@ def build(m):
     f.walls(m, WALL, TRIM, door=(0.35, 0.6, 1.2), windows=tuple(windows))
     m.aisle((0.35, 0.9), (0.35, -0.2), (0.35, -1.45), (-1.7, -1.45), (-1.7, -0.75), (-1.7, 0.12))
     m.side_way("counter", (1.2, 1.0), (1.12, 1.35))
-    m.side_way("tables", (1.2, -0.35))
+    m.side_way("tables", (1.2, -0.35), (2.0, -1.02))
+    m.side_way("window", (1.2, 1.0), (1.4, 1.0), (2.3, 1.0), (2.2, 0.15))
+    for name, x, y in (("deska", -2.35, 0.15), ("deskb", -1.05, 0.15), ("deskc", -2.35, -0.74), ("deskd", -1.05, -0.74)):
+        m.side_way(name, (x, y), (x, y + 0.24))  # in between two pupils
     corridor(m)
 
     # The two back walls have their own colors.

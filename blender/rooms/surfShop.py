@@ -27,6 +27,8 @@ def build(m):
     f.floor(m, (SAND,), tile=W)
     f.walls(m, BAMBOO, "#3f8f84", door=(0.2, 0.85, 1.2))
     m.aisle((0.2, 0.9), (-0.6, 0.35), (-0.6, -0.9), (0.2, -1.05), (1.1, 0.2))
+    m.side_way("boards", (0.9, 1.3))
+    m.side_way("barrel", (0.75, -0.98), (1.25, -1.3))
     with m.at(0.1, -0.4, 0.001):
         f.rug(m, 2.4, 1.5, "#f6e2ae", SAND_DARK)
     for i in range(32):
@@ -156,5 +158,5 @@ def build(m):
     for x, y, size in ((-2.85, 1.75, 0.4), (-0.35, 1.9, 0.34), (2.9, -1.4, 0.32), (-2.85, -1.85, 0.34)):
         with m.at(x, y):
             d.fern(m, size)
-    with m.at(-0.15, 0.35):
+    with m.at(0.25, 0.1):
         d.chat(m)

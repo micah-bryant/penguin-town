@@ -1,5 +1,5 @@
 import { BALL } from "../sim/ball"
-import { DUEL, type Pose, RALLY, TURNS } from "../sim/pose"
+import { BLEND, BREW, DUEL, type Pose, RALLY, TURNS, WIPE } from "../sim/pose"
 
 /** Standing upright. Angles are in radians, distances in tiles. */
 export const STANDING = {
@@ -270,6 +270,47 @@ export const baking = (oven: number) => ({
   turn: clamp(Math.min(oven, 1 - oven) / 0.12) * Math.PI,
   reach: during(oven, 0.15, 0.85),
 })
+
+/** How far the time from one moment to another has gone by, 0 to 1, slowly at first and in the end. */
+const between = (time: number, from: number, to: number) => smooth(clamp((time - from) / (to - from)))
+
+/** How far around toward the machine a barista has turned, with the cup before it, how far out that is held, 0 to 1, and
+ * whether coffee runs into it. */
+export function brewing(time: number) {
+  const { turned, pours, poured, back, ready, ends } = BREW
+  const atMachine = between(time, turned, turned + 0.5) - between(time, poured, poured + 0.5)
+  const atCounter = between(time, back, ready) - between(time, ready, ends)
+  return {
+    turn: (between(time, turned - 0.7, turned) - between(time, back - 0.7, back)) * Math.PI,
+    atMachine,
+    atCounter,
+    isRunning: time > pours && time < poured - 0.3,
+  }
+}
+
+/** Wiping the counter now and then, so long after the last thing done there: how much it is at that, 0 to 1, and how far to
+ * its left the cloth is. */
+export const wiping = (idle: number) => ({
+  busy: idle > 0 ? Math.min(1, during(idle % WIPE.every, WIPE.from, WIPE.to) * 3) : 0,
+  side: Math.sin(idle * 4) * 0.15,
+})
+
+function wipe(idle: number, stance: Stance) {
+  const { busy, side } = wiping(idle)
+  stance.bow += busy * 0.16
+  stance.rightForward += busy * 1.1
+  stance.rightOut -= busy * (0.3 + side * 2)
+}
+
+/** For how long whoever mixes has had nothing to do, in seconds: while a full glass waits, or since the last one was served. */
+export function sinceMixed(time: number) {
+  const { filled, slides, ends } = BLEND
+  return time < slides ? time - filled : time - ends
+}
+
+/** When whoever mixes throws each piece of fruit into the blender, and how long that flies, in seconds. */
+export const TOSSES = [0.6, 1.6, 2.6]
+export const FLIES = 0.8
 
 /** The two maracas, shaken in turn. */
 export function maracasAt(time: number): Offset[] {
@@ -575,6 +616,16 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightOut = during(t, 3, 5.5) * 1.6
     stance.turn = during(t, 3, 5.5) * -0.5
   },
+  /** Walking so many tiles with a tray or a pile of things before it, in both flippers. */
+  carry(tiles, stance) {
+    POSES.walk(tiles, stance)
+    POSES.hold(tiles, stance)
+  },
+  /** Standing with that. */
+  hold(_, stance) {
+    stance.leftForward = stance.rightForward = 1.05
+    stance.leftOut = stance.rightOut = -0.12
+  },
   /** Walking ahead of visitors with the flag up, for so many tiles. */
   lead(tiles, stance) {
     POSES.walk(tiles, stance)
@@ -610,6 +661,10 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   /** Clapping on its seat, now faster and now slower. */
   clap(time, stance) {
     sit(stance)
+    POSES.applaud(time, stance)
+  },
+  /** The same, standing. */
+  applaud(time, stance) {
     const apart = Math.abs(Math.sin(time * 8 + Math.sin(time * 0.7) * 2))
     stance.leftForward = stance.rightForward = 1
     stance.leftOut = stance.rightOut = -1.05 + apart * 0.7
@@ -629,6 +684,48 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     const up = toss === undefined ? 0 : during(toss, 0, 0.35) + during(toss, 0.7, 1) * 0.6
     stance.leftForward = stance.rightForward = 0.85 + up * 1.1
     if (sauce !== undefined) stance.leftOut = Math.sin(sauce * FULL_TURN * 3) * 0.25
+  },
+  /** A barista: taking a cup, letting coffee run into it at the machine behind, and putting it on the counter. */
+  brew(time, stance) {
+    const { turn, atMachine, atCounter, isRunning } = brewing(time)
+    const holding = between(time, 0.3, 0.8) - between(time, BREW.ready, BREW.ends)
+    stance.turn = turn + during(time, 0, 1) * 0.35
+    stance.bow = 0.04 + (atMachine + atCounter) * 0.16
+    stance.leftForward = stance.rightForward = holding * 0.95 + (atMachine + atCounter) * 0.35
+    stance.leftOut = stance.rightOut = holding * -0.35
+    if (isRunning) stance.rightForward = 1.75 + Math.sin(time * 9) * 0.08 // at the lever
+    wipe(time - BREW.ends, stance)
+  },
+  /** Mixing a smoothie: throwing fruit into the blender, holding on to that, filling a glass, and sliding it to a guest. */
+  blend(time, stance) {
+    const { whirls, pours, filled, slides, served, ends } = BLEND
+    const toss = TOSSES.reduce((sum, start) => sum + during(time, start - 0.35, start + 0.45), 0)
+    const holds = between(time, whirls - 0.4, whirls) - between(time, pours - 0.2, pours + 0.2)
+    const fills = between(time, pours, pours + 0.4) - between(time, filled - 0.3, filled)
+    const pushes = between(time, slides, served) - between(time, ends, ends + 0.5)
+    stance.turn = (holds + fills * 0.5) * 0.45
+    stance.leftForward = 0.25 + toss * 1.6 + holds * 1.45 + fills * 0.9
+    stance.rightForward = 0.25 + holds * 1.45 + fills * 0.5 + pushes * 1.2
+    stance.leftOut = stance.rightOut = -0.2 * (holds + fills + pushes)
+    stance.bow = 0.03 + fills * 0.14 + pushes * 0.22 - toss * 0.06
+    stance.lean = Math.sin(time * 27) * 0.03 * holds
+    wipe(sinceMixed(time), stance)
+  },
+  /** Reading out of a newspaper to the one beside it, who then has it, while this one listens and laughs. */
+  share(time, stance) {
+    sit(stance)
+    const t = time % (2 * TURNS.share)
+    if (t < TURNS.share) {
+      stance.bow = 0.12 + during(t, 2, 2.6) * 0.1 + during(t, 3.6, 4.2) * 0.1
+      stance.leftForward = stance.rightForward = 0.95
+      stance.leftOut = stance.rightOut = -0.15
+      return
+    }
+    const laugh = during(t, 2 * TURNS.share - 1.8, 2 * TURNS.share)
+    stance.bow = 0.08 + laugh * Math.sin(time * 12) * 0.14
+    stance.lift += laugh * Math.abs(Math.sin(time * 12)) * 0.02
+    stance.leftForward = stance.rightForward = 0.3 + laugh * 0.9
+    stance.lean = Math.sin(time * 1.1) * 0.05
   },
   /** Explaining something to a class, with a flipper toward the board now and then. */
   lecture(time, stance) {

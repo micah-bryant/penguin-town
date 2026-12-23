@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs"
 import * as THREE from "three"
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
 import { type Limb, loadRoom } from "../../src/render/assets"
@@ -8,10 +6,10 @@ import { CrowdLayer } from "../../src/render/crowd"
 import { addRoomParts } from "../../src/render/roomParts"
 import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
-import type { Step } from "../../src/sim/plan"
-import { addHeld, Bits, OPPONENT } from "../../src/render/held"
-import { dueling, fitting, POSES, SPRINT, STANDING } from "../../src/render/poses"
-import { DUEL, TURNS } from "../../src/sim/pose"
+import type { Point3, Step } from "../../src/sim/plan"
+import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
+import { dueling, fitting, POSES, SPRINT, STANDING, wiping } from "../../src/render/poses"
+import { BLEND, BREW, DUEL, TURNS } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
@@ -20,9 +18,10 @@ import { stepsAt } from "../../src/sim/escalator"
 import { LESSON } from "../../src/sim/lessons"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
-import { solidsOf } from "./glb"
+import { loadFromDisk, solidsOf, surfaceUnder, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
+import { dist, named, stretchesIn } from "./walks"
 
 vi.mock("../../src/christmas", () => ({ CHRISTMAS: false })) // which reads the page's address
 
@@ -30,9 +29,7 @@ vi.mock("../../src/christmas", () => ({ CHRISTMAS: false })) // which reads the 
 
 beforeEach(() => {
   seedChance()
-  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(async function (this: GLTFLoader, address) {
-    return this.parseAsync(new Uint8Array(readFileSync(`.${address.replace("/penguin-town", "")}`)).buffer, "")
-  })
+  loadFromDisk()
 })
 afterEach(() => void vi.restoreAllMocks())
 
@@ -582,10 +579,11 @@ test("in the Lighthouse, a band plays one song together, bows while those who li
 
 test("in the Lighthouse, penguins get onto the stage by its stairs, and never through its side", async () => {
   const { plan } = await loadRoom("lighthouse")
-  expect(plan.stairs).toHaveLength(2)
+  const flights = plan.stairs!.filter((way) => way.at(-1)!.y > 0)
+  expect(flights).toHaveLength(2)
   const visitors = new Visitors(plan, ROOMS.lighthouse!)
-  const stage = plan.stairs![0]!.at(-1)!.y
-  const bottoms = plan.stairs!.map((stairs) => stairs.findLast(({ y }) => y === 0)!)
+  const stage = flights[0]!.at(-1)!.y
+  const bottoms = flights.map((stairs) => stairs.findLast(({ y }) => y === 0)!)
   const climbs = new Set<object>() // each step up or down, once
   let waded = 0
   watch(visitors, 900, () => {
@@ -714,9 +712,12 @@ test("on the way to its lane, no swimmer walks through one who waits at the othe
   expect(nearest).toBeLessThan(2) // so there was somebody to pass
 })
 
-test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a pizza, and then eats it", async () => {
-  const { plan } = await loadRoom("pizzaParlor")
-  const visitors = new Visitors(plan, ROOMS.pizzaParlor!)
+test.each([
+  ["pizzaParlor", "eat"],
+  ["coffeeShop", "drink"],
+] as const)("in the %s, whoever sits down waits until the waiter comes, and only then can %s", async (room, does) => {
+  const { plan } = await loadRoom(room)
+  const visitors = new Visitors(plan, ROOMS[room]!)
   const waiter = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("wait"))!
   /** What each guest at a table was last seen doing. */
   const last = new Map<Walker, string>()
@@ -729,15 +730,15 @@ test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a
   const order: number[] = []
   watch(visitors, 1800, () => {
     for (const guest of visitors.all) {
-      const isAtTable = guest.rest && guest.outing!.hangout.key.startsWith("eat")
+      const isAtTable = guest.rest && guest.outing!.hangout.key.startsWith(does)
       const [before, now] = [last.get(guest), isAtTable ? guest.rest!.pose : ""]
       last.set(guest, now)
       if (now === "sit" && before !== "sit") satDown.set(guest, visitors.clock)
-      if (before === "sit" && now === "eat") {
+      if (before === "sit" && now === does) {
         served++
         const [x, z] = [guest.toX - waiter.toX, guest.toZ - waiter.toZ]
         const isFacing = Math.abs(Math.sin((Math.atan2(x, z) - waiter.heading) / 2)) < 0.1
-        // Before the guest and turned to it, but not on top of it, with a whole pizza.
+        // Before the guest and turned to it, but not on top of it, with all of its food.
         if (!waiter.rest || !isFacing || Math.hypot(x, z) > 1.2 || Math.hypot(x, z) < 0.7 || guest.rest!.time > 0.2)
           unserved++
         order.push(satDown.get(guest)!)
@@ -753,6 +754,118 @@ test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a
   expect([...posts]).toEqual([`${x} ${z}`])
   expect(order).toEqual(order.toSorted((a, b) => a - b)) // whoever has waited longest comes first
   expect(waits.reduce((sum, time) => sum + time, 0) / waits.length).toBeLessThan(20)
+})
+
+test("in the Coffee Shop, the waiter only takes coffees that the barista has made, which are never more than fit on the counter", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const visitors = new Visitors(plan, ROOMS.coffeeShop!)
+  const doing = (activity: string) => visitors.all.find(({ outing }) => outing!.hangout.key.startsWith(activity))!
+  const [barista, waiter] = [doing("barista"), doing("wait")]
+  const cups = () => currentStep(barista)!.stay!.cups!
+  let [ready, made, taken, last] = [cups() - 1, 0, 0, barista.rest!.time]
+  let wasCarrying = false
+  watch(visitors, 900, () => {
+    const { time } = barista.rest!
+    if (time >= BREW.ready && last < BREW.ready) made++
+    last = time
+    const isCarrying = currentStep(waiter)!.gear === "coffee"
+    if (isCarrying && !wasCarrying) taken++
+    wasCarrying = isCarrying
+    ready = cups() - Number(time < BREW.ready)
+    expect(ready).toBe(2 + made - taken)
+    expect(ready).toBeGreaterThanOrEqual(0)
+    expect(cups()).toBeLessThanOrEqual(3)
+  })
+  expect(made).toBeGreaterThan(30)
+})
+
+test("in the Coffee Shop, the waiter takes nothing while the only coffee is still being made", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const visitors = new Visitors(plan, ROOMS.coffeeShop!)
+  const doing = (activity: string) => visitors.all.find(({ outing }) => outing!.hangout.key.startsWith(activity))!
+  const [barista, waiter] = [doing("barista"), doing("wait")]
+  let refused = 0
+  watch(visitors, 600, () => {
+    const { stay } = currentStep(barista)!
+    // Nothing is there but the one being made, however long that takes.
+    if (barista.rest!.time > 1 && barista.rest!.time < 5) Object.assign(barista.rest!, { time: 1 })
+    stay!.cups = 1
+    expect(currentStep(waiter)!.gear).toBe("emptyTray")
+    if (visitors.all.some(({ rest, outing }) => rest?.pose === "sit" && outing!.hangout.key.startsWith("drink")))
+      refused++
+  })
+  expect(refused).toBeGreaterThan(100)
+})
+
+test("in the Coffee Shop, nobody puts the cloth away in the middle of wiping, and no cup jumps as it is put down", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const visitors = new Visitors(plan, ROOMS.coffeeShop!)
+  const doing = (activity: string) => visitors.all.find(({ outing }) => outing!.hangout.key.startsWith(activity))!
+  const [barista, mixer] = [doing("barista"), doing("mixer")]
+  let [before, idle, cups] = [barista.rest!.time, 0, 0]
+  let [starts, taken, cutShort, jumps] = [0, 0, 0, 0]
+  watch(visitors, 1800, () => {
+    const { time } = barista.rest!
+    const now = currentStep(barista)!.stay!.cups!
+    if (time < before) starts++
+    if (time < before && wiping(before - BREW.ends).busy > 0.5) cutShort++
+    if (mixer.rest!.time < idle && idle > BLEND.ends && wiping(idle - BLEND.ends).busy > 0.5) cutShort++
+    if (now < cups) taken++
+    if (now < cups && time > BREW.back + STEP && time < BREW.ready) jumps++
+    ;[before, idle, cups] = [time, mixer.rest!.time, now]
+  })
+  expect(Math.min(starts, taken)).toBeGreaterThan(50)
+  expect({ cutShort, jumps }).toEqual({ cutShort: 0, jumps: 0 })
+})
+
+test("in the Coffee Shop, the coffees stand on the counter", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const triangles = trianglesOf("rooms/coffeeShop")
+  const barista = plan.spots.find(({ activity }) => activity === "barista")!
+  const bits = new Bits(30)
+  addCups(bits, barista, BREW.ready, 3)
+  const mugs = bits.meshes.filter((_, i) => i !== 0).flatMap(drawn) // without the steam
+  for (const { x, y, z } of mugs) expect(Math.abs(y - surfaceUnder(triangles, [x, y, z], 0.05))).toBeLessThan(0.12)
+})
+
+/** Where the cups are, each as its mug, its coffee and its handle, without the steam. */
+function cupsAt(time: number) {
+  const bits = new Bits(30)
+  addCups(bits, { x: 0, y: 0, z: 0, heading: 0 }, time, 3)
+  return bits.meshes.filter((_, i) => i !== 0).flatMap(drawn)
+}
+
+test("a coffee stands still from when the barista puts it on the counter, beside those that are there", () => {
+  const [before, after] = [cupsAt(BREW.ready - 0.001), cupsAt(BREW.ready)]
+  expect(after).toHaveLength(9)
+  for (const point of after) expect(Math.min(...before.map((each) => each.distanceTo(point)))).toBeLessThan(0.01)
+})
+
+test("in the Coffee Shop, whoever sits at the juice bar gets the smoothie that has just been mixed", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const visitors = new Visitors(plan, ROOMS.coffeeShop!)
+  const mixer = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("mixer"))!
+  const last = new Map<Walker, string | undefined>()
+  const colors: (number | undefined)[] = []
+  let before = mixer.rest!.time
+  let wrong = 0
+  watch(visitors, 900, () => {
+    for (const guest of visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("smoothie"))) {
+      const isServed = last.get(guest) === "sit" && guest.rest?.pose === "drink"
+      last.set(guest, guest.rest?.pose)
+      if (!isServed) continue
+      const { color } = currentStep(guest)!.stay!
+      colors.push(color)
+      // The glass has gone all the way over the counter, and straight at the guest.
+      const toward = Math.atan2(guest.toX - mixer.toX, guest.toZ - mixer.toZ)
+      const hasCome = before > BLEND.served - 2 * STEP && Math.abs(toward - mixer.heading) < 0.05
+      if (!hasCome || color !== currentStep(mixer)!.stay!.color) wrong++
+    }
+    before = mixer.rest!.time
+  })
+  expect(wrong).toBe(0)
+  expect(colors.length).toBeGreaterThan(15)
+  expect(new Set(colors).size).toBe(4)
 })
 
 test("a pizza is whole while the waiter carries it, and gets less on the table while the guest eats", async () => {
@@ -1196,7 +1309,7 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall", "petShop"] as const)(
+test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop"] as const)(
   "in the %s, nobody walks through anybody who is busy",
   async (room) => {
     const { plan } = await loadRoom(room)
@@ -1532,33 +1645,37 @@ test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits in
   expect(wrong.map(({ activity, x, z }) => `${activity} at ${x.toFixed(2)}, ${z.toFixed(2)}`)).toEqual([])
 })
 
-const isAt = (point: { x: number; z: number }, x: number, z: number) => point.x === x && point.z === z
+/** How far to the side of its way a penguin may walk. */
+const ASIDE = 0.13
+/** Where nothing solid may be: at a penguin's feet, its middle and its head. */
+const [FEET, UP] = [0.15, [0.3, 0.42]]
+/** The last bit of the way up onto something, such as a seat, where the feet go into it. */
+const ONTO = 0.75
 
-test.each(["rooftop", "mineShack", "mall", "petShop"] as const)(
-  "in the %s, nobody walks through anything solid",
+test.each(Object.keys(ROOMS) as RoomName[])(
+  "in the %s, nobody walks through anything solid, from whichever place to whichever other",
   async (room) => {
     const { plan } = await loadRoom(room)
     const isInside = solidsOf(`rooms/${room}`)
-    const visitors = new Visitors(plan, ROOMS[room]!)
-    const at = { x: 0, y: 0, z: 0 }
-    const seats = plan.spots.filter((spot) => !plan.aisle.some(({ y }) => Math.abs(y - spot.y) < 0.01))
-    const outside = plan.aisle.slice(0, 2)
-    /** Where somebody has been, to a tenth of a tile, as they all go the same ways. */
-    const walked = new Map<string, boolean>()
-    watch(visitors, 1200, () => {
-      for (const walker of visitors.all) {
-        if (walker.rest) continue
-        visitors.locate(walker, at)
-        const { x, y, z } = at
-        const isGettingUp = seats.some((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.75)
-        const { fromX, fromZ, toX, toZ } = walker
-        const isAtDoor = outside.some((point) => isAt(point, fromX, fromZ) || isAt(point, toX, toZ))
-        if (isGettingUp || isAtDoor || y < 0) continue // or in the water
-        const place = [x, y, z].map((each) => each.toFixed(1)).join()
-        if (!walked.has(place)) walked.set(place, isInside([x, y + 0.15, z]) || isInside([x, y + 0.3, z]))
-      }
-    })
-    expect(walked.size).toBeGreaterThan(100)
-    expect([...walked].filter(([, isWrong]) => isWrong).map(([place]) => place)).toEqual([])
+    const isSolidOn = ([a, b]: [Point3, Point3]) => {
+      const length = dist(a, b)
+      const up = Math.abs(a.y - b.y) > 0.01 ? plan.spots.find((spot) => spot === a || spot === b) : undefined
+      const parts = Math.ceil(length / 0.1)
+      return Array.from({ length: parts + 1 }, (_, i) => i / parts).some((share) =>
+        [0, ASIDE / length].some((right) => {
+          const at = {
+            x: a.x + (b.x - a.x) * share - (b.z - a.z) * right,
+            y: a.y + (b.y - a.y) * share,
+            z: a.z + (b.z - a.z) * share + (b.x - a.x) * right,
+          }
+          const heights = up && dist(at, up) < ONTO ? UP : [FEET, ...UP]
+          return at.y >= 0 && heights.some((height) => isInside([at.x, at.y + height, at.z])) // below 0 is in the water
+        }),
+      )
+    }
+    // The first stretch of the aisle is out of sight: behind the door, or on the stairs below the floor.
+    const [away, door] = plan.aisle
+    const seen = stretchesIn(plan).filter((ends) => !(ends.includes(away!) && ends.includes(door!)))
+    expect(seen.filter(isSolidOn).map(named)).toEqual([])
   },
 )

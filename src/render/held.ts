@@ -4,17 +4,19 @@ import { BALL } from "../sim/ball"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import type { Point3, Trace } from "../sim/plan"
-import { type Pose, RALLY } from "../sim/pose"
+import { BLEND, BREW, type Pose, RALLY, TURNS } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
 import {
   baking,
+  brewing,
   cooking,
   digging,
   drying,
   dueling,
   during,
   fitting,
+  FLIES,
   flying,
   HIT,
   maracasAt,
@@ -24,7 +26,10 @@ import {
   pressing,
   pulling,
   shaking,
+  sinceMixed,
   sipping,
+  TOSSES,
+  wiping,
 } from "./poses"
 
 /** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, and a cone stands on its base. */
@@ -421,6 +426,74 @@ const HELD: Partial<
         }
     }
   },
+  // Fruit that flies into the blender, where it lies in layers until all of it has the color of the smoothie, which then runs
+  // into a glass that slides over the counter.
+  blend(bits, time, _, color = RED) {
+    const { whirls, pours, filled, slides, served, ends } = BLEND
+    const fruit = [RED, color, GLOW]
+    const share = (from: number, to: number) => Math.min(1, Math.max(0, (time - from) / (to - from)))
+    const poured = share(pours, filled - 0.2)
+    const isWhirling = time > whirls && time < pours
+    for (const [k, start] of TOSSES.entries()) {
+      const t = (time - start) / FLIES
+      if (t > 0 && t < 1)
+        bits.add(
+          "ball",
+          fruit[k]!,
+          BLENDER.side + 0.1 * (1 - t),
+          0.34 + t * (BLENDER.top - 0.34) + 1.5 * t * (1 - t),
+          0.22 + t * (BLENDER.ahead - 0.22),
+          0.095 - t * 0.02,
+        )
+      if (t < 1 || poured === 1) continue
+      const tall = BLENDER.tall * 0.28 * (1 - poured)
+      const shakes = isWhirling ? Math.sin(time * 31 + k * 2) * 0.008 : 0
+      const isMixed = time > whirls + 0.7 + k * 0.7
+      bits.add(
+        "stick",
+        isMixed ? color : fruit[k]!,
+        BLENDER.side + shakes,
+        BLENDER.up + k * tall,
+        BLENDER.ahead - shakes,
+        BLENDER.wide,
+        tall,
+        BLENDER.wide,
+        0,
+        isWhirling ? time * 17 : 0,
+      )
+    }
+    addCloth(bits, sinceMixed(time), -0.15)
+    if (time < pours - 0.4 || time >= ends) return
+    const way = share(slides, served)
+    addGlass(bits, 0.02 * (1 - way), COUNTER, BLENDER.ahead + way * 0.5, 0, color, poured)
+    if (poured > 0 && poured < 1) bits.add("stick", color, 0.02, COUNTER + 0.02, BLENDER.ahead, 0.022, 0.14)
+  },
+  // Two wide sheets with a picture and lines on them, which come over from the other one and go back there.
+  share(bits, time) {
+    const t = time % (2 * TURNS.share)
+    if (t > TURNS.share) return
+    const away = Math.max(0, 1 - t / 0.4, 1 - (TURNS.share - t) / 0.4) * 0.12
+    const [up, ahead, tipped] = [0.25, 0.25 + away, -0.85]
+    for (const side of [-1, 1]) {
+      bits.add("box", PAPER, side * 0.1, up, ahead, 0.2, 0.01, 0.25, tipped, 0, side * 0.2)
+      // The back of it, which others see.
+      bits.add("box", STEEL, side * 0.1, up + 0.046, ahead + 0.054, 0.15, 0.018, 0.05, tipped, 0, side * 0.2)
+      for (const k of [0, 1])
+        bits.add(
+          "box",
+          IRON,
+          side * 0.1,
+          up - 0.014 - k * 0.037,
+          ahead - 0.002 - k * 0.032,
+          0.15,
+          0.016,
+          0.012,
+          tipped,
+          0,
+          side * 0.2,
+        )
+    }
+  },
   shiver(bits, time) {
     spray(bits, time, DROP, 0, 0.3, 0, 0.045, 0.25)
     spray(bits, time + 0.4, DROP, 0, 0.15, 0, 0.035, 0.2)
@@ -461,10 +534,11 @@ const HELD: Partial<
     bits.add("box", RED, 0.07, 0.24, 0.2, 0.1, 0.1, 0.1)
     bits.add("ball", color, 0.07, 0.31, 0.2, 0.13, 0.11, 0.13)
   },
-  /** A mug, up at its beak while it sips. */
-  drink(bits, time) {
+  /** A mug, up at its beak while it sips, or a glass of something in a color of its own. */
+  drink(bits, time, _, color) {
     const sip = sipping(time)
     const [up, ahead, tip] = [0.17 + sip * 0.08, 0.21 - sip * 0.02, -sip * 0.7]
+    if (color !== undefined) return addGlass(bits, 0.04, up, ahead, tip * 0.5, color, 1 - time / 24)
     bits.add("stick", 0x6fc0ae, 0.04, up, ahead, 0.085, 0.085, 0.085, tip)
     bits.add("stick", 0x5b3a22, 0.04, up + 0.08, ahead - sip * 0.05, 0.07, 0.008, 0.07, tip)
     bits.add("box", 0x6fc0ae, 0.1, up + 0.045, ahead, 0.04, 0.045, 0.015, tip)
@@ -510,6 +584,76 @@ export function addTray(bits: Bits, place: Place, { ahead, up }: Offset, hasBurg
   bits.add("stick", PAPER, -0.085, up + 0.018, ahead + 0.03, 0.055, 0.09)
   bits.add("stick", WAVE, -0.085, up + 0.1, ahead + 0.03, 0.012, 0.05)
   if (hasBurger) addBurger(bits, up + 0.035, ahead, 1)
+}
+
+/** How high the counters of the Coffee Shop are over the feet of whoever works behind them, and where the blender stands on
+ * the one with fruit, how wide and tall it is and how high its top is, as in blender/rooms/coffeeShop.py. */
+const COUNTER = 0.295
+const BLENDER = { side: 0.31, ahead: 0.48, up: 0.39, wide: 0.32, tall: 0.31, top: 0.76 }
+/** Where a cup stands in the machine behind the barista, where the clean ones are, and where the full ones go, side by side. */
+const MACHINE = { ahead: 0.46, up: 0.342 }
+const CLEAN = { side: 0.155, ahead: 0.44 }
+const ROW = { ahead: 0.5, side: -0.06, apart: 0.13 }
+const [MUG, COFFEE] = [0x6fc0ae, 0x5b3a22]
+
+/** A glass with a straw, filled so far, 0 to 1. */
+function addGlass(bits: Bits, side: number, up: number, ahead: number, tip: number, color: number, full: number) {
+  bits.add("stick", DROP, side, up, ahead, 0.075, 0.13, 0.075, tip)
+  if (full > 0) bits.add("stick", color, side, up + 0.008, ahead, 0.083, 0.11 * full, 0.083, tip)
+  bits.add("stick", RED, side + 0.012, up + 0.05, ahead, 0.012, 0.15, 0.012, tip, 0, -0.15)
+}
+
+function addMug(bits: Bits, side: number, up: number, ahead: number, isFull: boolean) {
+  bits.add("stick", MUG, side, up, ahead, 0.085, 0.08, 0.085)
+  if (isFull) bits.add("stick", COFFEE, side, up + 0.076, ahead, 0.07, 0.008, 0.07)
+  bits.add("box", MUG, side + 0.05, up + 0.042, ahead, 0.04, 0.042, 0.015)
+}
+
+/** The cloth with which a counter is wiped, to and fro around so far to the left. */
+function addCloth(bits: Bits, idle: number, middle: number) {
+  const { busy, side } = wiping(idle)
+  if (busy === 1) bits.add("box", PAPER, middle + side, COUNTER + 0.008, 0.36, 0.1, 0.016, 0.07, 0, side * 2)
+}
+
+/** Puffs that rise and get smaller. */
+function addSteam(bits: Bits, time: number, side: number, up: number, ahead: number, size: number) {
+  for (const k of [0, 1, 2]) {
+    const t = (time * 0.7 + k / 3) % 1
+    bits.add("ball", FOAM, side + Math.sin(t * 7 + k) * size * 0.3, up + t * size * 4.5, ahead, size * (1 - t * 0.8))
+  }
+}
+
+/** Adds the coffees before a barista, and the one it is making, which it takes to the machine behind it and back. */
+export function addCups(bits: Bits, place: Place, time: number, cups: number) {
+  bits.from(place)
+  const isMaking = time < BREW.ready
+  for (let k = 0; k < cups - Number(isMaking); k++) {
+    addMug(bits, ROW.side - k * ROW.apart, COUNTER, ROW.ahead, true)
+    addSteam(bits, time + k * 0.4, ROW.side - k * ROW.apart, COUNTER + 0.1, ROW.ahead, 0.022)
+  }
+  addCloth(bits, time - BREW.ends, 0)
+  if (!isMaking || time < 0.4) return
+  const { turn, atMachine, atCounter, isRunning } = brewing(time)
+  const taken = Math.min(1, (time - 0.4) / 0.5)
+  const far =
+    0.26 + (1 - taken) * (CLEAN.ahead - 0.26) + atMachine * (MACHINE.ahead - 0.26) + atCounter * (ROW.ahead - 0.26)
+  const aside = (1 - taken) * CLEAN.side + atCounter * (ROW.side - (cups - 1) * ROW.apart)
+  const [side, ahead] = [Math.sin(turn) * far + aside, Math.cos(turn) * far]
+  const up = MACHINE.up - atCounter * (MACHINE.up - COUNTER)
+  addMug(bits, side, up, ahead, time > BREW.pours + 1)
+  if (isRunning) bits.add("stick", COFFEE, side, up + 0.04, ahead, 0.016, 0.14)
+  if (atMachine > 0.5) addSteam(bits, time, side, up + 0.1, ahead * 0.78, 0.09)
+  else if (time > BREW.pours) addSteam(bits, time, side, up + 0.1, ahead, 0.03)
+}
+
+/** Adds a round tray, with a coffee on it or none. */
+export function addCoffeeTray(bits: Bits, place: Place, { ahead, up }: Offset, hasCoffee: boolean, time: number) {
+  bits.from(place)
+  bits.add("stick", WOOD, 0, up, ahead, 0.25, 0.014)
+  bits.add("stick", PAPER, -0.07, up + 0.014, ahead - 0.03, 0.045, 0.05) // milk
+  if (!hasCoffee) return
+  addMug(bits, 0.035, up + 0.014, ahead + 0.02, true)
+  addSteam(bits, time, 0.035, up + 0.11, ahead + 0.02, 0.022)
 }
 
 /** Adds a tower of parcels, which sways more the higher up while they are carried, or which stands on the floor. */

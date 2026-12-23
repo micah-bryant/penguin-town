@@ -250,7 +250,14 @@ def build(m):
             m.tube([(x, -0.22, 0), (x, -0.16, 0.38)], 0.022, "#c9a24a", sides=6)
         m.tube([(-0.16, -0.18, 0.26), (0.16, -0.18, 0.26)], 0.016, "#c9a24a", sides=5)
         f.rail(m, [(0.32, -0.38, 0), (0.36, 0, 0), (0.3, 0.36, 0), (0, 0.48, 0), (-0.28, 0.42, 0)], BEAM, h=0.28, r=0.03)
-    m.aisle((1.5, 0.62, -0.5), (1.5, -0.15, LIFT), (1.2, -0.35, LIFT), (0.62, -0.2), (0.4, 0.42), (-1.75, 0.5))
+    m.aisle(
+        (1.5, 0.62, -0.5), (1.5, -0.15, LIFT), (1.2, -0.35, LIFT), (0.62, -0.2), (0.4, 0.42), (-0.75, 0.42), (-1.44, 0.42), (-1.75, 0.42)
+    )
+    for name, x in (("findsa", -0.75), ("findsb", 0.37)):  # up the step
+        m.side_way(name, (x, 0.62, 0.03), (x, 0.84, LIFT))
+    m.side_way("chat", (1.5, -0.3, LIFT), (1.95, -0.36, LIFT))
+    m.side_way("cushions", (-1.44, 0.3), (-1.44, -0.57), (-2.15, -0.58))
+    m.side_way("chair", (-2.25, 0.3))
     m.way_to("skiLodge", 1.5, 0.3, 0.5)
     with m.at(-0.2, 1.98, LIFT):
         for s in (-1, 1):  # its ends come forward
@@ -291,7 +298,7 @@ def build(m):
     for k in range(2):  # pizza boxes, and one left open
         with m.at(0.72, 1.02, LIFT + k * 0.06, turn=k * 9 - 4):
             pizza_box(m)
-    with m.at(0.28, 0.95, LIFT, turn=14):
+    with m.at(-0.2, 0.95, LIFT, turn=14):
         pizza_box(m)
         with m.at(0, 0.18, 0.06, tilt=-62):
             m.box(0.36, 0.02, 0.36, "#a5a2a0")

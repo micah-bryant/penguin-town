@@ -24,6 +24,7 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   chat: { calls: 0.05, both: { seconds: 16, ahead: TURNS.chat, alone: "stand", waits: FOR_A_WHILE } },
   ponder: { calls: 0.05, both: { seconds: 40, ahead: TURNS.ponder, alone: "sit", waits: { coming: 60, nobody: 40 } } },
   fit: { calls: 0.05, both: { seconds: 30, ahead: TURNS.fit, alone: "stand", waits: FOR_A_WHILE } },
+  share: { calls: 0.05, both: { seconds: 30, ahead: TURNS.share, alone: "sit", waits: FOR_A_WHILE } },
   duel: { calls: 0.1, both: { seconds: 30, ahead: TURNS.duel, alone: "stand", waits: FOR_A_WHILE } },
   // A snowball fight, for which somebody may have to come up a mountain.
   throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },

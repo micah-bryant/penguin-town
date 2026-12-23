@@ -42,6 +42,9 @@ def build(m):
     f.floor(m, (STONE,), tile=W)
     f.walls(m, CREAM, LOG_DARK, door=(-1.2, 0.6, 1.2), windows=(f.Window("left", -0.9, 0.85, 0.85, 0.75, curtains="#b8503c"),))
     m.aisle((-1.2, 1.15), (-1.15, 0.2), (-0.6, -0.2), (0.3, -0.95), (0.9, -1.6), (1.95, -1.5), (2.2, -0.8))
+    m.side_way("bench", (-0.5, 1.45), (-0.1, 1.42), (0.2, 1.4))
+    m.side_way("games", (0.75, -0.55), (1.34, -0.5))
+    m.side_way("desk", (-2.0, -0.6))
     # Clusters of flat stones.
     for x, y in ((-2.2, 1.2), (-1.3, 1.1), (-1.6, 0.3), (-1.2, -0.7), (-1.5, -1.7)):
         for k in range(5):

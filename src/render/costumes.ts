@@ -11,6 +11,12 @@ const [BLACK, FISH, GLOW, GOLD, PAPER, PINK, RED, SNOW, WAVE] = [
 const COSTUMES: Record<Costume, (bits: Bits) => void> = {
   // It shows from the front and from the sides.
   apron: (bits) => bits.add("ball", BLACK, 0, 0.14, 0.02, 0.35, 0.3, 0.35),
+  // The same in green, with a cup on it.
+  coffeeApron(bits) {
+    bits.add("ball", 0x2f8a5a, 0, 0.14, 0.02, 0.35, 0.3, 0.35)
+    bits.add("box", PAPER, 0.01, 0.16, 0.19, 0.065, 0.05, 0.02)
+    bits.add("box", PAPER, -0.035, 0.165, 0.187, 0.03, 0.025, 0.02)
+  },
   // Golden buttons, and a small red cap with a golden band.
   bellhop(bits) {
     for (const up of [0.12, 0.19, 0.26]) for (const side of [-0.05, 0.05]) bits.add("ball", GOLD, side, up, 0.165, 0.03)

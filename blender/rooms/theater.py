@@ -1,6 +1,5 @@
 """A stage with red curtains at the back, and rows of seats in front of it."""
 
-import itertools
 import math
 
 import decor as d
@@ -15,7 +14,10 @@ STAGE = 0.26
 def build(m):
     f.floor(m, ("#8a3a3e",), tile=W)
     f.walls(m, WALL, WALL_DARK, door=(-2.65, 0.6, 1.2))
-    m.aisle((-2.65, 0.6), (-2.6, -0.1), (-2.6, -1.95), (2.4, -1.95))
+    m.aisle((-2.65, 0.6), (-2.6, 0.14), (-2.6, -0.46), (-2.6, -1.08), (-2.6, -2.08), (-1.35, -2.08), (0.32, -2.08))
+    for j, y in enumerate((0.14, -0.46, -1.08)):  # along each row, in from the left and from between the blocks
+        m.side_way(f"left{'abc'[j]}", *((x, y) for x in (-2.3, -1.55, -0.83, -0.11)))
+        m.side_way(f"right{'abc'[j]}", (0.32, -1.6), *((x, y) for x in (0.32, 0.75, 1.47, 2.19)))
     with m.at(-2.6, -0.1):
         m.box(0.6, 4.1, 0.012, RED_DARK)
         with m.at(z=0.012):
@@ -108,16 +110,16 @@ def build(m):
     for x in (-1.9, 3.0):
         with m.at(x, 0.62, STAGE):
             d.flowers(m, ("#e0564a", "#f4f4f4", "#f07ab8"), pot=f.GOLD)
-    # A golden rope beside the aisle, and gold along the walls.
-    posts = [(-2.24, 0.35), (-2.24, -0.45), (-2.24, -1.25)]
-    for x, y in posts:
-        with m.at(x, y):
-            m.cyl(0.07, 0.02, f.GOLD, sides=10)
-            m.cyl(0.018, 0.36, f.GOLD, sides=6)
-            with m.at(z=0.37):
-                m.ball(0.035, f.GOLD, sides=8)
-    for (x, y1), (_, y2) in itertools.pairwise(posts):
-        m.tube([(x, y1, 0.32), (x, (y1 + y2) / 2, 0.2), (x, y2, 0.32)], 0.022, RED, sides=6)
+    # Golden ropes beside the aisle, one at the end of each row, and gold along the walls.
+    for j in range(3):
+        with m.at(-2.24, -0.17 - j * 0.62):
+            for y in (-0.16, 0.16):
+                with m.at(0, y):
+                    m.cyl(0.07, 0.02, f.GOLD, sides=10)
+                    m.cyl(0.018, 0.36, f.GOLD, sides=6)
+                    with m.at(z=0.37):
+                        m.ball(0.035, f.GOLD, sides=8)
+            m.tube([(0, -0.16, 0.32), (0, 0, 0.24), (0, 0.16, 0.32)], 0.022, RED, sides=6)
     for s in (-1, 1):
         with m.at(s * (W / 2 - 0.02), 0, 0.5):
             m.box(0.03, 4.3, 0.05, f.GOLD)
@@ -142,5 +144,5 @@ def build(m):
             m.ball(0.065, "#ffe89a", scale=(1, 1, 0.6), sides=7)
     with m.at(2.95, 0.1):
         d.fern(m, 0.45, pot=f.GOLD)
-    with m.at(-1.35, -1.95):
+    with m.at(-1.35, -1.78):
         d.chat(m)

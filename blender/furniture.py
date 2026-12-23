@@ -247,7 +247,7 @@ def chair(m, color, kind=None, frame=METAL_DARK):
 
 
 def sofa(m, seats, color, kind, dark, wood=METAL_DARK):
-    """Faces -Y. One seat makes an armchair."""
+    """Faces -Y. One seat makes an armchair. Without a kind, the room's script marks who sits there and how."""
     w = seats * 0.42
     with m.at(z=0.04):
         m.box(w, 0.36, SEAT - 0.07, dark)
@@ -260,7 +260,8 @@ def sofa(m, seats, color, kind, dark, wood=METAL_DARK):
                 for x in (-0.07, 0.07):
                     with m.at(x, -0.058, 0.2):
                         m.ball(0.012, wood, sides=6)
-            m.spot(kind, y=-0.04, z=SEAT)
+            if kind:
+                m.spot(kind, y=-0.04, z=SEAT)
     for s in (-1, 1):
         with m.at(s * (w / 2 + 0.02), -0.02):
             m.box(0.05, 0.36, 0.22, dark)

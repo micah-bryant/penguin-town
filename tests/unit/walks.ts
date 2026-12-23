@@ -1,6 +1,11 @@
 import { catalogEntry, isThing, type ThingType } from "../../src/sim/catalog"
+import { ahead, PET_DISTANCE } from "../../src/sim/cast"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import type { Play, PlaySpot, Thing } from "../../src/sim/layout"
+import type { Point3 } from "../../src/sim/plan"
+import { type Activity, activityEntry } from "../../src/sim/rooms"
+import type { RoomPlan } from "../../src/sim/visitors"
+import { wayThrough } from "../../src/sim/ways"
 import { edgePointsOf, trianglesOf } from "./glb"
 
 // What the tests share to check that penguins keep clear of a model as they walk, stand and sit.
@@ -145,3 +150,35 @@ export const doingAt = (...things: (Thing | PlaySpot)[]) =>
 
 /** The steps a penguin goes along, ending where it began if it never leaves; the door's tile, outside, is left off. */
 export const pathOf = ({ steps, door }: Hangout) => (door ? steps.slice(0, -1) : [...steps, steps[0]!])
+
+/** These belong to a room too, but go about in it. */
+const ERRANDS = new Set<Activity>(["wait", "bellhop"])
+
+/**
+ * Every straight stretch that somebody may walk in a room, from whichever place to whichever other, in each direction once,
+ * but for the last step of a waiter to a guest and of a swimmer to the edge of the pool.
+ */
+export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
+  const guests = plan.spots.filter(
+    ({ activity }) => activityEntry(activity).seconds < Infinity || ERRANDS.has(activity),
+  )
+  const outOfPool = (plan.lanes ?? []).map((lane) => lane[3])
+  const places: Point3[] = [plan.aisle[0]!, ...guests, ...outOfPool, ...(plan.lift ? [plan.lift] : [])]
+  // The keeper of the Pet Shop only goes from the counter to beside those pets that it looks after, and back.
+  const keeper = plan.spots.filter(({ activity }) => activity === "staff")
+  const pets = (plan.petCare ?? []).map(({ x, z, heading }) => ahead({ x, y: 0, z }, heading, PET_DISTANCE))
+  const trips = [
+    ...places.flatMap((from) => places.map((to) => [from, to] as const)),
+    ...keeper.flatMap((post) => pets.flatMap((pet) => [[post, pet] as const, [pet, post] as const])),
+  ]
+  const all = new Map<string, [Point3, Point3]>()
+  for (const [from, to] of trips) {
+    const way = [from, ...wayThrough(plan, from, to), to]
+    for (const [i, b] of way.slice(1).entries()) if (dist(way[i]!, b) > 0.01) all.set(named([way[i]!, b]), [way[i]!, b])
+  }
+  return [...all.values()]
+}
+
+/** A stretch in words, to say which one it is. */
+export const named = (stretch: [Point3, Point3]) =>
+  stretch.map(({ x, y, z }) => [x, y, z].map((each) => each.toFixed(2)).join(", ")).join(" to ")

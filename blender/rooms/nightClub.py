@@ -14,7 +14,14 @@ TILES = ("#f03ad0", "#ff9a1e", "#ffee2e", "#c8f03a", "#f0281e")
 def build(m):
     f.floor(m, ("#44546a",), tile=W)
     f.walls(m, DARK, DARKER, door=(-2.3, 0.6, 1.2))
-    m.aisle((-2.25, 0.95), (-1.95, 0.5), (-1.9, -0.6), (-1.65, -1.98), (1.65, -1.98), (1.72, -0.7))
+    m.aisle(
+        (-2.25, 0.95), (-1.95, 0.5), (-1.9, -0.6), (-1.65, -1.98), (-0.45, -1.98), (0.25, -1.98), (1.65, -1.98), (1.7, -1.355), (1.72, -0.7)
+    )
+    m.side_way("floora", (-1.05, -0.41), (-0.35, -0.41))  # between the rows of those who dance
+    m.side_way("floorb", (1.05, -0.41), (0.35, -0.41))
+    m.side_way("lounge", (1.75, 0.2), (2.5, 0.72))
+    m.side_way("sofaa", (1.8, -0.645), (2.19, -0.645), (2.61, -0.645))
+    m.side_way("sofab", (1.8, -1.355), (2.19, -1.355), (2.61, -1.355))
 
     # The dance floor.
     with m.at(0, -0.74):
@@ -80,9 +87,9 @@ def build(m):
         for x in (-0.07, 0.08):
             with m.at(x, 0, f.TABLE):
                 f.cup(m, "#f0722e")
-    with m.at(2.4, -0.4):
+    with m.at(2.4, -0.34):
         f.sofa(m, 2, "#4a3a6a", "drink", dark="#2f2548")
-    with m.at(2.4, -1.6, turn=180):
+    with m.at(2.4, -1.66, turn=180):
         f.sofa(m, 2, "#4a3a6a", "drink", dark="#2f2548")
     with m.at(W / 2, 0.9, 1.1, turn=-90):
         f.sign(m, "DANCE!", 1.2, 0.5, DARKER, "#ffffff", border=PINK, size=0.2, glow=True)

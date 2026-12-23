@@ -1,21 +1,25 @@
 import { existsSync } from "node:fs"
-import { expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
+import { loadRoom } from "../../src/render/assets"
 import { THING_TYPES } from "../../src/sim/catalog"
-import { GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
-import { OTHER_MARKS } from "../../src/sim/visitors"
-import { readGlb, edgePointsOf } from "./glb"
+import { type RoomName, ROOMS } from "../../src/sim/rooms"
+import { edgePointsOf, loadFromDisk } from "./glb"
 import {
   type At,
   alongTheWay,
   atTheMiddle,
-  dist,
   hangoutsByEveryWay,
   inTheWay,
+  named,
   pathOf,
   shown,
   standingPoints,
   STEP,
+  stretchesIn,
 } from "./walks"
+
+vi.mock("../../src/christmas", () => ({ CHRISTMAS: false })) // which reads the page's address
+afterEach(() => void vi.restoreAllMocks())
 
 // Christmas decorations go round the places penguins use: never where one walks, stands or sits.
 
@@ -41,49 +45,21 @@ const ROOMS_DECORATED = (Object.keys(ROOMS) as RoomName[]).filter((room) =>
   existsSync(`src/models/holiday/rooms/${room}.glb`),
 )
 
-test.each(ROOMS_DECORATED)("penguins in the %s never walk or stand in its Christmas decorations", (room) => {
+test.each(ROOMS_DECORATED)("penguins in the %s never walk or stand in its Christmas decorations", async (room) => {
+  loadFromDisk()
+  const { plan } = await loadRoom(room)
   const surface = edgePointsOf(`holiday/rooms/${room}`, STEP)
-  const marks: Record<string, At[]> = {}
-  const flights: Record<string, At[]> = {}
-  for (const { name, translation: [x, y, z] = [0, 0, 0] } of readGlb(`rooms/${room}`).gltf.nodes) {
-    const [, kind, stairs] = name.match(/^([a-zA-Z]+)(?:_([a-z]+))?-\d+$/) ?? []
-    if (stairs && kind === "stairs") (flights[stairs] ??= []).push({ x: x!, y: y!, z: z! })
-    else if (kind && !stairs) (marks[kind] ??= []).push({ x: x!, y: y!, z: z! })
-  }
-  const { aisle = [], ...spots } = marks
-  const stairs = Object.values(flights)
-  const nearest = (points: At[], to: At) => {
-    if (points.length === 0) throw new Error(`${room}: no aisle`)
-    return points.reduce((best, each) => (dist(each, to) < dist(best, to) ? each : best))
-  }
-  // Where penguins stand, and the ways they come to it.
-  const spotsAt: [At, string][] = []
-  const ways: [At, At, string][] = aisle.slice(0, -1).map((a, i) => [a, aisle[i + 1]!, `aisle ${i} to ${i + 1}`])
-  for (const flight of stairs) {
-    const path = [nearest(aisle, flight[0]!), ...flight]
-    ways.push(...path.slice(0, -1).map((a, i): [At, At, string] => [a, path[i + 1]!, `stairs ${i}`]))
-  }
-  for (const [kind, all] of Object.entries(spots)) {
-    if (kind in GAMES || OTHER_MARKS.includes(kind)) continue // no penguin stands there
-    for (const [i, spot] of all.entries()) {
-      spotsAt.push([spot, `${kind} ${i}`])
-      // From the nearest point of the aisle, or on a stage from the top of its stairs.
-      const tops = stairs.map((flight) => flight.at(-1)!).filter(({ y }) => Math.abs(y - spot.y) < 0.2)
-      ways.push([nearest(tops.length > 0 ? tops : aisle, spot), spot, `to ${kind} ${i}`])
-    }
-  }
   // Penguins walk these straight lines even where the room's own furniture stands, such as a counter before a till or
   // the seat they are going to. A decoration right beside such furniture adds nothing to that, so it is let off.
   const furniture = edgePointsOf(`rooms/${room}`, STEP)
   const added = (a: At, b: At) => {
-    const already = alongTheWay(furniture, a, b, RUG)
-    return alongTheWay(surface, a, b).filter(
-      ([x, , z]) => !already.some(([fx, , fz]) => Math.hypot(x - fx, z - fz) < BESIDE),
-    )
+    const hit = alongTheWay(surface, a, b)
+    const already = hit.length > 0 ? alongTheWay(furniture, a, b, RUG) : []
+    return hit.filter(([x, , z]) => !already.some(([fx, , fz]) => Math.hypot(x - fx, z - fz) < BESIDE))
   }
   const blocked = [
-    ...spotsAt.map(([spot, where]) => ({ way: `at ${where}`, at: inTheWay(surface, spot, spot) })),
-    ...ways.map(([a, b, way]) => ({ way, at: shown(added(a, b)) })),
+    ...plan.spots.map((spot) => ({ way: `at ${spot.activity}`, at: inTheWay(surface, spot, spot) })),
+    ...stretchesIn(plan).map(([a, b]) => ({ way: named([a, b]), at: shown(added(a, b)) })),
   ].filter(({ at }) => at.length > 0)
   expect(blocked).toEqual([])
 })

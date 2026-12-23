@@ -116,10 +116,14 @@ def flask(m, color, size=0.1):
 def build(m):
     f.floor(m, ("#aebfc9", "#b7c8d1"), tile=0.8)
     f.walls(m, WALL, TRIM, side=SIDE)
-    right = [(2.4, 1.4, SIDES + 0.08), (2.2, 0.75, SIDES), (1.55, 0.35, STAGE), (0.95, -0.35)]
-    left = [(0.0, -0.95), (-1.3, -1.0), (-1.4, -0.3), (-1.55, 0.35, STAGE), (-2.1, 0.8, SIDES)]
+    right = [(2.4, 1.4, SIDES + 0.08), (2.2, 0.75, SIDES), (1.5, 0.35, STAGE), (0.95, -0.35)]
+    left = [(0.0, -0.95), (-1.3, -1.0), (-1.35, -0.3), (-1.5, 0.35, STAGE), (-2.1, 0.8, SIDES)]
     m.aisle(*right, *left)
     m.side_way("lab", (0.85, -0.6), (0.77, -1.25), (0.85, -2.12), (1.6, -2.12))  # past the bench to its front
+    m.side_way("gauge", (1.9, -0.6))
+    for side, s in (("left", -1), ("right", 1)):  # before the chairs at the table, and in between them
+        for k, y in enumerate((0.02, 0.57, 1.07)):
+            m.side_way(f"{side}{'abc'[k]}", (s * 1.15, max(y, 0.12), STAGE), (s * 0.74, y, STAGE))
     m.way_to("phoneOffice", 2.4, 1.05, 1.15)
 
     # Higher floors at both sides, with blue steps down to the middle.
@@ -159,7 +163,7 @@ def build(m):
                 with m.at(-0.39 + k * 0.156, 0, 0.003):
                     f.flat(m, 0.012, 1.12, TEAL)
         for s in (-1, 1):
-            for y in (-0.42, 0, 0.42):
+            for y in (-0.52, 0, 0.51):
                 with m.at(s * 0.72, y, turn=-s * 90):
                     chair(m)
     with m.at(0, D / 2 - 0.06, 1.0):

@@ -10,8 +10,12 @@ export type Pose =
   | "ponder"
   | "bow"
   | "clap"
+  | "applaud"
   | "cook"
   | "duel"
+  | "brew"
+  | "blend"
+  | "share"
   | "lecture"
   | "ask"
   | "chalk"
@@ -72,6 +76,8 @@ export type Pose =
   | "shampoo"
   | "laugh"
   | "cart"
+  | "carry"
+  | "hold"
   | "groom"
   | "peek"
   | "steer"
@@ -87,5 +93,16 @@ export const RALLY = 2.6
 /** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
 export const DUEL = { round: 6, rounds: 5 }
 
-/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to throw, to strike, and to have the other hand of cards. */
-export const TURNS = { chat: 3.2, ponder: 4, fit: 5, throw: 1.9, swing: 0.45, duel: DUEL.round * DUEL.rounds }
+/** Making a coffee, in seconds: when the barista has turned to the machine, when coffee runs into the cup and no longer does,
+ * when the barista is back at the counter, when the cup stands there, and when the next one can be made. */
+export const BREW = { turned: 1.7, pours: 2.4, poured: 5.4, back: 6.6, ready: 7.2, ends: 7.8 }
+/** Mixing a smoothie, in seconds: when the fruit is in and the blender starts, when it runs out into the glass, when that is
+ * full, when it starts to slide over to a guest and has done so, and when the next one can be mixed. */
+export const BLEND = { whirls: 3.9, pours: 7, filled: 9, slides: 16, served: 17.2, ends: 17.7 }
+
+/** Wiping a counter while there is nothing else to do, in seconds: how often that begins, and when it starts and ends. */
+export const WIPE = { every: 7, from: 2, to: 6 }
+
+/** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to throw, to strike, to have
+ * the other hand of cards, and to read from the newspaper. */
+export const TURNS = { chat: 3.2, ponder: 4, fit: 5, throw: 1.9, swing: 0.45, duel: DUEL.round * DUEL.rounds, share: 5 }

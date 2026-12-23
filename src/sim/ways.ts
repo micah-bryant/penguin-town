@@ -27,7 +27,7 @@ export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Poi
   const end = to ? aisle.indexOf(nearest(aisle, up[0] ?? to)) : 0
   let along = alongAisle(aisle, first, end)
   // Between two places on the same way it isn't followed back to the aisle.
-  const shared = down.filter((point, i) => point === up[i]).length
+  const shared = down.filter((point, i) => up[i] && isSamePlace(point, up[i])).length
   if (shared > 0) [down, along, up] = [down.slice(shared), [down[shared - 1]!], up.slice(shared)]
   const points = [from, ...down.toReversed(), ...along, ...up, ...(to ? [to] : [])]
   const way: Point3[] = []

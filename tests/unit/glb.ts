@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { vi } from "vitest"
 
 /** The parts of a .glb file's description that the tests read. */
 export interface Gltf {
@@ -25,6 +27,12 @@ export function readGlb(name: string): { gltf: Gltf; data: Buffer } {
   // The binary chunk follows the description, after its own length and type.
   return { gltf, data: file.subarray(20 + length + 8) }
 }
+
+/** Has the game read its models from the disk, as there is no server. */
+export const loadFromDisk = () =>
+  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(async function (this: GLTFLoader, address) {
+    return this.parseAsync(new Uint8Array(readFileSync(`.${address.replace("/penguin-town", "")}`)).buffer, "")
+  })
 
 export type Point = [x: number, up: number, z: number]
 
@@ -107,14 +115,18 @@ const LEVEL: Point[] = [
  * into. Rays in several directions vote, in case one grazes an edge.
  */
 export function solidsOf(name: string): (point: Point) => boolean {
-  const triangles = trianglesOf(name) as [Point, Point, Point][]
+  const triangles = (trianglesOf(name) as [Point, Point, Point][]).map((corners) => {
+    const heights = corners.map(([, up]) => up)
+    return { corners, low: Math.min(...heights) - 0.05, high: Math.max(...heights) + 0.05 }
+  })
+  /** The triangles that a ray from so high up may meet, by that height in steps of 1/50. */
+  const levels: (typeof triangles)[] = []
   return (point) => {
-    const near = triangles.filter((corners) => {
-      const heights = corners.map(([, up]) => up - point[1])
-      return Math.min(...heights) < 0.05 && Math.max(...heights) > -0.05
-    })
-    const votes = LEVEL.filter((ray) => near.reduce((sum, triangle) => sum + crossing(point, ray, triangle), 0) > 0)
-    return votes.length >= LEVEL.length - 1
+    const level = Math.round(point[1] * 50)
+    const near = (levels[level] ??= triangles.filter(({ low, high }) => low < level / 50 && high > level / 50))
+    const isOut = (ray: Point) => near.reduce((sum, { corners }) => sum + crossing(point, ray, corners), 0) <= 0
+    let out = 0 // two votes for that are enough to stop
+    return LEVEL.every((ray) => !isOut(ray) || ++out < 2)
   }
 }
 

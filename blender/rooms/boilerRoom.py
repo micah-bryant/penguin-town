@@ -151,7 +151,7 @@ def build(m):
             m.box(0.1, 0.1, 1.24, GREEN_LIGHT)
     with m.at(-1.0, D / 2 - 0.05, 1.22):
         m.box(0.9, 0.12, 0.12, GREEN_LIGHT)
-    with m.at(-1.31, D / 2 - 0.06, turn=-24), m.at(0.3):
+    with m.at(-1.31, D / 2 - 0.06, turn=-140), m.at(0.3):
         m.box(0.58, 0.04, 1.18, GREEN)
         for k in range(4):
             with m.at(-0.2 + k * 0.135, 0.024, 0.16):

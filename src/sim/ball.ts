@@ -42,10 +42,10 @@ export function throwBall(
     if (Math.hypot(pet.x - there.x, pet.z - there.z) > 0.01) return void pet.route.push(there)
     pet.carries = true
     pet.route.push(seatFor(spot))
-    rest.pose = "clap"
+    rest.pose = "applaud"
     return
   }
-  if (rest.pose === "clap") rest.pose = "pet"
+  if (rest.pose === "applaud") rest.pose = "pet"
   if (since < ROUND) return
   if (rest.time > seconds && pet.carries) {
     // It picks up the ball for the last time, and takes it home.
