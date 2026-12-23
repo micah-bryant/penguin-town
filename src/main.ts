@@ -1,8 +1,10 @@
 import "./style.css"
 import { CHRISTMAS } from "./christmas"
+import { createForesight } from "./foresight"
 import { createVisits } from "./inside"
 import { bringToLife, GEAR_MODELS, type GearModels } from "./life"
 import { type Limb, loadModels, loadPenguin, type Model } from "./render/assets"
+import { removeOldFiles } from "./render/files"
 import { createGround } from "./render/ground"
 import { createIsland } from "./render/island"
 import { createView, setBehindAGame, type View } from "./render/scene"
@@ -101,8 +103,10 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, far
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
   const live = bringToLife(view, penguin, gear, farPenguin)
+  const foresee = createForesight()
   const drawFrame = (seconds: number) => {
     live(seconds)
+    foresee(view.controls.target, view.controls.getDistance(), seconds)
     showStats?.(seconds)
   }
   view.start(drawFrame)
@@ -124,6 +128,7 @@ async function start() {
     problem = "Something went wrong. Reloading the page may help."
     startGame(canvas, view, { models, penguin, farPenguin, gear })
     status.hidden = true
+    removeOldFiles().catch(() => {}) // they are looked for again on the next visit
   } catch (error) {
     console.error(error)
     status.textContent = `Penguin Town couldn't start. ${problem}`

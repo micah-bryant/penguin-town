@@ -35,6 +35,7 @@ const ROOM_TESTS = [
   "christmas",
   "darkRoom",
   "doorways",
+  "downloads",
   "frostyFour",
   "inside",
   "mancala",

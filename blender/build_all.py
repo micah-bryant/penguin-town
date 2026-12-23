@@ -1,9 +1,10 @@
-"""Builds the game's models into src/models, or detailed versions to look at into blender/full.
+"""Builds the game's models into src/models and packs the rooms, or builds detailed versions to look at into blender/full.
 
 blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- [--full] [name ...]
 """
 
 import importlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,7 +63,8 @@ def triangles():
 if __name__ == "__main__":
     names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     quality = "full" if "--full" in names else "web"
-    for name in [name for name in names if name != "--full"] or model_names():
+    built = [name for name in names if name != "--full"] or model_names()
+    for name in built:
         build(name, quality)
         path = OUTPUT[quality] / f"{name}.glb"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,3 +77,5 @@ if __name__ == "__main__":
         )
         compact(path)
         print(f"MODEL {name}: {triangles()} triangles")
+    if quality == "web" and any("rooms/" in name for name in built):
+        subprocess.run([HERE.parent / "scripts" / "box.sh", "npm", "run", "--silent", "pack:rooms"], check=True)

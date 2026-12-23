@@ -1,6 +1,20 @@
 import { readFileSync } from "node:fs"
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { vi } from "vitest"
+
+await MeshoptDecoder.ready
+
+/** What scripts/pack.ts does to the rooms. */
+const PACKED = "KHR_meshopt_compression"
+/** Where numbers are packed, and how. */
+interface Packed {
+  byteOffset: number
+  byteLength: number
+  byteStride: number
+  count: number
+  mode: string
+  filter?: string
+}
 
 /** The parts of a .glb file's description that the tests read. */
 export interface Gltf {
@@ -13,7 +27,7 @@ export interface Gltf {
     bufferView?: number
     byteOffset?: number
   }[]
-  bufferViews: { byteOffset?: number; byteStride?: number }[]
+  bufferViews: { byteOffset?: number; byteStride?: number; extensions?: { [PACKED]: Packed } }[]
   materials: { name: string }[]
   nodes: { name: string; mesh?: number; translation?: number[]; rotation?: number[]; scale?: number[] }[]
   meshes: { primitives: { attributes: { POSITION: number }; indices: number; material: number }[] }[]
@@ -25,13 +39,27 @@ export function readGlb(name: string): { gltf: Gltf; data: Buffer } {
   const length = file.readUInt32LE(12)
   const gltf = JSON.parse(file.toString("utf8", 20, 20 + length)) as Gltf
   // The binary chunk follows the description, after its own length and type.
-  return { gltf, data: file.subarray(20 + length + 8) }
+  const data = file.subarray(20 + length + 8)
+  return { gltf, data: gltf.bufferViews[0]!.extensions ? unpacked(gltf, data) : data }
+}
+
+/** The numbers of a packed model, each where its description says that it would be in one that isn't packed. */
+function unpacked({ bufferViews }: Gltf, data: Buffer): Buffer {
+  const parts = bufferViews.map(({ extensions }) => {
+    const { byteOffset, byteLength, byteStride, count, mode, filter } = extensions![PACKED]
+    const numbers = Buffer.alloc(count * byteStride)
+    const from = data.subarray(byteOffset, byteOffset + byteLength)
+    MeshoptDecoder.decodeGltfBuffer(numbers, count, byteStride, from, mode, filter)
+    return numbers
+  })
+  return Buffer.concat(parts)
 }
 
 /** Has the game read its models from the disk, as there is no server. */
 export const loadFromDisk = () =>
-  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(async function (this: GLTFLoader, address) {
-    return this.parseAsync(new Uint8Array(readFileSync(`.${address.replace("/penguin-town", "")}`)).buffer, "")
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
+    const path = String(address).slice(String(address).indexOf("src/models/"))
+    return new Response(new Uint8Array(readFileSync(path)))
   })
 
 export type Point = [x: number, up: number, z: number]

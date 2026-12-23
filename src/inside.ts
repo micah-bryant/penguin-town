@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { expectBehindDoors } from "./foresight"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { CrowdLayer } from "./render/crowd"
 import { addRoomParts } from "./render/roomParts"
@@ -54,7 +55,8 @@ interface Actions {
 
 /**
  * Lets the player look inside buildings, where penguins come and go.
- * Returns a function that opens one. Each room is downloaded when it is opened, unless it was the last one shown.
+ * Returns a function that opens one. Each room is downloaded when it is opened, unless it was the last one shown, was
+ * expected (see foresight.ts) or is still in the browser's storage.
  */
 export function createVisits(
   penguin: Limb[],
@@ -201,6 +203,7 @@ export function createVisits(
         draw(ready, name, visitors, still ? 0 : step)
         drawDoors(ready, places)
       })
+      expectBehindDoors(name)
     } catch (error) {
       console.error(error)
       if (visit === thisVisit) {

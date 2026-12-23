@@ -5,8 +5,8 @@ import json
 import struct
 from array import array
 
-STEPS = {"POSITION": 16384, "NORMAL": 128, "COLOR_0": 4096}
-"""Positions are rounded to 1/16384 of a tile, normals to 1/128 and colors to 1/4096."""
+STEPS = {"POSITION": 4096, "NORMAL": 64, "COLOR_0": 256}
+"""Positions are rounded to 1/4096 of a tile, normals to 1/64 and colors to 1/256."""
 NUMBERS = {"VEC3": 3, "VEC4": 4}
 
 

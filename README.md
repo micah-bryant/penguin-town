@@ -57,7 +57,7 @@ decides which. A change to something every part of the game uses runs them all, 
 
 `src/main.ts` connects the parts, `src/life.ts` runs the penguins and the snow, and `src/inside.ts` shows the rooms. `src/sim/layout.ts` lists everything that stands on the island: where, and which way it faces. `src/sim/catalog.ts` says how large each kind of thing is there beside its model, so that it is as large beside a penguin as in the original.
 
-The models are small (under 0.7 MB each), so they are stored in plain git. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
+The models are small (about 1 MB at most), so they are stored in plain git. Rooms are packed (`scripts/pack.ts`), so that they open in half the time: building one does so by itself, and `scripts/box.sh npm run pack:rooms` packs any that aren't. Git LFS is meant for much larger files, and GitHub Pages can't serve files stored with it.
 
 ### Adding or changing a building
 

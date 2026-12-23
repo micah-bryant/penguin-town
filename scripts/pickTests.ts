@@ -14,6 +14,7 @@ const ROOM_TESTS = [
   "christmas",
   "darkRoom",
   "doorways",
+  "downloads",
   "frostyFour",
   "inside",
   "mancala",
@@ -106,7 +107,7 @@ export function pickTests(changed: string[], read: (file: string) => string | un
     const spec = /^tests\/e2e\/(\w+)\.spec\.ts$/.exec(file)?.[1]
     if (spec) tests.add(spec)
     else if (UNSEEN.some((pattern) => pattern.test(file))) continue
-    // Models are found by a pattern in render/assets.ts, not imported, and a room's model only shows inside it.
+    // Models are found by a pattern in render/files.ts, not imported, and a room's model only shows inside it.
     else if (file.startsWith("src/models/rooms/")) ROOM_TESTS.forEach((test) => tests.add(test))
     // Anything else that isn't the game's code: settings, the pages, the tests' helpers, other models, the styles.
     else if (!file.startsWith("src/") || !file.endsWith(".ts") || shared.has(file)) return undefined

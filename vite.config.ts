@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config"
 // Everything the game needs is served from its own origin, so nothing else is allowed.
 const CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'", // WebAssembly unpacks the rooms, which is not an eval of script
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",

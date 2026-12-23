@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CHRISTMAS } from "../christmas"
@@ -6,6 +7,7 @@ import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms
 import { type PetStop, PLAY_FLOOR, RACING } from "../sim/pets"
 import type { Point3 } from "../sim/plan"
 import type { RoomPlan, Lane } from "../sim/visitors"
+import { download, downloadAhead, hasModel } from "./files"
 
 /** The parts of the penguin that move. Santa's suit is in parts too, which move with the body and the flippers. */
 const LIMB_NAMES = [
@@ -37,9 +39,6 @@ export interface Model {
   clock?: THREE.Matrix4
 }
 
-// Bundled like code, so addresses change with the content and browsers never mix old and new files.
-const FILES = import.meta.glob<string>("../models/**/*.glb", { query: "?url", import: "default", eager: true })
-
 /** The material names written by blender/lib.py, shared by every model. */
 const MATERIALS: Record<string, THREE.Material> = {
   body: new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide }),
@@ -57,33 +56,21 @@ const MATERIALS: Record<string, THREE.Material> = {
   tint: new THREE.MeshLambertMaterial(),
 }
 
-const loader = new GLTFLoader()
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder) // for the rooms, which scripts/pack.ts packs
 
-/** Seconds to wait before each further try at a file, since a server or a phone's connection can fail for a moment. */
-const TRY_AGAIN_AFTER = [0.5, 2]
+const read = (model: string) => download(model, (file) => loader.parseAsync(file, ""))
 
-/** Calls `fetchIt` until it works, and rejects with the last problem if it still doesn't after the last try. */
-export async function persistently<T>(fetchIt: () => Promise<T>): Promise<T> {
-  for (const seconds of TRY_AGAIN_AFTER)
-    try {
-      return await fetchIt()
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
-    }
-  return fetchIt()
-}
+/** The files of a model: its own, and at Christmas its decoration, which is a model of its own in models/holiday. */
+const filesOf = (model: string) => [model, ...(CHRISTMAS && hasModel(`holiday/${model}`) ? [`holiday/${model}`] : [])]
 
-const download = (file: string) => persistently(() => loader.loadAsync(FILES[file]!))
+/** Quietly fetches a room that the player may open next. */
+export const loadAhead = (room: RoomName) => filesOf(`rooms/${room}`).forEach(downloadAhead)
 
-/** A model, with its Christmas decoration added at Christmas. The decoration is a model of its own, in models/holiday. */
-async function loadScene(name: string): Promise<THREE.Group> {
-  const decoration = `../models/holiday/${name}.glb`
-  const [{ scene }, extra] = await Promise.all([
-    download(`../models/${name}.glb`),
-    CHRISTMAS && decoration in FILES ? download(decoration) : undefined,
-  ])
-  if (extra) scene.add(...extra.scene.children.slice())
-  return scene
+/** A model, with its Christmas decoration added at Christmas. */
+async function loadScene(model: string): Promise<THREE.Group> {
+  const [scene, decoration] = (await Promise.all(filesOf(model).map(read))).map((file) => file.scene)
+  if (decoration) scene!.add(...decoration.children.slice())
+  return scene!
 }
 
 /** Every shape inside a node, with the material that belongs to it. */

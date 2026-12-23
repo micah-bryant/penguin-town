@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { SEA_LEVEL } from "../../src/sim/coast"
@@ -299,4 +299,10 @@ test("the numbers in all models are rounded, as blender/compact.py does, so that
     )
   })
   expect(unrounded).toEqual([])
+})
+
+test("the rooms are packed, as `npm run pack:rooms` does, so that they open quickly", () => {
+  const rooms = globSync("src/models/**/rooms/*.glb")
+  expect(rooms.length).toBeGreaterThan(50)
+  expect(rooms.filter((file) => !readFileSync(file).includes("KHR_meshopt_compression"))).toEqual([])
 })

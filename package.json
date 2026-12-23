@@ -15,6 +15,7 @@
     "test": "vitest run",
     "pree2e": "npm run --silent build",
     "e2e": "playwright test",
+    "pack:rooms": "node scripts/pack.ts",
     "phone": "tsc && vite build --logLevel warn && node scripts/phone.ts"
   },
   "dependencies": {
