@@ -31,8 +31,8 @@ BELT_AT = 0.33
 def build(m):
     with m.at(scale=HEIGHT):
         # The hat sits low on the head, its fur band just above the eyes, tipped back a little.
-        with m.at(0, 0.02, 0.83, tilt=-8):
-            hat(m, radius_at(BODY_SHAPE, 0.83) * 1.08)
+        with m.at(0, 0.02, 0.845, tilt=-8):
+            hat(m, radius_at(BODY_SHAPE, 0.845) * 1.1)
         with m.limb("santa", 0, 0, 0):
             suit(m)
             beard(m)
@@ -47,7 +47,7 @@ def hat(m, r):
     """The Santa hat on the origin for a head of radius r: a red crown flopping over toward +X to a bobble, and a white
     fur band. Unlike the kit's santa_hat, the crown stays wider than the head all the way up, narrowing no faster than
     the head does, and its few flat sides on the web are pushed out to lie outside the round head."""
-    sides = m.q(24, 10)
+    sides = m.q(28, 9)  # as many as the fur band has, at the same angles, so no corner sticks out over the band
     reach = 1 / math.cos(math.pi / sides)  # each flat side touches the circle instead of cutting inside it
     # Along the spine, in hat radii: where each ring is, its radius, and how far it leans over from level (degrees).
     # The rings lean little until the top of the head and turn no faster than the spine bends after it, so they
@@ -91,7 +91,7 @@ def suit(m):
     are open tubes and sheets whose edges tuck into what is under them, as closing them would only add faces hidden
     inside the body."""
     body = outline(m)
-    sides = m.q(48, 14)  # as many as the body, at the same angles, so the coat lies over it everywhere
+    sides = m.q(48, 14)  # fewer than the body on the web, where `grow` keeps the flat sides outside it
     angles = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
     grow = m.q(0.014, 0.04)  # outside the belly patch, which lies just outside the body
 
@@ -125,17 +125,38 @@ def suit(m):
 
     # The coat: rings at the heights of the body's own outline, so it never cuts inside, up to the neckline, where it
     # turns in under the collar.
-    heights = [HEM, *(z for _, z in body if HEM + 0.02 < z < NECK_FRONT - 0.03)]
+    # It starts under the fur round the hem, which hides everything below.
+    start = HEM_TOP - 0.045
+    heights = [start, *(z for _, z in body if start + 0.02 < z < NECK_FRONT - 0.03)]
     tube([*(ring(z, angles) for z in heights), ring(neck, angles), ring(lambda a: neck(a) + 0.012, angles, -grow - 0.015)], COAT)
 
     # The fur round the collar: on top of the coat's edge, rolling over into the body.
     fur = 0.035
-    collar = [(-0.045, -0.004), (-0.03, 0.75), (-0.01, 1), (0.008, 0.7), (0.016, -grow * 0.6)]
-    tube([ring(lambda a, dz=dz: neck(a) + dz, angles, lambda a, share=share: fur * share * lumps(a)) for dz, share in collar], FUR)
 
-    # The fur round the hem: thick and rounded, from the bottom of the coat to well up its side.
-    hem = [(HEM, 0.004), (HEM + 0.03, 0.75), (HEM + 0.07, 1), (HEM_TOP - 0.05, 1), (HEM_TOP - 0.018, 0.7), (HEM_TOP, -0.004)]
-    tube([ring(z, angles, lambda a, share=share: 0.065 * share * lumps(a)) for z, share in hem], FUR)
+    def thin(a):  # thinner on the shoulders, or it comes through the sleeves
+        return 1 - 0.5 * math.cos(a) ** 8
+
+    collar = [(-0.045, -0.004), (-0.03, 0.75), (-0.01, 1), (0.008, 0.7), (0.016, -grow * 0.6)]
+    tube(
+        [
+            ring(lambda a, dz=dz: neck(a) + dz, angles, lambda a, share=share: fur * share * lumps(a) * (thin(a) if share > 0 else 1))
+            for dz, share in collar
+        ],
+        FUR,
+    )
+
+    # The fur round the hem: thick and rounded, from inside the body, so that nothing is open when Santa lies down, to well
+    # up the coat's side.
+    hem = [
+        (HEM + 0.045, -0.06 / 0.065),
+        (HEM, 0.004),
+        (HEM + 0.03, 0.75),
+        (HEM + 0.07, 1),
+        (HEM_TOP - 0.05, 1),
+        (HEM_TOP - 0.018, 0.7),
+        (HEM_TOP, -0.004),
+    ]
+    tube([ring(z, angles, lambda a, share=share: 0.065 * share * (lumps(a) if share > 0 else 1)) for z, share in hem], FUR)
 
     # The fur down the front, from inside the hem to inside the collar: thickest in the middle and rounded at its edges.
     front = -math.pi / 2
@@ -176,10 +197,10 @@ def beard(m):
         # Sunk into the fur's surface, where it curves back toward the sides.
         surface = -SQUASH * math.sqrt(radius_at(BODY_SHAPE, z) ** 2 - x**2) - 0.06
         with m.at(x, surface - r * scale[1] * 0.25, z):
-            m.ball(r, FUR, scale=scale, sides=m.q(16, 7))
-    # A moustache across the bottom of the beak.
+            m.ball(r, FUR, scale=scale, sides=m.q(16, 6))
+    # A moustache that comes out from under the beak on both sides.
     for side in (-1, 1):
-        with m.at(side * 0.06, -radius_at(BODY_SHAPE, 0.62) * SQUASH - 0.1, 0.625, lean=side * -15):
+        with m.at(side * 0.1, -radius_at(BODY_SHAPE, 0.6) * SQUASH - 0.095, 0.635, lean=side * -20):
             m.ball(0.06, FUR_SHADE, scale=(1.3, 0.6, 0.6), sides=m.q(14, 5))
 
 

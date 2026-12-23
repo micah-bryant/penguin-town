@@ -15,6 +15,7 @@ function describeModel(name: string) {
   return {
     triangles: parts.reduce((sum, part) => sum + accessors[part.indices]!.count / 3, 0),
     nodes: nodes.map((node) => node.name),
+    joints: nodes.map((node) => node.translation),
     materials: parts.map((part) => materials[part.material]!.name),
     reachX: Math.max(-edge(0, "min"), edge(0, "max")),
     reachZ: Math.max(-edge(2, "min"), edge(2, "max")),
@@ -89,7 +90,8 @@ test.each(DECORATED)("the Christmas decoration of %s goes with a model and stays
   const { triangles, materials, nodes } = describeModel(`holiday/${name}`)
   // There can be dozens of igloos, lamp posts, snowmen and trees, but only one of each landmark and place.
   const many = ["igloo", "lampPost", "snowman", "pineTree"].includes(name)
-  const budget = name === "penguin" ? 1800 : name.startsWith("rooms/") ? 2500 : many ? 300 : 3000
+  const budget =
+    name === "penguin" ? 1800 : name.startsWith("rooms/") ? 2500 : many ? 300 : name === "penguinFar" ? 100 : 3000
   expect(triangles).toBeLessThanOrEqual(budget)
   for (const material of materials) expect(["body", "glow"]).toContain(material)
   // A room reads its doors and the places for penguins from names like "door_attic-1": a decoration adds none.
@@ -129,6 +131,20 @@ test("every penguin's Santa hat covers the top of its head", () => {
   // The band sits snug, a little into the head, so some of its corners are inside it.
   const body = trianglesOf("penguin", "penguin")
   expect(band.flat().some((point) => isInside(point, body))).toBe(true)
+})
+
+/** How high the body of a penguin reaches, without its limbs. */
+const topOf = (penguin: string) =>
+  Math.max(...trianglesOf(penguin, penguin).flatMap((each) => each.map(([, up]) => up)))
+
+test("the simple penguin is as large as the whole one, moves by the same joints, and has a quarter of the faces", () => {
+  const [near, far] = [describeModel("penguin"), describeModel("penguinFar")]
+  expect(far.nodes.toSorted()).toEqual(near.nodes.map((node) => (node === "penguin" ? "penguinFar" : node)).toSorted())
+  expect(far.materials.toSorted()).toEqual(near.materials.toSorted())
+  expect(far.joints).toEqual(near.joints)
+  expect(topOf("penguinFar")).toBeCloseTo(topOf("penguin"), 2)
+  expect(far.reachX).toBeCloseTo(near.reachX, 2)
+  expect(far.triangles).toBeLessThan(near.triangles / 4)
 })
 
 test("the penguin has feathers that take its color, and limbs that can move", () => {

@@ -85,3 +85,16 @@ test("a penguin's feathers cast its shadow, and what lies close on them doesn't"
   const layer = new PenguinLayer([plain, limb("penguin"), limb("leftFoot")], 1, () => 1)
   expect(layer.group.children.map(({ castShadow }) => castShadow)).toEqual([true, false, false])
 })
+
+test("a penguin far away is drawn from the simple limbs instead, but Santa always whole", () => {
+  const draws = [0.5, 0.01] // the second one is Santa
+  const layer = new PenguinLayer([limb("penguin"), limb("santa")], 2, () => draws.shift()!, [limb("penguin")])
+  const drawn = (isFar: boolean) => {
+    layer.clear()
+    for (const i of [0, 1]) layer.place(i, { x: i, y: 0, z: 0, heading: 0 }, "stand", 0, 0, true, isFar)
+    layer.show()
+    return (layer.group.children as THREE.InstancedMesh[]).map(({ count }) => count)
+  }
+  expect(drawn(false)).toEqual([2, 1, 0])
+  expect(drawn(true)).toEqual([1, 1, 1])
+})

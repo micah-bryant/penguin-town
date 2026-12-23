@@ -1,6 +1,5 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { PENGUINS } from "../../src/life"
 import { rideAt } from "../../src/sim/boat"
 import { beyondSnow } from "../../src/sim/coast"
 import { PLAY_SPOTS } from "../../src/sim/layout"
@@ -92,6 +91,35 @@ test("every penguin in view is drawn, also once the view has moved on, and few o
   }
 })
 
-test("when nothing moves all penguins are drawn, as that is only done once", () => {
-  expect(startLife(lookFromAbove(0), true).penguins.count).toBe(PENGUINS)
+/** How far those drawn are from a camera in the middle of the island. */
+const awayFrom = (mesh: THREE.InstancedMesh) => drawn(mesh).map((at) => at.length())
+
+test("penguins far from the camera are drawn simply and the others whole, and on a dense screen from farther", () => {
+  const { penguins, farPenguins } = startLife(undefined, false, true)
+  const [near, far] = [awayFrom(penguins), awayFrom(farPenguins)]
+  expect(near.length).toBeGreaterThan(0)
+  expect(far.length).toBeGreaterThan(0)
+  expect(Math.max(...near)).toBeLessThan(Math.min(...far) + 0.5) // a pose can lift them a little
+  expect(startLife(undefined, false, true, 1800).farPenguins.count).toBeLessThan(far.length / 2)
+})
+
+test("when nothing moves, penguins stay as they are, and as the view goes on, those then in it are drawn, whole from close by", () => {
+  const camera = lookFromAbove(0)
+  const { advance, penguins, farPenguins } = startLife(camera, true, true, 1800)
+  const first = drawn(penguins).map((at) => at.toArray())
+  expect(first.length).toBeGreaterThan(0)
+  advance(3)
+  expect(drawn(penguins).map((at) => at.toArray())).toEqual(first)
+  lookFromAbove(10, camera)
+  advance(3)
+  expect(penguins.count).toBeGreaterThan(0)
+  for (const at of drawn(penguins)) expect(Math.abs(at.x - 10)).toBeLessThan(7.1)
+  expect(farPenguins.count).toBe(0)
+  camera.position.y = 300 // far up, where the same are simple
+  camera.far = 400
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  const count = penguins.count
+  advance(3)
+  expect([penguins.count, farPenguins.count]).toEqual([0, count])
 })

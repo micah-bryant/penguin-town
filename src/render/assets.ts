@@ -127,14 +127,14 @@ function toModel(scene: THREE.Group): Model {
 
 const loadModel = async (name: string) => toModel(await loadScene(name))
 
-/** The penguin, in separate limbs so that poses can move them. */
-export async function loadPenguin(): Promise<Limb[]> {
+/** The penguin, or the simple one for far away, in separate limbs so that poses can move them. */
+export async function loadPenguin(model: "penguin" | "penguinFar" = "penguin"): Promise<Limb[]> {
   const limbs = new Map<LimbName, { joint: THREE.Vector3; parts: ReturnType<typeof partsOf> }>()
-  for (const node of (await loadScene("penguin")).children) {
+  for (const node of (await loadScene(model)).children) {
     // What a Christmas decoration adds to the penguin itself, such as its hat, is part of its body.
-    const name = isLimbName(node.name) ? node.name : "penguin"
-    if (!limbs.has(name)) limbs.set(name, { joint: node.position, parts: [] })
-    limbs.get(name)!.parts.push(...partsOf(node))
+    const limb = isLimbName(node.name) ? node.name : "penguin"
+    if (!limbs.has(limb)) limbs.set(limb, { joint: node.position, parts: [] })
+    limbs.get(limb)!.parts.push(...partsOf(node))
   }
   return [...limbs].flatMap(([name, { joint, parts }]) =>
     byMaterial(parts).map(({ geometry, material }) => ({ name, joint, geometry, material })),

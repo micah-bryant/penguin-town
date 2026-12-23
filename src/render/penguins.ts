@@ -113,20 +113,28 @@ const SANTA_CHANCE = 1 / 50
 /**
  * Draws a crowd of penguins in a few draw calls. Call `clear`, then `place` for each one to be seen, then `show`. Each
  * keeps its color as long as it keeps its number. At Christmas some numbers are Santa, chosen at the start: the parts of
- * his suit are drawn for those alone, so nobody else pays for them.
+ * his suit are drawn for those alone, so nobody else pays for them. Those far away can be drawn from simpler limbs.
  */
 export class PenguinLayer {
   readonly group = new THREE.Group()
-  /** `onlySantas` for the parts of Santa's suit. */
-  readonly #limbs: { name: LimbName; joint: THREE.Vector3; mesh: THREE.InstancedMesh; onlySantas: boolean }[]
+  /** `onlySantas` for the parts of Santa's suit, and `isFar` for the limbs of those far away. */
+  readonly #limbs: {
+    name: LimbName
+    joint: THREE.Vector3
+    mesh: THREE.InstancedMesh
+    onlySantas: boolean
+    isFar: boolean
+  }[]
   /** Where each one faces and how it holds itself right now, which follows its pose with a slight delay. */
   #now: (Stance & { facing: number })[] = []
   readonly #santas = new Set<number>()
 
   /** `random` decides who is Santa. */
-  constructor(limbs: readonly Limb[], most: number, random = Math.random) {
-    for (let i = 0; i < most; i++) if (random() < SANTA_CHANCE) this.#santas.add(i)
-    this.#limbs = limbs.map(({ name, joint, geometry, material }) => {
+  constructor(limbs: readonly Limb[], most: number, random = Math.random, farLimbs: readonly Limb[] = []) {
+    // Only at Christmas is there a suit to wear.
+    const hasSuit = limbs.some(({ name }) => name === "santa")
+    for (let i = 0; i < most; i++) if (hasSuit && random() < SANTA_CHANCE) this.#santas.add(i)
+    this.#limbs = [...limbs, ...farLimbs].map(({ name, joint, geometry, material }, k) => {
       const onlySantas = name.startsWith("santa")
       const mesh = new THREE.InstancedMesh(geometry, material, onlySantas ? this.#santas.size : most)
       // The model leaves the feathers uncolored, so each penguin gets its own. Setting one makes the list that holds them all.
@@ -135,7 +143,7 @@ export class PenguinLayer {
       mesh.castShadow = !material.vertexColors || name === "santa"
       mesh.frustumCulled = false // they roam, so a fixed outline would be wrong
       mesh.count = 0
-      return { name, joint, mesh, onlySantas }
+      return { name, joint, mesh, onlySantas, isFar: k >= limbs.length }
     })
     this.group.add(...this.#limbs.map(({ mesh }) => mesh))
   }
@@ -151,7 +159,7 @@ export class PenguinLayer {
 
   /**
    * Puts one penguin somewhere. `time` is how long it has held the pose, and `seconds` how long since the last frame.
-   * One that is not `inView` goes on moving, but isn't drawn.
+   * One that is not `inView` goes on moving, but isn't drawn. Santa is never `far`, so that his suit goes with him.
    */
   place(
     i: number,
@@ -160,6 +168,7 @@ export class PenguinLayer {
     time: number,
     seconds: number,
     inView: boolean = true,
+    far: boolean = false,
   ) {
     Object.assign(goal, STANDING)
     POSES[pose](time, goal)
@@ -175,8 +184,8 @@ export class PenguinLayer {
     if (tilt) whole.compose(position, rotation.premultiply(tilt), scale)
     compose(body, 0, now.lift, 0, now.bow, 0, -now.lean, 1 + now.stretch).premultiply(whole)
     const isSanta = this.#santas.has(i)
-    for (const { name, joint, mesh, onlySantas } of this.#limbs) {
-      if ((onlySantas && !isSanta) || !hasRoom(mesh)) continue
+    for (const { name, joint, mesh, onlySantas, isFar } of this.#limbs) {
+      if (isFar !== (far && !isSanta) || (onlySantas && !isSanta) || !hasRoom(mesh)) continue
       LIMBS[name](now, joint)
       if (mesh.instanceColor) mesh.setColorAt(mesh.count, FEATHERS[i % FEATHERS.length]!)
       mesh.setMatrixAt(mesh.count++, matrix)

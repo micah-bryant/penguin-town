@@ -34,10 +34,11 @@ const fixChance = (page: Page) =>
 
 // Christmas costs a little more: glowing lights where some buildings and the pine trees had none, Santa's suit while
 // a Santa is about, and decorations on everything.
+// The calls grow by nine once penguins near by are drawn whole and those far away simply; at Christmas, Santa always is whole.
 // Close above what is drawn now, to catch growth that nobody meant. Pets are the costliest for their size, at 1,200 each.
 const BUDGETS = [
-  { christmas: "off", calls: 42, triangles: 540_000 },
-  { christmas: "on", calls: 46, triangles: 710_000 },
+  { christmas: "off", calls: 42, triangles: 420_000 },
+  { christmas: "on", calls: 54, triangles: 580_000 },
 ]
 
 for (const { christmas, calls: mostCalls, triangles: mostTriangles } of BUDGETS)

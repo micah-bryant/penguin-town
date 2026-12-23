@@ -89,7 +89,7 @@ function lieBack(stance: Stance) {
 
 /** One flipper up beside the head, wagging. */
 function wave(t: number, start: number, end: number): number {
-  return t > start && t < end ? 1.5 + Math.sin((t - start) * FULL_TURN * 4) * 0.3 : 0
+  return t > start && t < end ? 1.4 + Math.sin((t - start) * FULL_TURN * 4) * 0.25 : 0
 }
 
 /** The dance from the original game: a waddling turn, two big circles, a wave on each side and two bows. */
@@ -114,6 +114,7 @@ function dance(time: number, stance: Stance) {
     const left = during(t, 6.8, 7.3)
     stance.turn = right * 0.8 - left * 0.8 - during(t, 7.4, 8) * 2.7
     stance.bow = stance.leftForward = stance.rightForward = (right + left) * 1.25 // flippers hang to the floor
+    stance.lift = (right + left) * 0.1 // or its belly and bill are in it
   }
 }
 
@@ -122,6 +123,7 @@ function throwSnowball(time: number, stance: Stance) {
   const t = time % THROW_SECONDS
   if (t < 0.7) {
     stance.bow = 1.25
+    stance.lift = 0.1 // or its belly and bill are in the snow
     stance.leftForward = 1.25
   } else if (t < RELEASE - 0.1) {
     stance.bow = -0.1
@@ -206,7 +208,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.lean = Math.sin(time * 2.3) * 0.08
     stance.leftForward = 0.9 * (1 - cheer)
     stance.rightForward = 0.9
-    stance.leftOut = 0.35 + cheer * (1.75 + Math.sin(time * 14) * 0.25)
+    stance.leftOut = 0.35 + cheer * (1.3 + Math.sin(time * 14) * 0.15)
     stance.rightOut = 0.35
   },
   wave(time, stance) {
@@ -395,7 +397,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   /** Hopping with the stick held up in both flippers. */
   celebrate(time, stance) {
     stance.lift = Math.abs(Math.sin(time * 9)) * 0.09
-    stance.leftOut = stance.rightOut = 2.2
+    stance.leftOut = stance.rightOut = 1.75 // any higher, and they go through a Santa hat
     stance.leftToes = stance.rightToes = 0.3
     stance.lean = Math.sin(time * 4.5) * 0.1
   },
@@ -415,7 +417,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.lift += up * 0.12
     stance.leftToes = stance.rightToes = 1.2 * (1 - up)
     stance.leftStep = stance.rightStep = 0.1 * (1 - up)
-    stance.leftOut = stance.rightOut = 0.15 + up * 2.1
+    stance.leftOut = stance.rightOut = 0.15 + up * 1.6
   },
   /** Talking away, a flipper going. */
   talk(time, stance) {
@@ -426,7 +428,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Showing visitors round with a flag held up, pointing here and there. */
   guide(time, stance) {
-    stance.leftOut = 2.1 + Math.sin(time * 6) * 0.15
+    stance.leftOut = 1.7 + Math.sin(time * 6) * 0.1
     const t = time % 6
     stance.rightForward = during(t, 0, 2.5) * 1.5
     stance.rightOut = during(t, 3, 5.5) * 1.6

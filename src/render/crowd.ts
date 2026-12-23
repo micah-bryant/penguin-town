@@ -17,6 +17,8 @@ const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
 const CHAIR = { ahead: -0.04, up: 0 }
 const UNDERFOOT = { ahead: 0, up: 0 }
 const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
+/** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
+const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** On edge under the left flipper, with its wheels to the body. */
 const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
@@ -41,6 +43,8 @@ interface CrowdSize {
 interface Sight {
   /** Whether something there is in the picture. All of them are when left out. */
   isInView?: (where: Place) => boolean
+  /** Whether a penguin there is so far away that a simple one does. */
+  isFar?: (where: Place) => boolean
   /** Moves a penguin whose seat goes somewhere. */
   carry?: (where: Place, part: NonNullable<Stay["aboard"]>) => void
 }
@@ -75,13 +79,14 @@ export class CrowdLayer {
   /** How high a pet is over the place it is at, filled in the same way. */
   readonly #hopping = { ahead: 0, up: 0 }
 
-  /** Takes the models of the pet and of all gear that is used there. */
+  /** Takes the models of the pet and of all gear that is used there, and simpler limbs where penguins can be far away. */
   constructor(
     limbs: readonly Limb[],
     { pet, petGrumpy, petToothy, ...gear }: PetModels & Partial<Record<GearModel, Model>>,
     { penguins, pets, bits }: CrowdSize,
+    farLimbs?: readonly Limb[],
   ) {
-    this.#penguins = new PenguinLayer(limbs, penguins)
+    this.#penguins = new PenguinLayer(limbs, penguins, Math.random, farLimbs)
     this.bits = new Bits(bits)
     this.#pets = new PetLayer({ pet, petGrumpy, petToothy }, pets)
     for (const [name, model] of Object.entries(gear) as [GearModel, Model][])
@@ -110,7 +115,7 @@ export class CrowdLayer {
     this.#penguins.forget()
   }
 
-  draw(cast: Cast, seconds: number, { isInView, carry }: Sight = {}) {
+  draw(cast: Cast, seconds: number, { isInView, isFar, carry }: Sight = {}) {
     this.#clock += seconds
     for (const pet of cast.residents.values()) this.#addPet(pet)
     for (const trace of cast.traces.values())
@@ -130,7 +135,7 @@ export class CrowdLayer {
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
       if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
-      this.#penguins.place(i, where, pose, time, seconds, isSeen)
+      this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where))
       addHeld(this.bits, pose, time, where, stay?.color)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw") addSnowball(this.bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
@@ -172,7 +177,7 @@ export class CrowdLayer {
     // Whole in its flippers on the way, and then before it on the table, where it gets less.
     pizza: (pose, time, { stay }) => {
       const slices = this.prop("pizzaSlice")
-      if (pose === "walk") addPizza(slices, this.#where, IN_FLIPPER, 0)
+      if (pose === "walk") addPizza(slices, this.#where, PIZZA_IN_FLIPPER, 0)
       else addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
     },
     // The pose of drinking has a mug of its own, which goes up and down.

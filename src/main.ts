@@ -52,11 +52,12 @@ function joinFromLink(tableGames: Record<string, { join(code: string): void }>) 
 interface Downloads {
   models: Record<ThingType, Model>
   penguin: Limb[]
+  farPenguin: Limb[]
   /** What penguins outdoors have with them. */
   gear: GearModels
 }
 
-function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gear }: Downloads) {
+function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, farPenguin, gear }: Downloads) {
   view.scene.add(createIsland(), createGround(), createTown(models))
   const music = CHRISTMAS ? createChristmasMusic() : undefined
   const musicControls = music && createMusicControls(music)
@@ -99,7 +100,7 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, gea
   createDoorways(canvas, createPicker(models, view.camera, canvas), goInside)
 
   const showStats = new URLSearchParams(location.search).has("stats") ? createStats(view.renderer) : undefined
-  const live = bringToLife(view, penguin, gear)
+  const live = bringToLife(view, penguin, gear, farPenguin)
   const drawFrame = (seconds: number) => {
     live(seconds)
     showStats?.(seconds)
@@ -114,9 +115,14 @@ async function start() {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
     const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 130], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
-    const [models, penguin, gear] = await Promise.all([loadModels(STANDING), loadPenguin(), loadModels(GEAR_MODELS)])
+    const [models, penguin, farPenguin, gear] = await Promise.all([
+      loadModels(STANDING),
+      loadPenguin(),
+      loadPenguin("penguinFar"),
+      loadModels(GEAR_MODELS),
+    ])
     problem = "Something went wrong. Reloading the page may help."
-    startGame(canvas, view, { models, penguin, gear })
+    startGame(canvas, view, { models, penguin, farPenguin, gear })
     status.hidden = true
   } catch (error) {
     console.error(error)

@@ -48,6 +48,8 @@ class Model:
         """Marked places, as (kind, matrix): where penguins walk and what they do there."""
         self.flare = 0
         """How much wider everything gets per unit of height, for a cartoon look."""
+        self.seen_from_below = False
+        """Keeps the faces that point down, which the web version leaves out of what stands on the ground."""
         self.stretch = 1
         """Scales the finished height."""
 
@@ -390,7 +392,7 @@ class Model:
 
     def finish(self, name):
         """Turns everything made so far into an object in the scene, with its limbs and places beside it."""
-        if not self.full:  # nobody looks up from below the ground
+        if not self.full and not self.seen_from_below:  # nobody looks up from below the ground
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
         for v in self.bm.verts:

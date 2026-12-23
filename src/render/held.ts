@@ -184,7 +184,7 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
     }
     const turning = Math.min(1, (time % 6) / 0.7) * Math.PI
     if (turning < Math.PI)
-      bits.add("box", PAPER, Math.cos(turning) * 0.06, 0.25, 0.23, 0.13, 0.006, 0.17, tipped, 0, turning)
+      bits.add("box", PAPER, Math.cos(turning) * 0.06, 0.262, 0.25, 0.13, 0.006, 0.12, tipped, 0, turning) // clear of the bill
   },
   dig(bits, time, _, color = SHADE) {
     const load = digging(time)

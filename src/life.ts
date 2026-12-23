@@ -13,6 +13,11 @@ import { heightAt, isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
 import { Walkers } from "./sim/walkers"
 
 export const PENGUINS = 175
+/**
+ * From how many tiles away penguins are drawn simply, for each dot that the picture is high: from there they are about 25
+ * dots high on every screen. That is 26 tiles in a picture 900 dots high, and about 48 on a phone with a dense screen.
+ */
+const FAR = 26 / 900
 /** How far penguins stroll from the middle of the island: past every coast. */
 export const REACH = 42
 /** How much better than snow the ways and pavements are to walk on. */
@@ -28,12 +33,17 @@ export type GearModels = Record<(typeof GEAR_MODELS)[number], Model>
 
 /**
  * Everything that only makes the island feel alive: strolling penguins and their pets, and falling snow.
- * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
+ * Returns a function to call before each picture. With reduced motion, penguins stand still and the rest is left out.
  */
-export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: GearModels) {
+export function bringToLife(
+  { scene, camera, renderer }: View,
+  penguin: Limb[],
+  gear: GearModels,
+  farPenguin: Limb[] = [],
+) {
   const walkers = new Walkers(REACH, appeal, heightAt)
   const { speedboat, ...held } = gear
-  const crowd = new CrowdLayer(penguin, held, { penguins: PENGUINS, pets: MOST_PETS, bits: MOST_BITS })
+  const crowd = new CrowdLayer(penguin, held, { penguins: PENGUINS, pets: MOST_PETS, bits: MOST_BITS }, farPenguin)
   const boat = new BoatLayer(
     speedboat,
     TOWN.find(({ type }) => type === "dock")!,
@@ -47,29 +57,28 @@ export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: Gear
   const at = new THREE.Vector3()
   /** The space round the penguin being drawn, its shadow included. */
   const around = new THREE.Sphere()
-  /** When nothing moves they are all drawn once, wherever the view goes after that. */
   const isInView = ({ x, y, z }: Place) => {
-    if (isStill) return true
     around.set(at.set(x, y, z), 1.5 + 1.3 * y) // the higher up, the farther off its shadow falls
     return sight.intersectsSphere(around)
   }
+  const isFar = ({ x, y, z }: Place) =>
+    farPenguin.length > 0 && camera.position.distanceTo(at.set(x, y, z)) > FAR * renderer.domElement.height
   const carry = boat.carry.bind(boat)
 
   const drawPenguins = (seconds: number) => {
     crowd.clear()
-    if (!isStill)
-      sight.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    sight.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     boat.draw(crowd.bits, crowd.prop("tube"), walkers.sailing)
     if (walkers.puck) addPuck(crowd.bits, walkers.puck)
-    crowd.draw(walkers, seconds, { isInView, carry })
+    crowd.draw(walkers, seconds, { isInView, isFar, carry })
     crowd.show()
   }
 
   const rink = TOWN.find(({ type }) => type === "iceRink")
   walkers.settle(PENGUINS, hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo), RIDE_SECONDS, rink)
   drawPenguins(0)
-
-  if (isStill) return () => {}
+  // Nobody moves then, but the view does, and with it who is in it and who is far away.
+  if (isStill) return () => drawPenguins(0)
 
   const { snow, fall } = createSnowfall()
   scene.add(snow)
