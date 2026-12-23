@@ -136,6 +136,10 @@ class Model:
         for point in points:
             self.spot(f"stairs_{name}", *point)
 
+    def side_way(self, name, *points):
+        """A way that leads off the aisle on the floor, to places that can't be reached straight from it."""
+        self.stairs(name, *points)
+
     def lane(self, name, start, near, far, out):
         """A lane of a pool: where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far
         one. Each has a name of its own. Its start is also the place where a penguin can swim `lengths`."""

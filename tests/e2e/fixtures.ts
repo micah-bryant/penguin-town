@@ -1,5 +1,9 @@
 import { expect, type Page, test as base } from "@playwright/test"
 
+const IS_LIVE = Boolean(process.env.BASE_URL)
+/** What a server answers that can't send a file right now. */
+const BUSY = 503
+
 /** The page counts as loaded before the models have arrived, so this waits for the game itself. */
 export async function waitForGame(page: Page) {
   await page.getByText("Getting the island ready").waitFor({ state: "hidden" })
@@ -20,14 +24,22 @@ function outOfSeason(url: string) {
 
 /**
  * Playwright's test, except that opening the page turns Christmas off unless the address says otherwise, opening or
- * reloading it waits for the game to start, and any error in the browser fails the test.
+ * reloading it waits for the game to start, and any error in the browser fails the test. Right after a release, the live
+ * site now and then refuses a file for a moment, which is no error if the game asks again and gets it.
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
     const problems: string[] = []
     page.on("pageerror", (error) => problems.push(String(error)))
+    /** The files that were refused and haven't come since. */
+    const missing = new Set<string>()
+    page.on("response", (response) => {
+      if (response.status() === BUSY) missing.add(response.url())
+      else missing.delete(response.url())
+    })
     page.on("console", (message) => {
-      if (message.type() === "error") problems.push(message.text())
+      const isRefusal = IS_LIVE && message.text().includes(`status of ${BUSY}`)
+      if (message.type() === "error" && !isRefusal) problems.push(message.text())
     })
     const { goto, reload } = page
     page.goto = async (url, ...rest) => {
@@ -41,7 +53,7 @@ export const test = base.extend({
       return response
     }
     await use(page)
-    expect(problems).toEqual([])
+    expect([...problems, ...missing]).toEqual([])
   },
 })
 

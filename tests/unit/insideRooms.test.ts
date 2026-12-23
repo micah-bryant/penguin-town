@@ -15,6 +15,7 @@ import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
+import { LESSON } from "../../src/sim/lessons"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 
@@ -597,4 +598,102 @@ test("in the Pizza Parlor, nobody walks through the round tables or stops in one
     }
   })
   expect([...inside]).toEqual([])
+})
+
+test("in the School, pupils raise a flipper when asked, one answers, all clap, and a paper plane flies behind the teacher's back", async () => {
+  const { plan } = await loadRoom("school")
+  const visitors = new Visitors(plan, ROOMS.school!)
+  const teacher = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("teach"))!
+  /** What teacher and pupils were seen doing in each part of a lesson, and how many answered or threw at a time. */
+  const seen = new Map<string, Set<string>>()
+  const [answers, planes, leaves]: [number[], number[], number[]] = [[], [], []]
+  /** Who answered or threw in each lesson. */
+  const who = new Map<string, Set<Walker>>()
+  const sitting = new Set<Walker>()
+  const see = (part: string, pose: string) => seen.set(part, (seen.get(part) ?? new Set()).add(pose))
+  watch(visitors, 1800, () => {
+    const now = visitors.clock % LESSON.ends
+    const parts = Object.entries(LESSON).filter(([, begins]) => begins <= now)
+    const part = parts.at(-1)![0]
+    const pupils = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("study"))
+    for (const pupil of sitting) if (!pupils.includes(pupil) && sitting.delete(pupil)) leaves.push(now)
+    see(`teacher ${part}`, teacher.rest!.pose)
+    for (const pupil of pupils) {
+      sitting.add(pupil)
+      see(part, pupil.rest!.pose)
+    }
+    const wereThere = pupils.some(({ rest }) => rest!.time > now - LESSON.listens + STEP)
+    const doing = (pose: string) => {
+      const all = pupils.filter(({ rest }) => rest!.pose === pose)
+      const key = `${pose} ${Math.floor(visitors.clock / LESSON.ends)}`
+      for (const each of all) who.set(key, (who.get(key) ?? new Set()).add(each))
+      return all.length
+    }
+    if (part === "listens" && wereThere) answers.push(doing("answer"))
+    if (part === "plane" && wereThere) planes.push(doing("plane"))
+  })
+  const poses = Object.fromEntries([...seen].map(([part, all]) => [part, [...all].toSorted().join(" ")]))
+  expect(poses).toEqual({
+    explains: "write",
+    asks: "raise",
+    listens: "answer sit",
+    praises: "clap",
+    writes: "write",
+    plane: "plane write",
+    innocent: "write",
+    "teacher explains": "lecture",
+    "teacher asks": "ask",
+    "teacher listens": "ask",
+    "teacher praises": "lecture",
+    "teacher writes": "chalk",
+    "teacher plane": "chalk",
+    "teacher innocent": "chalk",
+  })
+  expect(new Set([...answers, ...planes])).toEqual(new Set([1]))
+  expect([...who.values()].filter(({ size }) => size > 1)).toEqual([]) // the same one all the time
+  expect(leaves.length).toBeGreaterThan(20)
+  expect(Math.max(...leaves)).toBeLessThan(6.5) // right after the end of a lesson
+})
+
+test("a paper plane flies forward from the thrower's flipper, down to the floor, and lies there", async () => {
+  const { plan } = await loadRoom("school")
+  const visitors = new Visitors(plan, ROOMS.school!)
+  /** How far ahead of the thrower and how high it is, picture by picture of one throw. */
+  const flight: { ahead: number; up: number }[] = []
+  const at = { x: 0, y: 0, z: 0 }
+  watch(visitors, 2 * LESSON.ends, () => {
+    const thrower = visitors.all.find(({ rest }) => rest?.pose === "plane")
+    if (!thrower || visitors.clock > LESSON.ends + 1) return
+    const bits = new Bits(20)
+    visitors.locate(thrower, at)
+    // As high as it is, on its chair, but in the middle and straight ahead, which makes it easier to measure.
+    const place = { x: 0, y: at.y, z: 0, heading: 0 }
+    addHeld(bits, "plane", visitors.clock - currentStep(thrower)!.stay!.offset!, place)
+    const [wing, ...others] = bits.meshes.flatMap(drawn)
+    expect(others).toHaveLength(2)
+    flight.push({ ahead: wing!.z, up: wing!.y })
+  })
+  expect(flight[0]!.ahead).toBeLessThan(0.3)
+  expect(flight[0]!.up).toBeGreaterThan(0.4)
+  for (const [i, { ahead }] of flight.slice(1).entries()) expect(ahead).toBeGreaterThanOrEqual(flight[i]!.ahead)
+  expect(flight.at(-1)!.ahead).toBeGreaterThan(2)
+  expect(flight.at(-1)!.up).toBeLessThan(0.05)
+})
+
+test("in the School, nobody walks through the back wall beside the door, or through the half wall", async () => {
+  const { plan } = await loadRoom("school")
+  const visitors = new Visitors(plan, ROOMS.school!)
+  const [door, scale] = [plan.aisle[1]!, 1.55]
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      visitors.locate(walker, at)
+      // Farther back they come and go outside.
+      const isInTheWall = at.z < -2.2 * scale && at.z > door.z + 0.1 && Math.abs(at.x - door.x) > 0.5
+      const isInTheHalfWall = Math.abs(at.x - 0.95 * scale) < 0.1 && at.z < -1.2 * scale && at.z > -2.2 * scale
+      if (isInTheWall || isInTheHalfWall) wrong.add(walker.outing!.hangout.key)
+    }
+  })
+  expect([...wrong]).toEqual([])
 })

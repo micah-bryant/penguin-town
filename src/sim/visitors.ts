@@ -2,6 +2,7 @@ import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, sta
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { teach } from "./lessons"
 import { type Floor, nearest, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -26,7 +27,10 @@ export interface RoomPlan extends Floor {
 export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 
 /** What goes on in a room. */
-type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasWaiter">
+type Rules = Pick<
+  RoomEntry,
+  "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasLessons" | "hasWaiter"
+>
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
  * for that, stairs, the lanes of a pool, and tables to walk around. */
@@ -77,7 +81,7 @@ export class Visitors extends Cast {
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays of those who have found company. */
   readonly #accompanied = new WeakSet<Rest>()
-  /** The stays at a concert of which it is known how long they last. */
+  /** The stays at a concert or in a lesson of which it is known how long they last. */
   readonly #knowsWhen = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
@@ -131,6 +135,7 @@ export class Visitors extends Cast {
     super.advance(seconds)
     this.#pairUp()
     this.#perform()
+    if (this.#room.hasLessons) teach(this.clock, this.#spots, this.#knowsWhen)
     this.#race()
     this.#serve()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without

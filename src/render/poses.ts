@@ -181,6 +181,13 @@ export function dueling(time: number): { t: number; card: Element; isWinner: boo
   return { t, card, isWinner, bow: 0.05 + Math.sin(t * 2) * 0.02 + during(t, 5.1, 6) * 0.5 - fall }
 }
 
+/** How far a paper plane has been swung forward, 0 to 1, whether it has left the flipper, and how far it has flown, 0 to 1. */
+export const flying = (time: number) => ({
+  aim: clamp((time - 0.7) / 0.25),
+  isAway: time > 0.95,
+  flown: clamp((time - 0.95) / 2.3),
+})
+
 /**
  * What a pizza chef is at, and how far it is with that, 0 to 1: tossing dough, spreading sauce on it, or baking it. All
  * three make a round of 24 seconds.
@@ -526,6 +533,61 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     const up = toss === undefined ? 0 : during(toss, 0, 0.35) + during(toss, 0.7, 1) * 0.6
     stance.leftForward = stance.rightForward = 0.85 + up * 1.1
     if (sauce !== undefined) stance.leftOut = Math.sin(sauce * FULL_TURN * 3) * 0.25
+  },
+  /** Explaining something to a class, with a flipper toward the board now and then. */
+  lecture(time, stance) {
+    const point = during(time % 7, 3.5, 6)
+    stance.turn = -point * 0.7
+    stance.leftForward = 0.5 + Math.sin(time * 3) * 0.4 * (1 - point)
+    stance.rightOut = 0.2 + point * 1.5
+    stance.bow = 0.06 + Math.sin(time * 5) * 0.03
+  },
+  /** Leaning toward the class, a flipper at the ear hole, and nodding. */
+  ask(time, stance) {
+    stance.bow = 0.16 + during(time % 2.6, 1.6, 2.3) * 0.12
+    stance.rightForward = 1.9
+    stance.rightOut = -0.1
+    stance.lean = -0.1
+  },
+  /** With its back to the class, writing on the board. */
+  chalk(time, stance) {
+    stance.turn = Math.PI
+    stance.rightForward = 1.9 + Math.sin(time * 9) * 0.12
+    stance.rightOut = Math.sin(time * 1.1) * 0.35
+    stance.lean = Math.sin(time * 1.1) * -0.06
+  },
+  /** At a desk, writing, with a look up in between. */
+  write(time, stance) {
+    sit(stance)
+    const looking = during(time % 6, 4, 6)
+    stance.bow = 0.24 - looking * 0.2
+    stance.rightForward = 0.95 + Math.sin(time * 11) * 0.06 * (1 - looking)
+    stance.rightOut = -0.2 + Math.sin(time * 2.2) * 0.12
+    stance.leftForward = 0.8
+  },
+  /** At a desk with a flipper up, stretching to be seen. */
+  raise(time, stance) {
+    sit(stance)
+    const eager = Math.sin(time * 7) * 0.12
+    stance.rightForward = 2.35
+    stance.rightOut = eager
+    stance.stretch = 0.04 + eager * 0.2
+    stance.leftForward = 0.6
+  },
+  /** Standing up to answer. */
+  answer(time, stance) {
+    stance.lift = 0.14
+    stance.leftForward = 0.5 + Math.sin(time * 3.4) * 0.35
+    stance.rightForward = 0.5 - Math.sin(time * 2.9) * 0.35
+    stance.bow = 0.05 + Math.sin(time * 6) * 0.03
+  },
+  /** Throwing a paper plane from its desk, and then looking as if nothing had happened. */
+  plane(time, stance) {
+    sit(stance)
+    const { aim, isAway } = flying(time)
+    stance.rightForward = isAway ? 0.6 : 2.3 - aim * 1.3
+    stance.bow = isAway ? 0.2 : -0.12 + aim * 0.3
+    stance.leftForward = 0.6
   },
   /** A duel with cards: choosing one, slapping it down, and then falling over or cheering, with a bow at the end. */
   duel(time, stance) {

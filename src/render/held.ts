@@ -6,7 +6,19 @@ import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
-import { baking, cooking, digging, dueling, during, HIT, maracasAt, type Offset, pulling, sipping } from "./poses"
+import {
+  baking,
+  cooking,
+  digging,
+  dueling,
+  during,
+  flying,
+  HIT,
+  maracasAt,
+  type Offset,
+  pulling,
+  sipping,
+} from "./poses"
 
 /** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, and a cone stands on its base. */
 const FORMS = {
@@ -198,6 +210,18 @@ const HELD: Partial<
     for (const side of [-1, 1])
       bits.add("ball", FOAM, side * (0.17 + wave), 0.005, 0.12 - wave, 0.1, 0.03, 0.3, 0, side * -0.35)
     bits.add("ball", FOAM, 0, 0.005, -0.1, 0.16, 0.05, 0.16)
+  },
+  // Two wings and a fold below, in a long bow over the class and down to the floor, where it lies for a while.
+  plane(bits, time, { y }) {
+    const { flown } = flying(time)
+    const side = -0.16 + Math.sin(flown * 5) * 0.35
+    // The floor is lower than the chair, but it only comes down there past the desks in front.
+    const up = 0.44 * (1 - flown) + Math.sin(flown * Math.PI) * 0.55 + 0.02 - y * flown ** 6
+    const ahead = 0.14 + flown * 2.4
+    const tip = flown < 1 ? -0.35 + flown * 0.9 : 0
+    for (const wing of [-1, 1])
+      bits.add("box", PAPER, side + wing * 0.035, up, ahead, 0.07, 0.006, 0.17, tip, 0, wing * 0.25)
+    bits.add("box", PAPER, side, up - 0.015, ahead, 0.006, 0.035, 0.17, tip)
   },
   duel(bits, time) {
     const { t, card, isWinner, bow } = dueling(time)

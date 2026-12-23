@@ -50,6 +50,7 @@ const ACTIVITIES = {
   throw: { seconds: 15, pose: "throw" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
   duel: { seconds: 30, pose: "duel", bubble: "🃏", turns: TURNS.duel, alone: "stand" },
+  announce: { seconds: 14, pose: "talk", bubble: "📣" },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
@@ -60,6 +61,7 @@ const ACTIVITIES = {
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "sway", inTime: true },
   guard: { seconds: Infinity, pose: "sit" },
+  teach: { seconds: Infinity, pose: "lecture" },
   master: { seconds: Infinity, pose: "teach" },
   cook: { seconds: Infinity, pose: "cook" },
   wait: { seconds: Infinity, pose: "stand" },
@@ -110,6 +112,8 @@ export interface RoomEntry {
   isDark?: true
   /** Somebody brings the food to the tables, and nobody eats before that. */
   hasWaiter?: true
+  /** Those who `study` there have lessons together, with somebody who `teach`es. */
+  hasLessons?: true
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
@@ -255,7 +259,13 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   school: {
     headcount: [8, 14],
     order: "🍕",
-    visits: [["study", "order", "eat"], ["study"], ["chat", "study"]],
+    hasLessons: true,
+    visits: [
+      ["study", "order", "eat"],
+      ["study", "announce"],
+      ["chat", "study"],
+      ["study", "order", "eat", "announce"],
+    ],
   },
   dojo: {
     headcount: [6, 10],

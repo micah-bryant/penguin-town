@@ -10,7 +10,7 @@ export interface Floor {
   aisle: Point3[]
   /** What is round and in the way, which they walk around. */
   tables?: Table[]
-  /** The ways up onto a stage, each from the floor to its top. */
+  /** The ways up onto a stage, each from the floor to its top, and those that lead off the aisle on the floor. */
   stairs?: Point3[][]
 }
 
@@ -21,10 +21,13 @@ const ON_STAGE = 0.2
 
 /** The points to go by from one place to another, or else to the door. */
 export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Point3, to?: Point3): Point3[] {
-  const [down, up] = [stairsTo(stairs, from), to ? stairsTo(stairs, to) : []]
+  let [down, up] = [offAisle(aisle, stairs, from), to ? offAisle(aisle, stairs, to) : []]
   const first = aisle.indexOf(nearest(aisle, down[0] ?? from))
   const end = to ? aisle.indexOf(nearest(aisle, up[0] ?? to)) : 0
-  const along = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+  let along = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+  // Between two places on the same way it isn't followed back to the aisle.
+  const shared = down.filter((point, i) => point === up[i]).length
+  if (shared > 0) [down, along, up] = [down.slice(shared), [down[shared - 1]!], up.slice(shared)]
   const points = [from, ...down.toReversed(), ...along, ...up, ...(to ? [to] : [])]
   const way: Point3[] = []
   for (const [i, point] of points.slice(1).entries()) {
@@ -33,6 +36,20 @@ export function wayThrough({ aisle, tables = [], stairs = [] }: Floor, from: Poi
   }
   if (to) way.pop()
   return way
+}
+
+const isFlat = (flight: Point3[]) => flight.at(-1)!.y < ON_STAGE
+
+/** The way from the aisle to a place that is off it: up the stairs of a stage, or as far as is nearest along one on the floor. */
+function offAisle(aisle: Point3[], stairs: Point3[][], place: Point3): Point3[] {
+  const flat = stairs.filter(isFlat)
+  const point = nearest([...aisle, ...flat.flat()], place)
+  const way = flat.find((flight) => flight.includes(point))
+  if (way) return way.slice(0, way.indexOf(point) + 1)
+  return stairsTo(
+    stairs.filter((flight) => !isFlat(flight)),
+    place,
+  )
 }
 
 /** The stairs up to a place on a stage, by which the way is shortest, or none if it isn't on one. */
