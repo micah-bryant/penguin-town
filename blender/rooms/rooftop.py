@@ -105,7 +105,7 @@ def booth(m):
                 m.box(0.3, 0.2, f.SEAT, GREEN_DARK)
                 with m.at(z=f.SEAT - 0.01):
                     m.box(0.3, 0.22, 0.03, GREEN_LIGHT)
-    for _ in f.around(m, 0.46, (95, 180, 265)):
+    for _ in f.around(m, 0.46, (95, 265)):
         m.spot("drink", z=f.SEAT + 0.02)
     m.cyl(0.3, f.TABLE - 0.03, "#a8a0a8", sides=20)
     with m.at(z=f.TABLE - 0.03):
@@ -182,7 +182,8 @@ def build(m):
     for k in range(9):
         with m.at(-2.9 + k * 0.725, -D / 2 - 0.012, -0.34):
             m.box(0.36, 0.02, 0.17, "#ffe98c", material="glow")
-    m.aisle((-2.95, 0.2), (-2.35, 0.2), (-1.0, 0.0), (-0.45, -0.55), (1.55, -0.6), (2.3, -0.1), (2.3, 1.15), (1.1, 1.38))
+    m.aisle((-2.95, 0.2), (-2.35, 0.2), (-1.0, 0.0), (-0.45, -0.55), (1.55, -0.6), (2.2, -0.1), (2.2, 1.15), (1.1, 1.38))
+    m.side_way("bar", (-1.1, -0.35), (-1.12, -0.8), (-1.5, -1.0))
 
     # The way in at the left, in a stone wall under a round roof.
     with m.at(-W / 2 + 0.02, 0.45, turn=90):
@@ -254,6 +255,7 @@ def build(m):
         pool(m)
         for x, y, turn in ((-0.2, 0.22, 20), (0.5, -0.12, -70), (-0.5, -0.12, 60), (0.45, 0.28, 10)):
             m.spot("swim", x, y, -0.1, turn=turn)
+    m.side_way("sofa", (0.76, 1.5), (0.34, 1.5))
     for x in (0.55, 1.75):
         with m.at(x, 1.88):
             lounger(m)
@@ -267,7 +269,7 @@ def build(m):
             for k in range(4):
                 with m.at(0, 0, 0.05 + k * 0.05, turn=k * 5 - 8):
                     m.box(0.3, 0.22, 0.045, "#5c2a4c", bevel=0.015)
-    with m.at(-0.78, -0.32, turn=-35):  # a low tiled wall with a towel
+    with m.at(-0.5, 0.0, turn=-35):  # a low tiled wall with a towel
         m.box(0.46, 0.14, 0.26, "#6fc8b8")
         for k in range(8):
             with m.at(-0.17 + (k % 4) * 0.115, -0.072, 0.03 + (k // 4) * 0.12):
@@ -359,12 +361,14 @@ def build(m):
         for k in (-1.82, -0.22, 0.22, 1.82):
             with m.at(k, 0.05):
                 m.box(0.2, 0.2, 0.38, "#8f8de4", bevel=0.02)
-    for x in (-0.6, 1.05):
+    for i, x in enumerate((-0.6, 1.05)):
         with m.at(x, -1.42, turn=180):
             booth(m)
+        for side, s in (("left", -1), ("right", 1)):  # in by its opening, and to either side of the table
+            m.side_way(f"{side}{'ab'[i]}", (x, -0.95), (x + s * 0.27, -1.05))
     with m.at(2.45, -1.15, turn=-28):
         decks(m)
-    with m.at(1.85, -1.0):
+    with m.at(2.78, -0.32, turn=90):  # between the pot and the music
         d.chat(m)
     with m.at(-1.6, -0.55):
         d.chat(m)

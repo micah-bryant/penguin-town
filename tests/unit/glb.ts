@@ -92,3 +92,48 @@ export function edgePointsOf(name: string, step: number): Point[] {
     }
   return points
 }
+
+/** Some directions for rays, all nearly level, as the web models leave out faces that point straight down. */
+const LEVEL: Point[] = [
+  [1, 0.0013, 0.31],
+  [-0.42, 0.0011, 1],
+  [-1, -0.0012, -0.23],
+  [0.37, 0.0007, -1],
+  [0.8, -0.0009, 0.77],
+]
+
+/**
+ * Tells whether a point is inside something solid in a model: a ray from there comes out of more surfaces than it goes
+ * into. Rays in several directions vote, in case one grazes an edge.
+ */
+export function solidsOf(name: string): (point: Point) => boolean {
+  const triangles = trianglesOf(name) as [Point, Point, Point][]
+  return (point) => {
+    const near = triangles.filter((corners) => {
+      const heights = corners.map(([, up]) => up - point[1])
+      return Math.min(...heights) < 0.05 && Math.max(...heights) > -0.05
+    })
+    const votes = LEVEL.filter((ray) => near.reduce((sum, triangle) => sum + crossing(point, ray, triangle), 0) > 0)
+    return votes.length >= LEVEL.length - 1
+  }
+}
+
+const minus = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
+const cross = (p: Point, q: Point): Point => [
+  p[1] * q[2] - p[2] * q[1],
+  p[2] * q[0] - p[0] * q[2],
+  p[0] * q[1] - p[1] * q[0],
+]
+const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+
+/** 1 where a ray comes out of a triangle's surface, -1 where it goes in, and 0 where it misses (Möller and Trumbore's test). */
+function crossing(from: Point, ray: Point, [a, b, c]: [Point, Point, Point]): number {
+  const [side1, side2] = [minus(b, a), minus(c, a)]
+  const p = cross(ray, side2)
+  const det = dot(side1, p)
+  if (Math.abs(det) < 1e-12) return 0
+  const s = minus(from, a)
+  const q = cross(s, side1)
+  const [u, v] = [dot(s, p) / det, dot(ray, q) / det]
+  return u >= 0 && v >= 0 && u + v <= 1 && dot(side2, q) / det > 0 ? -Math.sign(det) : 0
+}

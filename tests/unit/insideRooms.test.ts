@@ -19,6 +19,7 @@ import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/vis
 import { LESSON } from "../../src/sim/lessons"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
+import { solidsOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 
@@ -1201,4 +1202,50 @@ test("in the Hotel, the trolley goes through nobody who is busy, and pets that a
   watch(visitors, 1800, check)
   expect(petted).toBeGreaterThan(1000)
   expect([...wrong]).toEqual([])
+})
+
+test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits inside something", async (room) => {
+  const { plan } = await loadRoom(room)
+  const isInside = solidsOf(`rooms/${room}`)
+  const body = [0.12, 0.22, 0.32].flatMap((up) =>
+    [
+      [0, 0],
+      [0.09, 0],
+      [-0.09, 0],
+      [0, 0.09],
+      [0, -0.09],
+    ].map(([x, z]) => ({ x: x!, up, z: z! })),
+  )
+  const wrong = plan.spots
+    .filter(({ activity }) => activity !== "swim") // in the water
+    .filter((spot) => body.some(({ x, up, z }) => isInside([spot.x + x, spot.y + up, spot.z + z])))
+  expect(wrong.map(({ activity, x, z }) => `${activity} at ${x.toFixed(2)}, ${z.toFixed(2)}`)).toEqual([])
+})
+
+const isAt = (point: { x: number; z: number }, x: number, z: number) => point.x === x && point.z === z
+
+test.each(["rooftop", "mineShack"] as const)("in the %s, nobody walks through anything solid", async (room) => {
+  const { plan } = await loadRoom(room)
+  const isInside = solidsOf(`rooms/${room}`)
+  const visitors = new Visitors(plan, ROOMS[room]!)
+  const at = { x: 0, y: 0, z: 0 }
+  const seats = plan.spots.filter(({ y }) => y > 0)
+  const outside = plan.aisle.slice(0, 2)
+  /** Where somebody has been, to a tenth of a tile, as they all go the same ways. */
+  const walked = new Map<string, boolean>()
+  watch(visitors, 1200, () => {
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      const { x, y, z } = at
+      const isGettingUp = seats.some((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.75)
+      const { fromX, fromZ, toX, toZ } = walker
+      const isAtDoor = outside.some((point) => isAt(point, fromX, fromZ) || isAt(point, toX, toZ))
+      if (isGettingUp || isAtDoor || y < 0) continue // or in the water
+      const place = [x, y, z].map((each) => each.toFixed(1)).join()
+      if (!walked.has(place)) walked.set(place, isInside([x, y + 0.15, z]) || isInside([x, y + 0.3, z]))
+    }
+  })
+  expect(walked.size).toBeGreaterThan(100)
+  expect([...walked].filter(([, isWrong]) => isWrong).map(([place]) => place)).toEqual([])
 })
