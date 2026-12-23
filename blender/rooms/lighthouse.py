@@ -134,12 +134,22 @@ def build(m):
     for x, y, turn in ((-1.55, 1.08, 149), (-2.45, -1.64, 0)):
         with m.at(x, y, turn=turn):
             f.steps(m, 0.55, 3, STAGE / 3, 0.13, "#d9b98a", edge="#b08a58")
+    m.stairs("back", (-1.28, 1.28), (-1.42, 1.18, STAGE / 2), (-1.72, 0.96, STAGE))
+    m.stairs("front", (-0.1, -2.05), (-2.45, -2.0), (-2.45, -1.72, STAGE / 2), (-2.45, -1.3, STAGE))
     with m.at(-2.35, 0.3, STAGE, turn=30):
         drums(m)
     m.spot("drum", -2.5, 0.58, STAGE + 0.06, turn=30)
-    for x, y, turn in ((-2.95, -0.75, 60), (-3.0, 0.85, 40)):
-        with m.at(x, y, STAGE, turn=turn):
-            f.speaker(m, 0.6)
+    # Loudspeakers on tall poles at the back of the stage and by the crates, with red cables winding up them, and one below.
+    with m.at(-2.95, -0.75, STAGE, turn=60):
+        f.speaker(m, 0.6)
+    for x, y, z, turn, high in ((-3.0, 0.92, STAGE, 40, 0.55), (0.02, 1.32, 0, 10, 0.47)):
+        with m.at(x, y, z, turn=turn):
+            m.box(0.24, 0.24, 0.03, f.METAL_DARK)
+            m.cyl(0.03, high, f.METAL_DARK, sides=6)
+            coil = [(0.05 * math.cos(k * 1.6), 0.05 * math.sin(k * 1.6), high * k / 12) for k in range(13)]
+            m.tube(coil, 0.012, "#c8323a", sides=3)
+            with m.at(z=high):
+                f.speaker(m, 0.42)
     with m.at(-1.75, -0.45, STAGE):
         d.microphone(m)
     m.spot("sing", -1.9, -0.37, STAGE, turn=50)
@@ -150,6 +160,9 @@ def build(m):
     for x, y in ((0.75, 0.1), (0.95, -0.5), (0.8, -1.1), (1.45, -0.2), (1.5, -0.85)):
         with m.at(x, y, turn=-80):
             f.chair(m, "#6c6a78", "watch", frame="#44424e")
+
+    for x, y in ((-0.55, -0.3), (-0.75, 0.3)):  # those who dance to it
+        m.spot("dance", x, y, turn=-80)
 
     # Crates, barrels, a ship's wheel and bottles under the balcony.
     for x, size in ((0.45, 0.5), (1.1, 0.42)):

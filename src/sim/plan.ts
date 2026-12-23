@@ -11,7 +11,17 @@ import type { Pose } from "./pose"
  * its flippers. It carries a skateboard while it walks, and puts it down in front of it to sit.
  */
 export type Gear =
-  "tube" | "chair" | "skateboard" | "surfboard" | "pizza" | "mug" | "jackhammer" | "guitar" | "tuba" | "maracas"
+  | "tube"
+  | "chair"
+  | "skateboard"
+  | "surfboard"
+  | "pizza"
+  | "mug"
+  | "jackhammer"
+  | "guitar"
+  | "tuba"
+  | "maracas"
+  | "drumsticks"
 
 /** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {

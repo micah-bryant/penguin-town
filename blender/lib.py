@@ -131,6 +131,11 @@ class Model:
         for point in points:
             self.spot("aisle", *point)
 
+    def stairs(self, name, *points):
+        """A way penguins go up onto a stage, from the floor to its top. Each has a name of its own."""
+        for point in points:
+            self.spot(f"stairs_{name}", *point)
+
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 
     def box(self, w, d, h, color, bevel: float = 0, top=(1, 1), **kw):

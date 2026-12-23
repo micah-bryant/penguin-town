@@ -17,17 +17,25 @@ export interface RoomPlan {
   spots: Spot[]
   /** The line penguins walk along. It starts out of sight, beyond the door. */
   aisle: Point3[]
+  /** The ways up onto a stage, each from the floor to its top. */
+  stairs?: Point3[][]
   /** Where pets live. */
   pets: PetHome[]
 }
 
 /** What goes on in a room. */
-type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets">
+type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts">
 
-/** What a room's model marks for pets: the homes of those that stay there, wander about and race, and the round for that. */
-export const PET_MARKS = ["petHome", "petFloor", "petRacer", "petRound"]
+/** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
+ * for that, and stairs. */
+export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs"]
 
 const WALKING_SPEED = 1.7
+/** How long a song and the applause after it last, in seconds. */
+export const SONG = 40.5
+export const APPLAUSE = 9
+/** How far a place on a stage may be over or under the top of its stairs. */
+const ON_STAGE = 0.2
 /** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
 const PATIENCE = 30
 /** How much later the one leaves than the other, in seconds. */
@@ -53,6 +61,8 @@ export class Visitors extends Cast {
   readonly #opposite = new Map<Spot, Spot>()
   /** The stays of those who have found company. */
   readonly #accompanied = new WeakSet<Rest>()
+  /** The stays at a concert of which it is settled how long they last. */
+  readonly #audience = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
 
@@ -103,6 +113,7 @@ export class Visitors extends Cast {
     for (const walker of this.all) keepRight(walker, walker.rest ? 0 : ASIDE, seconds)
     super.advance(seconds)
     this.#pairUp()
+    this.#perform()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
@@ -115,11 +126,19 @@ export class Visitors extends Cast {
       const { pose, alone = pose, seconds } = activityEntry(spot.activity)
       walker.rest.pose = rest ? pose : alone
       if (!rest || this.#accompanied.has(walker.rest)) continue
+      // The one nearer to the aisle goes first, or the other would catch up and they'd walk away as one.
+      const first = this.#toAisle(spot) < this.#toAisle(other) ? walker.rest : rest
       for (const each of [walker.rest, rest]) {
-        each.seconds = each.time + seconds + (each === rest ? 0 : PARTING) // or they'd walk away as one
+        each.seconds = each.time + seconds + (each === first ? 0 : PARTING)
         this.#accompanied.add(each)
       }
     }
+  }
+
+  /** How far a place is from the aisle. */
+  #toAisle(place: Point3): number {
+    const { x, y, z } = nearest(this.#plan.aisle, place)
+    return Math.hypot(x - place.x, y - place.y, z - place.z)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -234,12 +253,45 @@ export class Visitors extends Cast {
     return { key: AWAY, steps: [...way, { x, y, z, stay }], pets: false }
   }
 
-  /** The points of the aisle to go by, from somewhere to a spot, or else to the door. */
+  /** The points to go by, from somewhere to a spot, or else to the door: along the aisle, and off and onto a stage by its stairs. */
   #along(from: Point3, to?: Point3): Point3[] {
     const { aisle } = this.#plan
-    const first = aisle.indexOf(nearest(aisle, from))
-    const end = to ? aisle.indexOf(nearest(aisle, to)) : 0
-    return first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+    const [down, up] = [this.#stairsTo(from), to ? this.#stairsTo(to) : []]
+    const first = aisle.indexOf(nearest(aisle, down[0] ?? from))
+    const end = to ? aisle.indexOf(nearest(aisle, up[0] ?? to)) : 0
+    const way = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
+    return [...down.toReversed(), ...way, ...up]
+  }
+
+  /** The stairs up to a place on a stage, by which the way is shortest, or none if it isn't on one. */
+  #stairsTo(place: Point3): Point3[] {
+    const ways = (this.#plan.stairs ?? []).filter((stairs) => Math.abs(stairs.at(-1)!.y - place.y) < ON_STAGE)
+    if (ways.length === 0) return []
+    const top = nearest(
+      ways.map((stairs) => stairs.at(-1)!),
+      place,
+    )
+    return ways.find((stairs) => stairs.at(-1) === top)!
+  }
+
+  /**
+   * At a concert all play one song together, then bow while the others clap. Nobody leaves in the middle of a song: each
+   * stays for a few of them, those who play for longer, and goes at some moment of the applause.
+   */
+  #perform() {
+    if (!this.#room.hasConcerts) return
+    const now = this.clock % (SONG + APPLAUSE)
+    for (const [{ rest }, { activity }] of this.#spots) {
+      const { pose, between } = activityEntry(activity)
+      if (!rest || !between) continue
+      rest.pose = now < SONG ? pose : between
+      if (this.#audience.has(rest)) continue
+      this.#audience.add(rest)
+      // Whoever comes when a song is half over, or later, stays for the next one too.
+      const songs = 1 + Math.floor(Math.random() * (between === "bow" ? 4 : 2)) + Math.round(now / (SONG + APPLAUSE))
+      const goes = Math.random() * (APPLAUSE - 3)
+      rest.seconds = rest.time + songs * (SONG + APPLAUSE) - now - goes
+    }
   }
 
   #freeSpot(activity: Activity, not?: Spot): Spot | undefined {

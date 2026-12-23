@@ -157,6 +157,10 @@ export interface Offset {
   size?: number
 }
 
+/** How far a musician bows, in radians, and how much of that it has bowed right now, 0 to 1. */
+export const DEEPEST_BOW = 0.5
+export const bowing = (time: number) => during(time % 4.5, 0.6, 2.8)
+
 /** The two maracas, shaken in turn. */
 export function maracasAt(time: number): Offset[] {
   return [1, -1].map((side) => ({
@@ -453,6 +457,21 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = 0.35 + move * 1.1
     stance.rightForward = 0.35 + thinking * 1.35 // to its chin while it is the other one's turn
     stance.rightOut = -thinking * 0.3
+  },
+  /** Bowing to those who listened, and looking up at them again. */
+  bow(time, stance) {
+    const deep = bowing(time)
+    stance.bow = deep * DEEPEST_BOW
+    stance.leftForward = stance.rightForward = deep * 0.5
+    stance.leftOut = stance.rightOut = 0.25 + deep * 0.2
+  },
+  /** Clapping on its seat, now faster and now slower. */
+  clap(time, stance) {
+    sit(stance)
+    const apart = Math.abs(Math.sin(time * 8 + Math.sin(time * 0.7) * 2))
+    stance.leftForward = stance.rightForward = 1
+    stance.leftOut = stance.rightOut = -1.05 + apart * 0.7
+    stance.bow = 0.06 + Math.sin(time * 1.6) * 0.04
   },
   /** Eating on its feet. */
   snack(time, stance) {

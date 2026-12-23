@@ -8,6 +8,8 @@ export type Pose =
   | "throw"
   | "chat"
   | "ponder"
+  | "bow"
+  | "clap"
   | "drill"
   | "eat"
   | "drink"

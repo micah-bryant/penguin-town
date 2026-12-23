@@ -12,6 +12,8 @@ interface ActivityEntry {
   /** Done by two who face each other, in turns of so many seconds. `alone` is how one waits for the other. */
   turns?: number
   alone?: Pose
+  /** What it does between two songs at a concert. */
+  between?: Pose
   /** With a pet in its lap. */
   lap?: true
   /** What it has with it, which it already carries on the way there. */
@@ -32,19 +34,19 @@ const ACTIVITIES = {
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
   arcade: { seconds: 25, pose: "play", bubble: "🕹️" },
   study: { seconds: 35, pose: "sit", bubble: "✏️" },
-  watch: { seconds: 35, pose: "sit", bubble: "👏" },
+  watch: { seconds: 35, pose: "sit", bubble: "👏", between: "clap" },
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
   sleep: { seconds: 30, pose: "doze", bubble: "💤" },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
   cuddle: { seconds: 20, pose: "sit", bubble: "❤️", lap: true },
-  play: { seconds: 25, pose: "play", bubble: "🎵", inTime: true },
-  drum: { seconds: 30, pose: "play", bubble: "🥁", inTime: true },
-  sing: { seconds: 25, pose: "sway", bubble: "🎤", inTime: true },
-  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar", inTime: true },
-  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba", inTime: true },
-  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true },
+  play: { seconds: 25, pose: "play", bubble: "🎵", inTime: true, between: "bow" },
+  drum: { seconds: 30, pose: "play", bubble: "🥁", gear: "drumsticks", inTime: true, between: "bow" },
+  sing: { seconds: 25, pose: "sway", bubble: "🎤", inTime: true, between: "bow" },
+  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar", inTime: true, between: "bow" },
+  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba", inTime: true, between: "bow" },
+  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true, between: "bow" },
   chat: { seconds: 16, pose: "chat", bubble: "💬", turns: TURNS.chat, alone: "stand" },
-  dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true },
+  dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true, between: "wave" },
   throw: { seconds: 15, pose: "throw" },
   train: { seconds: 18, pose: "swing", bubble: "💪", turns: TURNS.swing },
   mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
@@ -99,6 +101,8 @@ export interface RoomEntry {
   order?: string
   /** Lit by lamps only, as nobody dances by daylight. */
   isDark?: true
+  /** Those who make music there play songs together, for those who watch. */
+  hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
   sellsPets?: true
   /** Each visit follows one of these lists. */
@@ -251,13 +255,15 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   lighthouse: {
-    headcount: [9, 15],
+    headcount: [11, 17],
+    hasConcerts: true,
     doors: [{ to: "beacon", label: "Climb to the beacon" }],
     visits: [
       ["watch"],
       ["chat", "watch"],
       ["lookout", "watch"],
-      ["play"],
+      ["watch", "dance"],
+      ["play", "watch"],
       ["drum"],
       ["sing"],
       ["guitar"],

@@ -167,6 +167,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const doors: Room["doors"] = {}
   const games: Room["games"] = []
   const plan: RoomPlan = { spots: [], aisle: [], pets: [] }
+  const stairs: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
   const round: PetStop[] = []
   const forward = new THREE.Vector3()
@@ -177,6 +178,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     if (kind === "door") doors[to as RoomName] = { x, y, z }
     else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
+    else if (kind === "stairs") (stairs[to!] ??= []).push({ x, y, z })
     else {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
@@ -188,6 +190,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       else plan.spots.push({ ...place, scale: scale.x, activity: kind as Activity })
     }
   }
+  plan.stairs = Object.values(stairs)
   return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }
 }
 

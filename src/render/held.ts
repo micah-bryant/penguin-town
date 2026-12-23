@@ -5,7 +5,7 @@ import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
-import { digging, during, type Offset, pulling, sipping } from "./poses"
+import { digging, during, maracasAt, type Offset, pulling, sipping } from "./poses"
 
 /** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines. */
 const FORMS = {
@@ -331,6 +331,13 @@ export function addVolleyball(
 
 export function addSnowball(bits: Bits, thrower: Place, ball: Offset | undefined) {
   if (ball) bits.from(thrower).add("ball", SNOW, ball.side ?? 0, ball.up, ball.ahead, 0.1 * (ball.size ?? 1))
+}
+
+/** Adds two drumsticks, which come down in turn in time with the music. */
+export function addDrumsticks(bits: Bits, drummer: Place, time: number) {
+  bits.from(drummer)
+  for (const { ahead, side = 0, up } of maracasAt(time))
+    bits.add("stick", 0xd9b98a, side, up, ahead, 0.014, 0.19, 0.014, 1.25)
 }
 
 /** Adds a jackhammer that shakes in front of a penguin, down on the rock. */

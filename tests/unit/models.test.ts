@@ -4,7 +4,7 @@ import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog
 import { SEA_LEVEL } from "../../src/sim/coast"
 import { type Activity, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
-import { PET_MARKS } from "../../src/sim/visitors"
+import { OTHER_MARKS } from "../../src/sim/visitors"
 
 /** Reads the description at the start of a .glb file. */
 function describeModel(name: string) {
@@ -189,7 +189,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(triangles).toBeLessThanOrEqual(15_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
-    const places = markedIn(room).filter((place) => !(place in GAMES || PET_MARKS.includes(place))) // tested above, and in insideRooms.test.ts
+    const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))

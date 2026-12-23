@@ -4,9 +4,19 @@ import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
-import { addHeld, addJackhammer, addRolled, addSnowball, addSurfboard, addTrace, addVolleyball, Bits } from "./held"
+import {
+  addDrumsticks,
+  addHeld,
+  addJackhammer,
+  addRolled,
+  addSnowball,
+  addSurfboard,
+  addTrace,
+  addVolleyball,
+  Bits,
+} from "./held"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
-import { maracasAt, type Offset, rocking, snowballAt } from "./poses"
+import { bowing, DEEPEST_BOW, maracasAt, type Offset, rocking, snowballAt } from "./poses"
 import { addTrick } from "./tricks"
 import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 
@@ -133,7 +143,15 @@ export class CrowdLayer {
       if (stay?.aboard) carry?.(where, stay.aboard)
       const beat = stay?.offset === undefined ? undefined : cast.clock - stay.offset
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
-      if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
+      if (step?.gear && pose === "bow") {
+        // What it plays goes down with it, and is still.
+        where.tilt = this.#tilt.setFromAxisAngle(
+          this.#normal.set(Math.cos(heading), 0, -Math.sin(heading)),
+          bowing(time) * DEEPEST_BOW,
+        )
+        this.#gear[step.gear](pose, 0, step)
+        where.tilt = undefined
+      } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where))
       addHeld(this.bits, pose, time, where, stay?.color)
@@ -187,6 +205,7 @@ export class CrowdLayer {
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },
+    drumsticks: (pose, time) => addDrumsticks(this.bits, this.#where, pose === "play" ? time : 0),
     guitar: (_, time) => {
       const { turn, tip } = rocking(time)
       this.#add("guitar", {

@@ -10,7 +10,7 @@ import { Bits } from "../../src/render/held"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
-import { AWAY, type RoomPlan, Visitors } from "../../src/sim/visitors"
+import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 
@@ -133,6 +133,12 @@ test.each([
   }
 })
 
+test("whoever drums has two sticks all the way there and while playing", () => {
+  const { crowd, see } = guestAt("drum")
+  const { onItsWay, busy } = see(crowd.bits.meshes)
+  for (const seen of [...onItsWay, ...busy]) expect(seen).toHaveLength(2)
+})
+
 test("a mug is carried to the table, and is then the one in the drinker's flippers", () => {
   const [{ crowd, see }, other] = [guestAt("drink"), guestAt("drink")]
   const counts = ({ onItsWay, busy }: ReturnType<typeof see>) =>
@@ -252,21 +258,29 @@ test.each(["boilerRoom", "spa", "hotel", "attic"] as const)(
   async (name) => {
     const { plan } = await loadRoom(name)
     const visitors = new Visitors(plan, ROOMS[name]!)
-    /** What each did last, and for how long two who did the same have walked in the same place. */
-    const last = new Map<number, string>()
+    /** What each did last, where and until when, and for how long two partners have walked in the same place. */
+    const last = new Map<number, { what: string; at: THREE.Vector3; until: number }>()
     const merged = new Map<string, number>()
     let longest = 0
     watch(visitors, 1200, () => {
-      for (const [i, { rest, outing }] of visitors.all.entries())
-        if (rest) last.set(i, outing!.hangout.key.split(" ")[0]!)
+      for (const [i, { rest, outing, toX, toY, toZ }] of visitors.all.entries())
+        if (rest)
+          last.set(i, {
+            what: outing!.hangout.key.split(" ")[0]!,
+            at: new THREE.Vector3(toX, toY, toZ),
+            until: visitors.clock,
+          })
       const walking = visitors.all.flatMap((walker, i) => {
         const at = { x: 0, y: 0, z: 0 }
         visitors.locate(walker, at)
-        return walker.rest || !["chat", "game"].includes(last.get(i)!) ? [] : [[i, at] as const]
+        return walker.rest || !last.has(i) ? [] : [[i, at] as const]
       })
       for (const [i, a] of walking)
         for (const [j, b] of walking) {
-          if (i >= j || last.get(i) !== last.get(j)) continue
+          const [one, other] = [last.get(i)!, last.get(j)!]
+          const werePartners =
+            one.what === other.what && one.at.distanceTo(other.at) < 1.4 && Math.abs(one.until - other.until) < 1
+          if (i >= j || !["chat", "game"].includes(one.what) || !werePartners) continue
           const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
           const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
           merged.set(`${i} ${j}`, time)
@@ -276,3 +290,61 @@ test.each(["boilerRoom", "spa", "hotel", "attic"] as const)(
     expect(longest).toBeLessThan(1.5)
   },
 )
+
+test("in the Lighthouse, a band plays one song together, bows while those who listen clap, and nobody leaves in the middle", async () => {
+  const { plan } = await loadRoom("lighthouse")
+  const visitors = new Visitors(plan, ROOMS.lighthouse!)
+  const band = new Set(["play", "drum", "sing", "guitar", "tuba", "maracas"])
+  /** What musicians and listeners were seen doing during songs and after them, and how many played at a time. */
+  const seen = { song: new Set<string>(), applause: new Set<string>() }
+  const sizes: number[] = []
+  let early = 0
+  let shortest = Infinity
+  const busy = () => visitors.all.flatMap((walker) => (walker.rest ? [walker.outing!.hangout.key.split(" ")[0]!] : []))
+  watch(visitors, 1800, () => {
+    const now = visitors.clock % (SONG + APPLAUSE)
+    const isSong = now < SONG
+    for (const { rest, outing } of visitors.all) {
+      const what = outing!.hangout.key.split(" ")[0]!
+      if (rest && (band.has(what) || what === "watch"))
+        seen[isSong ? "song" : "applause"].add(`${what === "watch" ? what : "band"} ${rest.pose}`)
+      if (!rest || !(band.has(what) || what === "watch")) continue
+      if (isSong && rest.seconds - rest.time < 0.2) early++
+      shortest = Math.min(shortest, rest.seconds)
+    }
+    if (isSong) sizes.push(busy().filter((what) => band.has(what)).length)
+  })
+  expect([...seen.song].toSorted()).toEqual([
+    "band blow",
+    "band play",
+    "band shake",
+    "band strum",
+    "band sway",
+    "watch sit",
+  ])
+  expect([...seen.applause].toSorted()).toEqual(["band bow", "watch clap"])
+  expect(early).toBe(0)
+  expect(shortest).toBeGreaterThan(15) // nobody comes only to go again
+  expect(sizes.reduce((sum, size) => sum + size, 0) / sizes.length).toBeGreaterThan(4)
+  expect(sizes.filter((size) => size < 3).length / sizes.length).toBeLessThan(0.1)
+})
+
+test("in the Lighthouse, penguins get onto the stage by its stairs, and never through its side", async () => {
+  const { plan } = await loadRoom("lighthouse")
+  expect(plan.stairs).toHaveLength(2)
+  const visitors = new Visitors(plan, ROOMS.lighthouse!)
+  const stage = plan.stairs![0]!.at(-1)!.y
+  const bottoms = plan.stairs!.map((stairs) => stairs.findLast(({ y }) => y === 0)!)
+  let [climbs, waded] = [0, 0]
+  watch(visitors, 900, () => {
+    for (const { fromX, fromY, fromZ, toX, toY, toZ } of visitors.all) {
+      const isStage = (y: number) => Math.abs(y - stage) < 0.2
+      if (isStage(fromY) === isStage(toY)) continue
+      const floor = isStage(toY) ? { x: fromX, z: fromZ } : { x: toX, z: toZ }
+      climbs++
+      if (Math.min(...bottoms.map(({ x, z }) => Math.hypot(x - floor.x, z - floor.z))) > 0.6) waded++
+    }
+  })
+  expect(climbs).toBeGreaterThan(50)
+  expect(waded).toBe(0)
+})
