@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures"
 /**
  * Makes chance the same in every run, and the crowd a costly one. One penguin in fifty is Santa and one in fifty walks
  * a pet, when a draw comes out below 0.02, and each costs something to draw. Here every 15th draw comes out that low,
- * and no other, which makes nine of the 140 penguins Santa. Only about one island in 1,800 has more.
+ * and no other, which makes 11 of the 175 penguins Santa. Only about one island in 4,200 has more.
  *
  * The draws are a fixed sequence, not one fixed number, because Three.js makes its ids from them. It starts again when
  * the game makes the speed readout, just before the penguins, since how many draws came before can depend on what
@@ -36,8 +36,8 @@ const fixChance = (page: Page) =>
 // a Santa is about, and decorations on everything.
 // Close above what is drawn now, to catch growth that nobody meant. Pets are the costliest for their size, at 1,200 each.
 const BUDGETS = [
-  { christmas: "off", calls: 44, triangles: 500_000 },
-  { christmas: "on", calls: 50, triangles: 710_000 },
+  { christmas: "off", calls: 42, triangles: 540_000 },
+  { christmas: "on", calls: 46, triangles: 710_000 },
 ]
 
 for (const { christmas, calls: mostCalls, triangles: mostTriangles } of BUDGETS)

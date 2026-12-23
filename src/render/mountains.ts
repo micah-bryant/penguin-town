@@ -15,25 +15,25 @@ interface Peak {
 }
 
 const PEAKS: readonly Peak[] = [
-  { x: -47, z: -56, height: 8.2, reach: 13, lilac: 0.2 },
-  { x: -32, z: -58, height: 11.9, reach: 14, lilac: 0 },
-  { x: -20, z: -55, height: 8.6, reach: 12, lilac: 0.5 },
-  { x: -6, z: -59, height: 17.2, reach: 15, lilac: 0 },
-  { x: 7, z: -56, height: 11.5, reach: 13, lilac: 0.3 },
-  { x: 20, z: -59, height: 13.5, reach: 14, lilac: 0.1 },
-  { x: 32, z: -55, height: 9, reach: 12, lilac: 0.75 },
-  { x: 45, z: -58, height: 11.1, reach: 14, lilac: 0 },
-  { x: 59, z: -55, height: 7, reach: 12, lilac: 0.3 },
-  { x: -53, z: -47, height: 3.4, reach: 10 },
-  { x: -40, z: -45, height: 4.6, reach: 11 },
-  { x: -26, z: -46, height: 3.4, reach: 11 },
-  { x: -13, z: -45, height: 4.8, reach: 11 },
-  { x: 0, z: -47, height: 3.2, reach: 11 },
-  { x: 13, z: -46, height: 4.2, reach: 11 },
-  { x: 26, z: -45, height: 5, reach: 11 },
-  { x: 40, z: -46, height: 3.4, reach: 11 },
-  { x: 54, z: -47, height: 4.2, reach: 11 },
-  { x: 66, z: -50, height: 3, reach: 10 },
+  { x: -66, z: -78, height: 11.5, reach: 18, lilac: 0.2 },
+  { x: -45, z: -81, height: 16.7, reach: 20, lilac: 0 },
+  { x: -28, z: -77, height: 12.0, reach: 17, lilac: 0.5 },
+  { x: -8, z: -83, height: 24.1, reach: 21, lilac: 0 },
+  { x: 10, z: -78, height: 16.1, reach: 18, lilac: 0.3 },
+  { x: 28, z: -83, height: 18.9, reach: 20, lilac: 0.1 },
+  { x: 45, z: -77, height: 12.6, reach: 17, lilac: 0.75 },
+  { x: 63, z: -81, height: 15.5, reach: 20, lilac: 0 },
+  { x: 83, z: -77, height: 9.8, reach: 17, lilac: 0.3 },
+  { x: -74, z: -66, height: 4.8, reach: 14 },
+  { x: -56, z: -63, height: 6.4, reach: 15 },
+  { x: -36, z: -64, height: 4.8, reach: 15 },
+  { x: -18, z: -63, height: 6.7, reach: 15 },
+  { x: 0, z: -66, height: 4.5, reach: 15 },
+  { x: 18, z: -64, height: 5.9, reach: 15 },
+  { x: 36, z: -63, height: 7.0, reach: 15 },
+  { x: 56, z: -64, height: 4.8, reach: 15 },
+  { x: 76, z: -66, height: 5.9, reach: 15 },
+  { x: 92, z: -70, height: 4.2, reach: 14 },
 ]
 
 const SIDES = 9
@@ -42,7 +42,7 @@ const [BLUE, LILAC] = [new THREE.Color(0x9db0d2), new THREE.Color(0xb6aad6)]
 const [BLUE_FOOT, LILAC_FOOT] = [new THREE.Color(0x8a9fc6), new THREE.Color(0xa497c8)]
 const [CAP, HILL, HILL_FOOT] = [0xf7fbff, 0xeaf2fb, 0xd3e0f0].map((color) => new THREE.Color(color)) as Triple
 /** Where the camera has to be, from north to south, for the range to be gone, and to be all there. */
-const [GONE, THERE] = [-34, -27]
+const [GONE, THERE] = [-48, -38]
 
 /** Always the same number from 0 to 1 for the same two. */
 function chance(a: number, b: number): number {

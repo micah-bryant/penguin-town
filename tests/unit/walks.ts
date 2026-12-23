@@ -1,6 +1,7 @@
-import type { ThingType } from "../../src/sim/catalog"
+import { catalogEntry, isThing, type ThingType } from "../../src/sim/catalog"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import type { Play, PlaySpot, Thing } from "../../src/sim/layout"
+import { edgePointsOf, trianglesOf } from "./glb"
 
 // What the tests share to check that penguins keep clear of a model as they walk, stand and sit.
 
@@ -84,8 +85,21 @@ export const shown = (points: Point[]) =>
 /** The points of a model in the way from `a` to `b`, a few at most. */
 export const inTheWay = (model: Point[], a: At, b: At, above = UNDERFOOT) => shown(alongTheWay(model, a, b, above))
 
-/** A place standing in the middle of the island, unturned: then the island's x and z are its model's. */
-export const atTheMiddle = <T extends ThingType | Play>(type: T) => ({ type, x: 0, z: 0, turn: 0, size: 1 })
+/** How large something stands on the island beside its model. */
+export const sizeOn = (type: ThingType | Play) => (isThing(type) ? catalogEntry(type).size : 1)
+
+/** A place standing in the middle of the island, unturned and as large as it is there. */
+export const atTheMiddle = <T extends ThingType | Play>(type: T) => ({ type, x: 0, z: 0, turn: 0, size: sizeOn(type) })
+
+const grown = (points: Point[], size: number) => points.map((point) => point.map((each) => each * size) as Point)
+
+/** Points all over a place standing there, or its Christmas decorations, no further apart than STEP: see edgePointsOf. */
+export const standingPoints = (type: ThingType, model: string = type) =>
+  grown(edgePointsOf(model, STEP / sizeOn(type)), sizeOn(type))
+
+/** The triangles of a place standing there. */
+export const standingTriangles = (type: ThingType) =>
+  trianglesOf(type).map((corners) => grown(corners as Point[], sizeOn(type)))
 
 /**
  * Everything penguins do at a place, coming in by each of its ways in turn. A place is entered by the first of its ways

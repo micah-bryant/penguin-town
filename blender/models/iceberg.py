@@ -1,13 +1,16 @@
 """Drifts in the sea beside the island: an oval floe with a jagged ridge, and a small submarine alongside.
 
-It floats at the sea's height, SEA_LEVEL in src/sim/coast.ts, and reaches down below the water."""
+It floats at the sea's height and reaches down below the water."""
 
 import math
 
-from lib import SNOW
+from lib import SEA_LEVEL, SNOW
 
 OLIVE, OLIVE_DARK, STEEL, HOSE = "#a39d68", "#7c774c", "#b4b9c2", "#8a2430"
-WATERLINE = -0.3
+SIZE = 1.45
+"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
+WATERLINE = SEA_LEVEL / SIZE
+"""The top of the sea, in the units of this model."""
 TOP = WATERLINE + 0.6
 CENTER = (-0.7, 0.0)
 HALF_W, HALF_D = 2.75, 2.35

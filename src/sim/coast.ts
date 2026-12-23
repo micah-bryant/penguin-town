@@ -7,21 +7,22 @@ const headland = (angle: number, middle: number, out: number, narrow: number) =>
 /** Distance from the middle of the island to the edge of the snow, in a direction. */
 export function coastRadius(angle: number): number {
   // A wide oval with bays and headlands.
-  const oval = 1 / Math.hypot(Math.cos(angle) / 23, Math.sin(angle) / 19.55)
+  const oval = 1 / Math.hypot(Math.cos(angle) / 32.2, Math.sin(angle) / 27.4)
   const bays =
     0.055 * Math.sin(2 * angle + 0.9) +
     0.07 * Math.sin(3 * angle - 2.6) +
     0.05 * Math.sin(5 * angle + 2.1) +
     0.018 * Math.sin(11 * angle)
-  // It swells out under the Dock in the south-west, the forest in the south-east and the Skate Park in the north-east,
-  // and in the east. The Cove is the bite taken out of the eastern swell, so an arm of land reaches past it on both
-  // sides.
+  // It swells out under the Dock in the south-west, the forest in the south-east, the Skate Park in the north-east and
+  // the stadium in the north, and in the east. The Cove is the bite taken out of the eastern swell, so an arm of land
+  // reaches past it on both sides.
   const headlands =
     headland(angle, 2.23, 0.09, 60) +
     headland(angle, 0.97, 0.085, 22) +
     headland(angle, 0.36, 0.34, 30) -
     headland(angle, 0.32, 0.1, 250) +
-    headland(angle, -0.36, 0.197, 16)
+    headland(angle, -0.36, 0.197, 16) +
+    headland(angle, -1.74, 0.045, 45)
   return oval * (1 + bays + headlands)
 }
 

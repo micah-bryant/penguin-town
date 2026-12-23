@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { PENGUINS, REACH } from "../../src/life"
 import { addVolleyball, type Bits } from "../../src/render/held"
 import { SEA_LEVEL } from "../../src/sim/coast"
 import { PLAY_SPOTS } from "../../src/sim/layout"
@@ -9,7 +10,7 @@ import { currentStep, TRACE, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
 import { trianglesOf } from "./glb"
 import { seedChance } from "./luck"
-import { atTheMiddle, doingAt } from "./walks"
+import { atTheMiddle, doingAt, sizeOn } from "./walks"
 
 // What penguins do on the snow, in the sea and at what stands about, done from beginning to end.
 
@@ -68,8 +69,8 @@ test("nobody starts out hidden, under the snow or in the middle of a leap, as th
   seedChance()
   const seen = new Set<string>()
   for (let round = 0; round < 20; round++) {
-    const walkers = new Walkers(28, (x, z) => (x === 0 ? 1 : Number(Math.abs(z) < 10)))
-    walkers.settle(140, everything)
+    const walkers = new Walkers(REACH, (x, z) => (x === 0 ? 1 : Number(Math.abs(z) < 10)))
+    walkers.settle(PENGUINS, everything)
     for (const walker of walkers.all.filter(({ outing }) => outing)) {
       const { stay, y } = currentStep(walker)!
       seen.add(walker.outing!.hangout.key)
@@ -174,6 +175,23 @@ test.each(["cafeTable", "pizzaTable"] as const)("at the %s, two sit on its chair
   }
 })
 
+/** How high a triangle is over a point of the ground, if it is over that at all. */
+function heightOver([a, b, c]: number[][], x: number, z: number): number | undefined {
+  const side = ([fromX, , fromZ]: number[], [toX, , toZ]: number[]) =>
+    (toX! - fromX!) * (z - fromZ!) - (toZ! - fromZ!) * (x - fromX!)
+  const shares = [side(b!, c!), side(c!, a!), side(a!, b!)]
+  const whole = shares[0]! + shares[1]! + shares[2]!
+  if (Math.abs(whole) < 1e-9 || shares.some((share) => share / whole < 0)) return undefined
+  return (shares[0]! * a![1]! + shares[1]! * b![1]! + shares[2]! * c![1]!) / whole
+}
+
+test("in the log cabin, one sits on the cushion of the wing chair, facing the fire", () => {
+  const seat = doingAt(atTheMiddle("logCabin"))[0]!.steps.find(({ stay }) => stay)!
+  const under = trianglesOf("logCabin").flatMap((triangle) => heightOver(triangle, seat.x, seat.z) ?? [])
+  expect(Math.max(...under.filter((height) => height < seat.y + 0.2))).toBeCloseTo(seat.y, 1.5)
+  expect(Math.sin(seat.stay!.heading)).toBeGreaterThan(0.4)
+})
+
 test("a crowd has places for ten friends, each with room of its own, who dance in time with each other", () => {
   const friends = doingAt({ type: "crowd", x: 0, z: 0, turn: 0 })
   expect(friends).toHaveLength(10)
@@ -187,6 +205,9 @@ test("a crowd has places for ten friends, each with room of its own, who dance i
   }
 })
 
+/** Where the net is, from the first player. */
+const HALFWAY = 0.62 * sizeOn("volleyball")
+
 /** Where the ball of a volleyball rally is drawn: how far from the first player toward the other, and how high. */
 function ballsOf(walkers: Walkers, players: Hangout[]) {
   const balls: { along: number; up: number }[] = []
@@ -196,7 +217,7 @@ function ballsOf(walkers: Walkers, players: Hangout[]) {
     const other = walkers.all.find(
       ({ outing, rest }) => outing?.hangout.key === stay!.partner && rest?.pose === "volley",
     )
-    const distance = 1.24
+    const distance = 1.24 * sizeOn("volleyball")
     const isFirst = walker.outing!.hangout.key === first!.key
     const bits = {
       from: () => bits,
@@ -235,9 +256,9 @@ test("a volleyball goes to and fro over the net, or up and down over a player th
     const [ball] = balls
     if (ball && last) {
       fastest = Math.max(fastest, Math.hypot(ball.along - last.along, ball.up - last.up) / FRAME)
-      if (last.along < 0.62 && ball.along >= 0.62) crossed.over++
-      if (last.along > 0.62 && ball.along <= 0.62) crossed.back++
-      if (Math.abs(ball.along - 0.62) < 0.05) lowest = Math.min(lowest, ball.up)
+      if (last.along < HALFWAY && ball.along >= HALFWAY) crossed.over++
+      if (last.along > HALFWAY && ball.along <= HALFWAY) crossed.back++
+      if (Math.abs(ball.along - HALFWAY) < 0.05) lowest = Math.min(lowest, ball.up)
     }
     if (ball && walkers.all.filter(({ rest }) => rest?.pose === "volley").length === 1) alone++
     last = ball
@@ -245,7 +266,7 @@ test("a volleyball goes to and fro over the net, or up and down over a player th
   expect(crossed.over).toBeGreaterThan(10)
   expect(crossed.back).toBeGreaterThan(10)
   expect(fastest).toBeLessThan(9)
-  expect(lowest).toBeGreaterThan(1) // the net is 0.8 high
+  expect(lowest).toBeGreaterThan(0.8 * sizeOn("volleyball") + 0.1) // the net is 0.8 of its size high
   expect(alone * FRAME).toBeGreaterThan(20)
 })
 
@@ -267,7 +288,7 @@ test("the wave goes through the stands from seat to seat", () => {
 })
 
 test("pets come in many colors, and each keeps its own", () => {
-  const walkers = new Walkers(28, () => 1)
+  const walkers = new Walkers(REACH, () => 1)
   walkers.settle(0, everything)
   const colors = [...walkers.residents.values()].map(({ color }) => color)
   expect(new Set(colors).size).toBe(6)

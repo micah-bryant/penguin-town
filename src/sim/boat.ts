@@ -1,9 +1,10 @@
+import { catalogEntry } from "./catalog"
 import { SEA_LEVEL } from "./coast"
 import type { Thing } from "./layout"
 import { islandPoints, type Point, type Point3 } from "./plan"
 
-// The Dock's speedboat, which goes out on the sea with a penguin on a tube behind it. Where it goes is written as seen
-// from the Dock, like the plans of what penguins do there: x to the right, y toward the back, in tiles.
+// The Dock's speedboat, which goes out on the sea with a penguin on a tube behind it. Where it goes is as seen from the
+// Dock, x to the right and y toward the back, but in tiles, where the plans are in the units of the Dock's model.
 
 /** Something afloat: where it is, the way its bow points, and how far it leans to its right and lifts its bow. */
 export interface Craft extends Point3 {
@@ -20,49 +21,52 @@ export interface Moment {
   speed: number
 }
 
+/** How large the boat is beside its model: as large as the Dock beside its own. */
+export const BOAT_SIZE = catalogEntry("dock").size
+const inTiles = ([x, y]: Point): Point => [x * BOAT_SIZE, y * BOAT_SIZE]
 /** Where the boat lies at the pier, BOAT in blender/models/dock.py, with its bow to the shore; and the tube. */
-export const BERTH: Point = [-2.28, -2.1]
-export const TUBE_PLACE: Point = [-0.05, -2.5]
+export const BERTH = inTiles([-2.28, -2.1])
+export const TUBE_PLACE = inTiles([-0.22, -2.5])
 /** How high the boat's keel is, and the bottom of the tube. */
-const KEEL = SEA_LEVEL - 0.12
+export const KEEL = SEA_LEVEL - 0.12 * BOAT_SIZE
 const TUBE_BOTTOM = SEA_LEVEL - 0.05
 /** Where the rope is tied, behind the middle of the boat, and how long it is, to the middle of the tube. */
-export const HITCH = 0.85
-export const ROPE = 3.1
+export const HITCH = 0.85 * BOAT_SIZE
+export const ROPE = 4.6
 
 /** Backward out of its berth, its stern swinging round to the east. */
-const OUT: Point[] = [BERTH, [-2.28, -3.1], [-1.8, -4.5], [-0.6, -5.75], [1.1, -5.92]]
+const OUT: Point[] = [BERTH, [-3.4, -4.8], [-2.8, -6.8], [-0.8, -8.5], [1.7, -8.8]]
 /**
  * Then forward: round a wide loop off the west coast, back past the end of the pier, and round again to come in along it.
  * On a wide screen, all of it is in the picture that the game starts with.
  */
 const ROUND: Point[] = [
-  [1.1, -5.92],
-  [-3, -5.5],
-  [-6.4, -5.4],
-  [-9, -4],
-  [-10.1, -1],
-  [-10.6, 2],
-  [-12.1, 4],
-  [-14, 3.2],
-  [-14.3, 0.4],
-  [-13.2, -2.8],
-  [-10.6, -5.2],
-  [-7, -6.5],
-  [-3.4, -6],
-  [0, -6.2],
-  [3, -6.6],
-  [5.4, -6],
-  [5.4, -4.9],
-  [3.4, -4.7],
-  [0.6, -5.2],
-  [-1.5, -4.7],
-  [-2.28, -3.4],
+  [1.7, -8.8],
+  [-4.2, -8.2],
+  [-9, -7.8],
+  [-12.6, -5.6],
+  [-14.1, -1.4],
+  [-14.8, 2.8],
+  [-16.9, 5.6],
+  [-19.6, 4.5],
+  [-20, 0.6],
+  [-18.5, -3.9],
+  [-14.8, -7.6],
+  [-9.8, -9.4],
+  [-4.8, -8.8],
+  [0, -9],
+  [4.2, -9.5],
+  [7.6, -8.7],
+  [7.6, -7.1],
+  [4.8, -6.8],
+  [0.9, -7.6],
+  [-2.2, -6.9],
+  [-3.4, -5.1],
   BERTH,
 ]
 /** The speeds it backs out and goes at, and how quickly it gets faster and slower, in tiles and seconds. */
 const BACKING = 1.1
-const CRUISING = 3.2
+const CRUISING = 3.8
 const FASTER = 1.3
 const SLOWER = 0.8
 const SLOWEST = 0.05
@@ -214,7 +218,7 @@ export function rideAt(dock: Thing, seconds = 0): Moment {
   const at = Math.max(0, Math.min(RIDE.length - 1, seconds / TICK))
   const [before, after] = [RIDE[Math.floor(at)]!, RIDE[Math.ceil(at)]!]
   const share = at % 1
-  const toIsland = islandPoints(dock)
+  const toIsland = islandPoints({ ...dock, size: 1 })
   const between = (a: Afloat, b: Afloat): Craft => {
     const mix = (key: keyof Afloat) => a[key] + (b[key] - a[key]) * share
     return {

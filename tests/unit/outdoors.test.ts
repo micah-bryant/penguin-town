@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest"
-import { rideAt } from "../../src/sim/boat"
+import { BOAT_SIZE, rideAt } from "../../src/sim/boat"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { type Hangout, hangoutsAt, type Step } from "../../src/sim/outdoors"
 import { seenFrom } from "../../src/sim/shapes"
@@ -17,6 +17,8 @@ import {
   inTheWay,
   pathOf,
   shown,
+  sizeOn,
+  standingPoints,
   STEP,
   straightFrom,
 } from "./walks"
@@ -36,9 +38,10 @@ test("penguins do something at every outdoor place, and at much that stands abou
 const reachOf = (type: ThingType) => (catalogEntry(type).kind === "prop" ? 1.3 : 0)
 
 test.each(PLACES)("however the %s is turned, penguins come in next to it and keep to it until they leave", (type) => {
-  const { width, depth } = catalogEntry(type)
+  const { size } = catalogEntry(type)
+  const [width, depth] = [catalogEntry(type).width * size, catalogEntry(type).depth * size]
   for (const turn of [0, 35, 90, 200]) {
-    const thing = { type, x: 10, z: -4, turn, size: 1 }
+    const thing = { type, x: 10, z: -4, turn, size }
     const outside = ({ x, z }: { x: number; z: number }) => {
       const [right, front] = seenFrom(thing, [x, z])
       return Math.max(Math.abs(right) - width / 2, Math.abs(front) - depth / 2)
@@ -72,14 +75,14 @@ const SITTING = new Set(["sit", "toast", "read", "recline", "cheer", "steer", "t
 
 /** The points of a place's model, and at the Dock those of the boat that lies there too. */
 function pointsOf(type: ThingType) {
-  const model = edgePointsOf(type, STEP)
+  const model = standingPoints(type)
   if (type !== "dock") return model
   const { boat } = rideAt(atTheMiddle("dock"))
   expect(Math.cos(boat.heading)).toBeCloseTo(-1, 3) // its bow to the shore, so everything of it is turned halfway round
-  const moored = edgePointsOf("speedboat", STEP).map(([x, up, z]): (typeof model)[number] => [
-    boat.x - x,
-    boat.y + up,
-    boat.z - z,
+  const moored = edgePointsOf("speedboat", STEP / BOAT_SIZE).map(([x, up, z]): (typeof model)[number] => [
+    boat.x - x * BOAT_SIZE,
+    boat.y + up * BOAT_SIZE,
+    boat.z - z * BOAT_SIZE,
   ])
   return [...model, ...moored]
 }
@@ -116,9 +119,9 @@ test.each(PLACES)("penguins at the %s walk round its own model, not through it",
 )
 
 test.each(["petGate", "schoolGate", "villageGate"] as const)("penguins fit through the %s", (type) => {
-  const model = edgePointsOf(type, STEP)
+  const model = standingPoints(type)
   // As far off its middle as the tiles they walk along may be: GATE_ROOM in src/sim/town.ts.
-  const aside = catalogEntry(type).gap! / 2 - 0.34
+  const aside = (catalogEntry(type).gap! * sizeOn(type)) / 2 - 0.34
   for (const x of [-aside, 0, aside])
     expect(inTheWay(model, { x, y: 0, z: 1 }, { x, y: 0, z: -1 }, SCUFF), `${x} to the right`).toEqual([])
 })
@@ -129,7 +132,7 @@ const hiddenIn = (type: ThingType) =>
 
 test("whoever is hidden is out of sight: deep in the cave, or under the ground", () => {
   expect(THING_TYPES.filter((type) => hiddenIn(type).length > 0).toSorted()).toEqual(["forestCave", "manhole"])
-  const front = catalogEntry("forestCave").depth / 2
+  const front = (catalogEntry("forestCave").depth * sizeOn("forestCave")) / 2
   for (const { z } of hiddenIn("forestCave")) expect(z).toBeLessThan(front - 1.5)
   for (const { y } of hiddenIn("manhole")) expect(y).toBeLessThan(-0.46) // as deep as a penguin is tall
 })
@@ -152,6 +155,14 @@ test.each([
       (other) => other !== thrower && Math.hypot(landing(thrower).x - other.x, landing(thrower).z - other.z) < 0.01,
     ),
   )
+  for (const { x, z, y, stay } of hitsAnother) {
+    const hit = throws.find(
+      (other) => Math.hypot(landing({ x, y, z, stay }).x - other.x, landing({ x, y, z, stay }).z - other.z) < 0.01,
+    )!
+    const up = y + stay!.aimUp! - hit.y
+    expect(up, "how high it hits").toBeGreaterThan(0.15)
+    expect(up, "how high it hits").toBeLessThan(0.35) // a penguin is 0.46 high
+  }
   expect(hitsAnother.length).toBeGreaterThanOrEqual(pairs)
 })
 
@@ -356,7 +367,9 @@ test("two penguins that are done at once by the same door both get away from it"
 test("the first time up Sled Mountain a penguin does something at the top, and then it slides down twice", () => {
   const visits = doingAt(atTheMiddle("sledMountain"))
   const atTheTop = visits.map(({ steps }) =>
-    steps.flatMap(({ y, stay, gear }) => (stay && y > 3.8 && gear !== "tube" ? [stay.pose] : [])),
+    steps.flatMap(({ y, stay, gear }) =>
+      stay && y > 3.8 * sizeOn("sledMountain") && gear !== "tube" ? [stay.pose] : [],
+    ),
   )
   expect(atTheTop).toEqual([["sit"], ["throw"], ["throw"]])
   for (const { steps } of visits) expect(steps.filter(({ stay, gear }) => stay && gear === "tube")).toHaveLength(2)

@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest"
 import { THING_TYPES } from "../../src/sim/catalog"
 import { GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, surfaceUnder, trianglesOf } from "./glb"
-import { atTheMiddle, doingAt } from "./walks"
+import { atTheMiddle, doingAt, standingTriangles } from "./walks"
 
 // Wherever a penguin stays, something is right under it: it neither floats nor sinks in. The heights are written by hand
 // for the outdoors, and the models are made elsewhere, so nothing else would notice when one of them changes.
@@ -31,7 +31,7 @@ const OFF = ["sportShop sit", "lighthouse drum"]
 
 test("outdoors, every penguin that stays somewhere has its feet or its seat on something", () => {
   const off = THING_TYPES.flatMap((type) => {
-    const triangles = trianglesOf(type)
+    const triangles = standingTriangles(type)
     return doingAt(atTheMiddle(type)).flatMap(({ key, steps }) =>
       steps.flatMap(({ x, y, z, stay }) => {
         // Not those in the cave, down the manhole, or in the boat, which isn't part of the Dock.

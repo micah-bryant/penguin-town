@@ -236,9 +236,9 @@ const inFront = (away: number): Pick<PlacePlan, "ways" | "hub"> => ({
 const CHAIR: Point = [-0.8, 0]
 const beforeChair = (ahead: number, up?: number): Point => [CHAIR[0] + ahead * 0.643, CHAIR[1] - ahead * 0.766, up]
 const CUSHION = beforeChair(0.15, 0.35)
-/** How high the floor of the log cabin is, and the way in: under its eaves, just before that floor. */
+/** How high the floor of the log cabin is, and the way in, over the edge of its base. */
 const CABIN_FLOOR = 0.04
-const INTO_THE_CABIN = walk(0.1, -0.9)
+const INTO_THE_CABIN = walk(0.1, -0.9, CABIN_FLOOR)
 
 /** With a mug in the wing chair by the fire, and then a book. */
 const inTheWingChair = (): Visit => {

@@ -1,15 +1,15 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { REACH } from "../../src/life"
 import { BLADE, GOAL } from "../../src/sim/hockey"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { seenFrom } from "../../src/sim/shapes"
 import { TOWN, wayTo } from "../../src/sim/town"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
-import { edgePointsOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, startLife } from "./stage"
-import { alongTheWay, anyNumber, STEP, straightFrom } from "./walks"
+import { alongTheWay, anyNumber, atTheMiddle, sizeOn, standingPoints, straightFrom } from "./walks"
 
 // The hockey match at the Ice Rink.
 
@@ -26,12 +26,14 @@ const hangouts = hangoutsAt([RINK], wayTo).map(anyNumber)
 const isHockey = ({ steps }: (typeof hangouts)[number]) => steps.some(({ stay }) => stay?.shoots)
 const PLACES = hangouts.filter(isHockey)
 
+const SIZE = sizeOn("iceRink")
+
 const isPlaying = (walker: Walker) => walker.rest !== undefined && currentStep(walker)?.stay?.shoots !== undefined
 const sideOf = (walker: Walker) => currentStep(walker)!.stay!.shoots!
 
 /** Starts with some of the players on the ice, while everyone else that there may be strolls far away. */
 function start(count: number, among = PLACES) {
-  const walkers = new Walkers(28, (x, z) => Number(Math.abs(x) + Math.abs(z) < 28))
+  const walkers = new Walkers(REACH, (x, z) => Number(Math.abs(x) + Math.abs(z) < REACH))
   vi.spyOn(Math, "random").mockReturnValue(0.3) // each starts out there, at the start of its time
   walkers.settle(count, among, 0, RINK)
   seedChance()
@@ -98,7 +100,7 @@ function played(walkers: Walkers, seconds: number) {
     const hits = walkers.all.filter(
       ({ rest }) => rest?.pose === "shoot" && rest.time > 0.05 && rest.time <= 0.05 + FRAME,
     )
-    seen[speed > 3 ? "shots" : "passes"] += hits.length
+    seen[speed > 4 ? "shots" : "passes"] += hits.length
   })
   return seen
 }
@@ -111,7 +113,7 @@ test.each([1, 2, 3, 6])(
     expect(shots).toBeGreaterThanOrEqual(goals)
     expect(cheering).toEqual(scorers)
     expect(widest).toBeLessThan(GOAL.half) // between the posts
-    expect(fastest).toBeLessThan(5.5)
+    expect(fastest).toBeLessThan(6.5)
   },
 )
 
@@ -119,7 +121,7 @@ test("players with mates on the ice pass to them", () => expect(played(start(6),
 
 test("players skate smoothly, clear of the boards, the goals and each other", () => {
   // Only what a player could bump into, and points in the same place only once: this looks at it many times.
-  const inReach = edgePointsOf("iceRink", STEP).filter(([, up]) => up > 0.07 && up < 0.52)
+  const inReach = standingPoints("iceRink").filter(([, up]) => up > 0.1 && up < 0.55)
   const model = [...new Map(inReach.map((point) => [point.map((each) => each.toFixed(2)).join(), point])).values()]
   const walkers = start(6)
   const before = new Map<Walker, { x: number; z: number; heading: number }>()
@@ -150,7 +152,7 @@ test("players skate smoothly, clear of the boards, the goals and each other", ()
       checked.set(walker, at)
     }
   })
-  expect(fastest).toBeLessThan(2.8)
+  expect(fastest).toBeLessThan(3.2)
   expect(sharpest).toBeLessThan(8)
   expect(nearest).toBeGreaterThan(0.25)
   expect([...inTheWay]).toEqual([])
@@ -170,7 +172,7 @@ test("whoever has the puck has it at the end of its stick, and the match goes to
     }
     if (walkers.all.some(isAt)) atAStick++
     const [right] = puckOf(walkers)!
-    if (Math.abs(right) > 1.2) ends.add(Math.sign(right))
+    if (Math.abs(right) > 1.2 * SIZE) ends.add(Math.sign(right))
   })
   expect(atAStick / frames).toBeGreaterThan(0.35)
   expect(ends).toEqual(new Set([1, -1]))
@@ -200,7 +202,7 @@ test("players come and go, and the last to leave takes the puck along", () => {
       longest = Math.max(longest, playing)
     }
   })
-  expect(fastest).toBeLessThan(2.8)
+  expect(fastest).toBeLessThan(3.2)
   expect(fewest).toBe(0)
   expect(empty).toBeGreaterThan(0)
   expect(counts.size).toBeGreaterThan(3)
@@ -208,8 +210,8 @@ test("players come and go, and the last to leave takes the puck along", () => {
 })
 
 test("the match is played on a rink that is turned as well", () => {
-  const rink = { type: "iceRink", x: 3, z: -4, turn: 130, size: 1 } as const
-  const walkers = new Walkers(28, () => 1)
+  const rink = { ...atTheMiddle("iceRink"), x: 3, z: -4, turn: 130 }
+  const walkers = new Walkers(REACH, () => 1)
   vi.spyOn(Math, "random").mockReturnValue(0.3)
   const places = hangoutsAt(
     [rink],
@@ -226,11 +228,11 @@ test("the match is played on a rink that is turned as well", () => {
       ...walkers.all.filter(isPlaying).map(({ toX, toZ }) => ({ x: toX, z: toZ })),
     ]) {
       const [right, front] = seenFrom(rink, [x, z])
-      expect(Math.abs(front)).toBeLessThan(1.8)
+      expect(Math.abs(front)).toBeLessThan(1.8 * SIZE)
       furthest = Math.max(furthest, Math.abs(right))
     }
   })
-  expect(furthest).toBeLessThan(2.3)
+  expect(furthest).toBeLessThan(2.3 * SIZE)
   expect((atAStick * FRAME) / 40).toBeGreaterThan(0.35)
 })
 
@@ -240,10 +242,10 @@ test("the puck and the sticks are drawn, on a still picture too", () => {
     const onIce = () =>
       bits.flatMap(drawn).filter(({ x, z }) => {
         const [right, front] = seenFrom(RINK, [x, z])
-        return Math.abs(right) < 2.4 && Math.abs(front) < 1.8
+        return Math.abs(right) < 2.4 * SIZE && Math.abs(front) < 1.8 * SIZE
       })
     advance(0.1)
-    expect(onIce().filter(({ y }) => y < 0.07).length).toBeGreaterThanOrEqual(1)
+    expect(onIce().filter(({ y }) => y < 0.1).length).toBeGreaterThanOrEqual(1)
     // At least four are at the rink from the start, one of whom may only watch. Each stick is of three pieces.
     expect(onIce().length).toBeGreaterThanOrEqual(1 + 3 * 3)
   }

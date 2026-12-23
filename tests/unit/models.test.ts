@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { SEA_LEVEL } from "../../src/sim/coast"
@@ -34,8 +34,8 @@ const CROWNS: Partial<Record<ThingType, { width: number; depth: number }>> = {
 }
 /** Props that there are dozens of. */
 const MANY = new Set(["pineTree", "lampPost", "bench"])
-/** The height that floating models reach down to, under the water. */
-const SEA_BOTTOM = SEA_LEVEL - 0.25
+/** The height that a floating model reaches down to, under the water. */
+const seaBottom = (type: ThingType) => SEA_LEVEL / catalogEntry(type).size - 0.25
 
 test.each(THING_TYPES)(
   "the %s model fits its ground, stands on the ground or reaches into the sea, and stays light",
@@ -47,8 +47,9 @@ test.each(THING_TYPES)(
     expect(model.reachZ).toBeLessThanOrEqual(depth / 2 + 0.005)
     // What is in the sea reaches down under the water, and what stands on the shore may.
     const inTheSea = type === "iceberg" || type === "dojoIsle"
-    const lowest = inTheSea || ["dock", "cove", "beachRocks", "seaStack", "flatRocks"].includes(type) ? SEA_BOTTOM : 0
-    const highest = inTheSea ? SEA_BOTTOM : 0
+    const lowest =
+      inTheSea || ["dock", "cove", "beachRocks", "seaStack", "flatRocks"].includes(type) ? seaBottom(type) : 0
+    const highest = inTheSea ? seaBottom(type) : 0
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
     const most = MANY.has(type) ? 470 : { building: 4400, place: 5500, prop: 1500 }[kind]
@@ -58,6 +59,19 @@ test.each(THING_TYPES)(
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
 )
+
+/** The scripts of models that say how large they stand on the island, to be right about how high the sea is there. */
+const SIZED = readdirSync("blender/models")
+  .filter((file) => file.endsWith(".py"))
+  .flatMap((file) => {
+    const size = readFileSync(`blender/models/${file}`, "utf8").match(/^SIZE = ([\d.]+)$/m)?.[1]
+    return size ? [[file.replace(".py", "") as ThingType, Number(size)] as const] : []
+  })
+
+test("the scripts of the models that go by it know how large those stand on the island", () => {
+  expect(SIZED.length).toBeGreaterThan(3)
+  for (const [type, size] of SIZED) expect(size, type).toBe(catalogEntry(type).size)
+})
 
 /** The Christmas decorations that are built, as the names of the models they decorate, such as rooms/coffeeShop. */
 const DECORATED = readdirSync("src/models/holiday", { recursive: true, encoding: "utf8" })

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { REACH } from "../../src/life"
 import { catalogEntry, isThing, THING_TYPES } from "../../src/sim/catalog"
 import { BEACH, beyondSnow, SEA_LEVEL } from "../../src/sim/coast"
 import { hangoutsAt } from "../../src/sim/outdoors"
@@ -77,7 +78,10 @@ test("the Dojo stands on its rock, behind the courtyard, and nothing else is on 
   const [isle, dojo] = ["dojoIsle", "dojo"].map((type) => TOWN.find((thing) => thing.type === type)!)
   const [right, front] = seenFrom(isle!, [dojo!.x, dojo!.z])
   // As DOJO and COURT in blender/models/dojoIsle.py.
-  expect([right, front, dojo!.up]).toEqual([expect.closeTo(0), expect.closeTo(-3.35), 1.03])
+  expect([right, front, dojo!.up].map((each) => each! / isle!.size)).toEqual(
+    [0, -3.35, 1.03].map((each) => expect.closeTo(each)),
+  )
+  expect(dojo!.size).toBe(isle!.size)
   expect(dojo!.turn).toBe(isle!.turn)
 })
 
@@ -94,7 +98,11 @@ test("nothing stands in anything else, but for pines, which may touch each other
   expect(crossing).toEqual([])
 })
 
-const TILES = Array.from({ length: 57 ** 2 }, (_, i): Spot => [(i % 57) - 28, Math.floor(i / 57) - 28])
+const ACROSS = 2 * REACH + 1
+const TILES = Array.from({ length: ACROSS ** 2 }, (_, i): Spot => [
+  (i % ACROSS) - REACH,
+  Math.floor(i / ACROSS) - REACH,
+])
 const OPEN = TILES.filter((tile) => isOpen(...tile))
 
 const ON_ANOTHER = new Set(["dojo", "surfShop"])
@@ -165,8 +173,10 @@ test("everything on a terrace stands on it with all of its ground, not half on t
   expect(uneven).toEqual([])
 })
 
-test("whatever penguins do something at is as large as its model, since they go by the model's own measures", () => {
-  const resized = DOING.filter(({ thing }) => "size" in thing && thing.size !== 1)
+test("whatever penguins do something at is as large as its kind, which is how large it is tested by itself", () => {
+  const resized = DOING.filter(
+    ({ thing }) => isThing(thing.type) && (thing as Thing).size !== catalogEntry(thing.type).size,
+  )
   expect(resized.map(({ name }) => name)).toEqual([])
 })
 

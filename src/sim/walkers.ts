@@ -40,7 +40,9 @@ const WAIT = 1
 /** The penguins on the island, who stroll from tile to tile and now and then set off for something to do. */
 export class Walkers extends Cast {
   readonly #reach: number
-  readonly #appeal: Appeal
+  readonly #appealAt: Appeal
+  /** The appeal of every tile that was asked about, since they never change; NaN for the others. */
+  readonly #appeals: Float32Array
   readonly #heightAt: (x: number, z: number) => number
   #hangouts: readonly Hangout[] = []
   #crew = new Crew(0)
@@ -52,7 +54,8 @@ export class Walkers extends Cast {
   constructor(reach: number, appeal: Appeal, heightAt: (x: number, z: number) => number = () => 0) {
     super()
     this.#reach = reach
-    this.#appeal = appeal
+    this.#appealAt = appeal
+    this.#appeals = new Float32Array((2 * reach + 1) ** 2).fill(NaN)
     this.#heightAt = heightAt
   }
 
@@ -292,6 +295,13 @@ export class Walkers extends Cast {
         Math.hypot(other.toX - x, other.toZ - z) < ROOM &&
         !(heading !== undefined && isStrolling(other) && Math.cos(other.heading - heading) < -0.9),
     )
+  }
+
+  #appeal(x: number, z: number): number {
+    if (Math.abs(x) > this.#reach || Math.abs(z) > this.#reach) return 0
+    const tile = this.#index(x, z)
+    if (Number.isNaN(this.#appeals[tile])) this.#appeals[tile] = this.#appealAt(x, z)
+    return this.#appeals[tile]!
   }
 
   #index(x: number, z: number): number {

@@ -131,7 +131,8 @@ export class PenguinLayer {
       const mesh = new THREE.InstancedMesh(geometry, material, onlySantas ? this.#santas.size : most)
       // The model leaves the feathers uncolored, so each penguin gets its own. Setting one makes the list that holds them all.
       if (!material.vertexColors) mesh.setColorAt(0, FEATHERS[0]!)
-      mesh.castShadow = true
+      // Its belly, face, feet and hat are all within the shadow of its feathers, or as good as. Santa's sack is not.
+      mesh.castShadow = !material.vertexColors || name === "santa"
       mesh.frustumCulled = false // they roam, so a fixed outline would be wrong
       mesh.count = 0
       return { name, joint, mesh, onlySantas }

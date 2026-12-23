@@ -17,8 +17,8 @@ LINE = "#d9563f"
 FRAME = "#c0241f"
 NET, STRING, STICK = "#f6fafd", "#5c6675", "#b5793f"
 HALF_W, HALF_D, CORNER = 2.72, 1.95, 1.55
-RAIL = 0.42
-"""The height of the top of the boards."""
+RAIL = 0.32
+"""The height of the top of the boards: about up to a penguin's eyes, who looks over them."""
 PINES = ((-2.52, -2.02), (2.52, -2.02))
 
 
@@ -50,13 +50,13 @@ def gate(m):
     """A stretch of the boards that opens: white on the side of the ice, which is toward the back, and blue outside."""
     wide = 2 * GATE - 0.06
     with m.at(y=0.02):
-        m.box(wide, 0.1, 0.37, BOARD, bevel=0.01)
+        m.box(wide, 0.1, RAIL - 0.05, BOARD, bevel=0.01)
     with m.at(y=-0.04):
-        m.box(wide, 0.02, 0.36, BOARD_BLUE)
+        m.box(wide, 0.02, RAIL - 0.06, BOARD_BLUE)
         m.box(wide, 0.024, 0.1, BOARD_DARK)
-    with m.at(y=0.01, z=0.37):
+    with m.at(y=0.01, z=RAIL - 0.05):
         m.box(wide + 0.02, 0.15, 0.06, "#ffffff", bevel=0.01)
-    with m.at(0.16, 0.075, 0.24):
+    with m.at(0.16, 0.075, 0.19):
         m.box(0.09, 0.03, 0.035, "#5b6f94")
 
 
@@ -155,11 +155,11 @@ def build(m):
             goal(m)
     for x, lean in ((-0.44, 3), (-0.61, -4), (-0.78, 2)):  # sticks leaning on the boards
         with m.at(x, -HALF_D - 0.19, tilt=-9, lean=lean):
-            m.box(0.03, 0.03, 0.5, STICK)
+            m.box(0.024, 0.024, 0.38, STICK)
             with m.at(-0.05):
-                m.box(0.13, 0.025, 0.05, STICK)
+                m.box(0.11, 0.021, 0.04, STICK)
                 with m.at(-0.02):
-                    m.box(0.07, 0.031, 0.056, "#ffffff")
+                    m.box(0.06, 0.026, 0.046, "#ffffff")
     for x, y in PINES:
         with m.at(x, y):
             m.lathe([(0.42, 0), (0.3, 0.05), (0, 0.08)], SNOW, sides=m.q(28, 10), open_ends=(True, False))

@@ -82,10 +82,11 @@ POND += [(0.72, 1.65), (0.42, 1.9), (-0.1, 1.88), (-0.55, 1.62), (-0.78, 1.15), 
 The dock's middle, where penguins meet, is on it, and the way in at the back runs straight across it: penguins walk
 over the ice."""
 POND_ICE, ICE_LIGHT, ICE_LINE = "#cfeaf6", "#e2f4fb", "#eef9fd"
-ICE_TOP, LIP = 0.01, 0.018
-"""The heights of the ice and of the soft lip of snow round it. Both are less than 0.02 over the island's snow, where
-penguins walk across it: the decorations test checks that with UNDERFOOT, in tests/unit/walks.ts."""
-SHEEN, LINES = ICE_TOP + 0.004, ICE_TOP + 0.008
+ICE_TOP, LIP = 0.007, 0.012
+"""The heights of the ice and of the soft lip of snow round it. Both are less than 0.02 over the island's snow as
+large as they stand there, where penguins walk across: the decorations test checks that with UNDERFOOT, in
+tests/unit/walks.ts."""
+SHEEN, LINES = ICE_TOP + 0.003, ICE_TOP + 0.006
 """The lighter middle of the ice and the skate lines, each a little higher than what is under it."""
 
 
@@ -190,9 +191,9 @@ def build(m):
     # A layer of snow along the pier's front and left edges, as thin as a rug, hanging over them with icicles below.
     front, right, end = PIER_FRONT, PIER_X + PIER_W / 2, PIER_BACK - 0.45
     with m.at(PIER_X, front + 0.075, DECK):
-        m.snow(PIER_W + 0.03, 0.18, 0.014, drip=0.06, seed=3, corner=0.3)
+        m.snow(PIER_W + 0.03, 0.18, 0.012, drip=0.06, seed=3, corner=0.3)
     with m.at(left + 0.075, (front + end) / 2, DECK):
-        m.snow(0.2, end - front + 0.02, 0.014, drip=0.06, seed=4, corner=0.3)
+        m.snow(0.2, end - front + 0.02, 0.012, drip=0.06, seed=4, corner=0.3)
     icicles(m, (left, front - 0.025), (right, front - 0.025), m.q(10, 6))
     icicles(m, (left - 0.03, front), (left - 0.03, end), m.q(13, 7))
 

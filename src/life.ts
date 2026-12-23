@@ -12,11 +12,12 @@ import { PLAY_SPOTS } from "./sim/layout"
 import { heightAt, isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
 import { Walkers } from "./sim/walkers"
 
-const PENGUINS = 140
+export const PENGUINS = 175
 /** How far penguins stroll from the middle of the island: past every coast. */
-const REACH = 28
+export const REACH = 42
 /** How much better than snow the ways and pavements are to walk on. */
 const WAY_APPEAL = 4
+const appeal = (x: number, z: number) => (isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0)
 /** More pets than can be about: one for each penguin, and the few that live at the Pet Park. */
 const MOST_PETS = PENGUINS + 10
 /** Room for this many balls, sticks and boxes each, more than are ever drawn at once. */
@@ -30,14 +31,6 @@ export type GearModels = Record<(typeof GEAR_MODELS)[number], Model>
  * Returns a function to call every frame. With reduced motion, penguins stand still and the rest is left out.
  */
 export function bringToLife({ scene, camera }: View, penguin: Limb[], gear: GearModels) {
-  const appeals = new Map<string, number>()
-  /** Worked out once for each tile. */
-  const appeal = (x: number, z: number) => {
-    const tile = `${x},${z}`
-    let known = appeals.get(tile)
-    if (known === undefined) appeals.set(tile, (known = isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0))
-    return known
-  }
   const walkers = new Walkers(REACH, appeal, heightAt)
   const { speedboat, ...held } = gear
   const crowd = new CrowdLayer(penguin, held, { penguins: PENGUINS, pets: MOST_PETS, bits: MOST_BITS })

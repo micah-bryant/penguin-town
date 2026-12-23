@@ -2,7 +2,7 @@
 its right, and the sea to surf in, with rocks and pines at the back and the side.
 
 It stands on the island's own shore (coastRadius in src/sim/coast.ts): the snow is at 0 and ends about y = -1 in the
-middle and y = -1.5 under the deck, and the sea is at SEA_LEVEL. Penguins come in at the back down a low wooden staircase
+middle and y = -1.5 under the deck, and the sea is at SEA. Penguins come in at the back down a low wooden staircase
 with handrails and lamps."""
 
 import itertools
@@ -18,17 +18,21 @@ WOOD, WOOD_DARK, WOOD_LIGHT = "#a5703c", "#7a4f2a", "#d9ae72"
 TEAL, TEAL_DARK = "#4f9c94", "#3a7570"
 ROCK, ROCK_LIGHT, ROCK_DARK = "#4c4e58", "#70737f", "#3d3f49"
 FOAM = "#c4ecfa"
+SIZE = 1.5
+"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
+SEA = SEA_LEVEL / SIZE
+"""The top of the sea, in the units of this model."""
 STAIR_TOP = 0.045
 """The top of the staircase's planks, where penguins walk in."""
 FIRE, FIRE_SCALE = (-1.4, 0.1), 1.3
 LOGS = ((-0.72, 0.4, 50, 1.05), (0.6, 0.66, -32, 1.05), (-0.16, -0.7, 12, 1.05))
 """Where each log lies from the fire, its turn and its length."""
-LOG = 0.1
+LOG = 0.085
 """How thick the logs are, from the middle: penguins sit on top, at twice this."""
 HUT, HUT_SCALE, CHAIR = (0.25, 2.12), 1.6, (-0.86, 1.95, 10)
 DECK, DECK_RADIUS, DECK_FLOOR = (1.85, -1.0), 1.15, 0.1
 """The round deck, and the height of its boards: penguins walk up to it on the boardwalk."""
-TABLE, DECK_CHAIRS, DECK_SEAT = (2.1, -0.75), 0.6, 0.2
+TABLE, DECK_CHAIRS, DECK_SEAT = (2.1, -0.75), 0.6, 0.18
 """The deck's table, how far each of its chairs is from that, to the left and to the right, and the height of a seat."""
 RAIL = 0.27
 DECK_RAILS = tuple(
@@ -279,7 +283,7 @@ def deck(m):
     """Its boards are laid like the slices of a cake, round a smooth floor before the Surf Shop's counter. Its front
     stands over the sea on posts."""
     r = DECK_RADIUS
-    foot = SEA_LEVEL - 0.2
+    foot = SEA - 0.2
     for a in (math.radians(a) for a in (205, 235, 270, 305, 335)):
         with m.at(0.86 * r * math.cos(a), 0.86 * r * math.sin(a), foot):
             m.cyl(0.075, DECK_FLOOR - 0.07 - foot, WOOD_DARK, sides=6)
@@ -345,15 +349,15 @@ def build(m):
     blob(m, loop(path, 28), FLAT, PATH)
     # A rope of floats across the mouth of the bay, a board floating before the deck, and rocks at the water's edge.
     floats = curve([(-1.6, -2.74, 0), (-0.3, -2.9, 0), (1.1, -2.92, 0), (2.5, -2.86, 0)], 11)
-    floats = [(x, y, SEA_LEVEL + 0.02) for x, y, _ in floats]
+    floats = [(x, y, SEA + 0.02) for x, y, _ in floats]
     m.tube(floats, 0.018, "#e8e4d8", sides=3)
     for k, (x, y, z) in enumerate(floats):
         with m.at(x, y, z):
             m.ball(0.065, ("#f4f4f0", "#2f62c8")[k % 2], sides=6)
-    with m.at(2.2, -2.52, SEA_LEVEL - 0.01, turn=-20):
+    with m.at(2.2, -2.52, SEA - 0.01, turn=-20):
         surfboard(m, "#f2e23a", "#d9323a", 1.2)
     for x, y, r in ((-2.2, -2.05, 0.62), (-2.64, -1.6, 0.34), (2.68, -2.1, 0.28)):
-        with m.at(x, y, SEA_LEVEL - 0.1):
+        with m.at(x, y, SEA - 0.1):
             rock(m, r)
 
     with m.at(*FIRE):
@@ -387,7 +391,7 @@ def build(m):
     with m.at(*DECK):
         deck(m)
     deck_things(m)
-    with m.at(1.0, -2.1, SEA_LEVEL - 0.1):
+    with m.at(1.0, -2.1, SEA - 0.1):
         wave_sign(m)
     with m.at(-2.62, -0.45):
         m.bush(0.5, 0.3, 0.18, color="#4f8a5e", light="#eef6f4", seed=7)

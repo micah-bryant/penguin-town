@@ -20,9 +20,7 @@ import { distanceTo, type Footprint, inset, isInside, seenFrom, type Spot } from
 /** What is there today and not always. */
 const guests = CHRISTMAS ? AT_CHRISTMAS : []
 
-/** Today's banks: one that a guest stands on is level ground, without its pines. */
-const heaps = BANKS.filter(({ outline }) => !guests.some(({ x, z }) => isInside(outline, [x, z])))
-const banks = heaps.map(({ outline }) => ground("bank", outline))
+const banks = BANKS.map(({ outline }) => ground("bank", outline))
 
 /** The ground that isn't plain snow, each piece over the ones before it. */
 export const GROUNDS: readonly Ground[] = [...WAYS, ...SQUARES, ...banks]
@@ -88,28 +86,25 @@ const hasLane = ({ type }: Thing) => catalogEntry(type).inBank
 /** How far in front of a guest no tree stands, so that one sees it. */
 const OUTLOOK = 3.5
 
-/** Whether something would stand where a guest does, or is a tree that would hide it from the front. */
-const makesWay = ({ type, x, z }: Thing) =>
+/** Whether a pine would stand where a guest does, or hide it from the front. */
+const makesWay = ({ x, z }: Thing) =>
   guests.some((guest) => {
     const { width, depth } = catalogEntry(guest.type)
     const [right, front] = seenFrom(guest, [x, z])
-    const outlook = type === "pineTree" || type === "tallPine" ? OUTLOOK : 0
-    return Math.abs(right) < width / 2 && front > -depth / 2 && front < depth / 2 + outlook
+    return Math.abs(right) < width / 2 && front > -depth / 2 && front < depth / 2 + OUTLOOK
   })
 
-const placed = [...PLACED.filter((thing) => !makesWay(thing)), ...guests]
+const placed = [...PLACED, ...guests]
 
 /** Everything that stands on the island today. Pines are left out where they would touch something else, or the beach. */
 export const TOWN: readonly Thing[] = [
   ...placed,
-  ...heaps
-    .flatMap(({ outline, apart = 1, sizes = [0.8, 1.35] }) => wood(outline, apart, sizes))
-    .filter(
-      (pine) =>
-        !makesWay(pine) &&
-        beyondSnow(pine.x, pine.z) < -pine.size &&
-        placed.every((thing) => distanceFrom(thing, [pine.x, pine.z]) > pine.size * 0.65 + (hasLane(thing) ? 0.5 : 0)),
-    ),
+  ...BANKS.flatMap(({ outline, apart = 1.1, sizes = [0.8, 1.35] }) => wood(outline, apart, sizes)).filter(
+    (pine) =>
+      !makesWay(pine) &&
+      beyondSnow(pine.x, pine.z) < -pine.size &&
+      placed.every((thing) => distanceFrom(thing, [pine.x, pine.z]) > pine.size * 0.65 + (hasLane(thing) ? 0.5 : 0)),
+  ),
 ]
 
 /**
@@ -117,11 +112,14 @@ export const TOWN: readonly Thing[] = [
  * that of the next, so with a bit more than half a tile round each, nothing is close to the lines between either.
  */
 const ELBOW_ROOM = 0.54
-/** The same for something with a way through it, which only the tiles in the middle of that way are clear of. */
+/** The same within the way through something, which only the tiles in the middle of that way are clear of. */
 const GATE_ROOM = 0.34
 
 /** How far strolling penguins keep from the middle of these, so as not to walk over what is made in the snow. */
 const UNTRODDEN: Partial<Record<Play, number>> = { snowAngel: 0.75, snowball: 1.05 }
+
+/** Whether a point is on the line of the way through a gate, before it, in it or behind it. */
+const isInWay = (thing: Thing, gap: number, spot: Spot) => Math.abs(seenFrom(thing, spot)[0]) < (gap * thing.size) / 2
 
 function hasRoom(x: number, z: number): boolean {
   if (beyondSnow(x, z) > -0.4 || isOnBank(x, z)) return false
@@ -132,7 +130,7 @@ function hasRoom(x: number, z: number): boolean {
     return (
       flat ||
       Math.hypot(thing.x - x, thing.z - z) > reach + ELBOW_ROOM || // the quick answer for nearly all of them
-      distanceFrom(thing, [x, z]) > (gap === undefined ? ELBOW_ROOM : GATE_ROOM)
+      distanceFrom(thing, [x, z]) > (gap !== undefined && isInWay(thing, gap, [x, z]) ? GATE_ROOM : ELBOW_ROOM)
     )
   })
 }

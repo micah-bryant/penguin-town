@@ -80,3 +80,8 @@ test("a penguin out of view goes on turning, and forgets how it stood when other
   layer.forget()
   expect(facing(-1, 0)).toBeCloseTo(-1)
 })
+
+test("a penguin's feathers cast its shadow, and what lies close on them doesn't", () => {
+  const layer = new PenguinLayer([plain, limb("penguin"), limb("leftFoot")], 1, () => 1)
+  expect(layer.group.children.map(({ castShadow }) => castShadow)).toEqual([true, false, false])
+})

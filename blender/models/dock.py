@@ -3,7 +3,7 @@ the snow on the shore, and a picnic table and a bench inland. The speedboat that
 own, blender/models/speedboat.py, since it goes out on the sea.
 
 It stands on the island's own shore, which swells out under it (coastRadius in src/sim/coast.ts): the snow is at 0 and
-ends about y = -1, and the sea is at SEA_LEVEL."""
+ends about y = -1, and the sea is at SEA."""
 
 import math
 
@@ -18,6 +18,10 @@ STRIPE = "#d42a2f"
 IRON = "#26282e"
 ICE = "#e8f4fc"
 
+SIZE = 1.5
+"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
+SEA = SEA_LEVEL / SIZE
+"""The top of the sea, in the units of this model."""
 GROUND = -0.006
 """Where things on the snow begin: just under it, so that no gap shows."""
 DECK = 0.08
@@ -25,7 +29,7 @@ DECK = 0.08
 PIER_X, PIER_W, PIER_FRONT, PIER_BACK = -1.22, 1.05, -2.93, -0.15
 PIER_POSTS = [(PIER_X + s * (PIER_W / 2 - 0.02), y) for y in (PIER_FRONT + 0.1, -1.2, -0.3) for s in (-1, 1)]
 POST_TOP_Z = DECK + 0.24
-POST_FOOT = SEA_LEVEL - 0.25
+POST_FOOT = SEA - 0.25
 """How far down the posts reach, under the water."""
 BOAT = (-2.28, -2.1)
 """Where the middle of the speedboat is while it lies in the sea beside the pier, its bow toward the shore: BERTH in
@@ -37,9 +41,9 @@ TUBES = (0.72, -0.28)
 BOARDS = ((1.38, -0.5, -8, 12), (1.8, -0.42, 6, 24))  # x, y, lean and turn of the yellow and the pink
 BOARD_SCALE = 1.45
 TABLE = (1.5, 1.3)
-TABLE_TOP, TABLE_SEAT, TABLE_REACH = 0.46, 0.26, 0.5
-BENCH = (-2.1, 1.45)
-"""Facing the shore end of the pier, its seat 0.247 high."""
+TABLE_TOP, TABLE_SEAT, TABLE_REACH = 0.34, 0.19, 0.38
+BENCH, BENCH_SCALE = (-2.1, 1.45), 0.8
+"""Facing the shore end of the pier, its seat 0.188 high."""
 LANTERN = (0.12, -0.62)
 """On the snow by the shore, between the pier and the tubes."""
 SHORE_POSTS, SHORE_SAG = ((2.2, -0.45), (2.38, 0.12), (2.46, 0.7), (2.5, 1.32)), 0.08
@@ -54,7 +58,7 @@ ROCKS = ((0.3, -1.5, 0.27), (0.8, -1.72, 0.2), (2.66, -1.7, 0.27), (-2.62, -0.55
 def ripples(m):
     """Round the posts at the front of the pier."""
     for x, y in PIER_POSTS[:2]:
-        with m.at(x, y, SEA_LEVEL + 0.004):
+        with m.at(x, y, SEA + 0.004):
             m.lathe([(0.158, 0), (0.144, 0)], FOAM, sides=m.q(48, 14), open_ends=(True, True))
 
 
@@ -124,10 +128,10 @@ def pier(m):
 
 
 def tube_stack(m):
-    """Inner tubes, blue under two red ones, 0.53 high."""
+    """Inner tubes, blue under two red ones, 0.42 high."""
     for k, color in enumerate(("#3d55b8", "#d8323a", "#e03c3c")):
-        with m.at(0.016 * (-1) ** k, 0.018 * k, GROUND + k * 0.175, turn=11 * k):
-            hoop(m, 0.27, 0.092, color, sides=m.q(40, 16))
+        with m.at(0.016 * (-1) ** k, 0.018 * k, GROUND + k * 0.138, turn=11 * k):
+            hoop(m, 0.225, 0.073, color, sides=m.q(40, 16))
 
 
 def snowboard(m, color, decorate):
@@ -180,16 +184,16 @@ def drift(m, w, d, h, seed=0.0, sides=None):
 
 def picnic_table(m):
     """A table of planks with a bench along each side, on legs that meet under the table in an A."""
-    length, legs = 1.3, 0.48
+    length, legs = 1.1, 0.4
     with m.at(z=TABLE_TOP - 0.05):
         for k in range(3):
-            with m.at(0, (k - 1) * 0.17):
-                m.box(length, 0.158, 0.05, (PLANK, PLANK_DARK)[k % 2])
+            with m.at(0, (k - 1) * 0.13):
+                m.box(length, 0.12, 0.05, (PLANK, PLANK_DARK)[k % 2])
     for s in (-1, 1):
         with m.at(0, s * TABLE_REACH, TABLE_SEAT - 0.045):
-            m.box(length, 0.17, 0.045, PLANK_DARK)
+            m.box(length, 0.15, 0.045, PLANK_DARK)
         for x in (-legs, legs):
-            m.tube([(x, s * 0.45, GROUND), (x, 0, TABLE_TOP - 0.05)], 0.028, BEAM, sides=m.q(8, 4))
+            m.tube([(x, s * (TABLE_REACH - 0.04), GROUND), (x, 0, TABLE_TOP - 0.05)], 0.028, BEAM, sides=m.q(8, 4))
             m.tube([(x, s * TABLE_REACH, GROUND), (x, s * TABLE_REACH, TABLE_SEAT - 0.045)], 0.028, BEAM, sides=m.q(8, 4))
     for x in (-legs, legs):
         with m.at(x, 0, TABLE_SEAT - 0.1):
@@ -259,14 +263,14 @@ def build(m):
             drift(m, 0.46, 0.31, 0.12, seed=x)
     with m.at(*TABLE):
         picnic_table(m)
-    with m.at(*BENCH, turn=90, scale=1.05):
+    with m.at(*BENCH, turn=90, scale=BENCH_SCALE):
         bench.build(m)
     rope_posts(m, SHORE_POSTS, SHORE_SAG)
     rope_posts(m, BUOY_POSTS, BUOY_SAG)
     with m.at(BUOY_POSTS[1][0], BUOY_POSTS[1][1] - 0.1, 0.21):
         lifebuoy(m)
     for x, y, r in ROCKS:
-        with m.at(x, y, SEA_LEVEL - 0.1):
+        with m.at(x, y, SEA - 0.1):
             rock(m, r, seed=x * 5 + y)
     for x, y, size in PINES:
         with m.at(x, y, scale=size):

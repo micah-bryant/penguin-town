@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { type Hangout } from "../../src/sim/outdoors"
 import { seedChance } from "./luck"
 import { drawn, startLife } from "./stage"
-import { atTheMiddle, doingAt, hangoutsByEveryWay } from "./walks"
+import { atTheMiddle, doingAt, hangoutsByEveryWay, sizeOn } from "./walks"
 
 // What penguins have with them out at a place: skateboards at the Skate Park, and the chairs of Sled Mountain's lift.
 
@@ -31,16 +31,16 @@ test("at the Skate Park, penguins have a skateboard with them from its edge unti
 const slopes = ({ steps }: Hangout) => steps.filter(({ normal }) => normal && normal.y < 0.9)
 
 test("some ride the half-pipe, some drop into it from the deck, and some ride the small ramps in front", () => {
-  const visits = doingAt(atTheMiddle("skatePark"))
-  const inPipe = visits.filter((visit) => slopes(visit).some(({ z }) => z < 0.45))
-  const inFront = visits.filter((visit) => slopes(visit).some(({ z }) => z > 0.87))
+  const [visits, size] = [doingAt(atTheMiddle("skatePark")), sizeOn("skatePark")]
+  const inPipe = visits.filter((visit) => slopes(visit).some(({ z }) => z < 0.45 * size))
+  const inFront = visits.filter((visit) => slopes(visit).some(({ z }) => z > 0.87 * size))
   expect(inPipe).toHaveLength(3)
-  expect(inPipe.filter(({ steps }) => steps.some(({ y, normal }) => normal && y > 1))).toHaveLength(1)
+  expect(inPipe.filter(({ steps }) => steps.some(({ y, normal }) => normal && y > size))).toHaveLength(1)
   expect(inFront).toHaveLength(1)
   const [ramps] = inFront
   const along = slopes(ramps!).map(({ x }) => x)
-  expect(Math.min(...along)).toBeLessThan(-2.3) // up the quarter pipe
-  expect(Math.max(...along)).toBeGreaterThan(-0.5) // and down the far side of the hump
+  expect(Math.min(...along)).toBeLessThan(-2.3 * size) // up the quarter pipe
+  expect(Math.max(...along)).toBeGreaterThan(-0.5 * size) // and down the far side of the hump
 })
 
 test("penguins ride up Sled Mountain in a chair", () => {

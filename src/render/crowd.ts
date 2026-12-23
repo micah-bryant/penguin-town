@@ -20,8 +20,8 @@ const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
 /** On edge under the left flipper, with its wheels to the body. */
 const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
-/** On the ground in front of the bench at the Skate Park, whose seat is that high. */
-const AT_ITS_FEET = { ahead: 0.36, up: -0.24, turn: Math.PI / 2 }
+/** On the ground in front of the bench at the Skate Park, whose seat is that high there. */
+const AT_ITS_FEET = { ahead: 0.36, up: -0.26, turn: Math.PI / 2 }
 /** How high a skateboard and a surfboard lift the penguin standing on them. */
 export const SKATEBOARD_HEIGHT = 0.055
 const SURFBOARD_HEIGHT = 0.06

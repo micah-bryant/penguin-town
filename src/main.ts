@@ -5,7 +5,8 @@ import { bringToLife, GEAR_MODELS, type GearModels } from "./life"
 import { type Limb, loadModels, loadPenguin, type Model } from "./render/assets"
 import { createGround } from "./render/ground"
 import { createIsland } from "./render/island"
-import { createView, ISLAND_SHADOWS, setBehindAGame, type View } from "./render/scene"
+import { createView, setBehindAGame, type View } from "./render/scene"
+import { ISLAND_SHADOWS } from "./render/shadows"
 import { createPicker, createTown } from "./render/town"
 import type { ThingType } from "./sim/catalog"
 import type { GameName } from "./sim/rooms"
@@ -28,7 +29,7 @@ import { createIslandMenu } from "./ui/islandMenu"
 import { createStats } from "./ui/stats"
 
 /** How far from the middle the view can go, a little past the coast. */
-const REACH = 28
+const REACH = 39
 /** What stands on the island today, once each: only that is downloaded. */
 const STANDING = [...new Set(TOWN.map(({ type }) => type))]
 /** The windows that games are played in. */
@@ -111,7 +112,7 @@ async function start() {
   let problem = "It needs a browser with WebGL 2 turned on."
   try {
     const canvas = document.querySelector<HTMLCanvasElement>("#view")!
-    const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 95], keys: window })
+    const view = createView(canvas, { reach: REACH, shadows: ISLAND_SHADOWS, distances: [8, 130], keys: window })
     problem = "Some of it didn't download. Check your connection and reload the page."
     const [models, penguin, gear] = await Promise.all([loadModels(STANDING), loadPenguin(), loadModels(GEAR_MODELS)])
     problem = "Something went wrong. Reloading the page may help."

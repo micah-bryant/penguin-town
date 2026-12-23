@@ -2,7 +2,7 @@
 
 from models.sledMountain import chair
 
-DROP = 0.74
+DROP = 0.84
 """How far under the cable penguins ride: chairlift() in src/sim/plans/snow.ts."""
 
 

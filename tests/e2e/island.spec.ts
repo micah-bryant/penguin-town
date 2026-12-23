@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
-import { START_VIEW, SUN } from "../../src/render/scene"
+import { START_VIEW } from "../../src/render/scene"
+import { SUN } from "../../src/render/shadows"
 import { catalogEntry } from "../../src/sim/catalog"
 import { TOWN } from "../../src/sim/town"
 import { expect, test, waitForGame } from "./fixtures"
@@ -123,9 +124,9 @@ test("the snow is darker in the Lighthouse's shadow, and bright beyond it", asyn
     Math.random = () => 0.9 + (++draws % 9973) / 1e6
   })
   await page.goto("")
-  const { x, z } = TOWN.find(({ type }) => type === "lighthouse")!
-  /** Where the shadow of a point so high over the Lighthouse's middle falls. */
-  const shadowOf = (up: number) => onScreen(page, x - (SUN[0] / SUN[1]) * up, z - (SUN[2] / SUN[1]) * up)
+  const { x, z, size } = TOWN.find(({ type }) => type === "lighthouse")!
+  /** Where the shadow of a point so high over the middle of the Lighthouse's model falls. */
+  const shadowOf = (up: number) => onScreen(page, x - (SUN[0] / SUN[1]) * up * size, z - (SUN[2] / SUN[1]) * up * size)
   const [shaded, sunny] = [await brightness(page, shadowOf(2.5)), await brightness(page, shadowOf(4))]
   expect(sunny).toBeGreaterThan(200)
   expect(shaded).toBeLessThan(sunny * 0.85)

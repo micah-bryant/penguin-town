@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { PENGUINS, REACH } from "../../src/life"
 import { RIDE_SECONDS } from "../../src/sim/boat"
 import { PLAY_SPOTS } from "../../src/sim/layout"
 import { hangoutsAt } from "../../src/sim/outdoors"
@@ -14,10 +15,10 @@ afterEach(() => void vi.restoreAllMocks())
 const hangouts = hangoutsAt([...TOWN, ...PLAY_SPOTS], wayTo)
 const crowds = new Map(hangouts.flatMap(({ place }) => (place ? [[place.name, place.headcount] as const] : [])))
 
-/** The island with 140 penguins, as at the start of the game. */
+/** The island with its penguins, as at the start of the game. */
 function settled() {
-  const walkers = new Walkers(28, (x, z) => Number(isOpen(x, z)), heightAt)
-  walkers.settle(140, hangouts, RIDE_SECONDS)
+  const walkers = new Walkers(REACH, (x, z) => Number(isOpen(x, z)), heightAt)
+  walkers.settle(PENGUINS, hangouts, RIDE_SECONDS)
   /** How many are at each place that says how many it is to have. */
   const there = () => {
     const counts = new Map([...crowds.keys()].map((name) => [name, 0]))

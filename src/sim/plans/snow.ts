@@ -1,3 +1,4 @@
+import { catalogEntry } from "../catalog"
 import type { Side } from "../hockey"
 import {
   glide,
@@ -97,11 +98,13 @@ function chairlift(): Plan[] {
     low[1] + (high[1] - low[1]) * t,
     low[2] + (high[2] - low[2]) * t - drop,
   ]
+  // The chair is as large as the penguin in it, DROP in blender/models/liftChair.py under the cable.
+  const DROP = 0.84 / catalogEntry("sledMountain").size
   return [
     walk(3.15, -2.85),
     walk(3.3, -2.4),
     walk(3.22, -1.98),
-    ...glide([below(0.17, 0.85), below(0.5, 0.75), below(0.92, 0.75)], "sit", 1, "chair"),
+    ...glide([below(0.17, DROP + 0.1), below(0.5, DROP), below(0.92, DROP)], "sit", 1.3, "chair"),
   ]
 }
 
@@ -118,7 +121,7 @@ function halfUp([x, y, up = 0]: Point): Vector {
 }
 
 /** Throws snowballs at the middle of the penguin on another spot. */
-const throwAt = (from: Point, [x, y, up = 0]: Point): Plan => stayAt(from, "throw", 25, [x, y, up + 0.25])
+const throwAt = (from: Point, [x, y, up = 0]: Point): Plan => stayAt(from, "throw", 25, [x, y, up + 0.17])
 
 /** Where two penguins throw snowballs at each other on Sled Mountain's summit. */
 const [LEFT_THROWER, RIGHT_THROWER]: [Point, Point] = [

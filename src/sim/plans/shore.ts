@@ -1,18 +1,23 @@
-import { BERTH, HITCH, TUBE_PLACE } from "../boat"
+import { BERTH, BOAT_SIZE, HITCH, KEEL, TUBE_PLACE } from "../boat"
+import { catalogEntry, type ThingType } from "../catalog"
 import { SEA_LEVEL } from "../coast"
 import { aboard, glide, hopTo, type Plans, type Point, stayAt, type Visit, walk } from "../plan"
 
 // The Cove, the Dock, the Dojo's rock and the Iceberg.
 
+/** How high the sea is in the units of a model that stands in it. */
+const seaAt = (type: ThingType) => SEA_LEVEL / catalogEntry(type).size
+
 /** The top of the Iceberg, TOP in blender/models/iceberg.py. */
-const ICEBERG = SEA_LEVEL + 0.6
+const ICEBERG = seaAt("iceberg") + 0.6
 
 /**
  * Heights from blender/models/cove.py, to keep in step with it: beach the island's snow, path STAIR_TOP on the
  * staircase at the back, log the top of a log (twice LOG), deck the boards of the round deck (DECK_FLOOR), chair the seats of
  * its chairs (that + DECK_SEAT), and hop just under that, for where a penguin is beside a chair as it hops up onto it.
  */
-const COVE = { beach: 0, path: 0.045, log: 0.2, deck: 0.1, hop: 0.26, chair: 0.3 }
+const COVE = { beach: 0, path: 0.045, log: 0.17, deck: 0.1, hop: 0.24, chair: 0.28 }
+const COVE_SEA = seaAt("cove")
 
 /** From the Cove's middle up past the towels and behind the logs round the fire, to the foot of its staircase. */
 const UP_THE_BEACH: Point[] = [
@@ -31,17 +36,18 @@ const ONTO_THE_DECK = [...TO_THE_BOARDWALK, walk(0.85, 0.7, 0.05), walk(1.42, 0.
 
 /**
  * Heights from blender/models/dock.py, to keep in step with it: snow the island's, pier DECK, picnicSeat TABLE_SEAT,
- * bench the bench model's 0.235 seat at the Dock's 1.05 scale. Those of the boat are from blender/models/speedboat.py,
- * over its keel: boatSide GUNWALE, boatFloor FLOOR, and boatSeat that + CUSHION.
+ * bench the bench model's 0.235 seat at BENCH_SCALE. Those of the boat are from blender/models/speedboat.py, over its
+ * keel: boatSide GUNWALE, boatFloor FLOOR, and boatSeat that + CUSHION.
  */
+const BOAT_KEEL = KEEL / BOAT_SIZE
 const DOCK = {
   snow: 0,
   pier: 0.08,
-  boatSide: -0.08,
-  boatFloor: -0.195,
-  boatSeat: -0.075,
-  picnicSeat: 0.26,
-  bench: 0.247,
+  boatSide: BOAT_KEEL + 0.34,
+  boatFloor: BOAT_KEEL + 0.225,
+  boatSeat: BOAT_KEEL + 0.345,
+  picnicSeat: 0.19,
+  bench: 0.188,
 }
 
 /** From the Dock's middle onto the shore end of its pier. */
@@ -59,8 +65,8 @@ const intoBoat = (x: number, y: number) => [
 
 /** Where a penguin steps off the pier onto the tube on the water beside it, and where it sits then. */
 const [OFF_PIER, ON_TUBE]: [Point, Point] = [
-  [-0.92, -2.52, DOCK.pier],
-  [TUBE_PLACE[0], TUBE_PLACE[1], SEA_LEVEL + 0.02],
+  [-0.8, -2.52, DOCK.pier],
+  [TUBE_PLACE[0] / BOAT_SIZE, TUBE_PLACE[1] / BOAT_SIZE, seaAt("dock") + 0.02 / BOAT_SIZE],
 ]
 
 /**
@@ -104,7 +110,12 @@ export const SHORE: Plans = {
   // the surfboards.
   cove: {
     headcount: [4, 8],
-    ways: [{ door: [-1.5, 3.5], via: [[-1.6, 2.9, COVE.path], [-1.6, 1.8, COVE.path], ...UP_THE_BEACH.toReversed()] }],
+    ways: [
+      {
+        door: [-1.6, 3.5, COVE.path],
+        via: [[-1.6, 2.9, COVE.path], [-1.6, 1.8, COVE.path], ...UP_THE_BEACH.toReversed()],
+      },
+    ],
     hub: [-0.3, -0.3, COVE.beach],
     visits: [
       {
@@ -128,22 +139,22 @@ export const SHORE: Plans = {
           stayAt([-0.1, -0.68, COVE.beach], "stand", 1, [-0.4, -2]),
           ...glide(
             [
-              [-0.12, -1.18, -0.03],
-              [-0.2, -1.44, -0.2],
-              [-0.7, -1.9, SEA_LEVEL],
+              [-0.12, -1.16, -0.03],
+              [-0.2, -1.32, -0.16],
+              [-0.7, -1.9, COVE_SEA],
             ],
             "board",
             1,
             "surfboard",
           ),
-          ...glide([[0.1, -2.1, SEA_LEVEL]], "board", 1.6, "surfboard"),
-          ...glide([[-1.3, -2.4, SEA_LEVEL]], "board", 0.6, "surfboard"),
-          ...glide([[0.05, -1.85, SEA_LEVEL]], "board", 1.6, "surfboard"),
+          ...glide([[0.1, -2.1, COVE_SEA]], "board", 1.6, "surfboard"),
+          ...glide([[-1.3, -2.4, COVE_SEA]], "board", 0.6, "surfboard"),
+          ...glide([[0.05, -1.85, COVE_SEA]], "board", 1.6, "surfboard"),
           ...glide(
             [
-              [-0.05, -1.62, SEA_LEVEL],
-              [-0.08, -1.42, -0.2],
-              [-0.1, -1.18, -0.03],
+              [-0.05, -1.52, COVE_SEA],
+              [-0.08, -1.32, -0.16],
+              [-0.1, -1.16, -0.03],
               [-0.1, -0.68, COVE.beach],
             ],
             "board",
@@ -222,14 +233,14 @@ export const SHORE: Plans = {
         way: [...ONTO_PIER, walk(-1.18, -2.52, DOCK.pier), walk(...OFF_PIER)],
         doing: [
           ...hopTo(OFF_PIER, ON_TUBE),
-          aboard(stayAt(ON_TUBE, "tow", 70, [BERTH[0], BERTH[1] - HITCH]), "tube"),
+          aboard(stayAt(ON_TUBE, "tow", 70, [BERTH[0] / BOAT_SIZE, (BERTH[1] - HITCH) / BOAT_SIZE]), "tube"),
           ...hopTo(ON_TUBE, OFF_PIER, 0.3),
         ],
       },
-      { way: [walk(1.2, 0.45, DOCK.snow)], doing: [stayAt([1.2, 0.8, DOCK.picnicSeat], "sit", 30, [1.2, 2])] },
+      { way: [walk(1.3, 0.5, DOCK.snow)], doing: [stayAt([1.3, 0.92, DOCK.picnicSeat], "sit", 30, [1.3, 2])] },
       {
         way: [walk(0.55, 0.6, DOCK.snow), walk(0.55, 2.15, DOCK.snow), walk(1.7, 2.15, DOCK.snow)],
-        doing: [stayAt([1.7, 1.8, DOCK.picnicSeat], "sit", 30, [1.7, 0])],
+        doing: [stayAt([1.7, 1.68, DOCK.picnicSeat], "sit", 30, [1.7, 0])],
       },
       {
         way: [walk(-0.3, 1.45, DOCK.snow), walk(-1.7, 1.45, DOCK.snow)],

@@ -1,3 +1,4 @@
+import { catalogEntry } from "./catalog"
 import type { Thing } from "./layout"
 import { islandPoints, type Point3 } from "./plan"
 import type { Pose } from "./pose"
@@ -6,7 +7,10 @@ import type { Walker } from "./cast"
 
 // The hockey match at the Ice Rink. It is played as it comes: whoever is there chases the puck, passes it and shoots, so
 // that penguins can join in and leave whenever they like. Places are as seen from the middle of the rink, x to the right
-// and z to the front, in tiles, as in blender/models/iceRink.py.
+// and z to the front, in tiles.
+
+/** How large the rink is beside its model, blender/models/iceRink.py, whose measures those of the ice are. */
+const SIZE = catalogEntry("iceRink").size
 
 /** Which goal a player shoots at: 1 for the one on the right, -1 for the one on the left. */
 export type Side = 1 | -1
@@ -14,14 +18,14 @@ export type Side = 1 | -1
 /** Where the end of a stick is, seen from its player: how far ahead, and how far to the left. */
 export const BLADE = { ahead: 0.32, side: -0.1 }
 /** The line that the puck has to cross, half the width between the posts, and how deep it goes into the net. */
-export const GOAL = { line: 2.15, half: 0.36, deep: 0.08 }
+export const GOAL = { line: 2.15 * SIZE, half: 0.36 * SIZE, deep: 0.08 }
 
 /** The parts of the ice, with round corners, that the puck and the players keep to. Neither goes behind a goal. */
-const PUCK_ICE = { halfWidth: 2.45, halfDepth: 1.7, corner: 1.35, ends: 2.05 }
-const PLAYERS_ICE = { halfWidth: 2.3, halfDepth: 1.55, corner: 1.15, ends: 1.8 }
+const PUCK_ICE = { halfWidth: 2.5 * SIZE, halfDepth: 1.75 * SIZE, corner: 1.35 * SIZE, ends: 2.05 * SIZE }
+const PLAYERS_ICE = { halfWidth: 2.4 * SIZE, halfDepth: 1.65 * SIZE, corner: 1.25 * SIZE, ends: GOAL.line - 0.35 }
 
 /** Tiles a second. */
-const SPEED = { chasing: 1.7, carrying: 1.45, guarding: 1.3, following: 1.15, shot: 4.2, pass: 2.4, inHand: 5 }
+const SPEED = { chasing: 2, carrying: 1.8, guarding: 1.5, following: 1.5, shot: 5.2, pass: 3.2, inHand: 5 }
 /** How fast players gain speed, and how fast they turn, in radians a second. */
 const PUSH = 5
 const TURN = 7
@@ -33,7 +37,7 @@ const [CHEERING, SHOOTING] = [2.6, 0.45]
 const REACH = 0.17
 const BODY = 0.2
 /** How far players try to keep from each other, and how near they come at most. */
-const [ROOM, WIDTH] = [0.62, 0.36]
+const [ROOM, WIDTH] = [0.75, 0.4]
 
 interface Moving {
   x: number
@@ -53,6 +57,9 @@ interface Player extends Moving {
   /** For how long its stick is still out from a shot. */
   shooting: number
 }
+
+/** Turns points in tiles from the middle of the rink into points on the island. */
+const fromRink = (rink: Thing) => islandPoints({ ...rink, size: 1 })
 
 export class Match {
   readonly #rink: Thing | undefined
@@ -77,7 +84,7 @@ export class Match {
   get puck(): Point3 | undefined {
     const [first] = this.#players.keys()
     if (!first) return undefined
-    return { ...islandPoints(this.#rink!)([this.#puck.x, -this.#puck.z]), y: first.toY }
+    return { ...fromRink(this.#rink!)([this.#puck.x, -this.#puck.z]), y: first.toY }
   }
 
   /** Moves everyone who plays. When a player is done, it goes on with its outing from where it is. */
@@ -85,7 +92,7 @@ export class Match {
     if (!this.#rink) return
     for (const walker of walkers) if (!this.#players.has(walker)) this.#welcome(walker, this.#rink)
     for (let left = seconds; left > 1e-9 && this.#players.size > 0; left -= TICK) this.#play(Math.min(TICK, left))
-    const toIsland = islandPoints(this.#rink)
+    const toIsland = fromRink(this.#rink)
     const turn = (this.#rink.turn * Math.PI) / 180
     for (const { walker, x, z, heading } of this.#players.values()) {
       const at = toIsland([x, -z])
@@ -188,23 +195,31 @@ export class Match {
     if (holder === player)
       return this.#isDeep
         ? { x: 0, z: player.z * 0.5, speed: SPEED.carrying }
-        : { x: shoots * 1.5, z: this.#isNearGoal(player) ? player.z * 0.5 : this.#lane, speed: SPEED.carrying }
+        : { x: shoots * 1.5 * SIZE, z: this.#isNearGoal(player) ? player.z * 0.5 : this.#lane, speed: SPEED.carrying }
     const mates = all.filter((other) => other.shoots === shoots)
     // The one who has played longest keeps the goal, if there are two of them and anyone to keep it from.
     const keeper = mates.length > 1 && mates.length < all.length ? mates[0] : undefined
-    if (keeper === player && Math.hypot(puck.x + shoots * GOAL.line, puck.z) > (holder ? 0 : 0.7))
+    if (keeper === player && Math.hypot(puck.x + shoots * GOAL.line, puck.z) > (holder ? 0 : 0.7 * SIZE))
       return { x: -shoots * PLAYERS_ICE.ends, z: clamp(puck.z * 0.45, GOAL.half * 0.8), speed: SPEED.guarding }
     const field = mates.filter((mate) => mate !== keeper || mate === player)
     const isNearest = field.every((mate) => distance(player, puck) <= distance(mate, puck))
     if (holder?.shoots !== shoots && isNearest) return { x: puck.x, z: puck.z, speed: SPEED.chasing }
     // Ahead of a mate that has the puck, on the other half of the ice; or else back between the puck and the own goal.
     if (holder?.shoots === shoots)
-      return { x: clamp(holder.x + shoots * 0.8, 1.3), z: holder.z > 0 ? -0.75 : 0.75, speed: SPEED.following }
-    return { x: clamp(puck.x - shoots, 1.4), z: puck.z * 0.4 + (puck.z > 0 ? -0.4 : 0.4), speed: SPEED.following }
+      return {
+        x: clamp(holder.x + shoots * 0.8 * SIZE, 1.3 * SIZE),
+        z: (holder.z > 0 ? -0.75 : 0.75) * SIZE,
+        speed: SPEED.following,
+      }
+    return {
+      x: clamp(puck.x - shoots * SIZE, 1.4 * SIZE),
+      z: puck.z * 0.4 + (puck.z > 0 ? -0.4 : 0.4) * SIZE,
+      speed: SPEED.following,
+    }
   }
 
   #isNearGoal({ x, z, shoots }: Player) {
-    return !this.#isDeep && Math.hypot(shoots * GOAL.line - x, z) < 1.3
+    return !this.#isDeep && Math.hypot(shoots * GOAL.line - x, z) < 1.3 * SIZE
   }
 
   /** The puck goes along at the end of a stick, until its player shoots or passes, or somebody else gets it. */
@@ -215,7 +230,7 @@ export class Match {
     const share = far > 0 ? Math.min(1, (SPEED.inHand * seconds) / far) : 0
     puck.x += (x - puck.x) * share
     puck.z += (z - puck.z) * share
-    if (Math.abs(puck.x) < 0.5) this.#isDeep = false
+    if (Math.abs(puck.x) < 0.5 * SIZE) this.#isDeep = false
     if (this.#isDeep || this.#cheering > 0) return
     const toGoal = Math.atan2(holder.shoots * GOAL.line - holder.x, -holder.z)
     const isFacingIt = Math.abs(angleBetween(holder.heading, toGoal)) < 0.4
@@ -268,7 +283,7 @@ export class Match {
   #take(player: Player) {
     this.#holder = player
     this.#held = 0
-    this.#lane = (Math.random() * 2 - 1) * 1.1
+    this.#lane = (Math.random() * 2 - 1) * 1.1 * SIZE
   }
 
   #hit(player: Player, to: { x: number; z: number }, speed: number) {

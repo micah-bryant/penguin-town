@@ -5,8 +5,7 @@ import { leaning, PenguinLayer, standOn } from "../../src/render/penguins"
 import { PropLayer } from "../../src/render/props"
 import { type Direction, type Hangout, type Step } from "../../src/sim/outdoors"
 import { Walkers } from "../../src/sim/walkers"
-import { trianglesOf } from "./glb"
-import { atTheMiddle, doingAt, hangoutsByEveryWay, pathOf, riding } from "./walks"
+import { atTheMiddle, doingAt, hangoutsByEveryWay, pathOf, riding, standingTriangles } from "./walks"
 
 // Penguins riding a tube or a board lean to stand square on the ramp or slope under them.
 
@@ -20,7 +19,7 @@ const NEAR = 0.05
 const LOOK = 0.3
 
 test.each(PLACES)("riders at the %s keep to the surface they ride, neither sinking in nor floating", (type) => {
-  const triangles = trianglesOf(type).map((corners) => corners.map((corner) => new THREE.Vector3(...corner)))
+  const triangles = standingTriangles(type).map((corners) => corners.map((corner) => new THREE.Vector3(...corner)))
   const checked = new Set<string>()
   const off = new Map<string, number>()
   for (const hangout of hangoutsByEveryWay(atTheMiddle(type))) {
@@ -54,7 +53,7 @@ test.each(PLACES)("riders at the %s keep to the surface they ride, neither sinki
 
 test.each(PLACES)("the way the surface faces turns with the %s", (type) => {
   const normals = (turn: number) =>
-    doingAt({ type, x: 10, z: 10, turn, size: 1 }).flatMap(({ steps }) =>
+    doingAt({ ...atTheMiddle(type), turn }).flatMap(({ steps }) =>
       steps.flatMap(({ normal }) => (normal ? [vector(normal)] : [])),
     )
   const unturned = normals(0)

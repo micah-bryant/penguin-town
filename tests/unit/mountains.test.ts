@@ -23,9 +23,9 @@ test("the mountains stand in the sea to the north, clear of everything there, an
 test("the mountains are seen from the south, where the view starts, and not from the north", () => {
   const mountains = createIsland().getObjectByName("mountains") as THREE.Mesh
   // From the shoulder of the highest one up to its top.
-  for (const up of [3, 8, 15]) {
-    const ray = new THREE.Raycaster(new THREE.Vector3(-6, up, 0), new THREE.Vector3(0, 0, -1))
-    expect(ray.intersectObject(mountains)[0]?.point.z, `${up} high`).toBeGreaterThan(-59) // the side toward the island
+  for (const up of [4, 11, 21]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(-8, up, 0), new THREE.Vector3(0, 0, -1))
+    expect(ray.intersectObject(mountains)[0]?.point.z, `${up} high`).toBeGreaterThan(-83) // the side toward the island
   }
   const shader = { vertexShader: "#include <begin_vertex>", fragmentShader: "", uniforms: {} }
   ;(mountains.material as THREE.Material).onBeforeCompile(shader as never, undefined as never)

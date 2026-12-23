@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { BERTH, type Craft, HITCH, type Moment, rideAt, ROPE } from "../sim/boat"
+import { BERTH, BOAT_SIZE, type Craft, HITCH, type Moment, rideAt, ROPE } from "../sim/boat"
 import { SEA_LEVEL } from "../sim/coast"
 import type { Thing } from "../sim/layout"
 import { islandPoints, type Point3 } from "../sim/plan"
@@ -10,21 +10,21 @@ import { PropLayer } from "./props"
 
 const [HEMP, FOAM] = [0xcdb57e, 0xffffff]
 const TUBE = { ahead: 0, up: 0, size: 1.6 }
-const AT_IT = { ahead: 0, up: 0 }
+const AT_IT = { ahead: 0, up: 0, size: BOAT_SIZE }
 /** How high over the boat's keel the rope is tied at its stern; and where, over the tube's middle, at the other end. */
-const STERN_UP = 0.3
+const STERN_UP = 0.3 * BOAT_SIZE
 const TUBE_UP = 0.09
 /** The stiff pieces the rope is made of. */
 const PIECES = 7
 /** From the bollards on the pier, seen from the Dock, to the cleats of the boat: BOLLARDS and CLEATS in the models. */
 const MOORINGS = [-0.075, 0.6].map((along, i) => ({
-  bollard: [-1.62, BERTH[1] + along, 0.17] as const,
-  cleat: { right: [0.375, 0.2][i]!, up: 0.385, ahead: along },
+  bollard: [-1.62, BERTH[1] / BOAT_SIZE + along, 0.17] as const,
+  cleat: { right: [0.375, 0.2][i]! * BOAT_SIZE, up: 0.385 * BOAT_SIZE, ahead: along * BOAT_SIZE },
 }))
 /** The foam behind the boat: how old the last of it is, in seconds, how far apart, and how fast it spreads. */
 const WAKE = { lasts: 2.6, every: 0.16, spreads: 0.36 }
 /** How wide each trail of it starts: the boat's left, middle and right one, and the tube's. */
-const WIDTHS = [0.24, 0.42, 0.24, 0.36]
+const WIDTHS = [0.36, 0.62, 0.36, 0.36]
 
 /** Something afloat as a place to draw at, with the turn that its leaning gives it. */
 interface Deck extends Place {
@@ -137,7 +137,7 @@ export class BoatLayer {
       const then = k * WAKE.every
       const age = sailing - then
       const { boat, tube, speed } = rideAt(this.#dock, then)
-      const points = [-1, 0, 1].map((side) => behind(boat, side * (0.24 + age * WAKE.spreads), 0.8))
+      const points = [-1, 0, 1].map((side) => behind(boat, side * (0.36 + age * WAKE.spreads), 0.8 * BOAT_SIZE))
       points.push(behind(tube, 0, 0.1))
       for (const [i, point] of points.entries()) {
         const next = before?.[i]

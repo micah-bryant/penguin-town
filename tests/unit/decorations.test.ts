@@ -4,7 +4,18 @@ import { THING_TYPES } from "../../src/sim/catalog"
 import { GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { PET_MARKS } from "../../src/sim/visitors"
 import { readGlb, edgePointsOf } from "./glb"
-import { type At, alongTheWay, atTheMiddle, dist, hangoutsByEveryWay, inTheWay, pathOf, shown, STEP } from "./walks"
+import {
+  type At,
+  alongTheWay,
+  atTheMiddle,
+  dist,
+  hangoutsByEveryWay,
+  inTheWay,
+  pathOf,
+  shown,
+  standingPoints,
+  STEP,
+} from "./walks"
 
 // Christmas decorations go round the places penguins use: never where one walks, stands or sits.
 
@@ -16,7 +27,7 @@ const BESIDE = 0.2
 const PLACES = THING_TYPES.filter((type) => existsSync(`src/models/holiday/${type}.glb`))
 
 test.each(PLACES)("penguins at the %s never walk into its Christmas decorations", (type) => {
-  const surface = edgePointsOf(`holiday/${type}`, STEP)
+  const surface = standingPoints(type, `holiday/${type}`)
   for (const hangout of hangoutsByEveryWay(atTheMiddle(type))) {
     const path = pathOf(hangout)
     for (const [i, a] of path.slice(0, -1).entries()) {

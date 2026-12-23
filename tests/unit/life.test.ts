@@ -80,11 +80,11 @@ test("penguins have a snowball fight at the Snow Forts, two in each fort", () =>
     const at = drawn(penguins).map(({ x, z }) => seenFrom(forts, [x, z]))
     for (const fort of ["red", "blue"] as const)
       seen[fort] ||= spots[fort].every(([right, front]) =>
-        at.some(([x, z]) => Math.hypot(x - right!, z - front!) < 0.05),
+        at.some(([x, z]) => Math.hypot(x - right! * forts.size, z - front! * forts.size) < 0.05),
       )
     seen.ball ||= bits.flatMap(drawn).some(({ x, y, z }) => {
       const [right, front] = seenFrom(forts, [x, z])
-      return y > 0.5 && Math.abs(right) < 0.4 && Math.abs(front) < 1 // not one thrown at the target on the clock
+      return y > 0.5 && Math.abs(right) < 0.4 * forts.size && Math.abs(front) < forts.size // not one thrown at the target on the clock
     })
     advance(0.2)
   }

@@ -5,7 +5,7 @@ island's snow. The Dojo itself is a model of its own, put on top at DOJO."""
 
 import math
 
-from lib import SNOW, SNOW_SHADE
+from lib import SEA_LEVEL, SNOW, SNOW_SHADE
 from mathutils import Vector, noise
 from models.boulder import rock
 from models.bush import clump
@@ -20,14 +20,18 @@ POND, POND_LIGHT = "#8fb4dc", "#a9c9e8"
 RED, RED_DARK = "#b5302c", "#7f2320"
 PLASTER, TILE, TILE_LIGHT = "#d9cbb8", "#414a5e", "#56617a"
 
-BOTTOM = -0.55
+SIZE = 1.5
+"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
+SEA = SEA_LEVEL / SIZE
+"""The top of the sea, in the units of this model."""
+BOTTOM = SEA - 0.25
 TOP = 1.0
 """The snow on top of the rock."""
 COURT = TOP + 0.03
 """The courtyard's stone, which the Dojo stands on."""
 DOJO = (0.0, 3.35)
 """The middle of the Dojo, which takes 3 by 3."""
-STEPS = (-1.3, -2.4, 5)
+STEPS = (-1.3, -2.4, 8)
 """Where the steps begin at the top and end at the bottom, and how many they are."""
 FOOT = 0.25
 """The walkway at the foot of the steps."""
@@ -109,7 +113,7 @@ def cliffs(m):
         open_ends=(True, False),
     )
     # Foam where the sea washes against it, and rocks that have come down.
-    m.loft([ring(0.27, -0.297, jag=0.04), ring(0.0, -0.28)], "#d6f1fa", open_ends=(True, True))
+    m.loft([ring(0.27, SEA + 0.003, jag=0.04), ring(0.0, SEA + 0.02)], "#d6f1fa", open_ends=(True, True))
     for x, y, w, d, h, seed in ((-2.75, -1.88, 0.75, 0.55, 0.95, 4), (2.95, -1.98, 0.95, 0.6, 0.8, 9)):
         with m.at(x, y, BOTTOM):
             rock(m, w, d, h, seed, color=dark_stone)
@@ -141,9 +145,9 @@ def waterfall(m):
             m.ball(r, lambda f: FOAM if f.normal.z > 0.3 else WATER_LIGHT, scale=(1.1, 0.8, 0.7), sides=m.q(20, 5))
     x, y = SPILL
     with m.at(x - FALL_X):
-        fall(m, [(y + 0.35, TOP + 0.05), (y + 0.02, TOP + 0.05), (y - 0.09, TOP - 0.05), (y - 0.12, 0.3), (y - 0.15, -0.32)], 0.44, 1)
+        fall(m, [(y + 0.35, TOP + 0.05), (y + 0.02, TOP + 0.05), (y - 0.09, TOP - 0.05), (y - 0.12, 0.3), (y - 0.15, SEA - 0.02)], 0.44, 1)
     for side, r in ((-0.17, 0.11), (0.02, 0.14), (0.2, 0.1)):
-        with m.at(x + side, y - 0.2, -0.27):
+        with m.at(x + side, y - 0.2, SEA + 0.03):
             m.ball(r, FOAM, scale=(1.2, 1, 0.6), sides=m.q(20, 5))
 
 

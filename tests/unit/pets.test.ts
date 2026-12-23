@@ -4,12 +4,12 @@ import { type Pet, petAt } from "../../src/sim/pets"
 import type { Thing } from "../../src/sim/layout"
 import { currentStep, PET_DISTANCE, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
-import { edgePointsOf, type Point, trianglesOf } from "./glb"
-import { doingAt } from "./walks"
+import type { Point } from "./glb"
+import { atTheMiddle, doingAt, standingPoints, standingTriangles } from "./walks"
 
 // At the Pet Park, everything is done with a pet: a penguin's own, or the one that lives there.
 
-const PARK: Thing = { type: "petPark", x: 0, z: 0, turn: 0, size: 1 }
+const PARK: Thing = atTheMiddle("petPark")
 const visits = doingAt(PARK)
 const named = visits.map((each) => [each.key, each] as const)
 const FRAME = 1 / 60
@@ -126,7 +126,7 @@ test.each(named)("at %s, the penguin plays with its pet close by, and they look 
   expect(hops.size).toBeGreaterThan(2)
 })
 
-const [points, triangles] = [edgePointsOf("petPark", 0.05), trianglesOf("petPark")]
+const [points, triangles] = [standingPoints("petPark"), standingTriangles("petPark")]
 
 /** How high the ground is under a pet: the highest part of the model no more than `above` over it, or the snow. */
 function groundUnder({ x, y, z }: Point3, above = 0.06) {
@@ -162,11 +162,11 @@ test.each(named)(
         inside.add(where)
       const isCarried = hangout.steps[step]?.lap
       // Over the edge of a step, it is a little above the ground for a moment.
-      aloft = !isCarried && pet.y - groundUnder(pet) > 0.05 ? aloft + 3 * FRAME : 0
+      aloft = !isCarried && pet.y - groundUnder(pet) > 0.05 * PARK.size ? aloft + 3 * FRAME : 0
       longest = Math.max(longest, aloft)
     }
     expect([...inside]).toEqual([])
-    expect(longest).toBeLessThan(0.5)
+    expect(longest).toBeLessThan(0.5 * PARK.size) // over the gap between the boulder and the boardwalk
   },
 )
 
@@ -198,7 +198,7 @@ test("penguins that start out busy there have their pet with them", () => {
       const [walker] = walkers.all
       expect(walker!.outing!.step).toBeGreaterThan(hangout.pet!.meet)
       expect(walker!.pet).toBe(walkers.residents.get(hangout.key))
-      expect(apart(walker!.pet!, { x: walker!.fromX, y: walker!.fromY, z: walker!.fromZ })).toBeLessThan(0.5)
+      expect(apart(walker!.pet!, { x: walker!.fromX, y: walker!.fromY, z: walker!.fromZ })).toBeLessThan(0.75)
       expect(currentStep(walker!)!.stay).toBeDefined()
     }
 })

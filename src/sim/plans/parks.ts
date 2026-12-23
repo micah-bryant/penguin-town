@@ -1,3 +1,5 @@
+import { PET_DISTANCE } from "../cast"
+import { catalogEntry } from "../catalog"
 import {
   type PetPlan,
   type Plan,
@@ -67,7 +69,7 @@ const PIPE = { high: 1.02, half: 1.7, flat: 0.52 }
  * Heights from blender/models/skatePark.py, to keep in step with it: floor the lowest part of the half-pipe and the
  * ground round it, landing the one between the flights of stairs, deck the top beside the half-pipe, bench the seat there.
  */
-const PARK = { floor: 0.04, landing: 0.55, deck: 1.09, bench: 1.33 }
+const PARK = { floor: 0.04, landing: 0.55, deck: 1.09, bench: 1.27 }
 
 /**
  * A corner of the surface of the half-pipe as `_pipe` in blender/models/skatePark.py makes it, at `y`:
@@ -150,7 +152,7 @@ const INTO_PIPE = [roll(0.42, -0.75, PARK.floor), roll(0, 0.2, PARK.floor)]
  * Where penguins stand beside the foot of the Pet Park's slide, and where their pets land next to them. SLIDE is the
  * trough from the top down: `path` in slide() in blender/models/petPark.py, turned and put where SLIDE there has it.
  */
-const SLIDE_FOOT: Point = [-1.04, -1.82]
+const SLIDE_FOOT: Point = [-1.13, -1.82]
 const LANDING: Point = [-1.37, -1.8]
 const SLIDE: Point[] = [
   [-2.542, 0.047, 1.13],
@@ -162,6 +164,13 @@ const SLIDE: Point[] = [
   [-1.749, -1.317, 0.13],
   [-1.574, -1.536, 0.15],
 ]
+/** Where a pet is beside a penguin at the Pet Park that plays with it, on the side of a point: as near as anywhere. */
+function beside([x, y, up = 0]: Point, [toX, toY, toUp = up]: Point): Point {
+  const share = PET_DISTANCE / catalogEntry("petPark").size / Math.hypot(toX - x, toY - y)
+  return [x + (toX - x) * share, y + (toY - y) * share, toUp]
+}
+const playBeside = (at: Point, seconds: number, side: Point): Plan => playAt(at, seconds, beside(at, side))
+
 /** From the slide's foot round to its top, by the stone steps and the stump behind it, then down it and off its end. */
 const DOWN_THE_SLIDE: PetPlan[] = [
   [[-1.02, -1.45]],
@@ -193,6 +202,9 @@ function stairs(): Plan[] {
   ]
 }
 
+/** Where the first rope ends, over the sand. */
+const IN_THE_SAND: Point = [0.2, -1.36, 0.11]
+
 /** Up the Pet Park's stone steps and onto the platform that the ropes start from. */
 const UP_TO_THE_PLATFORM = [
   walk(-1.6, -0.65),
@@ -207,8 +219,14 @@ export const PARKS: Plans = {
   skatePark: {
     headcount: [3, 5],
     ways: [
-      { door: [0.5, -3.5], via: [] },
-      { door: [1.5, -3.5], via: [[0.9, -2.85, PARK.floor]] },
+      { door: [0.5, -3.5], via: [[0.5, -2.85, PARK.floor]] },
+      {
+        door: [1.5, -3.5],
+        via: [
+          [1.5, -2.88, PARK.floor],
+          [0.9, -2.85, PARK.floor],
+        ],
+      },
     ],
     hub: [0.7, -1.75, PARK.floor],
     ride: ROLLING,
@@ -265,8 +283,8 @@ export const PARKS: Plans = {
     ],
     hub: [0.3, -1.95],
     visits: [
-      { pet: { home: [-1.8, -2.25], look: [-1, -3] }, doing: [playAt([-0.52, -1.66], 14, [-0.16, -1.64])] },
-      { pet: { home: [1.17, -1.93], look: [0.9, -3] }, doing: [playAt([0.84, -1.74], 14, [0.51, -1.87])] },
+      { pet: { home: [-1.8, -2.25], look: [-1, -3] }, doing: [playBeside([-0.52, -1.66], 14, [-0.16, -1.64])] },
+      { pet: { home: [1.17, -1.93], look: [0.9, -3] }, doing: [playBeside([0.84, -1.74], 14, [0.51, -1.87])] },
       {
         // Straight up the stone steps and onto the platform behind the seat. The pet goes round the penguin onto the
         // seat, and into its lap as it sits down there. Then they go along under the rope, letting go over the sand, and
@@ -281,18 +299,10 @@ export const PARKS: Plans = {
             [[-0.8, 0.12, 0.81]],
           ]),
           inItsLap(stayAt([-0.852, 0.194, 0.8], "sit", 1.5, [0.18, -1.19])),
-          ...glide(
-            [
-              [-0.465, -0.325, 0.66],
-              [-0.078, -0.844, 0.45],
-              [0.2, -1.36, 0.11],
-            ],
-            "sit",
-            2,
-          ).map(inItsLap),
-          playAt([0.2, -1.36, 0.11], 8, [0.5, -1.44, 0.11], [[[0.5, -1.44, 0.11]]]),
+          ...glide([[-0.465, -0.325, 0.66], [-0.078, -0.844, 0.45], IN_THE_SAND], "sit", 2).map(inItsLap),
+          playAt(IN_THE_SAND, 8, beside(IN_THE_SAND, [0.5, -1.44]), [[beside(IN_THE_SAND, [0.5, -1.44])]]),
         ],
-        back: [],
+        back: [walk(0.27, -1.62, 0.1)],
       },
       {
         // Over the boulder at the end of the boardwalk, and along it to play beside the hollow trunk.
@@ -306,7 +316,7 @@ export const PARKS: Plans = {
           walk(1.75, -0.33, 0.34),
           walk(1.35, 0.18, 0.43),
         ],
-        doing: [playAt([0.93, 0.57, 0.53], 10, [1.17, 0.34, 0.47])],
+        doing: [playBeside([0.93, 0.57, 0.53], 10, [1.17, 0.34, 0.47])],
       },
       {
         // The pet goes round and down the slide to the penguin at its foot, three times.
@@ -323,7 +333,7 @@ export const PARKS: Plans = {
         way: [...UP_TO_THE_PLATFORM, walk(-0.95, 0.93, 0.57), walk(-0.95, 1.87)],
         doing: [
           stayAt([-0.42, 2.5], "wave", 3, [-0.42, 9]),
-          playAt([-0.42, 2.2], 14, [-0.08, 2.32]),
+          playBeside([-0.42, 2.2], 14, [-0.08, 2.32]),
           stayAt([-0.42, 2.5], "stand", 5, [-0.42, 9]),
         ],
       },

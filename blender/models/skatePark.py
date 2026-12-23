@@ -60,7 +60,7 @@ def mural(m, line, shape, color, layer=1):
         k = min(int(u), len(line) - 2)
         (x1, z1), (x2, z2) = line[k], line[k + 1]
         length = math.hypot(x2 - x1, z2 - z1)
-        lift = 0.003 * layer
+        lift = 0.002 * layer
         return (
             x1 + (x2 - x1) * (u - k) - (z2 - z1) / length * lift,
             y,
@@ -295,7 +295,7 @@ def stairs(m):
                 m.cyl(0.06, 0.08, TEAL, sides=8)
 
 
-BENCH_SEAT = 0.24
+BENCH_SEAT = 0.18
 """The height of the bench's seat over the deck."""
 
 
@@ -311,7 +311,7 @@ def bench(m):
                 m.box(0.135, 0.33, 0.035, WOOD)
             with m.at(0, 0.14, BENCH_SEAT - 0.01, tilt=-10):
                 m.box(0.135, 0.037, 0.31, WOOD)
-    with m.at(0, 0.21, 0.54):
+    with m.at(0, 0.21, BENCH_SEAT + 0.3):
         m.box(0.88, 0.06, 0.045, BLACK)
 
 
@@ -344,7 +344,7 @@ def build(m):
     cross_section(m, PIPE, FRONT, STONE)
     cross_section(m, PIPE, BACK, STONE, back=True)
     for y in (FRONT, BACK):
-        m.tube([(x, y, z) for x, z in PIPE], 0.045, BLACK, sides=4)
+        m.tube([(x, y, z) for x, z in PIPE], 0.032, BLACK, sides=4)
     big_murals(m)
 
     top = HIGH + 0.07

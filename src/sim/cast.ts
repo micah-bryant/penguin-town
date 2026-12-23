@@ -141,6 +141,7 @@ export abstract class Cast {
     if (walker.rest) {
       walker.rest.time += seconds
       if (walker.rest.time < walker.rest.seconds) return
+      if (this.#wouldDropBall(walker)) return void (walker.rest.seconds += RALLY)
       walker.rest = undefined
       if (walker.outing && walker.outing.step >= 0) this.onward(walker)
       return
@@ -230,6 +231,14 @@ export abstract class Cast {
   #untilOtherHits({ seconds, offset = 0 }: Stay): number {
     const since = (this.clock + seconds - offset - RALLY / 2) % RALLY
     return seconds + RALLY - ((since + RALLY) % RALLY)
+  }
+
+  /** Whether the other one of a rally has only just come, so that the ball is still in the air over this one alone. */
+  #wouldDropBall(walker: Walker): boolean {
+    const partner = currentStep(walker)?.stay?.partner
+    if (partner === undefined) return false
+    const other = this.all.find(({ outing, rest }) => rest?.pose === "volley" && outing?.hangout.key === partner)
+    return other !== undefined && other.rest!.time < RALLY / 2
   }
 
   /** Where the pet that lives by what it is doing joins it, unless it brought its own, and where that goes home. */

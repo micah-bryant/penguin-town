@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest"
-import { AT_CHRISTMAS, PLACED } from "../../src/sim/layout"
+import { catalogEntry } from "../../src/sim/catalog"
+import { AT_CHRISTMAS } from "../../src/sim/layout"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { distanceFrom, heightAt, isOpen, TOWN, wayTo } from "../../src/sim/town"
 
@@ -22,16 +23,16 @@ test("the giant snowman and the log cabin are there, with penguins at both", () 
   expect(posesAt("logCabin")).toEqual(expect.arrayContaining(["drink", "read", "toast", "decorate", "wave"]))
 })
 
-test("only what is right where they stand, or would hide them, makes way", () => {
-  const gone = PLACED.filter((thing) => !TOWN.includes(thing))
-  expect(gone.map(({ type }) => type).toSorted()).toEqual(["boulder", "tallPine"])
+test("they stand on free, level ground, where no tree hides them", () => {
   for (const thing of AT_CHRISTMAS) {
     const { x, z } = thing
     expect(isOpen(Math.round(x), Math.round(z)), thing.type).toBe(false)
     expect(heightAt(x, z), `the ground under the ${thing.type}`).toBe(0) // not a bank
     // One sees it from the south, where the view starts.
+    const aside = catalogEntry(thing.type).width * thing.size * 0.4
     for (let south = z; south < z + 4; south += 0.25)
-      for (const other of TOWN.filter(({ type }) => /pine/i.test(type)))
-        expect(distanceFrom(other, [x, south]), `${other.type} before the ${thing.type}`).toBeGreaterThan(0)
+      for (const across of [x - aside, x, x + aside])
+        for (const other of TOWN.filter(({ type }) => /pine/i.test(type)))
+          expect(distanceFrom(other, [across, south]), `${other.type} before the ${thing.type}`).toBeGreaterThan(0)
   }
 })

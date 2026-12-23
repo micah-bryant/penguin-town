@@ -33,8 +33,10 @@ BANK = 18
 LIFT = ((Vector((2.92, -2.35, 0.0)), 1.2, 0.46), (Vector((1.5, 0.9, HEIGHT + 0.03)), 1.6, 0.33))
 """The chairlift's two wheels: where each stands, how tall it is, and how far out it reaches. They are tall enough for
 the chairs to clear the slope on both sides, which build() checks for those it hangs."""
+SIZE = 1.35
+"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
 CHAIR_DROP = 0.62
-"""How far below the cable the seats of the chairs are."""
+"""How far below the cable the seats of the chairs are, which are as large as those that penguins ride up in."""
 BELT = (Vector((3.12, -0.5, 0.1)), Vector((1.36, 1.93, HEIGHT + 0.14)))
 """The two ends of the tow belt."""
 HUT, HUT_SCALE = (0.0, 1.9), 1.55
@@ -291,8 +293,8 @@ def build(m):
             slope = max(snow(x + dx, y + dy) for dx in (-0.22, 0.22) for dy in (-0.22, 0.22))
             if z - CHAIR_DROP - 0.05 < slope + 0.05:
                 raise ValueError(f"The chair {along:.0%} of the way up touches the snow")
-            with m.at(x, y, z, turn=math.degrees(math.atan2(a.x - b.x, b.y - a.y))):
-                chair(m)
+            with m.at(x, y, z, turn=math.degrees(math.atan2(a.x - b.x, b.y - a.y))), m.at(scale=1 / SIZE):
+                chair(m, CHAIR_DROP * SIZE)
 
     tow_belt(m)
     with m.at(2.9, -1.3, turn=20, scale=1.2):

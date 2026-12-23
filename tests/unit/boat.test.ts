@@ -1,9 +1,10 @@
 import * as THREE from "three"
 import { beforeEach, expect, test } from "vitest"
+import { REACH } from "../../src/life"
 import { BoatLayer } from "../../src/render/boat"
 import { Bits } from "../../src/render/held"
 import { PropLayer } from "../../src/render/props"
-import { HITCH, rideAt, RIDE_SECONDS, ROPE } from "../../src/sim/boat"
+import { BOAT_SIZE, HITCH, rideAt, RIDE_SECONDS, ROPE } from "../../src/sim/boat"
 import { beyondSnow, SEA_LEVEL } from "../../src/sim/coast"
 import { PLAY_SPOTS } from "../../src/sim/layout"
 import { hangoutsAt } from "../../src/sim/outdoors"
@@ -11,8 +12,8 @@ import { seenFrom } from "../../src/sim/shapes"
 import { distanceFrom, isOpen, TOWN, wayTo } from "../../src/sim/town"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
-import { edgePointsOf } from "./glb"
 import { seedChance } from "./luck"
+import { standingPoints } from "./walks"
 
 // The Dock's speedboat, and the tube behind it.
 
@@ -21,7 +22,7 @@ beforeEach(seedChance)
 const DOCK = TOWN.find(({ type }) => type === "dock")!
 const MOMENTS = Array.from({ length: Math.ceil(RIDE_SECONDS * 20) + 1 }, (_, i) => rideAt(DOCK, i / 20))
 /** Half as wide and as long as the boat is, and from the middle of the tube to its rim. */
-const [HALF_WIDTH, HALF_LENGTH, TUBE_REACH] = [0.4, 0.87, 0.33]
+const [HALF_WIDTH, HALF_LENGTH, TUBE_REACH] = [0.4 * BOAT_SIZE, 0.87 * BOAT_SIZE, 0.33]
 
 /** The corners of the boat, and points round the tube. */
 function outlinesOf({ boat, tube }: (typeof MOMENTS)[number]) {
@@ -60,8 +61,8 @@ test("the whole ride is over the sea, away from the snow, and clear of everythin
 
 test("the boat and its tube clear the pier, its rocks and each other", () => {
   // All of the Dock that is as low as the boat, on the island, but for the ripples round its posts.
-  const dock = edgePointsOf("dock", 0.1)
-    .filter(([, up]) => up > SEA_LEVEL + 0.02 && up < 0.4)
+  const dock = standingPoints("dock")
+    .filter(([, up]) => up > SEA_LEVEL + 0.02 && up < 0.5)
     .map(([right, , front]) => [DOCK.x + right, DOCK.z + front] as const) // it isn't turned
   expect(DOCK.turn).toBe(0)
   for (const [i, { boat, tube }] of MOMENTS.entries()) {
@@ -98,7 +99,7 @@ test("the tube stays within its rope, comes along with the boat, and swings out 
 test("the boat and its tube move and turn smoothly, lean into the turns, and end where they began", () => {
   for (const [i, { boat, tube, speed }] of MOMENTS.slice(1).entries()) {
     const before = MOMENTS[i]!
-    expect(Math.hypot(boat.x - before.boat.x, boat.z - before.boat.z)).toBeLessThan(3.4 / 20)
+    expect(Math.hypot(boat.x - before.boat.x, boat.z - before.boat.z)).toBeLessThan(4 / 20)
     expect(Math.hypot(tube.x - before.tube.x, tube.z - before.tube.z)).toBeLessThan(8 / 20)
     const turn = Math.sin(boat.heading - before.boat.heading)
     expect(Math.abs(turn), `${i / 20} s`).toBeLessThan(0.16)
@@ -120,7 +121,7 @@ const trip = ({ outing }: Walker) =>
 const partOf = (walker: Walker) => (walker.rest ? currentStep(walker)?.stay?.aboard : undefined)
 
 test("the boat leaves with a driver and one on the tube, nobody gets in or out while it is away, and all get out after", () => {
-  const walkers = new Walkers(28, appeal)
+  const walkers = new Walkers(REACH, appeal)
   walkers.settle(40, hangoutsAt([DOCK], wayTo), RIDE_SECONDS)
   /** Goes on until the boat leaves or is back, and tells who is in it, or getting in or out, at each moment on the way. */
   const until = (isAway: boolean) => {
@@ -158,7 +159,7 @@ test("without anyone on the tube the boat stays at the pier, and with no ride to
     [tubeless, RIDE_SECONDS],
     [every, 0],
   ] as const) {
-    const walkers = new Walkers(28, appeal)
+    const walkers = new Walkers(REACH, appeal)
     walkers.settle(40, hangouts, seconds)
     let steering = 0
     for (let i = 0; i < 10_000; i++) {

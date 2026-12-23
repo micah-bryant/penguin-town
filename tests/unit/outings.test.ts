@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { PENGUINS } from "../../src/life"
 import { rideAt } from "../../src/sim/boat"
 import { beyondSnow } from "../../src/sim/coast"
 import { PLAY_SPOTS } from "../../src/sim/layout"
@@ -92,5 +93,5 @@ test("every penguin in view is drawn, also once the view has moved on, and few o
 })
 
 test("when nothing moves all penguins are drawn, as that is only done once", () => {
-  expect(startLife(lookFromAbove(0), true).penguins.count).toBe(140)
+  expect(startLife(lookFromAbove(0), true).penguins.count).toBe(PENGUINS)
 })

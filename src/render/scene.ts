@@ -1,13 +1,14 @@
 import * as THREE from "three"
 import { MapControls } from "three/addons/controls/MapControls.js"
+import { createSun, followWithShadows, freeShadowMap, makeShadowMap, type Shadows } from "./shadows"
 
 /** The island's starting view. Browser tests use the same numbers to work out where tiles are on screen. */
 export const START_VIEW = {
   fov: 35,
   near: 1,
   far: 500,
-  position: [0, 38, 49.5],
-  target: [0, 0, 3], // a little south of the middle, which is nearer and looks larger
+  position: [0, 54, 69],
+  target: [0, 0, 4], // a little south of the middle, which is nearer and looks larger
 } as const
 
 /** Longer frames, as after a hidden tab, count as this many seconds, so nothing leaps away. */
@@ -45,23 +46,6 @@ export function isDue(gap: number, { isStill = false, isBehind = false } = {}): 
   return gap >= (isBehind ? 1000 / BEHIND_A_GAME : SHORTEST_GAP)
 }
 
-/** The part of a view where things cast shadows, in tiles from its middle as the sun sees it. Beyond it there are none. */
-interface Shadows {
-  left: number
-  right: number
-  bottom: number
-  top: number
-  /** How many dots the shadow map has for each tile. Fewer make shadows blurrier and take less memory. */
-  sharpness: number
-}
-
-/** Where the sun is, seen from the middle. */
-export const SUN = [-22, 36, 18] as const
-/** How near to the sun and how far from it things cast shadows. */
-export const SUN_REACH = { near: 1, far: 90 }
-/** All that stands on the island or goes about on it fits in this. No shadow is seen on the sea, so the boat goes beyond. */
-export const ISLAND_SHADOWS: Shadows = { left: -26.2, right: 26.5, bottom: -20, top: 30.5, sharpness: 24.4 }
-
 interface ViewOptions {
   /** How far from the middle the point being looked at can move. */
   reach: number
@@ -85,39 +69,6 @@ export interface View {
   refresh(): void
   /** Stops drawing, and frees the shadow map, which the next picture makes again. */
   stop(): void
-}
-
-function addLights(scene: THREE.Scene, { sharpness, ...sides }: Shadows): THREE.DirectionalLight {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6))
-
-  const sun = new THREE.DirectionalLight(0xfffaf2, 1.75)
-  sun.position.set(...SUN)
-  sun.castShadow = true
-  const [wide, high] = [sides.right - sides.left, sides.top - sides.bottom]
-  sun.shadow.mapSize.set(Math.round(wide * sharpness), Math.round(high * sharpness))
-  sun.shadow.normalBias = 1.7 / sharpness // 1.7 times as far as each dot of the shadow map covers
-  Object.assign(sun.shadow.camera, { ...sides, ...SUN_REACH }).updateProjectionMatrix()
-  scene.add(sun)
-  return sun
-}
-
-/**
- * Makes a light's shadow map as three.js would, but with 3 bytes a dot instead of 8: two for the distance from the sun,
- * and one for a color that must exist but is never read.
- */
-function makeShadowMap({ shadow }: THREE.DirectionalLight) {
-  const { x, y } = shadow.mapSize
-  const depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedShortType)
-  depthTexture.compareFunction = THREE.LessEqualCompare
-  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter
-  shadow.map = new THREE.WebGLRenderTarget(x, y, { format: THREE.RedFormat, depthTexture })
-}
-
-/** Lets go of a light's shadow map. The next picture makes it again. */
-function freeShadowMap({ shadow }: THREE.DirectionalLight) {
-  shadow.map?.depthTexture?.dispose()
-  shadow.dispose()
-  shadow.map = null
 }
 
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
@@ -158,8 +109,9 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(SKY)
-  scene.fog = new THREE.Fog(SKY, 115, 260)
-  const sun = addLights(scene, options.shadows)
+  scene.fog = new THREE.Fog(SKY, 160, 360)
+  const sun = createSun(options.shadows)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4dcf0, 1.6), sun)
 
   const camera = new THREE.PerspectiveCamera(START_VIEW.fov, 1, START_VIEW.near, START_VIEW.far)
   camera.position.set(...START_VIEW.position)
@@ -168,6 +120,8 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
 
   const draw = () => {
     if (!sun.shadow.map) makeShadowMap(sun)
+    camera.updateMatrixWorld()
+    followWithShadows(sun, camera, options.shadows)
     renderer.render(scene, camera)
   }
 

@@ -8,6 +8,7 @@ import {
   type Point,
   type Point3,
   type Resident,
+  sizeOf,
   type Step,
   type Visit,
 } from "./plan"
@@ -55,7 +56,7 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
       const plans = way ? [...toHub, ...there, ...doing, ...back, ...toHub.toReversed()] : doing
       // Onto the ground of a place they walk; what they ride starts there.
       if (way?.edge.length) plans[0] = { at: way.points[0]! }
-      const inside = plans.map((each) => toStep(each, toIsland, keyOf))
+      const inside = plans.map((each) => toStep(each, toIsland, keyOf, sizeOf(thing)))
       const steps = [
         ...turns.map(ground),
         ...inside,
@@ -87,9 +88,9 @@ function wayIn(
 }
 
 /** The point on the edge of something's ground nearest to a point outside it. */
-function edgeAt(type: ThingType | Play, [x, y]: Point): Point {
+function edgeAt(type: ThingType | Play, [x, y, up]: Point): Point {
   const { width, depth } = isThing(type) ? catalogEntry(type) : { width: 0, depth: 0 }
-  return [clamp(x, width / 2), clamp(y, depth / 2)]
+  return [clamp(x, width / 2), clamp(y, depth / 2), up]
 }
 
 /**
@@ -125,19 +126,27 @@ function toStep(
   { at, normal, stay, ...how }: Plan,
   toIsland: ReturnType<typeof islandPoints>,
   keyOf: (visit: number) => string,
+  size: number,
 ): Step {
   const step: Step = { ...toIsland(at), ...how }
   if (normal) {
     const [from, to] = [toIsland([0, 0]), toIsland(normal)]
-    step.normal = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }
+    step.normal = { x: (to.x - from.x) / size, y: (to.y - from.y) / size, z: (to.z - from.z) / size }
   }
   if (!stay) return step
-  const { look, pet, partner, ...rest } = stay
+  const { look, pet, partner, aim, aimUp, ...rest } = stay
   const { heading } = facing(at, look, toIsland)
   const stops = pet?.map(([to, slide]) => Object.assign(toIsland(to), { slide }))
   return {
     ...step,
-    stay: { ...rest, heading, pet: stops, partner: partner === undefined ? undefined : keyOf(partner) },
+    stay: {
+      ...rest,
+      aim: aim && aim * size,
+      aimUp: aimUp && aimUp * size,
+      heading,
+      pet: stops,
+      partner: partner === undefined ? undefined : keyOf(partner),
+    },
   }
 }
 

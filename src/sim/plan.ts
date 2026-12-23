@@ -114,7 +114,8 @@ export interface Resident {
 }
 
 // Plans are written as in each place's Blender script, blender/models/<name>.py: x to the right, y toward the
-// back, and the height. So a point can be checked against the model.
+// back, and the height. So a point can be checked against the model. Where a place stands larger than its model, so does
+// its plan; speeds are the penguins' own, in tiles a second.
 export type Point = readonly [x: number, y: number, up?: number]
 export type Plan = Omit<Step, "x" | "y" | "z" | "normal" | "stay"> & {
   at: Point
@@ -144,7 +145,8 @@ export interface PlacePlan {
   headcount?: Headcount
   /**
    * The ways in to `hub`, best first, each by some points. At a building or place, each starts from a door: a point just
-   * outside, from which penguins step onto its ground. None for a place that can't be walked to: they are already there.
+   * outside, from which penguins step onto its ground, as high as that is there. None for a place that can't be walked
+   * to: they are already there.
    */
   ways: { door?: Point; via: Point[] }[]
   /** An open spot in the middle that every visit starts from. */
@@ -157,12 +159,17 @@ export interface PlacePlan {
 /** What there is to do at each type of thing. */
 export type Plans = Partial<Record<ThingType | Play, PlacePlan>>
 
-/** Turns points of a place's plan into points on the island, given where it stands and how it is turned. */
-export function islandPoints({ x, z, turn }: Thing | PlaySpot, base = 0) {
+/** How large something stands on the island beside its plan; a spot on the bare snow has no size. */
+export const sizeOf = (thing: Thing | PlaySpot) => ("size" in thing ? thing.size : 1)
+
+/** Turns points of a place's plan into points on the island, given where it stands, how it is turned and how large it is. */
+export function islandPoints(thing: Thing | PlaySpot, base = 0) {
+  const { x, z, turn } = thing
+  const size = sizeOf(thing)
   const angle = (turn * Math.PI) / 180
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-  return ([right, back, up = 0]: Point) => {
-    const front = -back
+  return ([across, back, high = 0]: Point) => {
+    const [right, front, up] = [across * size, -back * size, high * size]
     return { x: x + right * cos + front * sin, y: base + up, z: z - right * sin + front * cos }
   }
 }
