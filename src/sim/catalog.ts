@@ -49,7 +49,7 @@ const CATALOG = {
   igloo: building("Igloo", 1.75, 2),
   school: building("School", 4, 2.8, 1.25),
   dojo: building("Dojo", 3, 3, 1.5),
-  lighthouse: building("Lighthouse", 1.9, 1.9, 1.35),
+  lighthouse: building("Lighthouse", 1.9, 1.9, 1.75),
   sledMountain: place("Sled Mountain", 7, 7, 1.35),
   iceRink: place("Ice Rink", 6, 5, 1.5),
   snowForts: place("Snow Forts", 5.6, 6, 1.45),

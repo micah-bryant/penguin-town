@@ -110,6 +110,9 @@ export const SQUARES: readonly Ground[] = [
 
 /** The banks of snow between the ways, and how large the pines on each are. */
 export const BANKS: readonly { outline: readonly Spot[]; apart?: number; sizes?: readonly [number, number] }[] = [
+  // Where the ways cross between the Town and the Plaza, and on the way down from the Beach.
+  { outline: round([1.4, 2.6], 1.7, 1.4), apart: 0.9, sizes: [0.6, 0.9] },
+  { outline: smooth("-21.3,4 -20.2,3.6 -19.3,4.8 -19.7,6.2 -20.8,6"), apart: 0.95, sizes: [0.7, 1.1] },
   // Between the Beach, the Town and the Dock.
   {
     outline: smooth("-26,9.4 -24.3,7.3 -23,9.1 -22.4,11.5 -22.8,14.8 -24.2,13.9 -25.9,11.8"),
@@ -351,6 +354,23 @@ export const PLACED: readonly Thing[] = [
   at("snowSlide", 6.6, 18.8, 90),
   at("snowSlide", -28.6, -11.2, 270),
 
+  // What stands in the open between the places: a tall pine at the crossing, with a bench and lamps by it, and a few
+  // things by the ways.
+  at("tallPine", 1.4, 2.4, 40, 1.1),
+  at("bench", 1.4, 4.9),
+  at("lampPost", -0.4, 1),
+  at("lampPost", 3.6, 2.4),
+  at("arrowSign", 3.9, 4.6, 15),
+  at("campfire", 0.6, 9.3),
+  at("lampPost", -12.6, 9.4),
+  at("bench", -13.9, 10.4, 40),
+  at("snowman", 16.8, -2.4, -15),
+  at("lampPost", 9.3, -2),
+  at("bush", 18.3, -1.9, 70),
+  at("boulder", 30.6, 3.9, 80, 0.8),
+  at("lampPost", 25.9, 10),
+  at("bush", -21.9, 2.4, 30),
+
   // Bushes and rocks along the edges.
   at("bush", -17.2, 1.5, 0, 1.1),
   at("bush", -3, 2.3, 40),
@@ -401,8 +421,8 @@ export const PLAY_SPOTS: readonly PlaySpot[] = [
   play("crowd", -8.4, 4.5),
   shore("swim", 176),
   shore("swim", 143),
-  shore("swim", 200),
+  shore("swim", 193),
   shore("shoreFishing", 184),
   shore("shoreFishing", 163),
-  shore("shoreFishing", 191),
+  shore("shoreFishing", 201),
 ]

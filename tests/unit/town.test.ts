@@ -109,6 +109,8 @@ const ON_ANOTHER = new Set(["dojo", "surfShop"])
 
 test("penguins have most of the island to walk on, and get to every building's front", () => {
   expect(OPEN.length).toBeGreaterThan(400)
+  // Also round the bays behind Sled Mountain.
+  expect(OPEN.filter(([x, z]) => x < -16 && z < -7).length).toBeGreaterThan(25)
   // The Dojo's front is over the walkway and the Surf Shop's on the Cove's deck, where only penguins at those go.
   for (const thing of TOWN.filter(({ type }) => catalogEntry(type).kind === "building" && !ON_ANOTHER.has(type))) {
     const angle = (thing.turn * Math.PI) / 180

@@ -5,7 +5,7 @@ railing, candy canes on both sides of the door with a bow over it, and a decorat
 import math
 
 from holiday.kit import GREEN, RED, bauble, bulbs_along, candy_cane, light_bow, light_tree
-from models.lighthouse import TOWER, radius
+from models.lighthouse import RAIL, TOWER, radius
 
 PITCH = TOWER / 2.5  # one turn of the stripes, from spiral() in models/lighthouse.py
 BOTTOM = 0.72  # the strings start above the door
@@ -53,7 +53,7 @@ def build(m):
         # A string of bulbs along the bottom edge of the white stripe, the garland along the top one. Both start above
         # the door, so nothing crosses it, and keep about 0.05 clear of each window's frame (0.095 round): the bulbs
         # hang 0.065 below their wire, the garland is 0.035 thick and its baubles hang below it.
-        top = TOWER - 0.07  # tucked under the gallery
+        top = TOWER - 0.22  # tucked under the gallery
         bulbs_along(m, helix(m, 0, 0.022, BOTTOM, top, 0.155, 0.21), droop=0)
         garland = helix(m, PITCH / 2, 0.03, BOTTOM, top, 0.18, 0.24, tuck=True)
         m.tube(garland, 0.035, GREEN, sides=m.q(8, 4))
@@ -64,7 +64,7 @@ def build(m):
 
         # Bulbs hung between the posts of the gallery, just under its top rail.
         with m.at(z=TOWER):
-            corners = [(0.56 * math.cos(2 * math.pi * (i + 0.5) / 8), 0.56 * math.sin(2 * math.pi * (i + 0.5) / 8), 0.36) for i in range(9)]
+            corners = [(RAIL * math.cos(2 * math.pi * (i + 0.5) / 8), RAIL * math.sin(2 * math.pi * (i + 0.5) / 8), 0.32) for i in range(9)]
             bulbs_along(m, corners, droop=0.03, spacing=m.q(0.11, 0.2), start=2)
 
         # Candy canes either side of the door, hooks turned toward it, and a bow over the arch.

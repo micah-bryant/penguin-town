@@ -117,7 +117,7 @@ async function brightness(page: Page, [x, y]: [number, number]) {
   }, picture.toString("base64"))
 }
 
-test("the snow is darker in the Lighthouse's shadow, and bright beyond it", async ({ page }) => {
+test("the snow is darker in the Lighthouse's shadow, and bright on its sunny side", async ({ page }) => {
   await page.addInitScript(() => {
     let draws = 0
     // Close to 0.9, which puts no penguins there. Never the same twice, as Three.js makes the ids of materials from them.
@@ -127,7 +127,7 @@ test("the snow is darker in the Lighthouse's shadow, and bright beyond it", asyn
   const { x, z, size } = TOWN.find(({ type }) => type === "lighthouse")!
   /** Where the shadow of a point so high over the middle of the Lighthouse's model falls. */
   const shadowOf = (up: number) => onScreen(page, x - (SUN[0] / SUN[1]) * up * size, z - (SUN[2] / SUN[1]) * up * size)
-  const [shaded, sunny] = [await brightness(page, shadowOf(2.5)), await brightness(page, shadowOf(4))]
+  const [shaded, sunny] = [await brightness(page, shadowOf(2.5)), await brightness(page, shadowOf(-1.5))]
   expect(sunny).toBeGreaterThan(200)
   expect(shaded).toBeLessThan(sunny * 0.85)
 })

@@ -29,6 +29,7 @@ function describeModel(name: string) {
  */
 const CROWNS: Partial<Record<ThingType, { width: number; depth: number }>> = {
   oakTree: { width: 2.85, depth: 2.15 },
+  lighthouse: { width: 2.4, depth: 2.4 }, // its gallery, with what hangs out from that
   tallPine: { width: 1.55, depth: 1.55 },
   giantSnowman: { width: 2.3, depth: 1.75 },
   logCabin: { width: 3.8, depth: 2.8 },

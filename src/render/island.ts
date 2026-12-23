@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { BEACH, coastRadius, SEA_LEVEL } from "../sim/coast"
 import { createMountains } from "./mountains"
 
-const OUTLINE_POINTS = 256
+const OUTLINE_POINTS = 384
 const SNOW_RINGS = 7
 
 const SNOW = new THREE.Color(0xf4faff)

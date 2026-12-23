@@ -24,8 +24,8 @@ export const SUN = [-22, 36, 18] as const
 export const SUN_REACH = { near: 1, far: 100 }
 /** All that stands on the island or goes about on it fits in this. No shadow is seen on the sea, so the boat goes beyond. */
 export const ISLAND_SHADOWS: Shadows = {
-  left: -36.5,
-  right: 37.5,
+  left: -36,
+  right: 38,
   bottom: -29,
   top: 45,
   sharpness: 17,

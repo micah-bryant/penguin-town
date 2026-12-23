@@ -96,7 +96,8 @@ function throughItsModel(type: ThingType) {
     const path = pathOf(hangout)
     for (const [i, a] of path.slice(0, -1).entries()) {
       const b = path[i + 1]!
-      // Not into the dark of the cave, or down the manhole.
+      // Not into the dark of the cave, down the manhole, or up inside the tower.
+      if (type === "lighthouse" && [a, b].some(({ x, z }) => Math.hypot(x, z) < 0.3)) continue
       if (a.stay?.hidden || b.stay?.hidden || (type === "manhole" && Math.min(a.y, b.y) < -0.1)) continue
       const leg = JSON.stringify([a, b])
       if (checked.has(leg)) continue

@@ -1,4 +1,4 @@
-"""Red and white spiral tower on rocks, with a railed gallery and a gray pointed roof."""
+"""Red and white spiral tower on rocks, with a railed gallery that penguins stand on, and a gray pointed roof."""
 
 import math
 
@@ -11,6 +11,11 @@ DARK = "#55535c"
 BEAM = "#fff6b0"
 BRASS = "#d9a63c"
 TOWER = 2.35
+GALLERY = 0.86
+"""How far out the gallery's floor reaches, which is FLOOR over the top of the tower."""
+FLOOR = 0.2
+RAIL = 0.82
+"""How far out the railing is."""
 
 
 def radius(z):
@@ -49,8 +54,8 @@ def bell(m):
 
 def flags(m):
     """Signal flags on a line from the roof's top down to a pole out from the gallery."""
-    high, low = (0.05, 0, TOWER + 1.18), (0.86, 0, TOWER + 0.22)
-    m.tube([(0.56, 0, TOWER + 0.1), low], 0.016, "#8a6a48", sides=4)
+    high, low = (0.05, 0, TOWER + 1.18), (1.1, 0, TOWER + 0.3)
+    m.tube([(0.82, 0, TOWER + 0.12), low], 0.016, "#8a6a48", sides=4)
     m.tube([high, low], 0.008, DARK, sides=3)
     for k, color in enumerate(("#f2c23a", "#2f7fc4", "#f4f2ee", "#3fae7a")):
         t = 0.24 + 0.18 * k
@@ -104,12 +109,16 @@ def build(m):
             frame = [(0.2 * math.cos(math.pi * k / n), 0.32 + 0.2 * math.sin(math.pi * k / n)) for k in range(n + 1)]
             with m.at(y=-0.06):
                 m.slab([(-0.2, 0), (0.2, 0), *frame], 0.2, "#7d7a76")
+            leaf = [(x * 0.76, z * 0.94) for x, z in [(-0.2, 0), (0.2, 0), *frame]]
             with m.at(y=-0.075):
-                m.slab([(x * 0.76, z * 0.94) for x, z in [(-0.2, 0), (0.2, 0), *frame]], 0.1, "#b98a4e")
-            with m.at(0, -0.07, 0.32, tilt=90):
-                m.cyl(0.055, 0.025, "#cfe8ee", sides=m.q(20, 8), material="glow")
-            with m.at(0.1, -0.09, 0.2):
-                m.ball(0.02, "#dcdcdc", sides=m.q(12, 5))
+                m.slab(leaf, 0.1, "#3a3530")
+            # The door stands open to the left, so that penguins can go in and up.
+            with m.at(-0.2, -0.17, turn=-112), m.at(0.152):
+                m.slab(leaf, 0.035, "#b98a4e", back_face=True)
+                with m.at(0, 0, 0.32, tilt=90):
+                    m.cyl(0.055, 0.03, "#cfe8ee", sides=m.q(20, 8), material="glow")
+                with m.at(0.1, -0.025, 0.2):
+                    m.ball(0.02, "#dcdcdc", sides=m.q(12, 5))
         for i, y in enumerate((-0.86, -0.76)):
             with m.at(0, y):
                 m.box(0.5, 0.12, 0.04 * (i + 1), "#8a6a48")
@@ -118,31 +127,37 @@ def build(m):
                 m.cyl(0.095, 0.05, "#7d7a76", sides=m.q(28, 8))
                 m.cyl(0.065, 0.058, "#bfe6f2", sides=m.q(28, 8), material="glow")
 
-        with m.at(turn=-28), m.at(0, -0.5, TOWER + 0.2):
+        with m.at(turn=-45), m.at(0, -0.7, TOWER + FLOOR):
             bell(m)
         with m.at(turn=62):
             flags(m)
-        with m.at(turn=-78), m.at(0, -0.48, TOWER + 0.12):
+        with m.at(turn=-78), m.at(0, -0.87, TOWER + FLOOR - 0.04):
+            with m.at(0, 0.05, -0.02):
+                m.box(0.07, 0.16, 0.05, DARK)  # the bracket it stands on
             telescope(m)
-        with m.at(turn=52), m.at(0, -0.72, TOWER + 0.14):
+        with m.at(turn=52), m.at(0, -1.0, TOWER + 0.14):
             launch_pad(m)
 
         # Gallery with a railing.
         sides = 8
         with m.at(z=TOWER):
-            m.lathe([(0.43, -0.02), (0.56, 0.1), (0.6, 0.12), (0.6, 0.2)], GRAY, sides=m.q(40, 12), smooth=False)
+            m.lathe([(0.42, -0.24), (0.76, 0.04), (GALLERY, 0.08), (GALLERY, FLOOR)], GRAY, sides=m.q(40, 14), smooth=False)
             for i in range(sides):
                 a, b = (2 * math.pi * (i + k + 0.5) / sides for k in (0, 1))
-                corner = (0.56 * math.cos(a), 0.56 * math.sin(a))
-                following = (0.56 * math.cos(b), 0.56 * math.sin(b))
+                corner = (RAIL * math.cos(a), RAIL * math.sin(a))
+                following = (RAIL * math.cos(b), RAIL * math.sin(b))
                 with m.at(*corner, 0.2):
-                    m.cyl(0.016, 0.2, RED, sides=m.q(10, 4))
-                    with m.at(z=0.215):
+                    m.cyl(0.016, 0.15, RED, sides=m.q(10, 4))
+                    with m.at(z=0.165):
                         m.ball(0.028, "#e8c348", sides=m.q(16, 5))
-                for z in (0.3, 0.37):
+                for z in (0.265, 0.33):
                     m.tube([(*corner, z), (*following, z)], 0.01, "#a3a6ad", sides=m.q(8, 4))
 
-            # Lamp room: glass around the light, wooden uprights.
+            # Lamp room: glass around the light, wooden uprights, and the door out to the gallery.
+            with m.at(0, -0.33, FLOOR):
+                m.box(0.23, 0.12, 0.35, "#8f8458")
+                with m.at(0, -0.055, 0.0):
+                    m.box(0.18, 0.02, 0.32, "#3a3530")  # it stands open
             with m.at(z=0.2):
                 m.lathe([(0.36, 0), (0.3, 0.42)], BEAM, sides=8, smooth=False, material="glow")
                 m.lathe([(0.39, 0), (0.385, 0.06)], "#8f8458", sides=8, smooth=False)

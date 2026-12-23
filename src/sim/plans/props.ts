@@ -254,7 +254,55 @@ const inTheWingChair = (): Visit => {
   }
 }
 
+/**
+ * The Lighthouse's gallery: where the middle of the tower is, how high the floor is, how far out one walks round it, and
+ * how far out one stands at the rail to let others by. TOWER, FLOOR and RAIL are in blender/models/lighthouse.py.
+ */
+const TOWER_AT: Point = [0.02, 0.12]
+const GALLERY = { up: 2.55, out: 0.53, rail: 0.65 }
+/** A point on the gallery: so many degrees round it, from over the door to the right, and so far out from the middle. */
+function onGallery(degrees: number, out = GALLERY.out): Point {
+  const angle = (degrees * Math.PI) / 180
+  return [TOWER_AT[0] + Math.sin(angle) * out, TOWER_AT[1] - Math.cos(angle) * out, GALLERY.up]
+}
+
+/** In at the door, up inside the tower, out onto the gallery, and round it to the last of these places. */
+const upTheLighthouse = (round: number[], out: number, poses: [Pose, number][]): Visit => ({
+  way: [
+    walk(TOWER_AT[0], -0.72, 0.08),
+    walk(TOWER_AT[0], TOWER_AT[1], 0.08),
+    walk(TOWER_AT[0], TOWER_AT[1], GALLERY.up),
+    walk(...onGallery(0)),
+    ...round.map((degrees) => walk(...onGallery(degrees))),
+  ],
+  doing: poses.map(([pose, seconds]) =>
+    stayAt(onGallery(round.at(-1)!, out), pose, seconds, onGallery(round.at(-1)!, 9)),
+  ),
+})
+
 export const PROPS: Plans = {
+  lighthouse: {
+    headcount: [1, 3],
+    ...inFront(0.95),
+    visits: [
+      // At the telescope, over the bell's side; at the rail by the launch pad, out of the way of those who go round; and round at the back, over the sea.
+      upTheLighthouse([-40, -78], GALLERY.out, [
+        ["stand", 18],
+        ["wave", 2],
+        ["stand", 9],
+      ]),
+      upTheLighthouse([22], 0.7, [
+        ["stand", 9],
+        ["wave", 3],
+        ["stand", 8],
+      ]),
+      upTheLighthouse([25, 55, 90, 130], GALLERY.rail, [
+        ["stand", 14],
+        ["cheer", 3],
+        ["stand", 10],
+      ]),
+    ],
+  },
   snowSlide: {
     ways: [{ via: [] }],
     hub: [0.98, -2.1],
