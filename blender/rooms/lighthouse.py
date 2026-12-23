@@ -133,12 +133,14 @@ def build(m):
     m.loft([[(x + 0.02, y * 1.01, z) for x, y in front] for z in (STAGE - 0.03, STAGE)], "#6e727c")
     for x, y, turn in ((-1.55, 1.08, 149), (-2.45, -1.64, 0)):
         with m.at(x, y, turn=turn):
-            f.steps(m, 0.55, 3, STAGE / 3, 0.13, "#d9b98a", edge="#b08a58")
+            f.steps(m, 0.55, 3, (STAGE - 0.004) / 3, 0.13, "#d9b98a", edge="#b08a58")
     m.stairs("back", (-1.28, 1.28), (-1.42, 1.18, STAGE / 2), (-1.72, 0.96, STAGE))
     m.stairs("front", (-0.1, -2.05), (-2.45, -2.0), (-2.45, -1.72, STAGE / 2), (-2.45, -1.3, STAGE))
     with m.at(-2.35, 0.3, STAGE, turn=30):
         drums(m)
-    m.spot("drum", -2.5, 0.58, STAGE + 0.06, turn=30)
+    with m.at(-2.5, 0.58, STAGE):  # the drummer stands higher, to reach them
+        m.cyl(0.21, 0.12, "#8a3a50", sides=14)
+        m.spot("drum", z=0.12, turn=30)
     # Loudspeakers on tall poles at the back of the stage and by the crates, with red cables winding up them, and one below.
     with m.at(-2.95, -0.75, STAGE, turn=60):
         f.speaker(m, 0.6)

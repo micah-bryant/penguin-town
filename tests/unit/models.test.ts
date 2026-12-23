@@ -192,7 +192,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
-    const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))
+    const residents = (["staff", "act", "guard"] satisfies Activity[]).filter((each) => places.includes(each))
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])
     expect(new Set(places)).toEqual(needed) // nothing is missing, and nothing is marked in vain
     expect(order !== undefined).toBe(planned.includes("order"))

@@ -56,6 +56,15 @@ test("with less motion, rooms are a still picture that can be looked around in",
   await settledPicture(() => picture(page), before)
 })
 
+test("with less motion, even those who swim in the Underground Pool are still", async ({ page }) => {
+  await visit(page, "Mine Shack")
+  await page.getByRole("button", { name: "Into the cave" }).click()
+  await arrivedIn(page, "Underground Pool")
+  const still = await settledPicture(() => picture(page))
+  // Many more, as two in a row can be of the same moment on a slow machine.
+  for (let i = 0; i < 10; i++) expect((await picture(page)).equals(still)).toBe(true)
+})
+
 test("keys pressed inside don't reach the island, which is as it was after Escape leaves", async ({ page }) => {
   await stopTime(page)
   await page.goto("")

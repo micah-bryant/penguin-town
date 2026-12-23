@@ -48,10 +48,10 @@ def build(m):
     with m.at(-2.18, D / 2 - 0.11, 1.45):
         bow(m, 0.16)
 
-    # The tree by the right wall, between the towel and the ice and clear of the pool's edge, with presents.
-    with m.at(2.62, -0.98):
+    # The tree by the right wall, between the towel and the ice and clear of where swimmers jump in, with presents.
+    with m.at(2.72, -0.78):
         bauble_tree(m, 0.75)
-    for x, y, w, h, color, ribbon in ((2.4, -0.68, 0.12, 0.09, RED, GOLD), (2.37, -1.3, 0.12, 0.13, "#2f8a45", RED)):
+    for x, y, w, h, color, ribbon in ((2.88, -0.42, 0.12, 0.09, RED, GOLD), (2.76, -1.22, 0.12, 0.13, "#2f8a45", RED)):
         with m.at(x, y, turn=x * 50):
             looped_present(m, w, h, color, ribbon)
 

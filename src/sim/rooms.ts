@@ -53,9 +53,12 @@ const ACTIVITIES = {
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
-  /** These two belong to the room: they stay where they are. */
+  /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
+  lengths: { seconds: 12, pose: "stand", bubble: "🏊" },
+  /** These belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "sway", inTime: true },
+  guard: { seconds: Infinity, pose: "sit" },
 } satisfies Record<string, ActivityEntry>
 
 export type Activity = keyof typeof ACTIVITIES
@@ -351,15 +354,16 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   undergroundPool: {
-    headcount: [5, 9],
+    headcount: [4, 9],
     doors: [
       { to: "mineShack", label: "To the mine" },
       { to: "boilerRoom", label: "To the boiler room" },
     ],
     visits: [
-      ["swim", "browse"],
-      ["chat", "swim"],
-      ["swim", "sit"],
+      ["lengths", "browse"],
+      ["chat", "lengths"],
+      ["browse", "lengths"],
+      ["lengths", "chat"],
     ],
   },
 }

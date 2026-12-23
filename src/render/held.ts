@@ -144,7 +144,9 @@ const LID = 0.51
 const HOLE_TOP = 0.036
 
 /** What a penguin has in its flippers, or stirs up, in each of the poses that go with something. */
-const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined) => void>> = {
+const HELD: Partial<
+  Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined, water: number) => void>
+> = {
   fish(bits, time, { y }) {
     const pull = pulling(time)
     const [lean, long] = [1.05 - pull * 0.75, 0.95]
@@ -159,8 +161,8 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
     bits.add("ball", FISH, 0, end - 0.09, tipAhead, 0.06, 0.2, 0.11, 0, flap)
     bits.add("box", FISH, 0, end - 0.21, tipAhead, 0.02, 0.07, 0.13, 0, flap)
   },
-  swim(bits, time, { y }) {
-    if (y > SEA_LEVEL + 0.03) return // leaping
+  swim(bits, time, { y }, _, water) {
+    if (y > water + 0.03) return // leaping
     // Its wake.
     const wave = Math.sin(time * 5) * 0.03
     for (const side of [-1, 1])
@@ -260,8 +262,8 @@ export function addPuck(bits: Bits, { x, y, z }: Point3) {
 }
 
 /** Adds what goes with a pose, for a penguin that has held it for `time` seconds. */
-export function addHeld(bits: Bits, pose: Pose, time: number, place: Place, color?: number) {
-  HELD[pose]?.(bits.from(place), time, place, color)
+export function addHeld(bits: Bits, pose: Pose, time: number, place: Place, color?: number, water = SEA_LEVEL) {
+  HELD[pose]?.(bits.from(place), time, place, color, water)
 }
 
 /** Adds the snowball that a penguin pushes along, or lifts, given how far across it is. */

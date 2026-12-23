@@ -1,3 +1,4 @@
+import { SEA_LEVEL } from "./coast"
 import { hop, land, movePet, type Pet, petAt, PET_COLORS, playOn, turnPet, waitAtHome, TRICK_CHANCE } from "./pets"
 import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
 import { type Pose, RALLY } from "./pose"
@@ -77,6 +78,8 @@ export abstract class Cast {
   readonly traces = new Map<string, Trace>()
   /** Seconds gone by, for what several penguins do in time with each other. */
   clock = 0
+  /** How high the water is that they swim in. */
+  readonly water: number = SEA_LEVEL
   protected together: Together[] = []
 
   /**

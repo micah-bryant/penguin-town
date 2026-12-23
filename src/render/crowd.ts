@@ -154,7 +154,7 @@ export class CrowdLayer {
       } else if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where))
-      addHeld(this.bits, pose, time, where, stay?.color)
+      addHeld(this.bits, pose, time, where, stay?.color, cast.water)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw") addSnowball(this.bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
       if (stay?.partner !== undefined)
@@ -205,7 +205,7 @@ export class CrowdLayer {
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },
-    drumsticks: (pose, time) => addDrumsticks(this.bits, this.#where, pose === "play" ? time : 0),
+    drumsticks: (_, time) => addDrumsticks(this.bits, this.#where, time),
     guitar: (_, time) => {
       const { turn, tip } = rocking(time)
       this.#add("guitar", {

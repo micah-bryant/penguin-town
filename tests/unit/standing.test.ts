@@ -26,8 +26,8 @@ const support = (triangles: Point[][], [x, up, z]: Point, above: number) =>
     ].map(([dx, dz]) => surfaceUnder(triangles, [x + dx!, up, z + dz!], above)),
   )
 
-/** Known to be off, to be mended when these rooms are next worked on. No others may be added. */
-const OFF = ["sportShop sit", "lighthouse drum"]
+/** Known to be off, to be mended when that room is next worked on. No others may be added. */
+const OFF = ["sportShop sit"]
 
 test("outdoors, every penguin that stays somewhere has its feet or its seat on something", () => {
   const off = THING_TYPES.flatMap((type) => {

@@ -1,4 +1,4 @@
-import { ahead, Cast, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
+import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
@@ -19,27 +19,39 @@ export interface RoomPlan {
   aisle: Point3[]
   /** The ways up onto a stage, each from the floor to its top. */
   stairs?: Point3[][]
+  /** The lanes of a pool. */
+  lanes?: Lane[]
   /** Where pets live. */
   pets: PetHome[]
 }
+
+/** Where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far one. */
+export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 
 /** What goes on in a room. */
 type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts">
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, and stairs. */
-export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs"]
+ * for that, stairs, and the lanes of a pool. */
+export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane"]
 
 const WALKING_SPEED = 1.7
+/** How far behind the start of a lane penguins step up onto the edge of the pool. */
+const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
 export const SONG = 40.5
 export const APPLAUSE = 9
+/** How long two who race wait at the start once both are there, in seconds. */
+const COUNTDOWN = 2.2
 /** How far a place on a stage may be over or under the top of its stairs. */
 const ON_STAGE = 0.2
 /** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
 const PATIENCE = 30
-/** How much later the one leaves than the other, in seconds. */
-const PARTING = 0.5
+/**
+ * How much later the one leaves than the other, in seconds. In much less, the first may just be passing the place of the
+ * second on a detour, and then they walk away as one.
+ */
+const PARTING = 2.6
 /** How far apart two can be who face each other, in tiles, and how far they may look past each other, in radians. */
 const FACING = { far: 1.35, past: 0.6 }
 /** Seconds a penguin stays away between visits, at most. */
@@ -57,12 +69,15 @@ export class Visitors extends Cast {
   readonly #room: Rules
   /** The spot each is at or heading for, which nobody else can use meanwhile. */
   readonly #spots = new Map<Walker, Spot>()
+  override readonly water: number
   /** The spot that somebody at another one faces, and is faced from: for chats, board games and training. */
   readonly #opposite = new Map<Spot, Spot>()
+  /** Those who race each other. */
+  readonly #rivals = new Map<Walker, Walker>()
   /** The stays of those who have found company. */
   readonly #accompanied = new WeakSet<Rest>()
-  /** The stays at a concert of which it is settled how long they last. */
-  readonly #audience = new WeakSet<Rest>()
+  /** The stays at a concert of which it is known how long they last. */
+  readonly #knowsWhen = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
 
@@ -70,6 +85,7 @@ export class Visitors extends Cast {
   constructor(plan: RoomPlan, room: Rules) {
     super()
     this.#plan = plan
+    this.water = plan.lanes?.[0]?.[1].y ?? 0
     this.#room = room
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
@@ -110,10 +126,11 @@ export class Visitors extends Cast {
   }
 
   override advance(seconds: number) {
-    for (const walker of this.all) keepRight(walker, walker.rest ? 0 : ASIDE, seconds)
+    for (const walker of this.all) keepRight(walker, walker.rest || currentStep(walker)?.gait ? 0 : ASIDE, seconds)
     super.advance(seconds)
     this.#pairUp()
     this.#perform()
+    this.#race()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
@@ -126,19 +143,11 @@ export class Visitors extends Cast {
       const { pose, alone = pose, seconds } = activityEntry(spot.activity)
       walker.rest.pose = rest ? pose : alone
       if (!rest || this.#accompanied.has(walker.rest)) continue
-      // The one nearer to the aisle goes first, or the other would catch up and they'd walk away as one.
-      const first = this.#toAisle(spot) < this.#toAisle(other) ? walker.rest : rest
       for (const each of [walker.rest, rest]) {
-        each.seconds = each.time + seconds + (each === first ? 0 : PARTING)
+        each.seconds = each.time + seconds + (each === rest ? 0 : PARTING)
         this.#accompanied.add(each)
       }
     }
-  }
-
-  /** How far a place is from the aisle. */
-  #toAisle(place: Point3): number {
-    const { x, y, z } = nearest(this.#plan.aisle, place)
-    return Math.hypot(x - place.x, y - place.y, z - place.z)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -206,11 +215,9 @@ export class Visitors extends Cast {
   /** Puts a new penguin at a spot, already busy there. */
   #settle(spot: Spot): Walker {
     const hangout = this.#doing(spot)
-    const walker = this.atStep(
-      hangout,
-      hangout.steps.findIndex(({ stay }) => stay),
-      WALKING_SPEED,
-    )
+    const isSwim = hangout.steps.some(({ gait }) => gait === "swim")
+    const first = hangout.steps.findIndex(({ stay }) => stay)
+    const walker = isSwim ? this.#inTheWater(hangout) : this.atStep(hangout, first, WALKING_SPEED)
     this.#spots.set(walker, spot)
     this.all.push(walker)
     return walker
@@ -240,10 +247,53 @@ export class Visitors extends Cast {
     const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
     const key = `${activity} ${this.#plan.spots.indexOf(spot)}`
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
+    const lane = activity === "lengths" ? this.#plan.lanes?.find(([start]) => isSamePlace(start, spot)) : undefined
+    // Up onto the edge right behind the start, clear of whoever stands at the next one.
+    if (lane && from) way.push({ ...ahead(here, heading, -BEHIND_START), y: 0 })
+    if (lane) return { key, steps: [...way, { ...here, stay }, ...this.#swim(lane)], pets: false }
     if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false }
     // It comes over once the penguin is there, and goes home when that is done.
     const steps = [...way, here, { ...here, lap, stay }, here]
     return { key, steps, pets: true, pet: { ...pet, meet: way.length, part: steps.length - 1 } }
+  }
+
+  /** A new penguin, somewhere on one of its lengths. */
+  #inTheWater(hangout: Hangout): Walker {
+    const lengths = hangout.steps.flatMap(({ gait }, i) => (gait === "swim" ? [i] : []))
+    const step = pick(lengths) - 1
+    const { x, y, z } = hangout.steps[step]!
+    const walker: Walker = { ...standingAt(x, y, z, 0, WALKING_SPEED), outing: { hangout, step } }
+    this.onward(walker)
+    walker.progress = Math.random()
+    return walker
+  }
+
+  /** What comes after the start in a lane: a jump into the water, three lengths, and out over the edge. */
+  #swim([start, near, far, out]: Lane): Step[] {
+    const speed = 1.15 + Math.random() * 0.35
+    const swum = Array.from([far, near, far], (end): Step => ({ ...end, gait: "swim", speed }))
+    const heading = Math.atan2(out.x - far.x, out.z - far.z)
+    const drying: Step = { ...out, stay: { pose: "shiver", seconds: 2.5, heading } }
+    return [...hopOver(start, near, 0.25), ...swum, ...hopOver(far, out, 0.2), drying]
+  }
+
+  /** Two who stand at the start of their lanes jump in at once, and whoever is out first celebrates. */
+  #race() {
+    if (!this.#plan.lanes?.length) return
+    const swimmers = [...this.#spots].flatMap(([walker, { activity }]) => (activity === "lengths" ? [walker] : []))
+    const ready = swimmers.filter((walker) => walker.rest?.pose === "stand" && !this.#rivals.has(walker))
+    if (ready.length > 1) {
+      const [one, other] = ready as [Walker, Walker]
+      for (const { rest } of [one, other]) rest!.seconds = rest!.time + COUNTDOWN
+      this.#rivals.set(one, other).set(other, one)
+    }
+    for (const walker of swimmers) {
+      const rival = this.#rivals.get(walker)
+      if (!rival || walker.rest?.pose !== "shiver") continue
+      walker.rest.pose = "rejoice"
+      this.#rivals.delete(walker)
+      this.#rivals.delete(rival)
+    }
   }
 
   /** The way out, and a break out of sight. */
@@ -285,9 +335,9 @@ export class Visitors extends Cast {
       const { pose, between } = activityEntry(activity)
       if (!rest || !between) continue
       rest.pose = now < SONG ? pose : between
-      if (this.#audience.has(rest)) continue
-      this.#audience.add(rest)
-      // Whoever comes when a song is half over, or later, stays for the next one too.
+      if (this.#knowsWhen.has(rest)) continue
+      this.#knowsWhen.add(rest)
+      // Whoever comes in the second half of a song and its applause stays for the next one too.
       const songs = 1 + Math.floor(Math.random() * (between === "bow" ? 4 : 2)) + Math.round(now / (SONG + APPLAUSE))
       const goes = Math.random() * (APPLAUSE - 3)
       rest.seconds = rest.time + songs * (SONG + APPLAUSE) - now - goes
@@ -329,6 +379,14 @@ function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
     .filter((other) => looksAt(spot, other) && looksAt(other, spot))
     .toSorted((a, b) => far(a) - far(b))[0]
 }
+
+/** A hop from one place to another, so high over the higher one. */
+const hopOver = (from: Point3, to: Point3, high: number): Step[] => [
+  { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + high, z: (from.z + to.z) / 2, gait: "hop", speed: 2 },
+  { ...to, gait: "hop", speed: 2 },
+]
+
+const isSamePlace = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01
 
 /** What a penguin on a break is doing. */
 export const AWAY = "away"

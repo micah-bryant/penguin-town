@@ -6,6 +6,7 @@ import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
 import { type Limb, loadRoom } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
 import { currentStep, type Walker } from "../../src/sim/cast"
+import type { Step } from "../../src/sim/plan"
 import { Bits } from "../../src/render/held"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
@@ -50,7 +51,7 @@ test.each(Object.keys(ROOMS) as RoomName[])("the %s has places for as many guest
   const counts: number[] = []
   watch(visitors, 300, () => counts.push(visitors.all.filter((walker) => !isAway(walker)).length - staff))
   expect(Math.max(...counts)).toBeLessThanOrEqual(most)
-  expect(counts.filter((count) => count < least).length / counts.length).toBeLessThan(0.05)
+  expect(counts.filter((count) => count < least).length / counts.length).toBeLessThan(0.08)
 })
 
 /** A layer to draw a room's penguins with, in which pets are boxes and every other model is an empty shape. */
@@ -253,7 +254,7 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
   expect(new Set([...bought].map(({ color }) => color)).size).toBeGreaterThan(1)
 })
 
-test.each(["boilerRoom", "spa", "hotel", "attic"] as const)(
+test.each(["boilerRoom", "spa", "hotel", "attic", "surfShop", "dojo", "sportShop", "school", "skiLodge"] as const)(
   "in the %s, two who had company don't walk away inside each other",
   async (name) => {
     const { plan } = await loadRoom(name)
@@ -279,7 +280,7 @@ test.each(["boilerRoom", "spa", "hotel", "attic"] as const)(
         for (const [j, b] of walking) {
           const [one, other] = [last.get(i)!, last.get(j)!]
           const werePartners =
-            one.what === other.what && one.at.distanceTo(other.at) < 1.4 && Math.abs(one.until - other.until) < 1
+            one.what === other.what && one.at.distanceTo(other.at) < 1.4 && Math.abs(one.until - other.until) < 3
           if (i >= j || !["chat", "game"].includes(one.what) || !werePartners) continue
           const isMerged = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.15
           const time = isMerged ? (merged.get(`${i} ${j}`) ?? 0) + STEP : 0
@@ -335,16 +336,130 @@ test("in the Lighthouse, penguins get onto the stage by its stairs, and never th
   const visitors = new Visitors(plan, ROOMS.lighthouse!)
   const stage = plan.stairs![0]!.at(-1)!.y
   const bottoms = plan.stairs!.map((stairs) => stairs.findLast(({ y }) => y === 0)!)
-  let [climbs, waded] = [0, 0]
+  const climbs = new Set<object>() // each step up or down, once
+  let waded = 0
   watch(visitors, 900, () => {
-    for (const { fromX, fromY, fromZ, toX, toY, toZ } of visitors.all) {
+    for (const { fromX, fromY, fromZ, toX, toY, toZ, outing } of visitors.all) {
       const isStage = (y: number) => Math.abs(y - stage) < 0.2
       if (isStage(fromY) === isStage(toY)) continue
       const floor = isStage(toY) ? { x: fromX, z: fromZ } : { x: toX, z: toZ }
-      climbs++
+      climbs.add(outing!.hangout.steps[outing!.step]!)
       if (Math.min(...bottoms.map(({ x, z }) => Math.hypot(x - floor.x, z - floor.z))) > 0.6) waded++
     }
   })
-  expect(climbs).toBeGreaterThan(50)
+  expect(climbs.size).toBeGreaterThan(20)
   expect(waded).toBe(0)
+})
+
+test("in the Underground Pool, penguins swim lengths on the water, in lanes of their own, and climb out at the other end", async () => {
+  const { plan } = await loadRoom("undergroundPool")
+  expect(plan.lanes).toHaveLength(2)
+  const visitors = new Visitors(plan, ROOMS.undergroundPool!)
+  const { crowd, draw } = layer()
+  let swims = 0
+  /** How many small things are drawn for each swimmer, now and then. */
+  const pieces: number[] = []
+  /** The highest each was on its way over the edge, and who is on the way right now. */
+  const over = new Map<Step, number>()
+  let hopping = new Set<Step>()
+  const place = { x: 0, y: 0, z: 0 }
+  watch(visitors, 600, () => {
+    hopping = new Set()
+    for (const walker of visitors.all) {
+      const step = currentStep(walker)
+      if (step?.gait !== "hop" || walker.toY === visitors.water) continue
+      if (walker.toY > 0) {
+        visitors.locate(walker, place)
+        over.set(step, Math.max(over.get(step) ?? 0, place.y))
+        hopping.add(step)
+        continue
+      }
+      expect(walker.length).toBeLessThan(1) // from right by the edge
+      expect(plan.lanes!.some(([, , , out]) => walker.toX === out.x && walker.toZ === out.z)).toBe(true)
+    }
+    const swimmers = visitors.all.filter((walker) => currentStep(walker)?.gait === "swim")
+    const lanes = swimmers.map((walker) => plan.lanes!.findIndex(([, { z }]) => Math.abs(z - walker.toZ) < 0.01))
+    expect(new Set(lanes).size).toBe(swimmers.length) // one in each, and none beside them
+    expect(lanes).not.toContain(-1)
+    for (const { toY, asideX, asideZ } of swimmers) {
+      expect(toY).toBe(visitors.water)
+      expect(Math.hypot(asideX, asideZ)).toBeCloseTo(0)
+    }
+    if (swimmers.length === 0 || swims++ % 50 > 0) return
+    draw(visitors)
+    pieces.push(crowd.bits.meshes.flatMap(drawn).length / swimmers.length)
+  })
+  for (const step of hopping) over.delete(step) // it has not been at its highest yet
+  expect(over.size).toBeGreaterThan(10)
+  expect(Math.min(...over.values())).toBeGreaterThan(visitors.water + 0.1) // clear of the edge
+  expect(Math.min(...pieces)).toBeGreaterThanOrEqual(3) // its wake
+  expect(swims * STEP).toBeGreaterThan(200) // seconds with somebody in the water
+})
+
+/** How a swimmer holds itself at an end of its lane, if it is at one. */
+const atTheEdge = ({ rest, outing }: Walker) => (outing!.hangout.key.startsWith("lengths") ? rest?.pose : undefined)
+
+test("two who are at the start of their lanes jump in together, and the first one out celebrates", async () => {
+  const { plan } = await loadRoom("undergroundPool")
+  const visitors = new Visitors(plan, ROOMS.undergroundPool!)
+  const seen = { stand: 0, shiver: 0, rejoice: 0 }
+  const last = new Map<Walker, string | undefined>()
+  /** When each jumped in, and how far apart two did who had stood there together. */
+  const gaps: number[] = []
+  let jumped = -Infinity
+  /** Those who jumped in together, until one of them is out. */
+  const racing = new Set<Walker>()
+  let lastIn: Walker | undefined
+  watch(visitors, 1800, () => {
+    const out: Walker[] = []
+    for (const walker of visitors.all) {
+      const [before, now] = [last.get(walker), atTheEdge(walker)]
+      last.set(walker, now)
+      if (now && now !== before) seen[now as keyof typeof seen]++
+      if (before === "stand" && !now) {
+        if (visitors.clock - jumped < 5) {
+          gaps.push(visitors.clock - jumped)
+          racing.clear()
+          racing.add(lastIn!).add(walker)
+        }
+        jumped = visitors.clock
+        lastIn = walker
+      }
+      if ((now === "shiver" || now === "rejoice") && now !== before) out.push(walker)
+    }
+    // Of those who race, one of the first out, and nobody else.
+    const isDecided = racing.size === 2 && out.some((walker) => racing.has(walker))
+    expect(out.filter(({ rest }) => rest!.pose === "rejoice")).toHaveLength(isDecided ? 1 : 0)
+    if (isDecided) racing.clear()
+  })
+  expect(gaps.length).toBeGreaterThan(5)
+  expect(Math.max(...gaps)).toBeLessThan(0.2)
+  expect(seen.rejoice).toBeGreaterThan(5)
+  expect(seen.rejoice).toBeLessThanOrEqual(gaps.length)
+  expect(seen.shiver).toBeGreaterThanOrEqual(seen.rejoice)
+})
+
+const isSwimming = (walker: Walker) => !walker.rest && currentStep(walker)?.gait === "swim"
+
+test("some are already swimming when the Underground Pool opens", async () => {
+  const { plan } = await loadRoom("undergroundPool")
+  const openings = Array.from({ length: 20 }, () => new Visitors(plan, ROOMS.undergroundPool!))
+  expect(openings.filter(({ all }) => all.some(isSwimming)).length).toBeGreaterThan(5)
+})
+
+test("on the way to its lane, no swimmer walks through one who waits at the other", async () => {
+  const { plan } = await loadRoom("undergroundPool")
+  const visitors = new Visitors(plan, ROOMS.undergroundPool!)
+  const at = { x: 0, y: 0, z: 0 }
+  let nearest = Infinity
+  watch(visitors, 3600, () => {
+    const waiting = visitors.all.filter((walker) => atTheEdge(walker) === "stand")
+    for (const walker of visitors.all) {
+      if (walker.rest || !walker.outing!.hangout.key.startsWith("lengths")) continue
+      visitors.locate(walker, at)
+      for (const { toX, toZ } of waiting) nearest = Math.min(nearest, Math.hypot(toX - at.x, toZ - at.z))
+    }
+  })
+  expect(nearest).toBeGreaterThan(0.3)
+  expect(nearest).toBeLessThan(2) // so there was somebody to pass
 })

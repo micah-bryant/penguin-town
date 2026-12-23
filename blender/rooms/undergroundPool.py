@@ -15,7 +15,7 @@ POOL_W, POOL_D = 3.9, 1.75
 
 
 def pool(m):
-    """Its water is a little below the edge. Swimmers stand deeper than the floor."""
+    """Its water is a little below the edge."""
     m.box(POOL_W + 0.34, POOL_D + 0.3, 0.06, EDGE, bevel=0.01)
     with m.at(z=0.061):
         f.flat(m, POOL_W, POOL_D, "#3f74b4")
@@ -37,8 +37,9 @@ def pool(m):
                 m.ball(0.055, ("#d8dae4", "#c8202a", "#2f56bc")[k % 3], scale=(1.2, 1, 0.7), sides=8)
     for y in (-0.62, -0.36):
         m.tube([(-2.12, y, 0.03), (-2.12, y, 0.3), (-1.95, y, 0.36), (-1.82, y, 0.28), (-1.82, y, 0.06)], 0.026, STEEL, sides=7)
-    for k, (x, y, turn) in enumerate(((-1.3, 0.35, 75), (0.3, 0.38, 90), (1.35, 0.3, -80), (-0.55, -0.5, 80), (0.85, -0.52, -90))):
-        m.spot("swim", x, y, -0.09, turn=turn + k)
+    # Two lanes to swim to and fro in, out by the ladder in front and over the edge behind.
+    for name, y in (("back", 0.36), ("front", -0.49)):
+        m.lane(name, (2.06, y, 0.061), (1.65, y, 0.065), (-1.6, y, 0.065), (-2.28, y))
 
 
 def sea_window(m):
@@ -98,7 +99,7 @@ def tall_chair(m):
     for k in range(3):
         with m.at(0, -0.28 - k * 0.08, 0.26 - k * 0.1):
             m.box(0.32, 0.1, 0.025, white)
-    m.spot("sit", 0, 0, 0.4)
+    m.spot("guard", 0, 0, 0.4)
 
 
 def build(m):
@@ -106,7 +107,7 @@ def build(m):
     with m.at(0.2, 0.55, 0.002):
         f.rug(m, 2.4, 0.5, FLOOR_LIGHT)
     f.walls(m, WALL, "#a9bfe0", door=(2.55, 0.7, 1.1), side=ICE, hall=ICE_DARK, skirting=0.06)
-    m.aisle((2.35, 0.75), (0.4, 0.68), (-1.5, 0.68), (-2.5, 0.55), (-2.55, -0.9))
+    m.aisle((2.35, 0.75), (0.4, 0.68), (-1.5, 0.68), (-2.5, 0.55), (-2.53, -0.42), (-2.55, -0.9))
     with m.at(0.05, -0.78):
         pool(m)
 

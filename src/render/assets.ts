@@ -5,7 +5,7 @@ import { CHRISTMAS } from "../christmas"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
 import { type PetStop, PLAY_FLOOR, RACING } from "../sim/pets"
 import type { Point3 } from "../sim/plan"
-import type { RoomPlan } from "../sim/visitors"
+import type { RoomPlan, Lane } from "../sim/visitors"
 
 /** The parts of the penguin that move. Santa's suit is in parts too, which move with the body and the flippers. */
 const LIMB_NAMES = [
@@ -168,6 +168,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const games: Room["games"] = []
   const plan: RoomPlan = { spots: [], aisle: [], pets: [] }
   const stairs: Record<string, Point3[]> = {}
+  const lanes: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
   const round: PetStop[] = []
   const forward = new THREE.Vector3()
@@ -179,6 +180,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "stairs") (stairs[to!] ??= []).push({ x, y, z })
+    else if (kind === "lane") (lanes[to!] ??= []).push({ x, y, z })
     else {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
@@ -191,6 +193,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     }
   }
   plan.stairs = Object.values(stairs)
+  plan.lanes = Object.values(lanes) as Lane[]
   return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }
 }
 

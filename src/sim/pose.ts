@@ -35,6 +35,7 @@ export type Pose =
   | "fish"
   | "balance"
   | "hop"
+  | "rejoice"
   | "volley"
   | "cheer"
   | "talk"

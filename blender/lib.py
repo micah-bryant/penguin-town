@@ -117,7 +117,7 @@ class Model:
 
         return height
 
-    def spot(self, kind, x=0, y=0, z=0, turn=0):
+    def spot(self, kind, x=0, y=0, z=0, turn: float = 0):
         """Marks a place in a room where a penguin can do something, or where a pet lives, facing -Y unless turned."""
         with self.at(x, y, z, turn=turn):
             self.places.append((kind, self._matrix.copy()))
@@ -135,6 +135,13 @@ class Model:
         """A way penguins go up onto a stage, from the floor to its top. Each has a name of its own."""
         for point in points:
             self.spot(f"stairs_{name}", *point)
+
+    def lane(self, name, start, near, far, out):
+        """A lane of a pool: where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far
+        one. Each has a name of its own. Its start is also the place where a penguin can swim `lengths`."""
+        for point in (start, near, far, out):
+            self.spot(f"lane_{name}", *point)
+        self.spot("lengths", *start, turn=math.degrees(math.atan2(near[0] - start[0], start[1] - near[1])))
 
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 

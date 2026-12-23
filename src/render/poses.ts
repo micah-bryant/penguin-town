@@ -398,12 +398,16 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightForward = 1.1
     stance.leftOut = stance.rightOut = -0.25
   },
-  /** Hopping with the stick held up in both flippers. */
-  celebrate(time, stance) {
+  /** Hopping with both flippers up. */
+  rejoice(time, stance) {
     stance.lift = Math.abs(Math.sin(time * 9)) * 0.09
     stance.leftOut = stance.rightOut = 1.75 // any higher, and they go through a Santa hat
     stance.leftToes = stance.rightToes = 0.3
     stance.lean = Math.sin(time * 4.5) * 0.1
+  },
+  /** The same with the stick held up in them. */
+  celebrate(time, stance) {
+    POSES.rejoice(time, stance)
   },
   /** Hitting a volleyball each time a rally comes round to it, which is at 0. */
   volley(time, stance) {
@@ -462,8 +466,8 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   bow(time, stance) {
     const deep = bowing(time)
     stance.bow = deep * DEEPEST_BOW
-    stance.leftForward = stance.rightForward = deep * 0.5
-    stance.leftOut = stance.rightOut = 0.25 + deep * 0.2
+    stance.leftForward = stance.rightForward = 0.9 // round what it plays
+    stance.leftOut = stance.rightOut = 0.2
   },
   /** Clapping on its seat, now faster and now slower. */
   clap(time, stance) {

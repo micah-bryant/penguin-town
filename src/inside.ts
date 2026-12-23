@@ -198,7 +198,7 @@ export function createVisits(
       view.start((seconds) => {
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
-        draw(ready, name, visitors, step)
+        draw(ready, name, visitors, still ? 0 : step)
         drawDoors(ready, places)
       })
     } catch (error) {

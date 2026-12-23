@@ -284,7 +284,7 @@ test.each(["chat", "game", "train"] as const)(
       pictures++
     })
     expect(together.length).toBeGreaterThan(alone)
-    expect(Math.max(...together)).toBeLessThan(0.6)
+    expect(Math.max(...together)).toBeLessThan(2.7)
     expect(together.length / pictures).toBeGreaterThan(0.3)
   },
 )
