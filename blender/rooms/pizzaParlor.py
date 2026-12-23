@@ -56,7 +56,7 @@ def build(m):
     f.floor(m, (GREEN, GREEN_DARK), tile=0.55)
     windows = [f.Window("back", DOOR + s * 1.0, 0.3, 0.42, 0.85, bars=(0, 1)) for s in (-1, 1)]
     f.walls(m, WALL, WALL_DARK, door=(DOOR, 0.9, 1.15), step=0.08, windows=tuple(windows))
-    m.aisle((-0.75, 1.1), (-0.95, 0.1), (-0.95, -0.85), (0.6, -0.85), (1.6, -0.85))
+    m.aisle((-0.75, 1.1), (-0.95, 0.1), (-0.95, -0.85), (0.6, -0.85), (1.6, -0.85), (2.0, -0.85))
 
     # Entrance: steel columns with red rings, and two wooden steps.
     for s in (-1, 1):
@@ -117,7 +117,8 @@ def build(m):
         for a in (12, -28):
             with m.at(0.66 * math.cos(math.radians(a)), 0.76 * math.sin(math.radians(a)), 0.36):
                 f.pizza(m, 0.12)
-    d.staff(m, -2.2, 0.25, turn=80)
+    d.staff(m, -2.2, 0.25, turn=80, what="cook")
+    m.spot("wait", -1.2, -0.72, turn=60)
     m.spot("order", -1.35, 0.32, turn=-90)
     m.spot("order", -1.4, -0.12, turn=-90)
     for y in (0.78, -0.55):
@@ -128,6 +129,7 @@ def build(m):
     for x, y, chairs in ((0.15, 0.25, (150, 250)), (1.35, 0.1, (180, 265))):
         with m.at(x, y):
             f.round_table(m, 0.36, "#a3bf52")
+            m.table(0.36)
             for _ in f.around(m, 0.47, chairs):
                 f.chair(m, ORANGE, "eat")
 

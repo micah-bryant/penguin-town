@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
 import { type Limb, loadRoom } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
+import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Step } from "../../src/sim/plan"
 import { Bits } from "../../src/render/held"
@@ -81,6 +82,13 @@ function layer() {
     },
   }
 }
+
+test.each(Object.keys(ROOMS) as RoomName[])("whatever goes on in the %s can be drawn", async (name) => {
+  const { plan } = await loadRoom(name)
+  const visitors = new Visitors(plan, ROOMS[name]!)
+  const { draw } = layer()
+  expect(() => watch(visitors, 120, () => draw(visitors))).not.toThrow()
+})
 
 /** A long way from the counter by the door to a single place to do something, in a room that is larger than its script made it. */
 const single = (activity: Activity): RoomPlan => ({
@@ -462,4 +470,86 @@ test("on the way to its lane, no swimmer walks through one who waits at the othe
   })
   expect(nearest).toBeGreaterThan(0.3)
   expect(nearest).toBeLessThan(2) // so there was somebody to pass
+})
+
+test("in the Pizza Parlor, whoever sits down waits until the waiter comes with a pizza, and then eats it", async () => {
+  const { plan } = await loadRoom("pizzaParlor")
+  const visitors = new Visitors(plan, ROOMS.pizzaParlor!)
+  const waiter = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("wait"))!
+  /** What each guest at a table was last seen doing. */
+  const last = new Map<Walker, string>()
+  let [served, unserved, hungry] = [0, 0, 0]
+  const waits: number[] = []
+  /** When each guest last sat down, and when those did who were served, one after the other. */
+  const satDown = new Map<Walker, number>()
+  const order: number[] = []
+  watch(visitors, 1800, () => {
+    for (const guest of visitors.all) {
+      const isAtTable = guest.rest && guest.outing!.hangout.key.startsWith("eat")
+      const [before, now] = [last.get(guest), isAtTable ? guest.rest!.pose : ""]
+      last.set(guest, now)
+      if (now === "sit") waits.push(guest.rest!.time)
+      if (now === "sit" && before !== "sit") satDown.set(guest, visitors.clock)
+      if (before === "sit" && now === "eat") {
+        served++
+        const [x, z] = [guest.toX - waiter.toX, guest.toZ - waiter.toZ]
+        const isFacing = Math.abs(Math.sin((Math.atan2(x, z) - waiter.heading) / 2)) < 0.1
+        // Before the guest and turned to it, but not on top of it, with a whole pizza.
+        if (!waiter.rest || !isFacing || Math.hypot(x, z) > 1.2 || Math.hypot(x, z) < 0.7 || guest.rest!.time > 0.2)
+          unserved++
+        order.push(satDown.get(guest)!)
+      }
+      if (before === "sit" && now === "") hungry++
+    }
+  })
+  expect(served).toBeGreaterThan(50)
+  expect(unserved).toBe(0)
+  expect(order).toEqual(order.toSorted((a, b) => a - b)) // whoever has waited longest comes first
+  expect(hungry / served).toBeLessThan(0.03)
+  expect(waits.reduce((sum, time) => sum + time, 0) / waits.length).toBeLessThan(20)
+})
+
+test("a pizza is whole while the waiter carries it, and gets less on the table while the guest eats", async () => {
+  const { plan } = await loadRoom("pizzaParlor")
+  const visitors = new Visitors(plan, ROOMS.pizzaParlor!)
+  const { crowd, draw } = layer()
+  const eating = activityEntry("eat").seconds
+  let [carried, nearlyGone] = [0, 0]
+  watch(visitors, 300, () => {
+    draw(visitors)
+    let slices = 0
+    for (const walker of visitors.all) {
+      const { rest, outing } = walker
+      // It has yet to stay twice: at the table, and then at the counter.
+      const stays = outing!.hangout.steps.slice(outing!.step + 1).filter(({ stay }) => stay)
+      if (outing!.hangout.key.startsWith("wait") && !rest && stays.length === 2) {
+        slices += SLICES
+        carried++
+      }
+      if (rest?.pose !== "eat") continue
+      const left = SLICES - Math.floor((rest.time / eating) * SLICES)
+      slices += left
+      if (left === 1) nearlyGone++
+    }
+    expect(drawn(crowd.prop("pizzaSlice").mesh)).toHaveLength(slices)
+  })
+  expect(carried).toBeGreaterThan(50)
+  expect(nearlyGone).toBeGreaterThan(20)
+})
+
+test("in the Pizza Parlor, nobody walks through the round tables or stops in one, not even the waiter", async () => {
+  const { plan } = await loadRoom("pizzaParlor")
+  expect(plan.tables).toHaveLength(2)
+  const visitors = new Visitors(plan, ROOMS.pizzaParlor!)
+  const at = { x: 0, y: 0, z: 0 }
+  /** What those did who were well inside the edge of a table, and at which one. */
+  const inside = new Set<string>()
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      visitors.locate(walker, at)
+      for (const [i, { x, z, radius }] of plan.tables!.entries())
+        if (Math.hypot(at.x - x, at.z - z) < radius * 0.85) inside.add(`${walker.outing!.hangout.key} at table ${i}`)
+    }
+  })
+  expect([...inside]).toEqual([])
 })

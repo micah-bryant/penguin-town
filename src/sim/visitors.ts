@@ -2,6 +2,7 @@ import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, sta
 import { PET_COLORS, petAt, type PetHome } from "./pets"
 import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
+import { type Floor, nearest, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
 export interface Spot extends Point3 {
@@ -13,12 +14,8 @@ export interface Spot extends Point3 {
 }
 
 /** What a room's model says about itself. */
-export interface RoomPlan {
+export interface RoomPlan extends Floor {
   spots: Spot[]
-  /** The line penguins walk along. It starts out of sight, beyond the door. */
-  aisle: Point3[]
-  /** The ways up onto a stage, each from the floor to its top. */
-  stairs?: Point3[][]
   /** The lanes of a pool. */
   lanes?: Lane[]
   /** Where pets live. */
@@ -29,11 +26,11 @@ export interface RoomPlan {
 export type Lane = [start: Point3, near: Point3, far: Point3, out: Point3]
 
 /** What goes on in a room. */
-type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts">
+type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets" | "hasConcerts" | "hasWaiter">
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, stairs, and the lanes of a pool. */
-export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane"]
+ * for that, stairs, the lanes of a pool, and tables to walk around. */
+export const OTHER_MARKS = ["petHome", "petFloor", "petRacer", "petRound", "stairs", "lane", "table"]
 
 const WALKING_SPEED = 1.7
 /** How far behind the start of a lane penguins step up onto the edge of the pool. */
@@ -41,10 +38,13 @@ const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
 export const SONG = 40.5
 export const APPLAUSE = 9
+/** How long a guest waits for its food at most, in seconds, and how near to its seat the waiter comes. */
+const HUNGRY = 90
+const AT_TABLE = 0.95
+/** How long the waiter is at the counter between two guests, at least. */
+const AT_COUNTER = 1
 /** How long two who race wait at the start once both are there, in seconds. */
 const COUNTDOWN = 2.2
-/** How far a place on a stage may be over or under the top of its stairs. */
-const ON_STAGE = 0.2
 /** How long a penguin waits for company, in seconds, unless what it came for takes longer. */
 const PATIENCE = 30
 /**
@@ -72,6 +72,8 @@ export class Visitors extends Cast {
   override readonly water: number
   /** The spot that somebody at another one faces, and is faced from: for chats, board games and training. */
   readonly #opposite = new Map<Spot, Spot>()
+  /** Whom the waiter is on the way to. */
+  #served: Walker | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays of those who have found company. */
@@ -131,6 +133,7 @@ export class Visitors extends Cast {
     this.#pairUp()
     this.#perform()
     this.#race()
+    this.#serve()
     for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
   }
 
@@ -206,7 +209,7 @@ export class Visitors extends Cast {
     const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
     if (spot) this.#spots.set(walker, spot)
     walker.outing = {
-      hangout: spot ? this.#doing(spot, from, last?.activity === "order") : this.#away(this.#along(from)),
+      hangout: spot ? this.#doing(spot, from, last?.activity === "order") : this.#away(wayThrough(this.#plan, from)),
       step: -1,
     }
     this.onward(walker)
@@ -242,8 +245,12 @@ export class Visitors extends Cast {
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
     const here = { x, y, z }
-    const carried = (gear === "pizza" || gear === "mug") && !isFromCounter ? undefined : gear
-    const way: Step[] = (from ? this.#along(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
+    const isServed = gear === "pizza" && this.#room.hasWaiter === true
+    const carried = (gear === "pizza" || gear === "mug") && (isServed || !isFromCounter) ? undefined : gear
+    if (isServed && from) Object.assign(stay, { pose: "sit", seconds: HUNGRY }) // until it is brought
+    const way: Step[] = (from ? wayThrough(this.#plan, from, spot) : []).map((point) =>
+      Object.assign({ gear: carried }, point),
+    )
     const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
     const key = `${activity} ${this.#plan.spots.indexOf(spot)}`
     if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
@@ -251,7 +258,7 @@ export class Visitors extends Cast {
     // Up onto the edge right behind the start, clear of whoever stands at the next one.
     if (lane && from) way.push({ ...ahead(here, heading, -BEHIND_START), y: 0 })
     if (lane) return { key, steps: [...way, { ...here, stay }, ...this.#swim(lane)], pets: false }
-    if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false }
+    if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false, hasApron: activity === "wait" }
     // It comes over once the penguin is there, and goes home when that is done.
     const steps = [...way, here, { ...here, lap, stay }, here]
     return { key, steps, pets: true, pet: { ...pet, meet: way.length, part: steps.length - 1 } }
@@ -296,32 +303,58 @@ export class Visitors extends Cast {
     }
   }
 
+  /** The waiter takes a pizza from the counter to whoever has waited longest at a table, who then eats it, and goes back. */
+  #serve() {
+    if (!this.#room.hasWaiter) return
+    const found = [...this.#spots].find(([, { activity }]) => activity === "wait")
+    if (!found) return
+    const [waiter, post] = found
+    if (waiter.rest?.seconds === Infinity) {
+      if (waiter.rest.time < AT_COUNTER) return
+      const waiting = [...this.#spots].filter(([{ rest }, { activity }]) => activity === "eat" && rest?.pose === "sit")
+      const [guest, table] = waiting.toSorted(([a], [b]) => b.rest!.time - a.rest!.time)[0] ?? []
+      if (!guest || !table) return
+      this.#served = guest
+      const way = wayThrough(this.#plan, post, table)
+      const last = way.at(-1) ?? post
+      const far = Math.hypot(table.x - last.x, table.z - last.z)
+      const share = Math.max(0, 1 - AT_TABLE / far)
+      const beside = { x: last.x + (table.x - last.x) * share, y: last.y, z: last.z + (table.z - last.z) * share }
+      const heading = Math.atan2(table.x - beside.x, table.z - beside.z)
+      const [there, home]: Step[] = [
+        { ...beside, stay: { pose: "stand", seconds: 1.4, heading } }, // the pizza is on the table by then
+        { x: post.x, y: post.y, z: post.z, stay: { pose: "stand", seconds: Infinity, heading: post.heading } },
+      ]
+      waiter.outing = {
+        hangout: {
+          ...waiter.outing!.hangout,
+          steps: [
+            ...[...way, beside].map(({ x, y, z }): Step => ({ x, y, z, gear: "pizza" })),
+            there!,
+            ...way.toReversed(),
+            home!,
+          ],
+        },
+        step: -1,
+      }
+      waiter.rest = undefined
+      this.onward(waiter)
+    } else if (waiter.rest && this.#served) {
+      const { rest, outing } = this.#served
+      if (rest?.pose === "sit" && outing!.hangout.key.startsWith("eat")) {
+        const eating = { pose: "eat", seconds: activityEntry("eat").seconds } as const
+        Object.assign(currentStep(this.#served)!.stay!, eating) // by which the pizza gets less
+        Object.assign(rest, eating, { time: 0 })
+      }
+      this.#served = undefined
+    }
+  }
+
   /** The way out, and a break out of sight. */
   #away(way: Point3[]): Hangout {
     const { x, y, z } = this.#plan.aisle[0]!
     const stay = { pose: "stand", seconds: Math.random() * LONGEST_BREAK, heading: 0, hidden: true } as const
     return { key: AWAY, steps: [...way, { x, y, z, stay }], pets: false }
-  }
-
-  /** The points to go by, from somewhere to a spot, or else to the door: along the aisle, and off and onto a stage by its stairs. */
-  #along(from: Point3, to?: Point3): Point3[] {
-    const { aisle } = this.#plan
-    const [down, up] = [this.#stairsTo(from), to ? this.#stairsTo(to) : []]
-    const first = aisle.indexOf(nearest(aisle, down[0] ?? from))
-    const end = to ? aisle.indexOf(nearest(aisle, up[0] ?? to)) : 0
-    const way = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
-    return [...down.toReversed(), ...way, ...up]
-  }
-
-  /** The stairs up to a place on a stage, by which the way is shortest, or none if it isn't on one. */
-  #stairsTo(place: Point3): Point3[] {
-    const ways = (this.#plan.stairs ?? []).filter((stairs) => Math.abs(stairs.at(-1)!.y - place.y) < ON_STAGE)
-    if (ways.length === 0) return []
-    const top = nearest(
-      ways.map((stairs) => stairs.at(-1)!),
-      place,
-    )
-    return ways.find((stairs) => stairs.at(-1) === top)!
   }
 
   /**
@@ -392,9 +425,3 @@ const isSamePlace = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a
 export const AWAY = "away"
 
 const isAway = ({ rest, outing }: Walker) => rest !== undefined && outing!.hangout.key === AWAY
-
-/** Height counts three times, so that a place on the same floor is chosen over one right above or below. */
-function nearest<T extends Point3>(places: readonly T[], { x, y, z }: Point3): T {
-  const distance = (place: Point3) => Math.hypot(place.x - x, (place.y - y) * 3, place.z - z)
-  return places.reduce((best, place) => (distance(place) < distance(best) ? place : best))
-}

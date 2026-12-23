@@ -112,6 +112,8 @@ export interface Hangout {
   pet?: Resident | undefined
   /** What is left behind there, and where. */
   trace?: Pick<Trace, "kind" | "place"> | undefined
+  /** Whether whoever does this wears an apron, as a waiter does. */
+  hasApron?: boolean
 }
 
 export interface Resident {

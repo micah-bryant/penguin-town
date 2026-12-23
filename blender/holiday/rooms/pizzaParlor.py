@@ -37,12 +37,12 @@ def build(m):
 
     # Garland along the front edge of the stage, hooked to its rim, with a gap where penguins step up to play.
     center, r = (2.65, 0.95), 0.985
-    for run in ((150, 180, 205, 225), (253, 270)):
+    for run in ((150, 180, 205, 225, 239), (267, 282)):
         hooks = [(center[0] + r * math.cos(math.radians(d)), center[1] + r * math.sin(math.radians(d)), 0.125) for d in run]
         m.tube(sag(hooks, 0.06, per_span=m.q(8, 3)), 0.035, GREEN, sides=m.q(8, 4))
 
     # The tree on the stage by the curtain, clear of the piano and of the way up to its stool.
-    with m.at(2.85, 0.4, 0.135):
+    with m.at(2.9, 0.38, 0.135):
         christmas_tree(m, 0.8)
 
     # A Santa hat on the top left corner of the kitchen's sign.

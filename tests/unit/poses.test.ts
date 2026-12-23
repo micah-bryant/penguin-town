@@ -4,7 +4,7 @@ import type { Pose } from "../../src/sim/pose"
 
 test.each(Object.keys(POSES) as Pose[])("%s only ever moves a penguin by believable amounts", (pose) => {
   const most = { turn: 0, distance: 0, angle: 0 }
-  for (let time = 0; time < 20; time += 0.01) {
+  for (let time = 0; time < 30; time += 0.01) {
     const stance = { ...STANDING }
     POSES[pose](time, stance)
     const { turn, lift, leftStep, rightStep, stretch, ...angles } = stance

@@ -236,11 +236,11 @@ def chat(m):
         m.spot("chat", s * 0.22, 0, turn=s * 90 + 180 + s * 25)
 
 
-def staff(m, x, y, z=0.0, turn=0):
+def staff(m, x, y, z=0.0, turn=0, what="staff"):
     """Someone who works here, on a low box so that they can look over the counter."""
     with m.at(x, y, z, turn=turn):
         m.box(0.42, 0.3, 0.1, f.WOOD)
-        m.spot("staff", z=0.1)
+        m.spot(what, z=0.1)
 
 
 # --- bigger things ---

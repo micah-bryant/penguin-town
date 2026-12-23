@@ -59,6 +59,8 @@ const ACTIVITIES = {
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "sway", inTime: true },
   guard: { seconds: Infinity, pose: "sit" },
+  cook: { seconds: Infinity, pose: "cook" },
+  wait: { seconds: Infinity, pose: "stand" },
 } satisfies Record<string, ActivityEntry>
 
 export type Activity = keyof typeof ACTIVITIES
@@ -104,6 +106,8 @@ export interface RoomEntry {
   order?: string
   /** Lit by lamps only, as nobody dances by daylight. */
   isDark?: true
+  /** Somebody brings the food to the tables, and nobody eats before that. */
+  hasWaiter?: true
   /** Those who make music there play songs together, for those who watch. */
   hasConcerts?: true
   /** Whoever has been at the counter leaves with a pet. */
@@ -129,6 +133,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   pizzaParlor: {
     headcount: [8, 13],
     order: "🍕",
+    hasWaiter: true,
     visits: [
       ["order", "eat"],
       ["order", "eat"],

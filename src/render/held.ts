@@ -1,11 +1,12 @@
 import * as THREE from "three"
+import { CHRISTMAS } from "../christmas"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import type { Point3, Trace } from "../sim/plan"
 import { type Pose, RALLY } from "../sim/pose"
 import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
-import { digging, during, maracasAt, type Offset, pulling, sipping } from "./poses"
+import { baking, cooking, digging, during, maracasAt, type Offset, pulling, sipping } from "./poses"
 
 /** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines. */
 const FORMS = {
@@ -143,6 +144,8 @@ const LID = 0.51
 /** How high the top of the open hole is drawn, which is over the cover that lies there. */
 const HOLE_TOP = 0.036
 
+const [DOUGH, CRUST, APRON] = [0xf3dfb2, 0xd9a355, 0x2b2b2f]
+
 /** What a penguin has in its flippers, or stirs up, in each of the poses that go with something. */
 const HELD: Partial<
   Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined, water: number) => void>
@@ -168,6 +171,53 @@ const HELD: Partial<
     for (const side of [-1, 1])
       bits.add("ball", FOAM, side * (0.17 + wave), 0.005, 0.12 - wave, 0.1, 0.03, 0.3, 0, side * -0.35)
     bits.add("ball", FOAM, 0, 0.005, -0.1, 0.16, 0.05, 0.16)
+  },
+  cook(bits, time) {
+    if (!CHRISTMAS) {
+      bits.add("stick", PAPER, 0, 0.43, -0.01, 0.2, 0.09, 0.2)
+      bits.add("ball", PAPER, 0, 0.54, -0.01, 0.27, 0.15, 0.27)
+    }
+    const { toss, sauce, oven } = cooking(time)
+    if (toss !== undefined) {
+      const high = 4 * toss * (1 - toss)
+      bits.add(
+        "stick",
+        DOUGH,
+        0,
+        0.36 + high * 0.62,
+        0.24,
+        0.24 + high * 0.12,
+        0.022,
+        0.24 + high * 0.12,
+        high * 0.35,
+        time * 9,
+      )
+    }
+    if (sauce !== undefined) {
+      const spin = sauce * Math.PI * 6
+      bits.add("stick", DOUGH, 0, 0.3, 0.34, 0.36, 0.022, 0.36)
+      bits.add("stick", RED, 0, 0.32, 0.34, 0.3 * sauce, 0.006, 0.3 * sauce)
+      bits.add(
+        "stick",
+        WOOD,
+        Math.cos(spin) * 0.13 * sauce,
+        0.32,
+        0.34 + Math.sin(spin) * 0.13 * sauce,
+        0.022,
+        0.24,
+        0.022,
+        0.5,
+      )
+    }
+    if (oven !== undefined) {
+      // On a peel, which it turns around with, into the oven behind and out again.
+      const { turn, reach } = baking(oven)
+      const [side, ahead, far] = [Math.sin(turn), Math.cos(turn), 0.34 + reach * 0.53]
+      bits.add("stick", WOOD, side * 0.12, 0.3, ahead * 0.12, 0.026, far - 0.12, 0.026, Math.PI / 2, turn)
+      bits.add("box", WOOD, side * far, 0.3, ahead * far, 0.3, 0.014, 0.3, 0, turn)
+      bits.add("stick", oven < 0.5 ? DOUGH : CRUST, side * far, 0.307, ahead * far, 0.28, 0.02, 0.28)
+      bits.add("stick", RED, side * far, 0.327, ahead * far, 0.23, 0.005, 0.23)
+    }
   },
   shiver(bits, time) {
     spray(bits, time, DROP, 0, 0.3, 0, 0.045, 0.25)
@@ -353,4 +403,10 @@ export function addJackhammer(bits: Bits, place: Place, time: number) {
 
 export function addSurfboard(bits: Bits, place: Place) {
   bits.from(place).add("ball", 0xf2c43a, 0, 0.03, 0, 0.3, 0.06, 0.8)
+}
+
+/** The apron of a waiter, which shows from the front and from the sides. */
+export function addApron(bits: Bits, where: Place) {
+  bits.from(where)
+  bits.add("ball", APRON, 0, 0.14, 0.02, 0.35, 0.3, 0.35)
 }

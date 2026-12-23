@@ -166,7 +166,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
   const doors: Room["doors"] = {}
   const games: Room["games"] = []
-  const plan: RoomPlan = { spots: [], aisle: [], pets: [] }
+  const plan: RoomPlan = { spots: [], aisle: [], tables: [], pets: [] }
   const stairs: Record<string, Point3[]> = {}
   const lanes: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
@@ -179,6 +179,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     if (kind === "door") doors[to as RoomName] = { x, y, z }
     else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
+    else if (kind === "table") plan.tables!.push({ x, y, z, radius: scale.x })
     else if (kind === "stairs") (stairs[to!] ??= []).push({ x, y, z })
     else if (kind === "lane") (lanes[to!] ??= []).push({ x, y, z })
     else {

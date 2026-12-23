@@ -161,6 +161,21 @@ export interface Offset {
 export const DEEPEST_BOW = 0.5
 export const bowing = (time: number) => during(time % 4.5, 0.6, 2.8)
 
+/**
+ * What a pizza chef is at, and how far it is with that, 0 to 1: tossing dough, spreading sauce on it, or baking it. All
+ * three make a round of 24 seconds.
+ */
+export function cooking(time: number): { toss?: number; sauce?: number; oven?: number } {
+  const t = time % 24
+  if (t < 9) return { toss: (t % 3) / 3 }
+  return t < 15 ? { sauce: (t - 9) / 6 } : { oven: (t - 15) / 9 }
+}
+/** How far around toward the oven the chef has turned, with the peel before it, and how far in that is, 0 to 1. */
+export const baking = (oven: number) => ({
+  turn: clamp(Math.min(oven, 1 - oven) / 0.12) * Math.PI,
+  reach: during(oven, 0.15, 0.85),
+})
+
 /** The two maracas, shaken in turn. */
 export function maracasAt(time: number): Offset[] {
   return [1, -1].map((side) => ({
@@ -476,6 +491,21 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = stance.rightForward = 1
     stance.leftOut = stance.rightOut = -1.05 + apart * 0.7
     stance.bow = 0.06 + Math.sin(time * 1.6) * 0.04
+  },
+  /** A pizza chef: tossing dough three times, spreading the sauce, and baking it in the oven behind. */
+  cook(time, stance) {
+    const { toss, sauce, oven } = cooking(time)
+    if (oven !== undefined) {
+      const { turn, reach } = baking(oven)
+      stance.turn = turn
+      stance.bow = reach * 0.2
+      stance.leftForward = stance.rightForward = 0.8 + reach * 0.4
+      return
+    }
+    stance.bow = sauce === undefined ? -0.06 : 0.12
+    const up = toss === undefined ? 0 : during(toss, 0, 0.35) + during(toss, 0.7, 1) * 0.6
+    stance.leftForward = stance.rightForward = 0.85 + up * 1.1
+    if (sauce !== undefined) stance.leftOut = Math.sin(sauce * FULL_TURN * 3) * 0.25
   },
   /** Eating on its feet. */
   snack(time, stance) {

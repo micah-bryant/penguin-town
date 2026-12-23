@@ -143,6 +143,11 @@ class Model:
             self.spot(f"lane_{name}", *point)
         self.spot("lengths", *start, turn=math.degrees(math.atan2(near[0] - start[0], start[1] - near[1])))
 
+    def table(self, radius):
+        """Something round in the middle of the floor, which penguins walk around."""
+        with self.at(scale=radius):
+            self.spot("table")
+
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 
     def box(self, w, d, h, color, bevel: float = 0, top=(1, 1), **kw):

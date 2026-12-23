@@ -10,6 +10,7 @@ export type Pose =
   | "ponder"
   | "bow"
   | "clap"
+  | "cook"
   | "drill"
   | "eat"
   | "drink"

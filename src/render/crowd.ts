@@ -5,6 +5,7 @@ import type { Gear, Stay, Step } from "../sim/plan"
 import type { Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
+  addApron,
   addDrumsticks,
   addHeld,
   addJackhammer,
@@ -155,6 +156,7 @@ export class CrowdLayer {
       const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
       this.#penguins.place(i, where, pose, time, seconds, isSeen, isFar?.(where))
       addHeld(this.bits, pose, time, where, stay?.color, cast.water)
+      if (walker.outing?.hangout.hasApron) addApron(this.bits, where)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw") addSnowball(this.bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
       if (stay?.partner !== undefined)
@@ -192,11 +194,11 @@ export class CrowdLayer {
       addSurfboard(this.bits, this.#where)
       standOn(this.#where, this.#normal, SURFBOARD_HEIGHT)
     },
-    // Whole in its flippers on the way, and then before it on the table, where it gets less.
+    // Whole in its flippers on the way, and then before whoever eats it on the table, where it gets less.
     pizza: (pose, time, { stay }) => {
       const slices = this.prop("pizzaSlice")
       if (pose === "walk") addPizza(slices, this.#where, PIZZA_IN_FLIPPER, 0)
-      else addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
+      if (pose === "eat") addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
     },
     // The pose of drinking has a mug of its own, which goes up and down.
     mug: (pose) => {
