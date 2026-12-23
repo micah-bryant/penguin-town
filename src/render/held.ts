@@ -18,6 +18,7 @@ import {
   maracasAt,
   mixing,
   type Offset,
+  pressing,
   pulling,
   shaking,
   sipping,
@@ -258,6 +259,27 @@ const HELD: Partial<
       const t = (time * 1.7 + k) % 1
       bits.add("ball", FOAM, side, 0.34 + t * 0.03, 0.4 + t * 0.16, 0.03 + t * 0.03)
     }
+  },
+  // Foam on the head of whoever sits before it, and bubbles that rise from it.
+  shampoo(bits, time) {
+    for (let k = 0; k < 6; k++)
+      bits.add(
+        "ball",
+        FOAM,
+        Math.sin(k * 2.4) * 0.07 - 0.04, // clear of its eyes
+        0.45 + (k % 3) * 0.04,
+        0.59 + Math.cos(k * 2.4) * 0.08,
+        0.13 + Math.sin(time * 5 + k) * 0.012,
+      )
+    spray(bits, time * 0.4, DROP, -0.04, 0.55, 0.59, 0.04, 0.2)
+  },
+  // A bar with a black weight at either end.
+  press(bits, time) {
+    const up = 0.33 + pressing(time) * 0.19
+    const ahead = 0.185 - pressing(time) * 0.055
+    bits.add("stick", STEEL, 0.38, up, ahead, 0.028, 0.76, 0.028, 0, 0, Math.PI / 2)
+    for (const side of [-1, 1])
+      bits.add("stick", HOLE, side * 0.31 + 0.035, up, ahead, 0.23, 0.07, 0.23, 0, 0, Math.PI / 2)
   },
   // A camera with a flash, which goes off now and then.
   photo(bits, time) {

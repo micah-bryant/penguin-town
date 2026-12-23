@@ -20,13 +20,13 @@ def patch(m, x1, x2, y1, y2, color, z=0.003):
         f.flat(m, x2 - x1, y2 - y1, color)
 
 
-def mat(m, z=0.0):
+def mat(m, z=0.0, what="exercise", turn=180):
     """To do exercises on."""
     with m.at(z=z):
         m.box(0.62, 0.36, 0.04, MINT)
         with m.at(z=0.04):
             m.box(0.54, 0.3, 0.012, PURPLE)
-    m.spot("dance", z=z + 0.052)
+    m.spot(what, z=z + 0.052, turn=turn)
 
 
 def treadmill(m):
@@ -46,7 +46,7 @@ def treadmill(m):
         for k in range(6):
             with m.at(-0.16 + k * 0.064, -0.045, 0.05):
                 m.ball(0.014, ("#3f5fa8", "#c8322b", "#3fae4a")[k % 3], sides=5)
-    m.spot("run", 0, 0.0, 0.1, turn=180)
+    m.spot("sprint", 0, 0.0, 0.1, turn=180)
 
 
 def dumbbell(m, size):
@@ -56,14 +56,6 @@ def dumbbell(m, size):
         for z in (0.0, 0.8):
             with m.at(z=size * z):
                 m.cyl(size * 0.22, size * 0.2, "#8a2430", sides=10)
-
-
-def barbell(m):
-    with m.at(-0.45, 0, 0.17, lean=90):
-        m.cyl(0.02, 0.9, STEEL, sides=6)
-        for z, r in ((0.06, 0.12), (0.13, 0.17), (0.7, 0.17), (0.77, 0.12)):
-            with m.at(z=z):
-                m.cyl(r, 0.065, BLACK, sides=14)
 
 
 def bottle(m, color, h=0.16):
@@ -87,7 +79,7 @@ def foam(m, size=0.3):
             m.ball(size * (0.16 + 0.05 * (k % 2)), "#ffffff", sides=7)
 
 
-def salon_chair(m):
+def salon_chair(m, what):
     m.cyl(0.14, 0.02, STEEL, sides=14)
     m.cyl(0.03, f.SEAT - 0.04, STEEL, sides=7)
     with m.at(z=f.SEAT - 0.05):
@@ -101,7 +93,7 @@ def salon_chair(m):
     for s in (-1, 1):
         with m.at(s * 0.18, 0, f.SEAT):
             m.box(0.06, 0.28, 0.11, PURPLE_DARK, bevel=0.02)
-    m.spot("sit", 0, -0.03, f.SEAT + 0.02)
+    m.spot(what, 0, -0.03, f.SEAT + 0.02)
 
 
 def recliner(m):
@@ -163,14 +155,28 @@ def build(m):
                 patch(m, x - 0.225, x + 0.225, y - 0.21, y + 0.21, TILE_LIGHT, 0.006)
     for k in range(16):  # the boardwalk down the middle
         patch(m, -0.6, 0.5, -D / 2 + k * D / 16 + 0.006, -D / 2 + (k + 1) * D / 16 - 0.006, PLANKS[k * 5 % 3], 0.007)
-    m.aisle((-2.85, 0.95, RAISED), (-2.5, 0.8, RAISED), (-2.0, 0.6), (-0.1, 0.85), (-0.05, -0.2), (-0.05, -1.25), (-1.75, -1.85))
+    m.aisle(
+        (-2.85, 0.95, RAISED),
+        (-2.5, 0.8, RAISED),
+        (-2.1, -0.1),  # between the class and the rail
+        (-0.05, -0.1),
+        (-0.05, -1.25),
+        (-0.05, -2.03),
+        (-1.65, -2.03),
+        (-2.45, -2.03),
+    )
+    # In front of the salon's chairs, to the bench around those who chat, and past the feet of the soft chairs.
+    m.side_way("salon", (-0.05, -0.1), (0.65, 0.05), (1.35, 0.2), (1.6, 0.72), (2.2, 0.72))
+    m.side_way("bench", (-0.05, -0.1), (0.65, 0.05), (0.6, 0.7), (0, 1.2))
+    m.side_way("rest", (-0.05, -1.25), (0.75, -1.35), (1.3, -1.66), (2.4, -1.66))
+    m.side_way("treadmill", (-2.45, -2.03), (-2.1, -1.93))  # onto its belt from behind
     with m.at(-W / 2 + 0.2, 1.0, RAISED, turn=62):
         d.golden_lift(m)
 
     # A stage for the one who leads the exercises, in front of a mirror.
     stage(m)
     with m.at(-1.75, 1.8):
-        mat(m, 0.15)
+        mat(m, 0.15, what="lead", turn=0)
     with m.at(-1.75, D / 2, 0.62):
         with m.at(0, -0.02):
             m.box(2.1, 0.03, 0.8, "#c4e4f4", material="glow")
@@ -203,18 +209,18 @@ def build(m):
     for x, y, turn in ((-1.75, 0.82, -4), (-0.98, 0.72, 3), (-1.5, 0.28, -2)):
         with m.at(x, y, turn=turn):
             mat(m)
-    for x, y, turn in ((-0.9, 0.12, 12), (-2.2, 0.1, 70)):
+    for x, y, turn in ((-0.72, 0.36, 12), (-2.75, 0.0, 70)):
         with m.at(x, y, turn=turn):
             dumbbell(m, 0.26)
     f.rail(m, [(-3.1, -0.34, 0), (-2.2, -0.34, 0), (-1.4, -0.34, 0), (-0.68, -0.34, 0), (-0.68, -0.62, 0)], STEEL, h=0.3, r=0.022)
-    with m.at(-1.65, -1.12, 0.004):
+    with m.at(-1.65, -1.03, 0.004):
         m.loft(
             [[(1.05 * math.cos(a), 0.62 * math.sin(a), z) for a in (math.tau * k / 24 for k in range(24))] for z in (0, 0.012)], "#8fce5a"
         )
     for x in (-2.1, -1.2):
-        with m.at(x, -1.12, 0.012):
+        with m.at(x, -1.03, 0.012):
             treadmill(m)
-    with m.at(-1.66, -1.5):
+    with m.at(-1.66, -1.41):
         bottle(m, "#e8ecf4")
     with m.at(-2.85, -1.0):  # the punch bag hangs from a chain
         for k in range(9):
@@ -224,12 +230,13 @@ def build(m):
         with m.at(z=0.2):
             m.lathe([(0.1, 0), (0.17, 0.05), (0.18, 0.55), (0.1, 0.66), (0, 0.66)], "#2f6a94", sides=14)
     m.spot("train", -2.75, -1.42, turn=188)
-    with m.at(-2.55, -1.98, turn=-8):
-        barbell(m)
-    with m.at(-0.85, -1.97, turn=-8):
-        barbell(m)
-    m.spot("train", -0.82, -1.5)
-    for x, y, turn in ((0.15, -1.75, 40), (0.3, -2.0, 25)):
+    with m.at(-3.03, -1.97, 0.02, lean=-5):  # a bar with weights leans in the corner
+        m.cyl(0.02, 0.9, STEEL, sides=6)
+        for z, r in ((0.06, 0.1), (0.13, 0.14), (0.7, 0.14), (0.77, 0.1)):
+            with m.at(z=z):
+                m.cyl(r, 0.065, BLACK, sides=14)
+    m.spot("press", -0.75, -1.55)
+    for x, y, turn in ((0.32, -1.75, 40), (0.34, -2.0, 25)):
         with m.at(x, y, turn=turn):
             dumbbell(m, 0.28)
 
@@ -291,10 +298,10 @@ def build(m):
             with m.at(z=-0.01):
                 m.ball(0.07, "#fff0a8", sides=8, material="glow")
         with m.at(x, 1.22):
-            salon_chair(m)
-    for x in (1.08, 1.83):
-        with m.at(x, 1.2):
-            f.stool(m, "#b5914a", leg="#7a5430")
+            salon_chair(m, "salon" if x < 2 else "sit")
+    with m.at(1.08, 1.2):
+        f.stool(m, "#b5914a", leg="#7a5430")
+    d.staff(m, 1.85, 1.2, turn=-90, what="shampoo")  # beside the first chair, on a box to reach over its arm
     with m.at(0.82, D / 2 - 0.11):
         m.tube([(-0.2, -0.04, 0), (-0.2, -0.04, 1.4)], 0.025, f.GOLD, sides=6)
         for z, colors in ((0.78, ("#4fae6a", "#f4efe0", "#3f9fc4")), (1.14, ("#8a6f94", "#4fae6a", "#3f7fc4"))):
@@ -322,7 +329,7 @@ def build(m):
     for x, turn in ((1.35, 14), (2.35, -10)):
         with m.at(x, -0.95, turn=turn):
             recliner(m)
-    for x, y, size in ((1.0, 0.45, 0.26), (1.85, -0.35, 0.22), (1.75, -1.65, 0.2)):
+    for x, y, size in ((1.0, 0.45, 0.26), (1.85, -0.35, 0.22), (0.95, -0.35, 0.2)):
         with m.at(x, y, 0.007):
             foam(m, size)
     for x, y, color in ((1.25, 0.75, "#f0922e"), (1.45, 0.62, "#f0922e"), (2.05, 0.7, "#4fc43a"), (2.3, 0.55, "#4fc43a")):  # feathers

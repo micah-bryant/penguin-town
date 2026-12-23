@@ -17,7 +17,7 @@ import {
 } from "./held"
 import { addCostume } from "./costumes"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
-import { bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt } from "./poses"
+import { bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt, sprinting } from "./poses"
 import { addTrick } from "./tricks"
 import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 
@@ -28,6 +28,8 @@ const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
 const CHAIR = { ahead: -0.04, up: 0 }
 const UNDERFOOT = { ahead: 0, up: 0 }
 const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
+/** How far whoever slides off a treadmill gets, from where on it goes down, and how much lower the floor is, as in blender/rooms/spa.py. */
+const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
 const AT_BELLY = { ahead: 0.22, up: 0.18 }
@@ -147,6 +149,13 @@ export class CrowdLayer {
       const beat = stay?.offset === undefined ? undefined : cast.clock - stay.offset
       const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
       if (pose === "propel") where.y += propelled(time)
+      if (pose === "sprint") {
+        // Off the end of the belt, and down to the floor.
+        const back = sprinting(time).slid * SLIDE.back
+        where.x -= Math.sin(heading) * back
+        where.z -= Math.cos(heading) * back
+        where.y -= Math.min(1, Math.max(0, back - SLIDE.edge) * 5) * SLIDE.down
+      }
       if (step?.gear && pose === "bow") {
         // What it plays goes down with it, and is still.
         where.tilt = this.#tilt.setFromAxisAngle(

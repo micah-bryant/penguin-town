@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { baking, dueling, POSES, snowballAt, STANDING } from "../../src/render/poses"
+import { baking, dueling, POSES, snowballAt, SPRINT, STANDING } from "../../src/render/poses"
 import { DUEL, type Pose, TURNS } from "../../src/sim/pose"
 
 test.each(Object.keys(POSES) as Pose[])("%s only ever moves a penguin by believable amounts", (pose) => {
@@ -58,4 +58,32 @@ test("the chef has turned all the way around to the oven whenever the pizza is o
   for (const { turn } of reaching) expect(turn).toBeCloseTo(Math.PI)
   expect(Math.max(...reaching.map(({ reach }) => reach))).toBeCloseTo(1)
   expect(baking(0).turn).toBe(0)
+})
+
+/** How a penguin holds itself in a pose, after so many seconds. */
+function stanceOf(pose: Pose, time: number) {
+  const stance = { ...STANDING }
+  POSES[pose](time, stance)
+  return stance
+}
+
+/** The most of something in one of the exercises. */
+function mostIn(part: number, of: (stance: typeof STANDING) => number) {
+  const stances = Array.from({ length: 40 }, (_, k) => stanceOf("aerobics", part * 4 + k / 10))
+  return Math.max(...stances.map(of))
+}
+
+test("a class squats, bends to the side, marches and does jumping jacks, four seconds each", () => {
+  expect(mostIn(0, ({ stretch }) => -stretch)).toBeGreaterThan(0.1)
+  expect(mostIn(1, ({ lean }) => Math.abs(lean))).toBeGreaterThan(0.25)
+  expect(mostIn(2, ({ leftToes }) => leftToes)).toBeGreaterThan(0.4)
+  expect(mostIn(3, ({ leftOut, rightOut }) => Math.min(leftOut, rightOut))).toBeGreaterThan(1.7)
+  for (const part of [1, 2])
+    expect(mostIn(part, ({ leftOut, rightOut }) => Math.min(leftOut, rightOut))).toBeLessThan(1)
+})
+
+test("a runner lies on its belly between sliding off and getting up", () => {
+  const { lies, getsUp, returns } = SPRINT
+  for (const time of [lies, getsUp - 0.1]) expect(stanceOf("sprint", time).bow).toBeGreaterThan(1)
+  for (const time of [5, getsUp + 0.1, returns + 0.1]) expect(Math.abs(stanceOf("sprint", time).bow)).toBeLessThan(0.2)
 })

@@ -1,4 +1,4 @@
-import { currentStep, type Rest, type Walker } from "./cast"
+import { currentStep, type Walker } from "./cast"
 import type { Costume, Point3 } from "./plan"
 import type { Pose } from "./pose"
 import type { Activity } from "./rooms"
@@ -24,7 +24,7 @@ export function modelAt(i: number, of: number, clock: number) {
   const since = clock + HEAD_START - i * TURN.ends
   const round = Math.floor(since / (of * TURN.ends))
   const t = since - round * of * TURN.ends
-  const wears = OUTFITS[(((round * of + i) % OUTFITS.length) + OUTFITS.length) % OUTFITS.length]!
+  const wears = OUTFITS.at((round * of + i) % OUTFITS.length)!
   const isGoing = t >= TURN.leaves
   const away = t < TURN.arrives ? 1 - t / TURN.arrives : isGoing ? (t - TURN.leaves) / (TURN.isBack - TURN.leaves) : 0
   let pose: Pose = away > 0 && away < 1 ? "walk" : "stand"
@@ -36,9 +36,7 @@ export function modelAt(i: number, of: number, clock: number) {
   return { away: Math.min(1, away), pose, time, isGoing, wears }
 }
 
-/**
- * Has the models walk, the others watch, and the hairdresser dry the hair of whoever sits in the chair before it.
- */
+/** Has the models walk and the others watch. */
 export function show(clock: number, spots: ReadonlyMap<Walker, Point3 & { activity: Activity; scale: number }>) {
   const models = [...spots].filter(([, { activity }]) => activity === "model")
   let isClapping = false
@@ -52,13 +50,6 @@ export function show(clock: number, spots: ReadonlyMap<Walker, Point3 & { activi
     walker.outing!.hangout.wears = wears
     isClapping ||= pose === "wave" || pose === "bow"
   }
-  const isBusy = [...spots].some(([{ rest }, { activity }]) => activity === "salon" && rest)
-  for (const [{ rest }, { activity }] of spots) {
-    if (activity === "watch") setPose(rest, isClapping ? "clap" : "sit")
-    if (activity === "style") setPose(rest, isBusy ? "style" : "stand")
-  }
-}
-
-function setPose(rest: Rest | undefined, pose: Pose) {
-  if (rest) rest.pose = pose
+  for (const [{ rest }, { activity }] of spots)
+    if (activity === "watch" && rest) rest.pose = isClapping ? "clap" : "sit"
 }

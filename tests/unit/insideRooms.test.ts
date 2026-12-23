@@ -10,7 +10,7 @@ import { SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Step } from "../../src/sim/plan"
 import { addHeld, Bits, OPPONENT } from "../../src/render/held"
-import { dueling, POSES, STANDING } from "../../src/render/poses"
+import { dueling, POSES, SPRINT, STANDING } from "../../src/render/poses"
 import { DUEL } from "../../src/sim/pose"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
@@ -986,11 +986,101 @@ test("a camera flashes for a moment, and at most once in four seconds", () => {
   for (const [i, time] of flashes.slice(1).entries()) expect(time - flashes[i]!).toBeGreaterThan(4)
 })
 
-test("in the Gift Shop, hair is dried only while somebody sits there for that", async () => {
-  const { plan } = await loadRoom("giftShop")
-  const visitors = new Visitors(plan, ROOMS.giftShop!)
-  const doing = (what: string) => visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith(what))
+test.each([
+  ["giftShop", "style"],
+  ["spa", "shampoo"],
+] as const)("in the %s, whoever does hair is at it only while somebody sits there for that", async (room, does) => {
+  const { plan } = await loadRoom(room)
+  const visitors = new Visitors(plan, ROOMS[room]!)
+  const doing = (activity: string) =>
+    visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${activity} `))
   const seen = new Set<string>()
-  watch(visitors, 900, () => seen.add(`${doing("style")!.rest!.pose} ${doing("salon") ? "somebody" : "nobody"}`))
-  expect(seen).toEqual(new Set(["style somebody", "stand nobody"]))
+  watch(visitors, 900, () => seen.add(`${doing(does)!.rest!.pose} ${doing("salon") ? "somebody" : "nobody"}`))
+  expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
+})
+
+test("in the Spa, nobody walks through anybody who is busy", async () => {
+  const { plan } = await loadRoom("spa")
+  const visitors = new Visitors(plan, ROOMS.spa!)
+  const [at, other] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+  ]
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      for (const each of busy) {
+        visitors.locate(each, other)
+        if (Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
+      }
+    }
+  })
+  expect([...wrong]).toEqual([])
+})
+
+test("in the Spa, the whole class does the same exercise at the same moment as whoever leads it", async () => {
+  const { plan } = await loadRoom("spa")
+  const visitors = new Visitors(plan, ROOMS.spa!)
+  let together = 0
+  watch(visitors, 600, () => {
+    const all = visitors.all.filter(({ rest }) => rest?.pose === "aerobics")
+    expect(all.some(({ outing }) => outing!.hangout.key.startsWith("lead"))).toBe(true)
+    expect(new Set(all.map((walker) => currentStep(walker)!.stay!.offset))).toEqual(new Set([0]))
+    if (all.length > 2) together += STEP
+  })
+  expect(together).toBeGreaterThan(200)
+})
+
+test("whoever runs on a treadmill is on it while running, slides off to the floor behind it, and gets up there", () => {
+  const visitors = new Visitors(single("sprint"), { visits: [["sprint"]], headcount: [0, 1] })
+  const { crowd, draw } = layer()
+  const meshes = new Set<THREE.InstancedMesh>()
+  crowd.group.traverse((each) => void (each instanceof THREE.InstancedMesh && meshes.add(each)))
+  /** How far behind its place it is drawn, and how high, by how long it has been at it. */
+  const seen: { time: number; back: number; y: number }[] = []
+  const at = { x: 0, y: 0, z: 0 }
+  watch(visitors, 60, () => {
+    const [runner] = visitors.all
+    if (runner!.rest?.pose !== "sprint") return
+    draw(visitors)
+    const [{ y, z } = new THREE.Vector3()] = [...meshes].flatMap(drawn)
+    visitors.locate(runner!, at)
+    seen.push({ time: runner!.rest.time % SPRINT.ends, back: at.z - z, y })
+  })
+  for (const { back } of seen.filter(({ time }) => time < SPRINT.slips)) expect(back).toBeCloseTo(0)
+  const down = seen.filter(({ time }) => time > SPRINT.getsUp && time < SPRINT.returns)
+  expect(down.length).toBeGreaterThan(10)
+  for (const { back, y } of down) {
+    expect(back).toBeGreaterThan(0.9)
+    expect(y).toBeCloseTo(-0.17) // as much as a belt is over the floor
+  }
+  // It never jumps, not even to where it leaves from.
+  const farthest = Math.max(...seen.slice(1).map(({ back }, i) => Math.abs(back - seen[i]!.back)))
+  expect(farthest / STEP).toBeLessThan(1.5) // tiles a second
+})
+
+test("in the Spa, nobody walks through a treadmill or through whoever lies behind one", async () => {
+  const { plan } = await loadRoom("spa")
+  const visitors = new Visitors(plan, ROOMS.spa!)
+  const belts = plan.spots.filter(({ activity }) => activity === "sprint")
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      const { fromX, fromZ, toX, toZ, outing } = walker
+      for (const { x, z } of belts) {
+        const back = at.z - z
+        const isOnIt = Math.abs(at.x - x) < 0.25 && back > -0.75 && back < 1.2
+        // Those who climb onto it, or off, do so at the back.
+        const isClimbing = (fromX === x && fromZ === z) || (toX === x && toZ === z)
+        if (isOnIt && !(isClimbing && back > -0.05)) wrong.add(outing!.hangout.key)
+      }
+    }
+  })
+  expect([...wrong]).toEqual([])
 })

@@ -32,7 +32,7 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
   party(bits) {
     bits.add("stick", WAVE, 0, 0.23, 0, 0.37, 0.03, 0.35)
     bits.add("stick", GLOW, 0, 0.26, 0, 0.35, 0.03, 0.33)
-    bits.add("box", WAVE, 0.09, 0.17, 0.18, 0.05, 0.13, 0.02, -0.1)
+    bits.add("box", WAVE, 0.09, 0.17, 0.15, 0.05, 0.13, 0.02, -0.1)
     if (CHRISTMAS) return
     bits.add("cone", PINK, 0, 0.44, 0, 0.2, 0.24)
     bits.add("stick", GLOW, 0, 0.5, 0, 0.155, 0.025)
@@ -64,10 +64,10 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
   },
   // Glasses for films in three dimensions, as the shop's fish wears them.
   movie(bits) {
-    bits.add("box", PAPER, 0, 0.405, 0.145, 0.23, 0.08, 0.012)
+    bits.add("box", PAPER, 0, 0.39, 0.12, 0.19, 0.08, 0.012)
     for (const side of [-1, 1]) {
-      bits.add("box", side < 0 ? WAVE : RED, side * 0.055, 0.405, 0.153, 0.08, 0.05, 0.01)
-      bits.add("box", PAPER, side * 0.115, 0.415, 0.08, 0.012, 0.03, 0.14)
+      bits.add("box", side < 0 ? WAVE : RED, side * 0.045, 0.39, 0.128, 0.07, 0.05, 0.01)
+      bits.add("box", PAPER, side * 0.092, 0.4, 0.06, 0.012, 0.03, 0.12)
     }
   },
 }

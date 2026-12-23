@@ -4,6 +4,7 @@ import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 import { teach } from "./lessons"
 import { play } from "./play"
+import { attend } from "./salon"
 import { show } from "./show"
 import { type Floor, nearest, wayThrough } from "./ways"
 
@@ -111,7 +112,9 @@ export class Visitors extends Cast {
     const newcomer = standingAt(x, y, z, 0, WALKING_SPEED)
     this.all.push(newcomer)
     this.#visit(newcomer)
-    if (room.program === "show") show(0, this.#spots) // or all models would stand on the star
+    // For the first picture, which is the only one with less motion.
+    if (room.program === "show") show(0, this.#spots)
+    attend(this.#spots)
   }
 
   /** Puts a new penguin with somebody who is alone, or else halfway through a visit, if there is a free spot for that. */
@@ -141,6 +144,7 @@ export class Visitors extends Cast {
     const { hasLessons, program } = this.#room
     if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
     if (program === "show") show(this.clock, this.#spots)
+    attend(this.#spots)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()

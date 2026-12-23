@@ -200,6 +200,26 @@ export const propelled = (time: number) => {
   return share * share * (3 - 2 * share) * (0.5 + Math.sin(t * 5) * 0.03)
 }
 
+/** When a runner slides off its treadmill, lies behind it, gets up, climbs back on and starts anew, in seconds. */
+export const SPRINT = { slips: 13, lies: 14.2, getsUp: 16, returns: 17.6, ends: 20 }
+
+/** How many steps a runner has taken, how far it has slid off, 0 to 1, and what it is doing. */
+export function sprinting(time: number) {
+  const t = time % SPRINT.ends
+  const running = Math.min(t, SPRINT.slips)
+  const returning = Math.max(0, t - SPRINT.returns)
+  const slid = clamp((t - SPRINT.slips) / (SPRINT.lies - SPRINT.slips)) - returning / (SPRINT.ends - SPRINT.returns)
+  const isOnItsFeet = t < SPRINT.slips || returning > 0
+  return { steps: running * (0.8 + running * 0.07) + returning, slid, isOnItsFeet, isUp: t >= SPRINT.getsUp }
+}
+
+/** How high a bar with weights is held, 0 at the chest to 1 over the head, every 6 seconds. */
+export function pressing(time: number): number {
+  const t = time % 6
+  const share = clamp(Math.min(t - 1, 5 - t) / 0.9)
+  return share * share * (3 - 2 * share)
+}
+
 /** How far to the side a hair dryer is held. */
 export const drying = (time: number) => Math.sin(time * 2.2) * 0.3
 
@@ -666,6 +686,53 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = stance.rightOut = -0.75
     stance.bow = 0.08 + during(time % 5, 2, 4) * 0.2
     stance.lean = Math.sin(time * 0.8) * 0.12
+  },
+  /** Exercises for a class, four of them for four seconds each: squats, bends to the side, marching, and jumping jacks. */
+  aerobics(time, stance) {
+    const [part, t] = [Math.floor(time / 4) % 4, time % 4]
+    const beat = Math.sin(t * Math.PI)
+    if (part === 0) {
+      const down = Math.abs(beat)
+      stance.stretch = -down * 0.12
+      stance.leftForward = stance.rightForward = 0.3 + down * 1.3
+    } else if (part === 1) {
+      stance.lean = beat * 0.3
+      stance.leftOut = 0.4 + Math.max(0, -beat) * 1.9
+      stance.rightOut = 0.4 + Math.max(0, beat) * 1.9
+    } else if (part === 2) {
+      waddle(t, stance)
+      stance.leftForward = 0.6 + Math.sin(t * FULL_TURN) * 0.8
+      stance.rightForward = 0.6 - Math.sin(t * FULL_TURN) * 0.8
+    } else {
+      const up = Math.abs(beat)
+      stance.leftOut = stance.rightOut = 0.2 + up * 1.7
+      stance.stretch = up * 0.06
+    }
+  },
+  /** On a treadmill that goes faster and faster, until it slides off on its belly, gets up, shakes its head and goes back. */
+  sprint(time, stance) {
+    const { steps, isOnItsFeet, isUp } = sprinting(time)
+    if (isOnItsFeet) {
+      waddle(steps, stance)
+      stance.leftOut = stance.rightOut = 0.3 + Math.sin(steps * FULL_TURN) * 0.15
+    } else if (!isUp) lie(stance)
+    else stance.turn = Math.sin(time * 11) * 0.3 * during(time % SPRINT.ends, SPRINT.getsUp, SPRINT.returns)
+  },
+  /** Lifting a bar with weights from its chest over its head, trembling at the top. */
+  press(time, stance) {
+    const up = pressing(time)
+    stance.leftForward = stance.rightForward = 1.25 + up * 1.05
+    stance.leftOut = stance.rightOut = 0.15
+    stance.lean = up > 0.95 ? Math.sin(time * 31) * 0.015 : 0
+    stance.stretch = up * 0.04
+    stance.bow = -0.04
+  },
+  /** Washing somebody's hair with both flippers. */
+  shampoo(time, stance) {
+    stance.leftForward = 2.05 + Math.sin(time * 9) * 0.16
+    stance.rightForward = 2.05 - Math.sin(time * 9) * 0.16
+    stance.leftOut = stance.rightOut = -0.15 + Math.sin(time * 4.5) * 0.1
+    stance.bow = 0.38
   },
   /** Startled in its seat, flippers before its eyes. */
   gasp(time, stance) {
