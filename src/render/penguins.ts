@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import type { Pose } from "../sim/pose"
-import type { Walker } from "../sim/walkers"
+import type { Walker } from "../sim/cast"
 import type { Limb, LimbName } from "./assets"
 import { hasRoom, send } from "./instances"
 import { POSES, STANDING, type Stance } from "./poses"

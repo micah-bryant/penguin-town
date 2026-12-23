@@ -49,7 +49,7 @@ test("in rooms, every mark for a penguin is on something, unless it swims", () =
     const triangles = trianglesOf(`rooms/${room}`, `rooms/${room}`)
     return readGlb(`rooms/${room}`).gltf.nodes.flatMap(({ name, translation: [x, y, z] = [0, 0, 0] }) => {
       const kind = name.match(/^([a-zA-Z]+)-\d+$/)?.[1]
-      if (!kind || kind in GAMES || ["aisle", "swim"].includes(kind)) return []
+      if (!kind || kind in GAMES || ["aisle", "swim", "petRound"].includes(kind)) return []
       const gap = y! - support(triangles, [x!, y!, z!], CLOSE)
       return Math.abs(gap) > CLOSE ? [`${room} ${kind}`] : []
     })

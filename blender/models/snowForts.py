@@ -5,6 +5,7 @@ import math
 
 from lib import SNOW
 from mathutils import Vector
+from models.pet import likeness
 
 from models import pineTree
 
@@ -240,7 +241,8 @@ def snow_pets(m):
     """A snowman made of three pets, the lower two not pleased about it."""
     for z, r, turn in ((0.15, 0.18, -12), (0.38, 0.165, 14), (0.62, 0.16, 0)):
         with m.at(z=z, turn=turn):
-            m.ball(r, SNOW, scale=(1.06, 1, 0.88), sides=9)
+            if z < 0.5:
+                m.ball(r, SNOW, scale=(1.06, 1, 0.88), sides=9)
             for s in (-1, 1):
                 with m.at(s * 0.052, -r * 0.88, 0.02):
                     m.ball(0.05, "#ffffff", scale=(0.95, 0.5, 1.25), sides=6)
@@ -249,9 +251,8 @@ def snow_pets(m):
                 if z < 0.5:  # a frown
                     with m.at(s * 0.05, -r * 0.9, 0.092, lean=s * -24):
                         m.box(0.1, 0.03, 0.02, "#9fb2cc")
-    for lean in (-78, -48, -20, 8, 36, 64, 88):
-        with m.at(z=0.64, lean=lean), m.at(z=0.1):
-            m.cyl(0.042, 0.11, SNOW, top=0.02, sides=5)
+    with m.at(0, 0, 0.495, scale=1.36):
+        likeness(m, SNOW, white=None)
     with m.at(-0.02, -0.15, 0.62, turn=-35, tilt=78):
         m.cyl(0.03, 0.2, "#ee8d12", top=0.005, sides=6)
     with m.at(z=0.47):

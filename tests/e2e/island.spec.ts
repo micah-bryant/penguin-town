@@ -117,7 +117,11 @@ async function brightness(page: Page, [x, y]: [number, number]) {
 }
 
 test("the snow is darker in the Lighthouse's shadow, and bright beyond it", async ({ page }) => {
-  await page.addInitScript(() => (Math.random = () => 0.9)) // which puts no penguins there
+  await page.addInitScript(() => {
+    let draws = 0
+    // Close to 0.9, which puts no penguins there. Never the same twice, as Three.js makes the ids of materials from them.
+    Math.random = () => 0.9 + (++draws % 9973) / 1e6
+  })
   await page.goto("")
   const { x, z } = TOWN.find(({ type }) => type === "lighthouse")!
   /** Where the shadow of a point so high over the Lighthouse's middle falls. */

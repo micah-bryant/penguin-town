@@ -36,7 +36,7 @@ def build(m):
             with m.at(z=0.41):
                 m.box(0.38, 0.38, CAP_TOP - 0.41, CAP, bevel=0.012)
             with m.at(0, -0.03, CAP_TOP, scale=PET):
-                fluffball(m, color)
+                fluffball(m, color, behind=False)
             with m.at(side * 0.03):
                 m.snow(0.4, 0.42, 0.09, drip=0.01, seed=side + 3, corner=0.5, detail=0.8)
         # Two rails up behind the pet and in to the board, held together by a bar.

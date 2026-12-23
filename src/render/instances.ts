@@ -13,8 +13,13 @@ export function hasRoom(mesh: THREE.InstancedMesh): boolean {
   return false
 }
 
-/** Sends the graphics chip where the copies that are drawn are, and their colors, but nothing of the room left for more. */
-export function send({ count, instanceMatrix, instanceColor }: THREE.InstancedMesh) {
+/**
+ * Sends the graphics chip where the copies that are drawn are, and their colors, but nothing of the room left for more.
+ * With no copies the shape is hidden, as Three.js would get it ready to draw all the same.
+ */
+export function send(mesh: THREE.InstancedMesh) {
+  const { count, instanceMatrix, instanceColor } = mesh
+  mesh.visible = count > 0
   if (count === 0) return
   for (const attribute of [instanceMatrix, instanceColor]) {
     if (!attribute) continue

@@ -8,7 +8,7 @@ import type { View } from "../../src/render/scene"
 // which needs one: vi.mock("../../src/render/snowfall", ...).
 
 /** An empty shape. */
-const model = (): Model => ({ geometry: new THREE.BufferGeometry(), materials: [new THREE.MeshBasicMaterial()] })
+export const model = (): Model => ({ geometry: new THREE.BufferGeometry(), materials: [new THREE.MeshBasicMaterial()] })
 
 /** Where each of the things drawn stands. */
 export const drawn = (mesh: THREE.InstancedMesh) =>
@@ -30,6 +30,8 @@ export function startLife(camera: THREE.Camera = EVERYTHING, wantsLessMotion = f
   const pet = new THREE.BoxGeometry() // whose sides are its parts
   const gear = {
     pet: { geometry: pet, materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()) },
+    petGrumpy: model(),
+    petToothy: model(),
     tube: model(),
     liftChair: model(),
     skateboard: model(),
@@ -40,7 +42,7 @@ export function startLife(camera: THREE.Camera = EVERYTHING, wantsLessMotion = f
   const scene = new THREE.Scene()
   const advance = bringToLife({ scene, camera } as View, [body], gear)
   const crowd = scene.children[0]!.children as THREE.InstancedMesh[]
-  const gearMesh = (kind: Exclude<keyof typeof gear, "pet">) =>
+  const gearMesh = (kind: Exclude<keyof typeof gear, "pet" | "petGrumpy" | "petToothy">) =>
     crowd.find((mesh) => mesh.geometry === gear[kind].geometry)!
   return {
     advance,

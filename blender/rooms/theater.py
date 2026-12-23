@@ -67,8 +67,7 @@ def build(m):
                 for s in (-1, 1):
                     with m.at(s * 0.22, 0.02):
                         m.box(0.04, 0.3, 0.24, f.GOLD)
-                if (i + j) % 2 == 0:
-                    m.spot("watch", 0, -0.03, f.SEAT)
+                m.spot("watch", 0, -0.03, f.SEAT)
     # Posters and lamps at the sides.
     for s, y, kind, sky, color in (
         (1, 0.35, "penguin", "#f5d83a", "#2f4a8a"),

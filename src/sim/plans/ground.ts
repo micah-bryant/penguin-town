@@ -133,7 +133,7 @@ function join(at: Point, k: number): Visit {
 
 export const GROUND: Plans = {
   // Friends who meet for a chat and a dance.
-  crowd: { ways: [{ via: [] }], hub: [0, -1.1], visits: [...RING, ...MIDDLE].map(join) },
+  crowd: { headcount: [5, 9], ways: [{ via: [] }], hub: [0, -1.1], visits: [...RING, ...MIDDLE].map(join) },
   swim: { ways: [{ via: [] }], hub: [0, 0.35], visits: [{ doing: swim(), back: [] }] },
   // Standing at the edge of the snow with a rod out over the beach.
   shoreFishing: {

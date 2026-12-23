@@ -1,0 +1,210 @@
+import * as THREE from "three"
+import { type Cast, currentStep, TRACE, type Walker } from "../sim/cast"
+import type { Pet } from "../sim/pets"
+import type { Gear, Stay, Step } from "../sim/plan"
+import type { Pose } from "../sim/pose"
+import type { Limb, Model } from "./assets"
+import { addHeld, addJackhammer, addRolled, addSnowball, addSurfboard, addTrace, addVolleyball, Bits } from "./held"
+import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
+import { maracasAt, type Offset, rocking, snowballAt } from "./poses"
+import { addTrick } from "./tricks"
+import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
+
+/** How high pets hop. */
+const HOP_HEIGHT = 0.07
+/** Where gear goes, seen from the penguin. The tube is as big as those lying about on Sled Mountain. */
+const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
+const CHAIR = { ahead: -0.04, up: 0 }
+const UNDERFOOT = { ahead: 0, up: 0 }
+const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
+const AT_BELLY = { ahead: 0.22, up: 0.18 }
+/** On edge under the left flipper, with its wheels to the body. */
+const UNDER_ARM = { ahead: 0, up: 0.2, side: 0.17, tip: -Math.PI / 2 }
+/** On the ground in front of the bench at the Skate Park, whose seat is that high. */
+const AT_ITS_FEET = { ahead: 0.36, up: -0.24, turn: Math.PI / 2 }
+/** How high a skateboard and a surfboard lift the penguin standing on them. */
+export const SKATEBOARD_HEIGHT = 0.055
+const SURFBOARD_HEIGHT = 0.06
+
+/** The models of what penguins have with them, and how many of each one penguin can need. */
+const MOST_EACH = { tube: 1, liftChair: 1, skateboard: 1, pizzaSlice: SLICES, mug: 1, guitar: 1, tuba: 1, maraca: 2 }
+type GearModel = keyof typeof MOST_EACH
+
+interface CrowdSize {
+  penguins: number
+  pets: number
+  /** Balls, sticks and boxes, so many of each. */
+  bits: number
+}
+
+/** How a crowd is seen. */
+interface Sight {
+  /** Whether something there is in the picture. All of them are when left out. */
+  isInView?: (where: Place) => boolean
+  /** Moves a penguin whose seat goes somewhere. */
+  carry?: (where: Place, part: NonNullable<Stay["aboard"]>) => void
+}
+
+/** 1 for a shape whose copies each have a color, and 0 for others. */
+const hasColors = (each: THREE.Object3D) => Number((each as THREE.InstancedMesh).instanceColor !== null)
+
+/** How large the snowball is that a penguin pushes, having been as large as the last step says before. */
+const ballNow = ({ outing, progress, rest }: Walker, across: number) => {
+  const before = outing!.hangout.steps[outing!.step - 1]?.ball ?? 0.08
+  return rest ? across : before + (across - before) * progress
+}
+
+/**
+ * Draws penguins with all that they hold, use, throw and leave behind, and their pets. Call `clear`, then `draw`, then
+ * `show`. More can be added in between.
+ */
+export class CrowdLayer {
+  readonly group: THREE.Group
+  readonly bits: Bits
+  readonly #penguins: PenguinLayer
+  readonly #pets: PetLayer
+  readonly #props = new Map<GearModel, PropLayer>()
+  readonly #layers: { clear(): void; show(): void }[]
+  /** Seconds since the start, which keeps gliding penguins moving. */
+  #clock = 0
+  /** Where a penguin is drawn, filled in again for each one rather than made anew every frame. */
+  readonly #where: Place = { x: 0, y: 0, z: 0, heading: 0 }
+  /** The way the surface under a penguin faces, and how it leans to stand square on it, filled in the same way. */
+  readonly #normal = new THREE.Vector3()
+  readonly #tilt = new THREE.Quaternion()
+  /** How high a pet is over the place it is at, filled in the same way. */
+  readonly #hopping = { ahead: 0, up: 0 }
+
+  /** Takes the models of the pet and of all gear that is used there. */
+  constructor(
+    limbs: readonly Limb[],
+    { pet, petGrumpy, petToothy, ...gear }: PetModels & Partial<Record<GearModel, Model>>,
+    { penguins, pets, bits }: CrowdSize,
+  ) {
+    this.#penguins = new PenguinLayer(limbs, penguins)
+    this.bits = new Bits(bits)
+    this.#pets = new PetLayer({ pet, petGrumpy, petToothy }, pets)
+    for (const [name, model] of Object.entries(gear) as [GearModel, Model][])
+      this.#props.set(name, new PropLayer(model, penguins * MOST_EACH[name] + 1)) // and one that is nobody's
+    this.#layers = [this.#penguins, this.bits, this.#pets, ...this.#props.values()]
+    this.group = this.#penguins.group
+    this.group.add(...this.bits.meshes, ...this.#pets.meshes, ...[...this.#props.values()].map(({ mesh }) => mesh))
+    // Three.js works out how to draw a shape anew whenever those with colors for each copy and those without alternate.
+    this.group.children.sort((a, b) => hasColors(b) - hasColors(a))
+  }
+
+  prop(name: GearModel): PropLayer {
+    return this.#props.get(name)!
+  }
+
+  clear() {
+    for (const layer of this.#layers) layer.clear()
+  }
+
+  show() {
+    for (const layer of this.#layers) layer.show()
+  }
+
+  /** Forgets how everyone was standing, for when others come in their place. */
+  forget() {
+    this.#penguins.forget()
+  }
+
+  draw(cast: Cast, seconds: number, { isInView, carry }: Sight = {}) {
+    this.#clock += seconds
+    for (const pet of cast.residents.values()) this.#addPet(pet)
+    for (const trace of cast.traces.values())
+      addTrace(this.bits, trace, Math.min(1, (TRACE.lasts - trace.age) / TRACE.melts))
+    const where = this.#where
+    for (const [i, walker] of cast.all.entries()) {
+      const { fromX, fromY, fromZ, toX, toY, toZ, walked, heading, rest, pet } = walker
+      const step = currentStep(walker)
+      const stay = rest && step?.stay
+      cast.locate(walker, where)
+      where.heading = heading
+      where.tilt = leaning(walker, this.#normal, this.#tilt)
+      const isMoving = toX !== fromX || toZ !== fromZ || fromY !== toY
+      const pose = rest?.pose ?? (isMoving ? (step?.gait ?? "walk") : "stand")
+      if (stay?.aboard) carry?.(where, stay.aboard)
+      const beat = stay?.offset === undefined ? undefined : cast.clock - stay.offset
+      const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
+      if (step?.gear) this.#gear[step.gear](pose, rest ? time : 0, step)
+      const isSeen = !stay?.hidden && (isInView?.(where) ?? true)
+      this.#penguins.place(i, where, pose, time, seconds, isSeen)
+      addHeld(this.bits, pose, time, where, stay?.color)
+      if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
+      if (pose === "throw") addSnowball(this.bits, where, snowballAt(rest!.time, rest!.distance, rest!.hitUp))
+      if (stay?.partner !== undefined)
+        addVolleyball(this.bits, where, rest!.time, beat!, partnerOf(cast, walker, stay.partner))
+      if (pet && !pet.home) this.#addPet(pet) // the others are drawn above, wherever they are
+    }
+  }
+
+  #addPet(pet: Pet) {
+    if (pet.playing !== undefined)
+      return this.#pets.add(pet, addTrick(this.bits, pet, pet.color, pet.playing), pet.color)
+    this.#hopping.up = Math.abs(Math.sin(pet.hops * Math.PI)) * HOP_HEIGHT
+    this.#pets.add(pet, this.#hopping, pet.color)
+  }
+
+  /**
+   * Adds what the penguin being drawn has with it, having been at it for `time` seconds, or 0 on the way there. A board
+   * under its feet lifts it.
+   */
+  readonly #gear: Record<Gear, (pose: Pose, time: number, step: Step) => void> = {
+    skateboard: (pose) => {
+      if (pose === "walk") return this.#add("skateboard", UNDER_ARM)
+      if (pose === "sit") return this.#add("skateboard", AT_ITS_FEET)
+      this.#add("skateboard", UNDERFOOT)
+      standOn(this.#where, this.#normal, SKATEBOARD_HEIGHT)
+    },
+    tube: (pose) => {
+      if (pose === "sit") this.#add("tube", TUBE)
+    },
+    chair: (pose) => {
+      if (pose === "sit") this.#add("liftChair", CHAIR)
+    },
+    surfboard: (pose) => {
+      if (pose !== "board") return
+      addSurfboard(this.bits, this.#where)
+      standOn(this.#where, this.#normal, SURFBOARD_HEIGHT)
+    },
+    // Whole in its flippers on the way, and then before it on the table, where it gets less.
+    pizza: (pose, time, { stay }) => {
+      const slices = this.prop("pizzaSlice")
+      if (pose === "walk") addPizza(slices, this.#where, IN_FLIPPER, 0)
+      else addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
+    },
+    // The pose of drinking has a mug of its own, which goes up and down.
+    mug: (pose) => {
+      if (pose === "walk") this.#add("mug", IN_FLIPPER)
+    },
+    jackhammer: (pose, time) => {
+      if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
+    },
+    guitar: (_, time) => {
+      const { turn, tip } = rocking(time)
+      this.#add("guitar", {
+        ahead: Math.cos(turn) * AT_BELLY.ahead,
+        side: Math.sin(turn) * AT_BELLY.ahead,
+        up: AT_BELLY.up,
+        turn,
+        tip: 0.35 + tip,
+      })
+    },
+    tuba: (_, time) => this.#add("tuba", { ahead: 0, up: 0, turn: rocking(time).turn }),
+    maracas: (_, time) => {
+      for (const each of maracasAt(time)) this.#add("maraca", each)
+    },
+  }
+
+  #add(name: GearModel, at: Offset) {
+    this.prop(name).add(this.#where, at)
+  }
+}
+
+/** The other one of a pair, if it is there too. */
+function partnerOf({ all }: Cast, { toX, toZ }: Walker, key: string) {
+  const other = all.find(({ outing, rest }) => outing?.hangout.key === key && rest?.pose === "volley")
+  return other && { distance: Math.hypot(other.toX - toX, other.toZ - toZ), there: other.rest!.time }
+}

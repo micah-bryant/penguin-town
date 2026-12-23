@@ -7,7 +7,8 @@ from models.petGate import CAP_TOP, PET, POST, REACH, arch
 
 def build(m):
     for side in (-1, 1):
-        with m.at(side * POST, -0.03, CAP_TOP + 0.155 * PET, turn=0 if side > 0 else 180):
+        # On top of its hair and tipped back as its head is, with the bobble on the side away from the way through.
+        with m.at(side * POST, -0.03 + 0.01 * PET, CAP_TOP + 0.238 * PET, turn=0 if side > 0 else 180, tilt=-14 * side):
             santa_hat(m, 0.085 * PET, flop=0.8)
         with m.at(side * POST, -0.18, 0.24):
             light_wreath(m, 0.11)

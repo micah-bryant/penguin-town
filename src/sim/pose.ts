@@ -6,6 +6,7 @@ export type Pose =
   | "wave"
   | "dance"
   | "throw"
+  | "drill"
   | "eat"
   | "drink"
   | "doze"

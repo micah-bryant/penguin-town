@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { SKATEBOARD_HEIGHT } from "../../src/life"
+import { SKATEBOARD_HEIGHT } from "../../src/render/crowd"
 import { seedChance } from "./luck"
 import { seenFrom } from "../../src/sim/shapes"
 import { heightAt, isOnBank, TOWN } from "../../src/sim/town"
@@ -45,7 +45,6 @@ test("a penguin skating up a ramp leans with its board, and stands on top of it"
 })
 
 test("penguins strolling over the Town's terrace are drawn on top of it", () => {
-  seedChance()
   const { penguins, advance } = startLife()
   let [up, sunk] = [0, 0]
   for (let i = 0; i < 300; i++) {
@@ -63,32 +62,31 @@ test("penguins strolling over the Town's terrace are drawn on top of it", () => 
 
 test("penguins have a snowball fight at the Snow Forts, two in each fort", () => {
   const forts = TOWN.find(({ type }) => type === "snowForts")!
-  // From the middle of the forts, to the right and to the front: the red fort's two, then the blue one's.
-  const spots = [
-    [-1.63, 1.74],
-    [-0.71, 2.26],
-    [0.65, -1.01],
-    [1.4, -0.56],
-  ]
-  let draws = 0
-  vi.spyOn(Math, "random").mockImplementation(() => (++draws * 0.618034) % 0.5) // spots fill up before anyone strolls
-  const { penguins, bits, advance } = startLife()
-  let balls = 0
-  for (let i = 0; i < 40; i++) {
-    const at = drawn(penguins).map(({ x, z }) => seenFrom(forts, [x, z]))
-    for (const [right, front] of spots)
-      expect(
-        at.some(([x, z]) => Math.hypot(x - right!, z - front!) < 0.05),
-        `${right}, ${front}`,
-      ).toBe(true)
-    balls = Math.max(
-      balls,
-      bits.flatMap(drawn).filter(({ x, y, z }) => {
-        const [right, front] = seenFrom(forts, [x, z])
-        return y > 0.5 && Math.abs(right) < 1.7 && Math.abs(front) < 2.3
-      }).length,
-    )
-    advance(0.05)
+  // From the middle of the forts, to the right and to the front.
+  const spots = {
+    red: [
+      [-1.63, 1.74],
+      [-0.71, 2.26],
+    ],
+    blue: [
+      [0.65, -1.01],
+      [1.4, -0.56],
+    ],
   }
-  expect(balls).toBeGreaterThan(0)
+  const { penguins, bits, advance } = startLife()
+  /** What has been seen at some time: both of a fort at once, and a snowball in the air between the forts. */
+  const seen = { red: false, blue: false, ball: false }
+  for (let i = 0; i < 3000 && Object.values(seen).includes(false); i++) {
+    const at = drawn(penguins).map(({ x, z }) => seenFrom(forts, [x, z]))
+    for (const fort of ["red", "blue"] as const)
+      seen[fort] ||= spots[fort].every(([right, front]) =>
+        at.some(([x, z]) => Math.hypot(x - right!, z - front!) < 0.05),
+      )
+    seen.ball ||= bits.flatMap(drawn).some(({ x, y, z }) => {
+      const [right, front] = seenFrom(forts, [x, z])
+      return y > 0.5 && Math.abs(right) < 0.4 && Math.abs(front) < 1 // not one thrown at the target on the clock
+    })
+    advance(0.2)
+  }
+  expect(seen).toEqual({ red: true, blue: true, ball: true })
 })

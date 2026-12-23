@@ -46,6 +46,7 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
     const number = met.get(thing.type) ?? 0
     met.set(thing.type, number + 1)
     const keyOf = (visit: number) => `${thing.type}:${visit}${number > 0 ? `:${number}` : ""}`
+    const place = plan.headcount && { name: `${thing.type}:${number}`, headcount: plan.headcount }
     const [door, ...turns] = way?.there ?? []
     const ground = ({ x, z }: Tile): Step => ({ x, y: heightAt(x, z), z })
     const ride = (at: Point): Plan => ({ at, ...plan.ride })
@@ -61,9 +62,9 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
         ...turns.toReversed().map(ground),
         ...(door ? [ground(door)] : []),
       ]
-      const resident = pet && residentOf(pet, plan.hub, plans, toIsland, turns.length)
+      const resident = pet && residentOf(keyOf(i), pet, plan.hub, plans, toIsland, turns.length)
       const left = trace && { kind: trace.kind, place: facing(trace.at, trace.look, toIsland) }
-      hangouts.push({ key: keyOf(i), door, steps, pets: pet !== undefined, pet: resident, trace: left })
+      hangouts.push({ key: keyOf(i), place, door, steps, pets: pet !== undefined, pet: resident, trace: left })
     }
   }
   return hangouts
@@ -96,6 +97,7 @@ function edgeAt(type: ThingType | Play, [x, y]: Point): Point {
  * these plans is step `before`.
  */
 function residentOf(
+  key: string,
   { home, look, meet }: NonNullable<Visit["pet"]>,
   hub: Point,
   plans: Plan[],
@@ -104,6 +106,7 @@ function residentOf(
 ): Resident {
   const isThere = ({ at }: Plan) => at.join() === (meet ?? hub).join()
   return {
+    key,
     home: facing(home, look, toIsland),
     meet: before + plans.findIndex(isThere),
     part: before + plans.findLastIndex(isThere),

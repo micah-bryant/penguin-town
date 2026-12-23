@@ -383,8 +383,8 @@ def build(m):
         m.box(0.44, 0.32, 0.012, GREEN)
     with m.at(2.75, 0.02, LIFT, turn=-35):
         rocking_horse(m)
-    with m.at(2.35, 0.62, LIFT), m.at(scale=1.5):  # a stone pet
-        fluffball(m, "#d9c8cc")
+    with m.at(2.35, 0.62, LIFT), m.at(scale=0.8):  # a stone pet
+        fluffball(m, "#8d9098")
     with m.at(2.85, -0.95, turn=-8):  # an anvil
         m.box(0.4, 0.3, 0.14, STONE_DARK, top=(0.6, 0.7))
         with m.at(z=0.14):

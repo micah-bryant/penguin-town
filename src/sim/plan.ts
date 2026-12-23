@@ -4,15 +4,16 @@ import type { Play, PlaySpot, Thing } from "./layout"
 import type { PetHome, PetStop } from "./pets"
 import type { Pose } from "./pose"
 
-// How what penguins do out on the island is written down, and the small steps it is put together from.
+// How what penguins do, out on the island and in rooms, is written down, and the small steps it is put together from.
 
 /**
- * What a penguin has with it out at a place: a tube to slide on, a chair of the lift to sit in, or a board under its
- * feet. It carries a skateboard while it walks, and puts it down in front of it to sit.
+ * What a penguin has with it: a tube to slide on, a chair of the lift to sit in, a board under its feet, or something in
+ * its flippers. It carries a skateboard while it walks, and puts it down in front of it to sit.
  */
-export type Gear = "tube" | "chair" | "skateboard" | "surfboard"
+export type Gear =
+  "tube" | "chair" | "skateboard" | "surfboard" | "pizza" | "mug" | "jackhammer" | "guitar" | "tuba" | "maracas"
 
-/** In tiles on the island, with the height. */
+/** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {
   x: number
   y: number
@@ -50,10 +51,14 @@ export interface Stay {
   pet?: PetStop[] | undefined
   /** It is out of sight, inside something. */
   hidden?: true | undefined
-  /** For what several do in time with each other: how many seconds behind the walkers' clock it is with its pose. */
+  /** For what several do in time with each other: how many seconds behind the clock of them all it is with its pose. */
   offset?: number | undefined
   /** What it is that the other one of a pair does, by the key of that. */
   partner?: string | undefined
+  /** Where on the table before it its food is, seen from the penguin. */
+  table?: { ahead: number; up: number } | undefined
+  /** Shown above it when it starts. */
+  bubble?: string | undefined
   /** The color of what it eats, reads or digs up. */
   color?: number | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
@@ -72,13 +77,24 @@ export interface Trace {
   age: number
 }
 
-/** One thing to do at an outdoor place, for one penguin at a time. */
+/**
+ * How many penguins are to be somewhere. When there are fewer than `least`, more come as soon as they can walk there; there
+ * are never more than `most`. These are plain numbers, tuned by eye.
+ */
+export type Headcount = readonly [least: number, most: number]
+
+/** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {
-  /** No two are the same. */
+  /** No two that penguins are at meanwhile are the same, but for breaks outside a room. */
   key: string
-  /** The tile it is entered from, or none for a place that can't be walked to, which penguins never leave. */
+  /** The place it is at, and how many penguins are to be there. Left out where that doesn't matter. */
+  place?: { name: string; headcount: Headcount } | undefined
+  /** Outdoors, the tile it is entered from, or none for a place that can't be walked to, which penguins never leave. */
   door?: { x: number; z: number } | undefined
-  /** From the door back to it, ending on it. Without a door, they go round and round. */
+  /**
+   * Outdoors, from the door back to it, ending on it. Without a door, they go round and round. In a room, from where the
+   * penguin is to where it does this.
+   */
   steps: Step[]
   /** Whether a penguin walking its pet may come too. */
   pets: boolean
@@ -89,6 +105,8 @@ export interface Hangout {
 }
 
 export interface Resident {
+  /** Which pet it is. */
+  key: string
   home: PetHome
   /** The steps at which it joins the penguin and leaves it again, both in the same spot. */
   meet: number
@@ -122,6 +140,8 @@ export interface Visit {
 }
 
 export interface PlacePlan {
+  /** How many penguins it is to have, where there is much to do. Any other place is empty at times, and full at others. */
+  headcount?: Headcount
   /**
    * The ways in to `hub`, best first, each by some points. At a building or place, each starts from a door: a point just
    * outside, from which penguins step onto its ground. None for a place that can't be walked to: they are already there.
@@ -137,7 +157,7 @@ export interface PlacePlan {
 /** What there is to do at each type of thing. */
 export type Plans = Partial<Record<ThingType | Play, PlacePlan>>
 
-/** Turns points of a place's plan into points on the island, as the place is turned and placed. */
+/** Turns points of a place's plan into points on the island, given where it stands and how it is turned. */
 export function islandPoints({ x, z, turn }: Thing | PlaySpot, base = 0) {
   const angle = (turn * Math.PI) / 180
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)]

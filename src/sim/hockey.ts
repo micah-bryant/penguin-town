@@ -2,7 +2,7 @@ import type { Thing } from "./layout"
 import { islandPoints, type Point3 } from "./plan"
 import type { Pose } from "./pose"
 import { seenFrom } from "./shapes"
-import type { Walker } from "./walkers"
+import type { Walker } from "./cast"
 
 // The hockey match at the Ice Rink. It is played as it comes: whoever is there chases the puck, passes it and shoots, so
 // that penguins can join in and leave whenever they like. Places are as seen from the middle of the rink, x to the right

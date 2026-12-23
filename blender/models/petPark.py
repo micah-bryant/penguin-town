@@ -3,6 +3,7 @@
 import math
 
 from lib import curve
+from models.pet import flat_picture, likeness
 
 from models import pineTree
 
@@ -36,20 +37,6 @@ def rock(m, r):
         sides=6,
         smooth=False,
     )
-
-
-def small_pet(m, color):
-    """The fluffy pet again, simpler and as big as it is on its walks, for statues."""
-    with m.at(z=0.09):
-        m.ball(0.11, color, scale=(1, 0.95, 0.88), sides=8)
-    for lean in (-55, -18, 18, 55):
-        with m.at(z=0.1, lean=lean), m.at(z=0.07):
-            m.cyl(0.03, 0.08, color, top=0.004, sides=4)
-    for s in (-1, 1):
-        with m.at(s * 0.035, -0.097, 0.11):
-            m.ball(0.03, "#ffffff", scale=(0.9, 0.5, 1.2), sides=5)
-            with m.at(0, -0.018):
-                m.box(0.016, 0.01, 0.024, "#16161c")
 
 
 def grass(m, x, y, rx, ry):
@@ -121,7 +108,7 @@ def slide(m):
         with m.at(x, y):
             post(m, h)
     with m.at(0.37, 0.75, 1.3):
-        small_pet(m, "#8a5ae0")
+        likeness(m, "#ad5fc6")
     path = curve([(0, 0.84, 1.12), (0, 0.45, 0.75), (0.03, 0, 0.35), (0.12, -0.52, 0.13), (0.24, -1.0, 0.14)], 8)
 
     def trough(r, down=0.0):
@@ -192,7 +179,7 @@ def boardwalk(m):
     m.tube([(x1, y1, z1 + 0.25), ((x1 + x2) / 2, (y1 + y2) / 2, z1 + 0.15), (x2, y2, z2 + 0.25)], 0.024, ROPE, sides=4)
     x, y, z = sides[11][0]
     with m.at(x, y, z + RAIL):
-        small_pet(m, "#d070d8")
+        likeness(m, "#ffccff")
 
 
 ROPE_TOP, ROPE_SAG = 1.75, 0.1
@@ -257,15 +244,9 @@ def notice_board(m):
         m.slab([(-0.54, 0), (0.54, 0), (0.54, 0.61), (0.2, 0.68), (0, 0.8), (-0.2, 0.68), (-0.54, 0.61)], 0.08, BARK, back_face=True)
         with m.at(0, -0.087, 0.06):
             m.box(0.92, 0.015, 0.5, "#ecc98a")
-        for x, z, color in ((-0.25, 0.2, "#6ad86a"), (0.03, 0.36, "#5fc0f0"), (0.29, 0.43, "#f07a6a")):
+        for x, z, color in ((-0.25, 0.2, "#33cc00"), (0.03, 0.34, "#33ccff"), (0.29, 0.41, "#ee4444")):
             with m.at(x, -0.098, z):
-                with m.at(tilt=90):
-                    m.cyl(0.105, 0.015, color, sides=9)
-                for s in (-1, 1):
-                    with m.at(s * 0.032, -0.019, 0.0):
-                        m.box(0.029, 0.01, 0.057, "#16161c")
-                    with m.at(s * 0.045, -0.006, 0.08, lean=s * 25):
-                        m.box(0.05, 0.013, 0.073, color, top=(0.2, 1))
+                flat_picture(m, 0.26, color)
 
 
 OPENING, GAP = (-0.3, 2.6), 0.72

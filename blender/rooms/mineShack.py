@@ -5,7 +5,6 @@ import math
 import decor as d
 import furniture as f
 from furniture import D, H, W
-from models.pet import fluffball
 
 ROCK, ROCK_DARK, ROCK_LIGHT = "#4a5878", "#333e5a", "#6a7a9e"
 ICE, SNOW, STONE = "#3c6cc0", "#f2f7ff", "#5d606a"
@@ -141,8 +140,7 @@ def build(m):
             d.lantern(m)
     with m.at(-2.2, 1.12, DECK):  # a gray pet in its bed
         m.ring(0.17, 0.06, "#6a6c74")
-        with m.at(z=0.03), m.at(scale=1.05):
-            fluffball(m, "#4a4c56")
+        m.spot("petHome", z=0.03)
     with m.at(-2.65, 0.75, turn=12):  # first aid
         m.box(0.34, 0.2, 0.24, "#c8323a", bevel=0.02)
         for w, h in ((0.16, 0.05), (0.05, 0.16)):

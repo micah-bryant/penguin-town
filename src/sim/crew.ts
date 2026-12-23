@@ -1,5 +1,5 @@
 import type { Hangout } from "./plan"
-import type { Rest, Walker } from "./walkers"
+import type { Rest, Walker } from "./cast"
 
 /** How long penguins sit in the boat before it leaves, at least, and how long after it is back each gets out. */
 const SETTLING = 1.5

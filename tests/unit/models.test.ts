@@ -4,6 +4,7 @@ import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog
 import { SEA_LEVEL } from "../../src/sim/coast"
 import { type Activity, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
+import { PET_MARKS } from "../../src/sim/visitors"
 
 /** Reads the description at the start of a .glb file. */
 function describeModel(name: string) {
@@ -45,9 +46,8 @@ test.each(THING_TYPES)(
     const highest = inTheSea ? SEA_BOTTOM : 0
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
-    expect(model.triangles).toBeLessThanOrEqual(
-      MANY.has(type) ? 470 : { building: 4400, place: 5500, prop: 1500 }[kind],
-    )
+    const most = MANY.has(type) ? 470 : { building: 4400, place: 5500, prop: 1500 }[kind]
+    expect(model.triangles).toBeLessThanOrEqual(type === "petGate" ? 2200 : most) // with two whole pets on its posts
     for (const material of model.materials) expect(["body", "glow"]).toContain(material)
   },
 )
@@ -151,7 +151,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(triangles).toBeLessThanOrEqual(15_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
-    const places = markedIn(room).filter((place) => !(place in GAMES)) // games are tested above
+    const places = markedIn(room).filter((place) => !(place in GAMES || PET_MARKS.includes(place))) // tested above, and in insideRooms.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat()
     const residents = (["staff", "act"] satisfies Activity[]).filter((each) => places.includes(each))

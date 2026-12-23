@@ -34,8 +34,9 @@ const fixChance = (page: Page) =>
 
 // Christmas costs a little more: glowing lights where some buildings and the pine trees had none, Santa's suit while
 // a Santa is about, and decorations on everything.
+// Close above what is drawn now, to catch growth that nobody meant. Pets are the costliest for their size, at 1,200 each.
 const BUDGETS = [
-  { christmas: "off", calls: 44, triangles: 490_000 },
+  { christmas: "off", calls: 44, triangles: 500_000 },
   { christmas: "on", calls: 50, triangles: 710_000 },
 ]
 

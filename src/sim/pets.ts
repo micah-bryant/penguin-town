@@ -5,12 +5,16 @@ export interface PetStop extends Point3 {
   slide?: number | undefined
 }
 
-/** A pet's own place at the Pet Park, and which way it faces there. */
+/** A pet's own place, and which way it faces there. */
 export interface PetHome extends Point3 {
   heading: number
+  /** How far from there it wanders about, if it does. */
+  roams?: number | undefined
+  /** A round that it goes on now and then, back to its place in the end. */
+  round?: readonly PetStop[] | undefined
 }
 
-/** A pet out with a penguin, or one of those that live at the Pet Park. It never leaps: it goes everywhere itself. */
+/** A pet out with a penguin, or one that lives at a place. It never leaps: it goes everywhere itself. */
 export interface Pet extends Point3 {
   heading: number
   /** Which of the colors it has: a number below PET_COLORS. */
@@ -19,6 +23,8 @@ export interface Pet extends Point3 {
   hops: number
   /** Where it goes next, in order. */
   route: PetStop[]
+  /** For how many seconds it has been playing with its own toy, while it does. */
+  playing?: number | undefined
   /** Where it lives, unless it is a penguin's own. */
   readonly home?: PetHome | undefined
 }
@@ -31,9 +37,20 @@ const HOPS_PER_TILE = 3
 const HOPS_PER_SECOND = 2.2
 /** How many times a second, by chance, a pet waiting at home gives a hop. */
 const HOP_CHANCE = 0.3
+/** And how many times a second it sets off to somewhere near its home, or on its round. */
+const ROAM_CHANCE = 0.35
+const ROUND_CHANCE = 0.2
+
+/** How many times a second a pet on a play floor gets out its toy, if there is room, and for how long it plays. */
+export const TRICK_CHANCE = 0.3
+export const TRICK_SECONDS = 9
+
+/** How far pets on a play floor wander from their own place there, and how many tiles a second they race. */
+export const PLAY_FLOOR = 1.05
+export const RACING = 3.2
 
 /** How many colors of pets there are. */
-export const PET_COLORS = 9
+export const PET_COLORS = 10
 
 export const petAt = ({ x, y, z, heading }: PetHome, color: number, home?: PetHome): Pet => ({
   x,
@@ -99,10 +116,29 @@ export function land(pet: Pet, seconds: number) {
   pet.hops = Math.min(Math.ceil(pet.hops), pet.hops + seconds * HOPS_PER_SECOND)
 }
 
-/** What a pet that lives at the Pet Park does while no penguin is out with it: goes home, and waits there. */
+/** Goes on playing with its toy until it is done with that, if it is at it. Returns whether it was. */
+export function playOn(pet: Pet, seconds: number): boolean {
+  if (pet.playing === undefined) return false
+  pet.playing += seconds
+  if (pet.playing >= TRICK_SECONDS) pet.playing = undefined
+  return true
+}
+
+/** What a pet does while no penguin is out with it: goes home and waits there, wanders about near it, or plays. */
 export function waitAtHome(pet: Pet, seconds: number) {
+  if (playOn(pet, seconds)) return
   if (movePet(pet, seconds)) return
-  turnPet(pet, pet.home!.heading, seconds)
+  const { x, y, z, heading, roams, round } = pet.home!
+  if (roams && Math.random() < ROAM_CHANCE * seconds) {
+    const [angle, far] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * roams]
+    pet.route = [{ x: x + Math.cos(angle) * far, y, z: z + Math.sin(angle) * far }]
+    return
+  }
+  if (round && Math.random() < ROUND_CHANCE * seconds) {
+    pet.route = [...round, { x, y, z }]
+    return
+  }
+  if (!roams) turnPet(pet, heading, seconds) // else it stays as it came
   if (Math.random() < HOP_CHANCE * seconds) hop(pet, seconds)
   else land(pet, seconds)
 }

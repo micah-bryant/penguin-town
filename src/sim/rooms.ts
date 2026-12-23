@@ -1,25 +1,26 @@
 import { catalogEntry, type ThingType } from "./catalog"
+import type { Headcount, Gear } from "./plan"
 import type { Pose } from "./pose"
-
-export type Item = "pizza" | "mug" | "guitar" | "tuba" | "maracas"
 
 interface ActivityEntry {
   seconds: number
   pose: Pose
   /** Shown above the penguin when it starts. */
   bubble?: string
-  /** What it has with it. */
-  item?: Item
+  /** With a pet in its lap. */
+  lap?: true
+  /** What it has with it, which it already carries on the way there. */
+  gear?: Gear
 }
 
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
 const ACTIVITIES = {
   order: { seconds: 4, pose: "stand" },
-  eat: { seconds: 30, pose: "eat", item: "pizza" },
-  drink: { seconds: 20, pose: "drink", item: "mug" },
+  eat: { seconds: 30, pose: "eat", gear: "pizza" },
+  drink: { seconds: 20, pose: "drink", gear: "mug" },
   browse: { seconds: 5, pose: "stand" },
   sit: { seconds: 16, pose: "sit" },
-  read: { seconds: 25, pose: "sit", bubble: "📖" },
+  read: { seconds: 25, pose: "read" },
   game: { seconds: 30, pose: "sit", bubble: "🎲" },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
@@ -30,17 +31,18 @@ const ACTIVITIES = {
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
   sleep: { seconds: 30, pose: "doze", bubble: "💤" },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
+  cuddle: { seconds: 20, pose: "sit", bubble: "❤️", lap: true },
   play: { seconds: 25, pose: "play", bubble: "🎵" },
   drum: { seconds: 30, pose: "play", bubble: "🥁" },
   sing: { seconds: 25, pose: "sway", bubble: "🎤" },
-  guitar: { seconds: 35, pose: "strum", bubble: "🎸", item: "guitar" },
-  tuba: { seconds: 30, pose: "blow", bubble: "🎶", item: "tuba" },
-  maracas: { seconds: 30, pose: "shake", bubble: "🎶", item: "maracas" },
+  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar" },
+  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba" },
+  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas" },
   chat: { seconds: 10, pose: "stand", bubble: "💬" },
   dance: { seconds: 24, pose: "dance", bubble: "🎵" },
   throw: { seconds: 15, pose: "throw" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
-  mine: { seconds: 16, pose: "swing", bubble: "💎" },
+  mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
   ride: { seconds: 20, pose: "pedal", bubble: "💪" },
   run: { seconds: 25, pose: "walk", bubble: "💦" },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
@@ -85,9 +87,13 @@ export const GAMES = {
 
 export type GameName = keyof typeof GAMES
 
-interface RoomEntry {
+export interface RoomEntry {
+  /** How many penguins are in the room, besides those who belong there. */
+  headcount: Headcount
   /** What penguins ask for at the counter. */
   order?: string
+  /** Whoever has been at the counter leaves with a pet. */
+  sellsPets?: true
   /** Each visit follows one of these lists. */
   visits: Activity[][]
   /** The ways to other rooms, and the words on their buttons. The room's model marks each by the other room's name. */
@@ -97,6 +103,7 @@ interface RoomEntry {
 /** What goes on inside each room. Every building has one. */
 export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, RoomEntry> = {
   coffeeShop: {
+    headcount: [9, 15],
     order: "☕",
     doors: [{ to: "bookRoom", label: "Go upstairs" }],
     visits: [
@@ -106,6 +113,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   pizzaParlor: {
+    headcount: [8, 13],
     order: "🍕",
     visits: [
       ["order", "eat"],
@@ -114,6 +122,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   surfShop: {
+    headcount: [5, 9],
     order: "🥤",
     visits: [
       ["order", "drink"],
@@ -121,6 +130,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   giftShop: {
+    headcount: [7, 12],
     order: "🎁",
     visits: [
       ["browse", "browse", "order"],
@@ -129,6 +139,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   sportShop: {
+    headcount: [7, 12],
     order: "🏂",
     visits: [
       ["browse", "order"],
@@ -137,6 +148,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   mineShack: {
+    headcount: [5, 9],
     doors: [{ to: "undergroundPool", label: "Into the cave" }],
     visits: [
       ["mine", "chat", "mine"],
@@ -145,14 +157,18 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   petShop: {
+    headcount: [6, 11],
     order: "🐾",
+    sellsPets: true,
     visits: [
       ["pet", "chat", "pet"],
-      ["browse", "order"],
-      ["pet", "order"],
+      ["browse", "pet", "order"],
+      ["cuddle", "browse"],
+      ["pet", "cuddle", "order"],
     ],
   },
   phoneOffice: {
+    headcount: [6, 10],
     order: "❓",
     doors: [{ to: "commandRoom", label: "A loose panel?" }],
     visits: [
@@ -162,6 +178,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   nightClub: {
+    headcount: [10, 16],
     doors: [
       { to: "danceLounge", label: "Go upstairs" },
       { to: "boilerRoom", label: "A hollow speaker?" },
@@ -173,6 +190,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   hotel: {
+    headcount: [6, 11],
     order: "🔑",
     doors: [
       { to: "spa", label: "Lift to the spa" },
@@ -185,6 +203,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   skiLodge: {
+    headcount: [7, 12],
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
       ["sit", "game"],
@@ -193,11 +212,17 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   mall: {
+    headcount: [7, 13],
     order: "🛍️",
-    visits: [["browse", "browse", "order"], ["browse", "chat", "eat"], ["eat"]],
+    visits: [
+      ["browse", "browse", "order"],
+      ["browse", "chat", "order", "eat"],
+      ["order", "eat"],
+    ],
   },
-  theater: { visits: [["watch"], ["chat", "watch"]] },
+  theater: { headcount: [10, 16], visits: [["watch"], ["chat", "watch"]] },
   igloo: {
+    headcount: [4, 7],
     visits: [
       ["eat", "sit"],
       ["dance", "sleep"],
@@ -205,16 +230,19 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   school: {
+    headcount: [8, 14],
     order: "🍕",
     visits: [["study", "order", "eat"], ["study"], ["chat", "study"]],
   },
   dojo: {
+    headcount: [6, 10],
     visits: [
       ["train", "chat", "sit"],
       ["train", "train"],
     ],
   },
   lighthouse: {
+    headcount: [9, 15],
     doors: [{ to: "beacon", label: "Climb to the beacon" }],
     visits: [
       ["watch"],
@@ -230,6 +258,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   beacon: {
+    headcount: [4, 8],
     doors: [{ to: "lighthouse", label: "Go back down" }],
     visits: [
       ["lookout", "browse"],
@@ -238,6 +267,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   bookRoom: {
+    headcount: [7, 12],
     doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
       ["browse", "read"],
@@ -246,6 +276,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   attic: {
+    headcount: [6, 11],
     doors: [{ to: "skiLodge", label: "Go back down" }],
     visits: [
       ["browse", "game"],
@@ -254,6 +285,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   commandRoom: {
+    headcount: [6, 11],
     doors: [{ to: "phoneOffice", label: "Back to the phones" }],
     visits: [
       ["tinker", "study", "tinker"],
@@ -262,6 +294,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   danceLounge: {
+    headcount: [8, 14],
     doors: [{ to: "nightClub", label: "Go downstairs" }],
     visits: [
       ["arcade", "drink"],
@@ -270,6 +303,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   boilerRoom: {
+    headcount: [4, 8],
     doors: [
       { to: "nightClub", label: "Climb back up" },
       { to: "undergroundPool", label: "To the pool" },
@@ -281,6 +315,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   spa: {
+    headcount: [6, 12],
     doors: [{ to: "hotel", label: "Back to the lobby" }],
     visits: [
       ["run", "sit"],
@@ -290,6 +325,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   rooftop: {
+    headcount: [9, 16],
     order: "🥤",
     doors: [{ to: "hotel", label: "Back to the lobby" }],
     visits: [
@@ -300,6 +336,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   undergroundPool: {
+    headcount: [5, 9],
     doors: [
       { to: "mineShack", label: "To the mine" },
       { to: "boilerRoom", label: "To the boiler room" },

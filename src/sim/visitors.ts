@@ -1,15 +1,10 @@
-import type { Pose } from "./pose"
-import { type Activity, activityEntry } from "./rooms"
-
-/** A position in a room. `y` is the height. */
-export interface Point {
-  x: number
-  y: number
-  z: number
-}
+import { ahead, Cast, keepRight, PET_DISTANCE, pick, standingAt, type Walker } from "./cast"
+import { PET_COLORS, petAt, type PetHome } from "./pets"
+import type { Hangout, Point3, Resident, Stay, Step } from "./plan"
+import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 
 /** Somewhere in a room where a penguin can do one thing. */
-export interface Spot extends Point {
+export interface Spot extends Point3 {
   activity: Activity
   /** The direction to face there. */
   heading: number
@@ -21,158 +16,208 @@ export interface Spot extends Point {
 export interface RoomPlan {
   spots: Spot[]
   /** The line penguins walk along. It starts out of sight, beyond the door. */
-  aisle: Point[]
+  aisle: Point3[]
+  /** Where pets live. */
+  pets: PetHome[]
 }
+
+/** What goes on in a room. */
+type Rules = Pick<RoomEntry, "visits" | "order" | "headcount" | "sellsPets">
+
+/** What a room's model marks for pets: the homes of those that stay there, wander about and race, and the round for that. */
+export const PET_MARKS = ["petHome", "petFloor", "petRacer", "petRound"]
 
 const WALKING_SPEED = 1.7
 /** Seconds a penguin stays away between visits, at most. */
-const LONGEST_BREAK = 12
-
-/** One penguin in a room: on its way, busy at a spot, or waiting outside for its next visit. */
-export class Visitor implements Point {
-  x = 0
-  y = 0
-  z = 0
-  heading = 0
-  /** How far it has walked, for waddling in step with its speed. */
-  walked = 0
-  /** What it is doing now. Undefined while it is on its way, or outside. */
-  activity: Activity | undefined
-  /** Seconds since it started doing that, or set off. */
-  busyFor = 0
-  /** The spot it is at or heading for, which nobody else can use meanwhile. */
-  spot: Spot | undefined
-  /** What it will do after this, first things first. */
-  todo: Activity[] = []
-  /** The corners on its way there. */
-  route: Point[] = []
-  /** Seconds until it comes in again, when it is outside. */
-  away = 0
-
-  get isOutside(): boolean {
-    return !this.activity && this.route.length === 0
-  }
-
-  get pose(): Pose {
-    return this.activity ? activityEntry(this.activity).pose : "walk"
-  }
-
-  /** What it has with it, which it already carries on the way to the spot. */
-  get item() {
-    return this.spot && activityEntry(this.spot.activity).item
-  }
-}
+const LONGEST_BREAK = 25
+/** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
+const TO_TABLE = { ahead: 0.3, up: 0.17 }
+/** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
+const ASIDE = 0.13
+/** How far the targets in the Dance Lounge are from where penguins throw at them. */
+const THROW_DISTANCE = 2.6
 
 /** The penguins in one room. They come in, follow a list of things to do, and leave again. */
-export class Visitors {
-  readonly all: Visitor[] = []
+export class Visitors extends Cast {
   readonly #plan: RoomPlan
-  readonly #visits: readonly Activity[][]
+  readonly #room: Rules
+  /** The spot each is at or heading for, which nobody else can use meanwhile. */
+  readonly #spots = new Map<Walker, Spot>()
+  /** What each will do after this, first things first. */
+  readonly #todo = new Map<Walker, Activity[]>()
 
-  /** The room starts out busy: everyone is already doing something, except one who is just coming in. */
-  constructor(plan: RoomPlan, visits: readonly Activity[][], count: number) {
+  /** The room starts out busy: everyone is already doing something or away, except one who is just coming in. */
+  constructor(plan: RoomPlan, room: Rules) {
+    super()
     this.#plan = plan
-    this.#visits = visits
-    for (const spot of plan.spots)
-      if (activityEntry(spot.activity).seconds === Infinity) this.all.push(settledAt(spot, 0))
-    const newcomer = new Visitor()
-    this.#goOutside(newcomer)
-    newcomer.away = 0
+    this.#room = room
+    const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
+    for (const [i, home] of plan.pets.entries())
+      this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
+    for (const spot of plan.spots) if (activityEntry(spot.activity).seconds === Infinity) this.#settle(spot)
+    const [least, most] = room.headcount
+    const inside = least + Math.floor(Math.random() * (most - least + 1))
+    for (let i = 1; i < most; i++) {
+      if (i >= inside || !this.#start()) this.all.push(this.atStep(this.#away([]), 0, WALKING_SPEED))
+    }
+    const { x, y, z } = plan.aisle[0]!
+    const newcomer = standingAt(x, y, z, 0, WALKING_SPEED)
     this.all.push(newcomer)
-    for (let i = 1; i < count; i++) {
-      const visit = pick(visits)
-      const done = Math.floor(Math.random() * visit.length)
-      const spot = this.#freeSpot(visit[done]!)
-      if (!spot) continue
-      const visitor = settledAt(spot, Math.random() * activityEntry(spot.activity).seconds)
-      visitor.todo = visit.slice(done + 1)
-      this.all.push(visitor)
+    this.#visit(newcomer)
+  }
+
+  /** Puts a new penguin halfway through a visit, if there is a free spot for that. */
+  #start(): boolean {
+    const starts = this.#room.visits.flatMap((visit) =>
+      visit.flatMap((activity, k) => {
+        const spot = this.#freeSpot(activity)
+        return spot ? [{ spot, todo: visit.slice(k + 1) }] : []
+      }),
+    )
+    if (starts.length === 0) return false
+    const { spot, todo } = pick(starts)
+    this.#todo.set(this.#settle(spot), todo)
+    return true
+  }
+
+  override advance(seconds: number) {
+    for (const walker of this.all) keepRight(walker, walker.rest ? 0 : ASIDE, seconds)
+    super.advance(seconds)
+    for (const walker of this.all) if (isAway(walker)) walker.pet = undefined // it comes back without
+  }
+
+  /** Somebody comes in early when it gets too quiet. */
+  protected override everySecond() {
+    const [least, most] = this.#room.headcount
+    const away = this.all.filter(isAway)
+    const breaks = away.map(({ rest }) => rest!)
+    if (most - breaks.length < least) breaks[0]!.seconds = breaks[0]!.time
+  }
+
+  /** Everyone in a room is always out to do something. */
+  protected decide() {}
+
+  /** Goes to the next thing on its list that has a free spot, then on a break, and after that comes for another visit. */
+  protected finish(walker: Walker) {
+    const spot = this.#spots.get(walker)
+    if (!spot) return this.#visit(walker)
+    if (spot.activity === "order" && this.#room.sellsPets) {
+      const { heading } = walker
+      const behind = ahead({ x: walker.toX, y: walker.toY, z: walker.toZ }, heading, -PET_DISTANCE)
+      walker.pet ??= petAt({ ...behind, heading }, Math.floor(Math.random() * PET_COLORS))
     }
+    this.#next(walker)
   }
 
-  advance(seconds: number) {
-    for (const visitor of this.all) {
-      if (visitor.route.length > 0) this.#move(visitor, seconds)
-      else if (visitor.activity) {
-        visitor.busyFor += seconds
-        if (visitor.busyFor >= activityEntry(visitor.activity).seconds) this.#next(visitor)
-      } else {
-        visitor.away -= seconds
-        if (visitor.away > 0) continue
-        visitor.todo = [...pick(this.#visits)]
-        this.#next(visitor)
-      }
+  #visit(walker: Walker) {
+    this.#todo.set(walker, [...pick(this.#room.visits)])
+    this.#next(walker)
+  }
+
+  #next(walker: Walker) {
+    const last = this.#spots.get(walker)
+    const todo = this.#todo.get(walker) ?? []
+    this.#spots.delete(walker)
+    let spot: Spot | undefined
+    while (todo.length > 0 && !spot) {
+      const activity = todo.shift()!
+      spot = this.#freeSpot(activity, last)
+      if (!spot && activity === "order") todo.length = 0 // too long a queue, and nothing to eat without
     }
-  }
-
-  #move(visitor: Visitor, seconds: number) {
-    visitor.busyFor += seconds
-    let left = seconds
-    while (left > 0 && visitor.route.length > 0) {
-      const { x, y, z } = visitor.route[0]!
-      const dx = x - visitor.x
-      const dy = y - visitor.y
-      const dz = z - visitor.z
-      const distance = Math.hypot(dx, dy, dz)
-      const needed = distance / WALKING_SPEED
-      const share = needed <= left ? 1 : left / needed
-      visitor.x += dx * share
-      visitor.y += dy * share
-      visitor.z += dz * share
-      if (dx !== 0 || dz !== 0) visitor.heading = Math.atan2(dx, dz)
-      visitor.walked += distance * share
-      left -= needed
-      if (share === 1) visitor.route.shift()
+    const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
+    if (spot) this.#spots.set(walker, spot)
+    walker.outing = {
+      hangout: spot ? this.#doing(spot, from, last?.activity === "order") : this.#away(this.#along(from)),
+      step: -1,
     }
-    if (visitor.route.length > 0) return
-    if (!visitor.spot) return this.#goOutside(visitor)
-    visitor.activity = visitor.spot.activity
-    visitor.heading = visitor.spot.heading
-    visitor.busyFor = 0
+    this.onward(walker)
   }
 
-  /** Sends it to the next thing on its list that has a free spot, or home when there is none. */
-  #next(visitor: Visitor) {
-    const last = visitor.spot
-    visitor.activity = undefined
-    visitor.spot = undefined
-    visitor.busyFor = 0
-    while (visitor.todo.length > 0 && !visitor.spot) visitor.spot = this.#freeSpot(visitor.todo.shift()!, last)
-    visitor.route = this.#route(visitor, visitor.spot)
+  /** Puts a new penguin at a spot, already busy there. */
+  #settle(spot: Spot): Walker {
+    const hangout = this.#doing(spot)
+    const walker = this.atStep(
+      hangout,
+      hangout.steps.findIndex(({ stay }) => stay),
+      WALKING_SPEED,
+    )
+    this.#spots.set(walker, spot)
+    this.all.push(walker)
+    return walker
   }
 
-  /** The way to a spot, or out of the room. */
-  #route(from: Point, to: Spot | undefined): Point[] {
+  /**
+   * What a penguin does at a spot, with the way there from wherever it is. It carries what it needs all the way, but food
+   * only if it has just got that at the counter; else that is waiting for it.
+   */
+  #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
+    const { x, y, z, heading, scale, activity } = spot
+    const { pose, seconds, gear, lap, bubble } = activityEntry(activity)
+    const stay: Stay = {
+      pose,
+      seconds,
+      heading,
+      bubble: activity === "order" ? this.#room.order : bubble,
+      aim: pose === "throw" ? THROW_DISTANCE : undefined,
+      table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
+    }
+    const here = { x, y, z }
+    const carried = (gear === "pizza" || gear === "mug") && !isFromCounter ? undefined : gear
+    const way: Step[] = (from ? this.#along(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
+    const pet = pose === "pet" || lap ? this.#petNear(spot) : undefined
+    const key = `${activity} ${this.#plan.spots.indexOf(spot)}`
+    if (carried !== gear) way.push(here) // what waits there isn't in its flippers on the last stretch either
+    if (!pet) return { key, steps: [...way, { ...here, gear, stay }], pets: false }
+    // It comes over once the penguin is there, and goes home when that is done.
+    const steps = [...way, here, { ...here, lap, stay }, here]
+    return { key, steps, pets: true, pet: { ...pet, meet: way.length, part: steps.length - 1 } }
+  }
+
+  /** The way out, and a break out of sight. */
+  #away(way: Point3[]): Hangout {
+    const { x, y, z } = this.#plan.aisle[0]!
+    const stay = { pose: "stand", seconds: Math.random() * LONGEST_BREAK, heading: 0, hidden: true } as const
+    return { key: AWAY, steps: [...way, { x, y, z, stay }], pets: false }
+  }
+
+  /** The points of the aisle to go by, from somewhere to a spot, or else to the door. */
+  #along(from: Point3, to?: Point3): Point3[] {
     const { aisle } = this.#plan
     const first = aisle.indexOf(nearest(aisle, from))
     const end = to ? aisle.indexOf(nearest(aisle, to)) : 0
-    const along = first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
-    return to ? [...along, to] : along
-  }
-
-  #goOutside(visitor: Visitor) {
-    const { x, y, z } = this.#plan.aisle[0]!
-    Object.assign(visitor, { x, y, z, away: Math.random() * LONGEST_BREAK })
+    return first <= end ? aisle.slice(first, end + 1) : aisle.slice(end, first + 1).toReversed()
   }
 
   #freeSpot(activity: Activity, not?: Spot): Spot | undefined {
-    const taken = new Set(this.all.map(({ spot }) => spot))
+    const taken = new Set(this.#spots.values())
     const free = this.#plan.spots.filter((spot) => spot.activity === activity && spot !== not && !taken.has(spot))
     return free.length > 0 ? pick(free) : undefined
   }
+
+  /** The pet that lives nearest to a spot and that nobody else is out to play with, if possible one that isn't busy with its toy. */
+  #petNear(spot: Spot): Pick<Resident, "key" | "home"> | undefined {
+    const wanted = new Set(this.all.map(({ outing }) => outing?.hangout.pet?.key))
+    const all = [...this.residents].flatMap(([key, { home, playing }]) =>
+      home && !home.round && !wanted.has(key) ? [{ key, home, isPlaying: playing !== undefined }] : [],
+    )
+    if (all.length === 0) return undefined
+    const idle = all.filter(({ isPlaying }) => !isPlaying)
+    const free = idle.length > 0 ? idle : all
+    const home = nearest(
+      free.map((pet) => pet.home),
+      spot,
+    )
+    return free.find((pet) => pet.home === home)
+  }
 }
 
-function settledAt(spot: Spot, busyFor: number): Visitor {
-  const { x, y, z, heading, activity } = spot
-  return Object.assign(new Visitor(), { x, y, z, heading, activity, spot, busyFor })
-}
+/** What a penguin on a break is doing. */
+export const AWAY = "away"
 
-function pick<T>(list: readonly T[]): T {
-  return list[Math.floor(Math.random() * list.length)]!
-}
+const isAway = ({ rest, outing }: Walker) => rest !== undefined && outing!.hangout.key === AWAY
 
 /** Height counts three times, so that a place on the same floor is chosen over one right above or below. */
-function nearest<T extends Point>(places: readonly T[], { x, y, z }: Point): T {
-  const distance = (place: Point) => Math.hypot(place.x - x, (place.y - y) * 3, place.z - z)
+function nearest<T extends Point3>(places: readonly T[], { x, y, z }: Point3): T {
+  const distance = (place: Point3) => Math.hypot(place.x - x, (place.y - y) * 3, place.z - z)
   return places.reduce((best, place) => (distance(place) < distance(best) ? place : best))
 }

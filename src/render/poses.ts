@@ -274,6 +274,13 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = stance.rightForward = 0.7 + strike * 1.5
     stance.leftOut = stance.rightOut = -0.3
   },
+  /** Leaning on a jackhammer, which shakes it all over. */
+  drill(time, stance) {
+    stance.bow = 0.22
+    stance.lift = Math.abs(Math.sin(time * 22)) * 0.012
+    stance.leftForward = stance.rightForward = 0.95
+    stance.leftOut = stance.rightOut = -0.12
+  },
   pedal(time, stance) {
     const push = Math.sin(time * 8)
     stance.bow = 0.2

@@ -3,7 +3,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CHRISTMAS } from "../christmas"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
-import type { Point, RoomPlan } from "../sim/visitors"
+import { type PetStop, PLAY_FLOOR, RACING } from "../sim/pets"
+import type { Point3 } from "../sim/plan"
+import type { RoomPlan } from "../sim/visitors"
 
 /** The parts of the penguin that move. Santa's suit is in parts too, which move with the body and the flippers. */
 const LIMB_NAMES = [
@@ -141,22 +143,22 @@ export async function loadPenguin(): Promise<Limb[]> {
 
 export interface Room {
   model: Model
-  /** The places the model marks for penguins. */
+  /** The places the model marks for penguins and pets. */
   plan: RoomPlan
   /** Where the ways to other rooms are, for the player. */
-  doors: Partial<Record<RoomName, Point>>
+  doors: Partial<Record<RoomName, Point3>>
   /** The doorway that penguins come in by. */
-  entrance: Point
+  entrance: Point3
   /** What the player can tap to play a game, such as a table or an arcade machine. */
-  games: (Point & { game: GameName })[]
+  games: (Point3 & { game: GameName })[]
 }
 
 /** How high the middle of a doorway is. */
 const DOORWAY_MIDDLE = 0.8
 
 /** The aisle starts out of sight outside, and its second and third points are on either side of the doorway. */
-export function entranceOf({ aisle }: Pick<RoomPlan, "aisle">): Point {
-  const [, outside, inside] = aisle as [Point, Point, Point]
+export function entranceOf({ aisle }: Pick<RoomPlan, "aisle">): Point3 {
+  const [, outside, inside] = aisle as [Point3, Point3, Point3]
   return { x: (outside.x + inside.x) / 2, y: inside.y + DOORWAY_MIDDLE, z: (outside.z + inside.z) / 2 }
 }
 
@@ -164,7 +166,9 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const scene = await loadScene(`rooms/${room}`)
   const doors: Room["doors"] = {}
   const games: Room["games"] = []
-  const plan: RoomPlan = { spots: [], aisle: [] }
+  const plan: RoomPlan = { spots: [], aisle: [], pets: [] }
+  /** The round that some pets race along, such as through the tube in the Pet Shop. */
+  const round: PetStop[] = []
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
     const [, kind, to] = name.match(/^([a-zA-Z]+)(?:_([a-zA-Z]+))?-\d+$/) ?? []
@@ -175,14 +179,13 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
-      plan.spots.push({
-        x,
-        y,
-        z,
-        heading: Math.atan2(forward.x, forward.z),
-        scale: scale.x,
-        activity: kind as Activity,
-      })
+      const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
+      if (kind === "petHome") plan.pets.push(place)
+      else if (kind === "petFloor") plan.pets.push({ ...place, roams: PLAY_FLOOR })
+      else if (kind === "petRacer") plan.pets.push({ ...place, round })
+      else if (kind === "petRound")
+        round.push({ x, y, z, slide: y > 0.1 ? RACING : undefined }) // hops over the floor
+      else plan.spots.push({ ...place, scale: scale.x, activity: kind as Activity })
     }
   }
   return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }

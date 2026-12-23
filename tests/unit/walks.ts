@@ -119,12 +119,15 @@ export const straightFrom =
     return nearest && [nearest]
   }
 
-/** Everything there is to do at some things that stand alone. */
+/** The same thing to do, however many penguins are at its place. */
+export const anyNumber = (hangout: Hangout): Hangout => ({ ...hangout, place: undefined })
+
+/** Everything there is to do at some things that stand alone, however many penguins are there. */
 export const doingAt = (...things: (Thing | PlaySpot)[]) =>
   hangoutsAt(
     things,
     straightFrom(() => true),
-  )
+  ).map(anyNumber)
 
 /** The steps a penguin goes along, ending where it began if it never leaves; the door's tile, outside, is left off. */
 export const pathOf = ({ steps, door }: Hangout) => (door ? steps.slice(0, -1) : [...steps, steps[0]!])

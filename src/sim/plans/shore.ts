@@ -103,6 +103,7 @@ export const SHORE: Plans = {
   // Sitting around the campfire, lying in the sun, surfing, sitting at the deck's table or on its edge, and standing by
   // the surfboards.
   cove: {
+    headcount: [4, 8],
     ways: [{ door: [-1.5, 3.5], via: [[-1.6, 2.9, COVE.path], [-1.6, 1.8, COVE.path], ...UP_THE_BEACH.toReversed()] }],
     hub: [-0.3, -0.3, COVE.beach],
     visits: [
@@ -174,6 +175,7 @@ export const SHORE: Plans = {
   // Sitting on the end of the pier, going out in the speedboat and on the tube behind it, looking out over the water, and
   // resting on the shore.
   dock: {
+    headcount: [4, 8],
     ways: [
       {
         door: [0.5, 3.5],
@@ -244,6 +246,7 @@ export const SHORE: Plans = {
   },
   // Over the walkway and up the steps to sit in rows before the Dojo, stand at its door, or look at the water.
   dojoIsle: {
+    headcount: [3, 6],
     ways: [
       {
         door: [0, -6.7],

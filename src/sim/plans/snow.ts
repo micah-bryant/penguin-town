@@ -210,6 +210,7 @@ const TARGET: Point = [2.42, 1.7, 1.12]
 export const SNOW: Plans = {
   // A snowball fight between the red fort in front and the blue one behind, and someone aiming at the clock's target.
   snowForts: {
+    headcount: [3, 5],
     ways: [{ door: [0, -3.5], via: [] }],
     hub: [0.3, -2.72],
     visits: [
@@ -222,6 +223,7 @@ export const SNOW: Plans = {
   },
   // In through the open gate at the front to play hockey, three to each goal, or to watch from beside it.
   iceRink: {
+    headcount: [4, 7],
     ways: [{ door: [-0.5, -3], via: [[-0.5, -2.32]] }],
     hub: [0, -2.32],
     visits: [
@@ -239,6 +241,7 @@ export const SNOW: Plans = {
   },
   // Up the chairlift, a while at the top, and down a run on a tube, as in the sled race.
   sledMountain: {
+    headcount: [2, 3],
     ways: [{ door: [3, -4], via: [] }],
     hub: [2.75, -3.1],
     visits: [

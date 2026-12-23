@@ -2,7 +2,7 @@ import * as THREE from "three"
 import type { Model } from "./assets"
 import { hasRoom, send } from "./instances"
 import type { Place } from "./penguins"
-import { type Offset, snowballAt } from "./poses"
+import type { Offset } from "./poses"
 
 export const SLICES = 6
 const matrix = new THREE.Matrix4()
@@ -49,58 +49,66 @@ export class PropLayer {
   }
 }
 
-export function createSnowballs(most: number): PropLayer {
-  const material = new THREE.MeshLambertMaterial({ color: 0xf4f9ff })
-  return new PropLayer({ geometry: new THREE.SphereGeometry(0.05, 10, 8), materials: [material] }, most)
-}
-
-/** The colors of pets, like those on the posts at the Pet Park. */
-const PET_COLORS = [0x3f8fe0, 0xe8485a, 0x3fae4a, 0xf2c62f, 0x8a5ae0, 0xf08a35, 0xee78b8, 0x33343c, 0xf2f4f8].map(
+/** The colors of pets, as in the original: blue, red, green, yellow, purple, orange, pink, black, white and brown. */
+const FURS = [0x33ccff, 0xee4444, 0x33cc00, 0xffff00, 0xad5fc6, 0xfe9900, 0xffccff, 0x666666, 0xffffee, 0x72491d].map(
   (color) => new THREE.Color(color),
 )
+/** Those with a face of their own: the black ones are grumpy, and the orange ones have two big teeth. */
+const FACES = { petGrumpy: 7, petToothy: 5 }
 
-/** Pets, each with fur of its own color. The fur is a part of the model without colors, and the face the rest of it. */
+/** The pet, whose fur has no colors in the model, and the faces that some have instead of its own. */
+export type PetModels = Record<"pet" | keyof typeof FACES, Model>
+
+/** Pets, each with fur of its own color, and the face that goes with that. */
 export class PetLayer {
-  readonly #parts: PropLayer[]
+  readonly #fur: PropLayer
+  readonly #face: PropLayer
+  readonly #faces = new Map<number, PropLayer>()
 
-  constructor({ geometry, materials }: Model, most: number) {
-    this.#parts = geometry.groups.map(({ start, count, materialIndex }) => {
-      const part = new THREE.BufferGeometry().setIndex(geometry.index)
-      for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute)
-      part.setDrawRange(start, count)
-      return new PropLayer({ geometry: part, materials: [materials[materialIndex!]!] }, most)
-    })
-    for (const { mesh } of this.#parts) if (hasFur(mesh)) mesh.setColorAt(0, PET_COLORS[0]!) // makes room for the colors
+  constructor(models: PetModels, most: number) {
+    const parts = partsOf(models.pet, most)
+    this.#fur = parts.find(({ mesh }) => !(mesh.material as THREE.Material).vertexColors)!
+    this.#face = parts.find((part) => part !== this.#fur)!
+    this.#fur.mesh.setColorAt(0, FURS[0]!) // makes room for the colors
+    for (const [name, color] of Object.entries(FACES) as [keyof typeof FACES, number][])
+      this.#faces.set(color, new PropLayer(models[name], most))
+    // A face lies close on the fur, whose shadow is enough for both.
+    for (const { mesh } of [this.#face, ...this.#faces.values()]) mesh.castShadow = false
+  }
+
+  get #all(): PropLayer[] {
+    return [this.#fur, this.#face, ...this.#faces.values()]
   }
 
   get meshes(): THREE.InstancedMesh[] {
-    return this.#parts.map(({ mesh }) => mesh)
+    return this.#all.map(({ mesh }) => mesh)
   }
 
   clear() {
-    for (const part of this.#parts) part.clear()
+    for (const part of this.#all) part.clear()
   }
 
   /** `color` is the number of one of the colors. */
   add(place: Place, at: Offset, color: number) {
-    for (const part of this.#parts) {
-      if (part.mesh.instanceColor) part.mesh.setColorAt(part.mesh.count, PET_COLORS[color % PET_COLORS.length]!)
-      part.add(place, at)
-    }
+    const kind = color % FURS.length
+    this.#fur.mesh.setColorAt(this.#fur.mesh.count, FURS[kind]!)
+    this.#fur.add(place, at)
+    ;(this.#faces.get(kind) ?? this.#face).add(place, at)
   }
 
   show() {
-    for (const part of this.#parts) part.show()
+    for (const part of this.#all) part.show()
   }
 }
 
-const hasFur = ({ material }: THREE.InstancedMesh) => !(material as THREE.Material).vertexColors
-
-/** Adds the ball of a penguin that has been throwing for `time` seconds at something `distance` away. */
-export function addSnowball(balls: PropLayer, thrower: Place, time: number, distance: number) {
-  const ball = snowballAt(time, distance)
-  if (ball) balls.add(thrower, ball)
-}
+/** A layer for each part of a model that has a material of its own. */
+const partsOf = ({ geometry, materials }: Model, most: number) =>
+  geometry.groups.map(({ start, count, materialIndex }) => {
+    const part = new THREE.BufferGeometry().setIndex(geometry.index)
+    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute)
+    part.setDrawRange(start, count)
+    return new PropLayer({ geometry: part, materials: [materials[materialIndex!]!] }, most)
+  })
 
 /** Adds a pizza, from `eaten` 0 for a whole one to 1 for none left. */
 export function addPizza(slices: PropLayer, eater: Place, { ahead, up }: Offset, eaten: number) {

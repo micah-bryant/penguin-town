@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { expect, test } from "vitest"
 import { THING_TYPES } from "../../src/sim/catalog"
 import { GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
+import { PET_MARKS } from "../../src/sim/visitors"
 import { readGlb, edgePointsOf } from "./glb"
 import { type At, alongTheWay, atTheMiddle, dist, hangoutsByEveryWay, inTheWay, pathOf, shown, STEP } from "./walks"
 
@@ -45,7 +46,7 @@ test.each(ROOMS_DECORATED)("penguins in the %s never walk or stand in its Christ
   const spotsAt: [At, string][] = []
   const ways: [At, At, string][] = aisle.slice(0, -1).map((a, i) => [a, aisle[i + 1]!, `aisle ${i} to ${i + 1}`])
   for (const [kind, all] of Object.entries(spots)) {
-    if (kind in GAMES) continue // nobody stands in a game
+    if (kind in GAMES || PET_MARKS.includes(kind)) continue // no penguin stands there
     for (const [i, spot] of all.entries()) {
       spotsAt.push([spot, `${kind} ${i}`])
       ways.push([nearest(aisle, spot), spot, `to ${kind} ${i}`]) // from the nearest point of the aisle

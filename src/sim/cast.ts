@@ -1,0 +1,318 @@
+import { hop, land, movePet, type Pet, petAt, PET_COLORS, playOn, turnPet, waitAtHome, TRICK_CHANCE } from "./pets"
+import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
+import { type Pose, RALLY } from "./pose"
+
+/** A penguin on its way somewhere or busy, on the island or in a room. */
+export interface Walker {
+  /** Where it is leaving: a tile, or somewhere at an outdoor place or in a room, with the height there. */
+  fromX: number
+  fromZ: number
+  fromY: number
+  /** Where it is going; the same place while it rests. */
+  toX: number
+  toZ: number
+  toY: number
+  /**
+   * Which way the surface it rides faces where it is leaving and where it is going, straight up unless riding a ramp or
+   * a slope. It leans from one to the other on the way.
+   */
+  fromNormal: Direction
+  toNormal: Direction
+  /** How far that is: 1 for a step to the next tile. */
+  length: number
+  /** How far it has gone, 0 to 1. */
+  progress: number
+  /** Tiles walked in all, which keeps its waddle in step from one stretch to the next. */
+  walked: number
+  /** The direction it faces. */
+  heading: number
+  /** How far it has stepped aside from the line it walks along, to let others pass. */
+  asideX: number
+  asideZ: number
+  /** What it stopped to do, if anything. */
+  rest?: Rest | undefined
+  /** Tiles per second, when walking. */
+  readonly speed: number
+  /** The pet with it, if any, which trots along behind: its own, or one that lives there. */
+  pet?: Pet | undefined
+  /** What it is out to do, and which step of that it is on: -1 while still on the way there. */
+  outing?: { hangout: Hangout; step: number } | undefined
+}
+
+export interface Rest {
+  pose: Pose
+  /** Seconds since it started, and how long it lasts. */
+  time: number
+  seconds: number
+  /** How far away what it throws a snowball at is. */
+  distance: number
+  /** How high above its feet the snowball hits, when the place it is at says so. */
+  hitUp?: number | undefined
+}
+
+/** How far behind a penguin its pet stays, in tiles. */
+export const PET_DISTANCE = 0.36
+/** How far around a pet others have to be for it to get out its toy. */
+const PLAY_ROOM = 0.6
+/** Where a pet sits in a penguin's lap: how far in front of its middle, and how high; and how fast it gets there. */
+const LAP = { ahead: 0.2, up: 0.08, speed: 3 }
+/** How long what a penguin leaves in the snow stays there, in seconds, and how long of that it takes to melt. */
+export const TRACE = { lasts: 50, melts: 3 }
+
+/** Something that several penguins do together, such as a ride in the boat or a match. */
+export interface Together {
+  /** Goes on for some seconds, before anyone moves. */
+  advance(seconds: number, all: readonly Walker[]): void
+}
+
+/**
+ * Penguins that each do one thing after another, step by step, with their pets and what they leave behind. What they do
+ * next is up to whoever extends this: `decide` is asked each time a penguin has nothing to do.
+ */
+export abstract class Cast {
+  all: Walker[] = []
+  /** The pets that live there. Outdoors, each has the key of the thing to do that it waits for. */
+  readonly residents = new Map<string, Pet>()
+  /** What has been left in the snow, by the key of what was done there. */
+  readonly traces = new Map<string, Trace>()
+  /** Seconds gone by, for what several penguins do in time with each other. */
+  clock = 0
+  protected together: Together[] = []
+
+  /**
+   * Says where a penguin goes next that has just got to a tile, while it strolls or is on its way to something. The step it
+   * came by led so far ahead along X and Z.
+   */
+  protected abstract decide(walker: Walker, aheadX: number, aheadZ: number): void
+  /** A penguin is through with all steps of what it was out to do. */
+  protected abstract finish(walker: Walker): void
+
+  /** What there is to see to now and then. */
+  protected everySecond() {}
+
+  advance(seconds: number) {
+    if (Math.floor(this.clock) !== Math.floor(this.clock + seconds)) this.everySecond()
+    this.clock += seconds
+    for (const each of this.together) each.advance(seconds, this.all)
+    this.#melt(seconds)
+    const out = new Set(this.all.map(({ pet }) => pet))
+    const called = new Set(this.all.map(({ outing }) => outing?.hangout.pet?.key))
+    for (const [key, pet] of this.residents) {
+      if (out.has(pet)) continue
+      waitAtHome(pet, seconds)
+      if (pet.home!.roams && !called.has(key) && Math.random() < TRICK_CHANCE * seconds && this.#hasRoomToPlay(pet))
+        pet.playing = 0
+    }
+    for (const walker of this.all) {
+      this.#advance(walker, seconds)
+      if (walker.pet) this.#bringPet(walker, walker.pet, seconds)
+    }
+  }
+
+  /** The pets of these things to do come to live there. */
+  protected house(hangouts: readonly Hangout[]) {
+    for (const { pet } of hangouts)
+      if (pet) this.residents.set(pet.key, petAt(pet.home, this.residents.size % PET_COLORS, pet.home))
+  }
+
+  /** Whether a pet has stopped somewhere with nobody near. */
+  #hasRoomToPlay(pet: Pet): boolean {
+    const isNear = (x: number, z: number) => Math.hypot(x - pet.x, z - pet.z) < PLAY_ROOM
+    return (
+      pet.route.length === 0 &&
+      pet.playing === undefined &&
+      ![...this.residents.values()].some((other) => other !== pet && isNear(other.x, other.z)) &&
+      !this.all.some(({ toX, toZ }) => isNear(toX, toZ))
+    )
+  }
+
+  /** What was left in the snow goes in the end, once nobody is at it. */
+  #melt(seconds: number) {
+    if (this.traces.size === 0) return
+    const busy = new Set(this.all.map(({ outing }) => outing && outing.step >= 0 && outing.hangout.key))
+    for (const [key, trace] of this.traces) {
+      if (busy.has(key)) continue
+      trace.age += seconds
+      if (trace.age > TRACE.lasts) this.traces.delete(key)
+    }
+  }
+
+  #advance(walker: Walker, seconds: number) {
+    if (walker.rest) {
+      walker.rest.time += seconds
+      if (walker.rest.time < walker.rest.seconds) return
+      walker.rest = undefined
+      if (walker.outing && walker.outing.step >= 0) this.onward(walker)
+      return
+    }
+    const step = currentStep(walker)
+    const distance = (step?.speed ?? walker.speed) * seconds
+    walker.progress += distance / walker.length
+    walker.walked += distance
+    if (walker.progress >= 1) this.#arrive(walker)
+  }
+
+  #arrive(walker: Walker) {
+    const { toX: x, toZ: z } = walker
+    const aheadX = x - walker.fromX
+    const aheadZ = z - walker.fromZ
+    walker.fromX = x
+    walker.fromZ = z
+    walker.fromY = walker.toY
+    walker.fromNormal = walker.toNormal
+    walker.progress = 0
+    const { outing } = walker
+    if (!outing || outing.step < 0) return this.decide(walker, aheadX, aheadZ)
+    const { stay, mark } = currentStep(walker)!
+    this.#meetOrPart(walker, outing)
+    const { key, trace } = outing.hangout
+    if (trace && mark !== undefined) this.traces.set(key, { ...trace, stage: mark, age: 0 })
+    if (!stay) return this.onward(walker)
+    walker.heading = stay.heading
+    walker.rest = { pose: stay.pose, time: 0, seconds: stay.seconds, distance: stay.aim ?? 0, hitUp: stay.aimUp }
+    if (stay.partner !== undefined) walker.rest.seconds = this.#untilOtherHits(stay)
+    if (stay.pet) walker.pet?.route.push(...stay.pet)
+  }
+
+  /** Fills in where a penguin is right now. */
+  locate({ fromX, fromY, fromZ, toX, toY, toZ, progress, asideX, asideZ }: Walker, at: Point3) {
+    at.x = fromX + (toX - fromX) * progress + asideX
+    at.y = fromY + (toY - fromY) * progress
+    at.z = fromZ + (toZ - fromZ) * progress + asideZ
+  }
+
+  /** Goes on to the next step of what it is out to do. */
+  protected onward(walker: Walker) {
+    const outing = walker.outing!
+    const step = outing.hangout.steps[outing.step + 1]
+    if (!step) return this.finish(walker)
+    outing.step++
+    const dx = step.x - walker.fromX
+    const dz = step.z - walker.fromZ
+    const isLeaving = dx !== 0 || dz !== 0
+    // Its pet comes the same way, round corners and over steps, though not when it is on its way into its lap.
+    if (isLeaving && !step.lap) walker.pet?.route.push({ x: walker.fromX, y: walker.fromY, z: walker.fromZ })
+    walker.toX = step.x
+    walker.toZ = step.z
+    walker.toY = step.y
+    walker.toNormal = step.normal ?? UP
+    walker.length = Math.max(0.01, Math.hypot(dx, step.y - walker.fromY, dz))
+    if (isLeaving) walker.heading = Math.atan2(dx, dz)
+  }
+
+  /**
+   * Moves the pet: into the lap or along the way it has of its own at this step, or else after the penguin as if on a
+   * leash. On open snow that cuts corners; at a place it goes the way the penguin went.
+   */
+  #bringPet(walker: Walker, pet: Pet, seconds: number) {
+    if (playOn(pet, seconds)) return // it comes once it is done
+    const { heading, rest } = walker
+    const at = { x: 0, y: 0, z: 0 }
+    this.locate(walker, at)
+    const step = currentStep(walker)
+    if (step?.lap) {
+      if (rest || step.gait) movePet(pet, seconds, { ...inLap(at, heading), slide: LAP.speed })
+      return turnPet(pet, heading, seconds)
+    }
+    const moved = rest && step?.stay?.pet ? movePet(pet, seconds) : movePet(pet, seconds, at, PET_DISTANCE)
+    const isPlaying = rest?.pose === "pet"
+    if (isPlaying) walker.heading = headingTo(at, pet)
+    if (moved) return
+    turnPet(pet, headingTo(pet, at), seconds)
+    if (isPlaying) hop(pet, seconds)
+    else land(pet, seconds)
+  }
+
+  /**
+   * How long a penguin stays in a rally: about as long as planned, but until the other one hits the ball, which nobody
+   * misses then.
+   */
+  #untilOtherHits({ seconds, offset = 0 }: Stay): number {
+    const since = (this.clock + seconds - offset - RALLY / 2) % RALLY
+    return seconds + RALLY - ((since + RALLY) % RALLY)
+  }
+
+  /** Where the pet that lives by what it is doing joins it, unless it brought its own, and where that goes home. */
+  #meetOrPart(walker: Walker, { hangout: { steps, pet: resident }, step }: { hangout: Hangout; step: number }) {
+    if (step === resident?.meet && !walker.pet) {
+      walker.pet = this.residents.get(resident.key)!
+      const here = { x: walker.fromX, y: walker.fromY, z: walker.fromZ }
+      // Up into a lap it goes from in front of that, and not through the penguin.
+      const next = steps[step + 1]
+      walker.pet.route = [next?.lap && next.stay ? ahead(here, next.stay.heading, PET_DISTANCE) : here]
+    } else if (step === resident?.part && walker.pet?.home) {
+      walker.pet.route = [walker.pet.home]
+      walker.pet = undefined
+    }
+  }
+
+  /** A new penguin, already busy at one step of an outing. */
+  protected atStep(hangout: Hangout, index: number, speed: number): Walker {
+    const { x, y, z, stay, lap } = hangout.steps[index]!
+    const rest: Rest = {
+      pose: stay!.pose,
+      time: stay!.seconds === Infinity ? 0 : Math.random() * stay!.seconds,
+      seconds: stay!.seconds,
+      distance: stay!.aim ?? 0,
+      hitUp: stay!.aimUp,
+    }
+    if (stay!.partner !== undefined) rest.seconds = rest.time + this.#untilOtherHits(stay!)
+    const walker = { ...standingAt(x, y, z, stay!.heading, speed), rest, outing: { hangout, step: index } }
+    // What it would have made there by then.
+    const stage = hangout.steps.slice(0, index + 1).findLast(({ mark }) => mark !== undefined)?.mark
+    if (hangout.trace && stage) this.traces.set(hangout.key, { ...hangout.trace, stage, age: 0 })
+    const pet = hangout.pet && this.residents.get(hangout.pet.key)
+    if (!pet) return walker
+    // With its pet where that has got to by then.
+    const place = lap
+      ? inLap({ x, y, z }, stay!.heading)
+      : (stay!.pet?.at(-1) ?? ahead({ x, y, z }, stay!.heading, PET_DISTANCE))
+    Object.assign(pet, { x: place.x, y: place.y, z: place.z })
+    return { ...walker, pet }
+  }
+}
+
+/** Straight up, for a penguin on level ground. */
+const UP: Direction = { x: 0, y: 1, z: 0 }
+
+/** So far in front of a penguin, or behind it if less than 0. */
+export const ahead = ({ x, y, z }: Point3, heading: number, distance: number): Point3 => ({
+  x: x + Math.sin(heading) * distance,
+  y,
+  z: z + Math.cos(heading) * distance,
+})
+
+/** Where a pet sits in the lap of a penguin. */
+function inLap(penguin: Point3, heading: number): Point3 {
+  const { x, y, z } = ahead(penguin, heading, LAP.ahead)
+  return { x, y: y + LAP.up, z }
+}
+
+const headingTo = (from: Point3, to: Point3) => Math.atan2(to.x - from.x, to.z - from.z)
+
+/** A new penguin, before it moves. */
+export function standingAt(x: number, y: number, z: number, heading: number, speed: number): Walker {
+  const at = { fromX: x, fromZ: z, fromY: y, toX: x, toZ: z, toY: y, fromNormal: UP, toNormal: UP }
+  return { ...at, length: 1, progress: 0, walked: 0, heading, asideX: 0, asideZ: 0, speed }
+}
+
+/** The step of an outing that a penguin is on, if it is out at a place. */
+export function currentStep({ outing }: Walker): Step | undefined {
+  return outing && outing.hangout.steps[outing.step]
+}
+
+export function pick<T>(list: readonly T[]): T {
+  return list[Math.floor(Math.random() * list.length)]!
+}
+
+/** How fast penguins step aside. */
+const SIDEWAYS = 0.5
+
+/** Moves a penguin toward so far to the right of the line it walks along. */
+export function keepRight(walker: Walker, far: number, seconds: number) {
+  const [toX, toZ] = [-Math.cos(walker.heading) * far - walker.asideX, Math.sin(walker.heading) * far - walker.asideZ]
+  const left = Math.hypot(toX, toZ)
+  const share = left > 0 ? Math.min(1, (SIDEWAYS * seconds) / left) : 0
+  walker.asideX += toX * share
+  walker.asideZ += toZ * share
+}

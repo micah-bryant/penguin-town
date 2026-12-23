@@ -1,34 +1,20 @@
 import * as THREE from "three"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
-import { PenguinLayer } from "./render/penguins"
-import { maracasAt, rocking } from "./render/poses"
-import { addPizza, addSnowball, createSnowballs, PropLayer, SLICES } from "./render/props"
+import { CrowdLayer } from "./render/crowd"
 import { createView, LONGEST_STEP, START_VIEW, type View } from "./render/scene"
-import {
-  activityEntry,
-  type GameName,
-  GAMES,
-  hasFrontDoor,
-  type Item,
-  type RoomName,
-  ROOMS,
-  roomTitle,
-} from "./sim/rooms"
-import { type Point, type Visitor, Visitors } from "./sim/visitors"
+import { currentStep, type Walker } from "./sim/cast"
+import type { Point3 } from "./sim/plan"
+import { type GameName, GAMES, hasFrontDoor, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
+import { Visitors } from "./sim/visitors"
 import { createRoomDialog } from "./ui/roomDialog"
 
-const MOST_PENGUINS = 40
-/** This share of a room's spots is taken by visitors. */
-const CROWD = 0.85
+export const MOST_PENGUINS = 40
 const BUBBLE_SECONDS = 3
 const BUBBLE_HEIGHT = 0.62
-/** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
-const TO_TABLE = { ahead: 0.36, up: 0.17 }
-/** Where a penguin has its food or instrument, seen from the penguin. */
-const IN_FLIPPER = { ahead: 0.19, up: 0.17 }
-const AT_BELLY = { ahead: 0.22, up: 0.18 }
-/** How far the targets in the Dance Lounge are from where penguins throw at them. */
-const THROW_DISTANCE = 2.6
+/** Room for this many balls, sticks and boxes each, more than are ever drawn at once in a room. */
+const MOST_BITS = 300
+/** More pets than live in any room and are bought there at once. */
+export const MOST_PETS = 40
 /** How far from its middle a doorway can be tapped, in the room's units. */
 const DOORWAY_REACH = 0.7
 /** How far the player can look around, which is as far as the largest room goes. */
@@ -38,32 +24,9 @@ const ROOM_SHADOWS = { left: -9.75, right: 9.75, bottom: -9.75, top: 9.75, sharp
 
 interface Stage {
   view: View
-  penguins: PenguinLayer
-  props: Record<Item | "snowball", PropLayer>
-  /** The penguins and everything they hold. */
-  layers: readonly (PenguinLayer | PropLayer)[]
+  /** The penguins and everything they have with them, and the pets. */
+  crowd: CrowdLayer
 }
-
-const DRAW_ITEM: Record<Item, (layer: PropLayer, visitor: Visitor) => void> = {
-  pizza(layer, visitor) {
-    const { activity, busyFor, spot } = visitor
-    if (!activity) return addPizza(layer, visitor, IN_FLIPPER, 0)
-    const table = { ahead: TO_TABLE.ahead * spot!.scale, up: TO_TABLE.up * spot!.scale }
-    addPizza(layer, visitor, table, busyFor / activityEntry(activity).seconds)
-  },
-  mug: (layer, visitor) => layer.add(visitor, IN_FLIPPER),
-  guitar(layer, visitor) {
-    const { turn, tip } = rocking(playedFor(visitor))
-    layer.add({ ...visitor, heading: visitor.heading + turn }, { ...AT_BELLY, tip: 0.35 + tip })
-  },
-  tuba: (layer, visitor) => layer.add(visitor, { ahead: 0, up: 0, turn: rocking(playedFor(visitor)).turn }),
-  maracas(layer, visitor) {
-    for (const each of maracasAt(playedFor(visitor))) layer.add(visitor, each)
-  },
-}
-
-/** Seconds it has been playing. 0 while it carries its instrument to or from the stage, so that doesn't sway yet. */
-const playedFor = ({ activity, busyFor }: Visitor) => (activity ? busyFor : 0)
 
 /**
  * Far enough back to see the whole room. The first distance suits wide screens, the second fits the room's width on
@@ -118,7 +81,7 @@ export function createVisits(
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
-    const models = await loadModels(["pizzaSlice", "mug", "guitar", "tuba", "maraca"])
+    const models = await loadModels(["pet", "petGrumpy", "petToothy", "pizzaSlice", "mug", "guitar", "tuba", "maraca"])
     if (stage) return stage // made by an earlier visit that ended before this arrived
     const view = createView(dialog.canvas, {
       reach: REACH,
@@ -127,23 +90,9 @@ export function createVisits(
       sideways: 50,
       keys: dialog.keys,
     })
-    const penguins = new PenguinLayer(penguin, MOST_PENGUINS)
-    const props = {
-      pizza: new PropLayer(models.pizzaSlice, MOST_PENGUINS * SLICES),
-      mug: new PropLayer(models.mug, MOST_PENGUINS),
-      guitar: new PropLayer(models.guitar, MOST_PENGUINS),
-      tuba: new PropLayer(models.tuba, MOST_PENGUINS),
-      maracas: new PropLayer(models.maraca, MOST_PENGUINS * 2),
-      snowball: createSnowballs(MOST_PENGUINS),
-    }
-    view.scene.add(penguins.group, ...Object.values(props).map(({ mesh }) => mesh))
-    return (stage = { view, penguins, props, layers: [penguins, ...Object.values(props)] })
-  }
-
-  function drawProps({ props }: Stage, visitor: Visitor) {
-    const { activity, busyFor, item } = visitor
-    if (item) DRAW_ITEM[item](props[item], visitor)
-    if (activity === "throw") addSnowball(props.snowball, visitor, busyFor, THROW_DISTANCE)
+    const crowd = new CrowdLayer(penguin, models, { penguins: MOST_PENGUINS, pets: MOST_PETS, bits: MOST_BITS })
+    view.scene.add(crowd.group)
+    return (stage = { view, crowd })
   }
 
   const point = new THREE.Vector3()
@@ -155,16 +104,17 @@ export function createVisits(
     return point.set(((1 + point.x) / 2) * width, ((1 - point.y) / 2) * height, 0)
   }
 
-  function drawBubble(on: Stage, i: number, visitor: Visitor, order: string | undefined) {
-    const { activity, busyFor, x, y, z } = visitor
-    const text = activity && (activity === "order" ? order : activityEntry(activity).bubble)
-    if (!text || busyFor > BUBBLE_SECONDS) return dialog.showBubble(i, undefined)
-    const place = onPage(on, x, y + BUBBLE_HEIGHT, z)
-    dialog.showBubble(i, text, place.x, place.y)
+  const head = { x: 0, y: 0, z: 0 }
+  function drawBubble(on: Stage, i: number, visitors: Visitors, walker: Walker) {
+    const text = walker.rest && walker.rest.time <= BUBBLE_SECONDS && currentStep(walker)?.stay?.bubble
+    if (!text) return dialog.showBubble(i, undefined)
+    visitors.locate(walker, head)
+    const { x, y } = onPage(on, head.x, head.y + BUBBLE_HEIGHT, head.z)
+    dialog.showBubble(i, text, x, y)
   }
 
   const sideways = new THREE.Vector3()
-  function drawDoor(on: Stage, i: number, { x, y, z }: Point) {
+  function drawDoor(on: Stage, i: number, { x, y, z }: Point3) {
     sideways.setFromMatrixColumn(on.view.camera.matrixWorld, 0).multiplyScalar(DOORWAY_REACH)
     const edge = onPage(on, x + sideways.x, y + sideways.y, z + sideways.z).x
     const { x: left, y: top } = onPage(on, x, y, z)
@@ -174,7 +124,7 @@ export function createVisits(
   const sight = new THREE.Matrix4()
   /** What the doors were last placed for: how the camera saw the room, and the page. They only move when that changes. */
   const placedFor = { sight: new THREE.Matrix4(), page: undefined as object | undefined }
-  function drawDoors(on: Stage, places: readonly Point[]) {
+  function drawDoors(on: Stage, places: readonly Point3[]) {
     const { camera } = on.view
     const page = dialog.pageSize()
     sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -184,18 +134,12 @@ export function createVisits(
     for (const [i, place] of places.entries()) drawDoor(on, i, place)
   }
 
-  function draw(on: Stage, visitors: Visitors, order: string | undefined, seconds: number) {
-    const { penguins, layers } = on
-    for (const layer of layers) layer.clear()
-    for (const [i, visitor] of visitors.all.entries()) {
-      const { pose, walked, busyFor, activity } = visitor
-      if (!visitor.isOutside) {
-        penguins.place(i, visitor, pose, activity || pose !== "walk" ? busyFor : walked, seconds)
-        drawProps(on, visitor)
-      }
-      drawBubble(on, i, visitor, order)
-    }
-    for (const layer of layers) layer.show()
+  function draw(on: Stage, visitors: Visitors, seconds: number) {
+    const { crowd } = on
+    crowd.clear()
+    crowd.draw(visitors, seconds)
+    crowd.show()
+    for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }
 
   /** Takes away the room and everybody in it. */
@@ -204,8 +148,8 @@ export function createVisits(
     if (!stage || !room) return
     stage.view.scene.remove(room)
     room = undefined
-    stage.penguins.forget()
-    for (const layer of stage.layers) layer.clear()
+    stage.crowd.forget()
+    stage.crowd.clear()
   }
 
   // A phone that is turned needs another distance.
@@ -217,7 +161,7 @@ export function createVisits(
   async function show(name: RoomName) {
     const thisVisit = ++visit
     dialog.showStatus("Opening the door…")
-    const { visits, order, doors = [] } = ROOMS[name]!
+    const entry = ROOMS[name]!
     try {
       const loading = kept?.name === name ? kept.room : loadRoom(name)
       const [arrived, ready] = await Promise.all([loading, stage ?? setStage()])
@@ -231,7 +175,7 @@ export function createVisits(
       // The front door of a building leads outside. The way into any other room is one of its doors already.
       const isAtFrontDoor = hasFrontDoor(name)
       const ways = [
-        ...doors.map(({ to, label }) => ({ label, go: () => void show(to), at: doorways[to]! })),
+        ...(entry.doors ?? []).map(({ to, label }) => ({ label, go: () => void show(to), at: doorways[to]! })),
         ...(isAtFrontDoor ? [{ label: "Go outside", go: dialog.close, at: entrance }] : []),
         ...games.map(({ game, ...at }) => ({
           label: `Play ${GAMES[game]}`,
@@ -245,13 +189,13 @@ export function createVisits(
       room = new THREE.Mesh(model.geometry, model.materials)
       room.castShadow = room.receiveShadow = true
       view.scene.add(room)
-      const visitors = new Visitors(plan, visits, Math.ceil(plan.spots.length * CROWD))
+      const visitors = new Visitors(plan, entry)
       lookAtRoom(view, room, dialog.canvas)
       dialog.showStatus("")
       view.start((seconds) => {
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
-        draw(ready, visitors, order, step)
+        draw(ready, visitors, step)
         drawDoors(ready, places)
       })
     } catch (error) {

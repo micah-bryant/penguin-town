@@ -1,6 +1,11 @@
-import { expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { currentStep, type Walker } from "../../src/sim/cast"
 import { type Activity, activityEntry } from "../../src/sim/rooms"
-import { type RoomPlan, type Visitor, Visitors } from "../../src/sim/visitors"
+import { AWAY, type RoomPlan, Visitors } from "../../src/sim/visitors"
+import { seedChance } from "./luck"
+
+beforeEach(seedChance)
+afterEach(() => void vi.restoreAllMocks())
 
 const spot = (activity: Activity, x: number, z: number) => ({ activity, x, y: 0, z, heading: 1, scale: 1 })
 
@@ -12,7 +17,12 @@ const room: RoomPlan = {
     { x: 0, y: 0, z: 3 },
   ],
   spots: [spot("staff", -2, 0), spot("order", -1, 0), spot("eat", 1, 0), spot("eat", 1, 1), spot("sing", 0, 6)],
+  pets: [],
 }
+
+/** A room with so many guests all the time, or as many as fit. */
+const opened = (visits: Activity[][], guests: number, plan = room) =>
+  new Visitors(plan, { visits, headcount: [guests, guests] })
 
 /** Runs the room in small steps and calls `look` after each. */
 function watch(visitors: Visitors, seconds: number, look: () => void) {
@@ -22,49 +32,135 @@ function watch(visitors: Visitors, seconds: number, look: () => void) {
   }
 }
 
-/** What one penguin does during a visit, in order, with the item it carries on the way to each. */
-function follow(visits: Activity[][], seconds: number): string[] {
-  const visitors = new Visitors(room, visits, 1)
-  const guest = visitors.all.find(({ activity }) => activity !== "staff")!
-  const diary: string[] = []
-  const note = (entry: string) => {
-    if (diary.at(-1) !== entry) diary.push(entry)
-  }
-  watch(visitors, seconds, () => {
-    if (guest.isOutside) note("outside")
-    else note(guest.activity ?? `walks${guest.item ? ` with ${guest.item}` : ""}`)
-  })
-  return diary
-}
+/** What a penguin is busy with, if it isn't on its way. */
+const busyWith = ({ rest, outing }: Walker) => rest && outing!.hangout.key.split(" ")[0]
+
+const isStaff = (walker: Walker) => busyWith(walker) === "staff"
 
 test("a guest walks in, orders, carries a pizza to a table, eats it and leaves", () => {
-  const visit = ["walks", "order", "walks with pizza", "eat", "walks", "outside"]
-  expect(follow([["order", "eat"]], 60).slice(0, visit.length)).toEqual(visit)
+  const visitors = opened([["order", "eat"]], 1)
+  const guest = visitors.all.find((walker) => !isStaff(walker))!
+  const diary: string[] = []
+  watch(visitors, 60, () => {
+    const gear = currentStep(guest)?.gear
+    const entry = busyWith(guest) ?? `walks${gear ? ` with ${gear}` : ""}`
+    if (diary.at(-1) !== entry) diary.push(entry)
+  })
+  const visit = ["walks", "order", "walks with pizza", "eat", "walks", AWAY]
+  expect(diary.slice(0, visit.length)).toEqual(visit)
+})
+
+test("a guest that hasn't been at the counter carries no food to its table, not even on the last stretch", () => {
+  const visitors = opened([["eat"]], 1)
+  const guest = visitors.all.find((walker) => !isStaff(walker))!
+  const seen = new Set<string>()
+  watch(visitors, 120, () => {
+    const isWalking = guest.toX !== guest.fromX || guest.toZ !== guest.fromZ
+    if (guest.rest || isWalking) seen.add(`${busyWith(guest) ?? "walks"} ${currentStep(guest)?.gear}`)
+  })
+  expect(seen).toEqual(new Set(["walks undefined", "eat pizza", `${AWAY} undefined`]))
+})
+
+test("guests who meet in the aisle keep to the right, and stand in the middle of their spots", () => {
+  const visitors = opened([["order", "eat"]], 3)
+  const [walking, resting]: [number[], number[]] = [[], []]
+  watch(visitors, 200, () => {
+    for (const { rest, asideX, asideZ } of visitors.all)
+      if (!rest) walking.push(Math.hypot(asideX, asideZ))
+      else if (rest.time > 1) resting.push(Math.hypot(asideX, asideZ))
+  })
+  expect(Math.max(...walking)).toBeCloseTo(0.13)
+  expect(Math.max(...resting)).toBeCloseTo(0)
+})
+
+test("nobody eats who couldn't order, and nobody orders again who has already eaten", () => {
+  const visitors = opened([["order", "eat"]], 5)
+  const diaries = new Map<Walker, string[]>()
+  watch(visitors, 400, () => {
+    for (const guest of visitors.all.filter((walker) => !isStaff(walker))) {
+      const diary = diaries.get(guest) ?? []
+      diaries.set(guest, diary)
+      const entry = busyWith(guest)
+      if (entry && diary.at(-1) !== entry) diary.push(entry)
+    }
+  })
+  const visits = [...diaries.values()].flatMap((diary) =>
+    diary
+      .join(" ")
+      .split(AWAY)
+      .slice(1, -1)
+      .map((visit) => visit.trim()),
+  )
+  expect(new Set(visits)).toEqual(new Set(["order eat", "order"]))
+  // Those who were there from the start only had the rest of their visit before them.
+  for (const [first, second] of diaries.values()) expect(`${first} ${second}`).not.toBe("eat order")
 })
 
 test("no two penguins use the same spot, and things without a free spot are skipped", () => {
-  const visitors = new Visitors(room, [["order", "eat"], ["eat", "order"], ["sing"]], 12)
-  const eaten = new Set<Visitor>()
+  const visitors = opened([["order", "eat"], ["eat", "order"], ["sing"]], 12)
+  const eaten = new Set<Walker>()
   watch(visitors, 300, () => {
-    const spots = visitors.all.flatMap(({ spot: taken }) => taken ?? [])
-    expect(new Set(spots).size).toBe(spots.length)
-    for (const visitor of visitors.all) if (visitor.activity === "eat") eaten.add(visitor)
+    const busy = visitors.all.filter((walker) => walker.rest && busyWith(walker) !== AWAY)
+    expect(new Set(busy.map(({ toX, toZ }) => `${toX},${toZ}`)).size).toBe(busy.length)
+    for (const walker of busy) if (busyWith(walker) === "eat") eaten.add(walker)
   })
   expect(eaten.size).toBeGreaterThan(2) // more than there are tables, so they take turns
 })
 
 test("staff stay where they are", () => {
-  const visitors = new Visitors(room, [["order"]], 3)
-  const staff = visitors.all.filter(({ activity }) => activity === "staff")
+  const visitors = opened([["order"]], 3)
+  const staff = visitors.all.filter(isStaff)
   expect(staff).toHaveLength(1)
-  watch(visitors, 120, () => expect(staff[0]).toMatchObject({ activity: "staff", x: -2, z: 0 }))
+  watch(visitors, 120, () => {
+    expect(isStaff(staff[0]!)).toBe(true)
+    expect(staff[0]).toMatchObject({ toX: -2, toZ: 0 })
+  })
 })
 
 test("a room is busy from the start, with one guest just coming in", () => {
-  const { all } = new Visitors(room, [["eat"]], 3)
-  expect(all.filter(({ activity }) => activity === "eat")).toHaveLength(2)
-  expect(all.filter(({ isOutside }) => isOutside)).toHaveLength(1)
-  for (const { busyFor } of all) expect(busyFor).toBeLessThan(activityEntry("eat").seconds)
+  const { all } = opened([["eat"]], 3)
+  const eating = all.filter((walker) => busyWith(walker) === "eat")
+  expect(eating).toHaveLength(2)
+  for (const { rest } of eating) expect(rest!.time).toBeLessThan(activityEntry("eat").seconds)
+  expect(all.filter(({ rest }) => !rest)).toHaveLength(1)
+})
+
+test("there are never fewer guests in a room for long than it says, nor ever more, and some come and go", () => {
+  const plan = { ...room, spots: Array.from({ length: 12 }, (_, i) => spot("chat", 2 + (i % 4), Math.floor(i / 4))) }
+  const visitors = new Visitors(plan, { visits: [["chat"], ["chat", "chat"]], headcount: [6, 9] })
+  const counts: number[] = []
+  watch(visitors, 600, () => counts.push(visitors.all.filter((walker) => busyWith(walker) !== AWAY).length))
+  expect(Math.max(...counts)).toBe(9)
+  expect(counts.filter((count) => count < 6).length / counts.length).toBeLessThan(0.08)
+  expect(new Set(counts).size).toBeGreaterThan(3)
+})
+
+test("a room starts with any number of guests that it is to have", () => {
+  const plan = { ...room, spots: Array.from({ length: 12 }, (_, i) => spot("chat", i, 1)) }
+  const counts = Array.from({ length: 60 }, () => {
+    const { all } = new Visitors(plan, { visits: [["chat"]], headcount: [4, 7] })
+    return all.filter((walker) => busyWith(walker) !== AWAY).length
+  })
+  expect(new Set(counts)).toEqual(new Set([4, 5, 6, 7]))
+})
+
+test("whoever looks at two things goes from one place to another, and is out of sight once it has left", () => {
+  const plan = { ...room, spots: [1, 2, 3].map((x) => spot("browse", x, 1)) }
+  const visitors = opened([["browse", "browse"]], 1, plan)
+  const guest = visitors.all[0]!
+  const visits: number[][] = [[]]
+  const isHidden = new Set<boolean | undefined>()
+  watch(visitors, 200, () => {
+    if (!guest.rest) return
+    const visit = visits.at(-1)!
+    if (busyWith(guest) === AWAY) {
+      isHidden.add(currentStep(guest)!.stay!.hidden)
+      if (visit.length > 0) visits.push([])
+    } else if (visit.at(-1) !== guest.toX) visit.push(guest.toX)
+  })
+  expect(visits.length).toBeGreaterThan(3)
+  for (const visit of visits.slice(0, -1)) expect(visit).toHaveLength(2)
+  expect([...isHidden]).toEqual([true])
 })
 
 test("guests take the stairs, instead of a shortcut through the air to the floor above", () => {
@@ -76,12 +172,86 @@ test("guests take the stairs, instead of a shortcut through the air to the floor
       { x: 0, y: 2, z: 3 },
     ],
     spots: [spot("sing", 4, 0), { ...spot("lookout", 0, 0.5), y: 2 }], // a stage, and a balcony right above the door
+    pets: [],
   }
-  const visitors = new Visitors(plan, [["lookout", "sing"]], 1)
+  const visitors = opened([["lookout", "sing"]], 1, plan)
   const guest = visitors.all[0]!
   const offTheStairs = new Set<number>()
+  const at = { x: 0, y: 0, z: 0 }
   watch(visitors, 120, () => {
-    if (guest.x < 7.9) offTheStairs.add(guest.y)
+    visitors.locate(guest, at)
+    if (at.x < 7.8) offTheStairs.add(at.y)
   })
   expect([...offTheStairs].toSorted()).toEqual([0, 2]) // only ever at the height of a floor
 })
+
+/** Two pets at home beside each other, and one place to do something with one. */
+const petRoom = (activity: Activity, others: ReturnType<typeof spot>[] = []): RoomPlan => ({
+  ...room,
+  spots: [spot(activity, 1.5, 1), ...others],
+  pets: [0, 1].map((i) => ({ x: 2 + i, y: 0, z: 2, heading: 0 })),
+})
+
+/** How far the two pets are from their homes. */
+const strayed = ({ residents }: Visitors) => [...residents.values()].map(({ x, z }, i) => Math.hypot(x - 2 - i, z - 2))
+
+test.each(["pet", "cuddle"] as const)(
+  "to %s, a guest has the nearest pet come over, which goes home after that",
+  (what) => {
+    const visitors = new Visitors(petRoom(what), { visits: [[what]], headcount: [0, 1] })
+    const guest = visitors.all[0]!
+    const [near] = visitors.residents.values()
+    /** How far from the guest the pet is while they are together, and from home while the guest has long been away. */
+    const [together, apart]: [number[], number[]] = [[], []]
+    const others: number[] = []
+    const height = new Set<number>()
+    watch(visitors, 150, () => {
+      const { rest, pet, toX, toZ } = guest
+      if (pet && rest && rest.time > 2) {
+        together.push(Math.hypot(near!.x - toX, near!.z - toZ))
+        height.add(Number(near!.y.toFixed(2)))
+      }
+      if (!pet && rest && rest.time > 5) apart.push(strayed(visitors)[0]!)
+      others.push(strayed(visitors)[1]!)
+    })
+    expect(together.length).toBeGreaterThan(100)
+    expect(Math.max(...together)).toBeLessThan(0.5)
+    expect([...height]).toEqual([what === "cuddle" ? 0.08 : 0]) // in its lap, or on the floor
+    expect(apart.length).toBeGreaterThan(20)
+    expect(Math.max(...apart)).toBeLessThan(0.01)
+    expect(Math.max(...others)).toBeLessThan(0.01)
+  },
+)
+
+test("two guests never play with the same pet, nor any with one that races", () => {
+  const plan = petRoom("pet", [spot("pet", 2, 1), spot("pet", 2.5, 1)])
+  const racing = { x: 2, y: 0, z: 1.2, heading: 0, round: [] }
+  const visitors = new Visitors({ ...plan, pets: [racing, ...plan.pets] }, { visits: [["pet"]], headcount: [3, 3] })
+  const [racer] = visitors.residents.values()
+  let most = 0
+  watch(visitors, 200, () => {
+    const pets = visitors.all.flatMap(({ pet }) => pet ?? [])
+    expect(new Set(pets).size).toBe(pets.length)
+    expect(pets).not.toContain(racer)
+    most = Math.max(most, pets.length)
+  })
+  expect(most).toBe(2) // the third is left without one
+})
+
+test.each([
+  [true, "walks with a pet"],
+  [undefined, "walks alone"],
+] as const)(
+  "after the counter of a shop that sells pets (%s), a guest %s, and it comes back alone",
+  (sellsPets, after) => {
+    const plan = petRoom("order")
+    const visitors = new Visitors(plan, { visits: [["order"]], headcount: [0, 1], sellsPets })
+    const guest = visitors.all[0]!
+    const seen: string[] = []
+    watch(visitors, 120, () => {
+      const entry = `${busyWith(guest) ?? "walks"} ${guest.pet ? "with a pet" : "alone"}`
+      if (seen.at(-1) !== entry) seen.push(entry)
+    })
+    expect(seen.slice(0, 5)).toEqual(["walks alone", "order alone", after, `${AWAY} alone`, "walks alone"])
+  },
+)

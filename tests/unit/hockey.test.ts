@@ -4,11 +4,12 @@ import { BLADE, GOAL } from "../../src/sim/hockey"
 import { hangoutsAt } from "../../src/sim/outdoors"
 import { seenFrom } from "../../src/sim/shapes"
 import { TOWN, wayTo } from "../../src/sim/town"
-import { currentStep, type Walker, Walkers } from "../../src/sim/walkers"
+import { currentStep, type Walker } from "../../src/sim/cast"
+import { Walkers } from "../../src/sim/walkers"
 import { edgePointsOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, startLife } from "./stage"
-import { alongTheWay, STEP, straightFrom } from "./walks"
+import { alongTheWay, anyNumber, STEP, straightFrom } from "./walks"
 
 // The hockey match at the Ice Rink.
 
@@ -21,7 +22,7 @@ afterEach(() => {
 
 const FRAME = 1 / 30
 const RINK = TOWN.find(({ type }) => type === "iceRink")!
-const hangouts = hangoutsAt([RINK], wayTo)
+const hangouts = hangoutsAt([RINK], wayTo).map(anyNumber)
 const isHockey = ({ steps }: (typeof hangouts)[number]) => steps.some(({ stay }) => stay?.shoots)
 const PLACES = hangouts.filter(isHockey)
 
@@ -235,8 +236,6 @@ test("the match is played on a rink that is turned as well", () => {
 
 test("the puck and the sticks are drawn, on a still picture too", () => {
   for (const isStill of [false, true]) {
-    let draws = 0
-    vi.spyOn(Math, "random").mockImplementation(() => (++draws * 0.618034) % 0.5) // spots fill up before anyone strolls
     const { bits, advance } = startLife(undefined, isStill)
     const onIce = () =>
       bits.flatMap(drawn).filter(({ x, z }) => {
@@ -245,7 +244,8 @@ test("the puck and the sticks are drawn, on a still picture too", () => {
       })
     advance(0.1)
     expect(onIce().filter(({ y }) => y < 0.07).length).toBeGreaterThanOrEqual(1)
-    expect(onIce().length).toBeGreaterThanOrEqual(1 + 3 * 6) // each stick is of three pieces
+    // At least four are at the rink from the start, one of whom may only watch. Each stick is of three pieces.
+    expect(onIce().length).toBeGreaterThanOrEqual(1 + 3 * 3)
   }
 })
 

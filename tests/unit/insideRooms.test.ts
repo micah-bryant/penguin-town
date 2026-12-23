@@ -1,0 +1,248 @@
+import { readFileSync } from "node:fs"
+import * as THREE from "three"
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
+import { type Limb, loadRoom } from "../../src/render/assets"
+import { CrowdLayer } from "../../src/render/crowd"
+import { currentStep, type Walker } from "../../src/sim/cast"
+import { Bits } from "../../src/render/held"
+import { addTrick } from "../../src/render/tricks"
+import { type Pet, PET_COLORS } from "../../src/sim/pets"
+import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
+import { AWAY, type RoomPlan, Visitors } from "../../src/sim/visitors"
+import { seedChance } from "./luck"
+import { drawn, model } from "./stage"
+
+vi.mock("../../src/christmas", () => ({ CHRISTMAS: false })) // which reads the page's address
+
+// What goes on in the rooms as they are, with the places their models mark, and what is drawn of it.
+
+beforeEach(() => {
+  seedChance()
+  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(async function (this: GLTFLoader, address) {
+    return this.parseAsync(new Uint8Array(readFileSync(`.${address.replace("/penguin-town", "")}`)).buffer, "")
+  })
+})
+afterEach(() => void vi.restoreAllMocks())
+
+const STEP = 0.1
+
+/** Goes on for some seconds, with something to look at after each step. */
+function watch(visitors: Visitors, seconds: number, look: () => void) {
+  for (let time = 0; time < seconds; time += STEP) {
+    visitors.advance(STEP)
+    look()
+  }
+}
+
+const isAway = ({ rest, outing }: Walker) => rest !== undefined && outing!.hangout.key === AWAY
+
+test.each(Object.keys(ROOMS) as RoomName[])("the %s has places for as many guests as it says", async (name) => {
+  const { plan } = await loadRoom(name)
+  const visitors = new Visitors(plan, ROOMS[name]!)
+  const staff = plan.spots.filter(({ activity }) => activityEntry(activity).seconds === Infinity).length
+  const [least, most] = ROOMS[name]!.headcount
+  expect(least).toBeLessThan(most) // so that they can come and go
+  // There is room to draw them all, each with a pet.
+  expect(most + staff).toBeLessThanOrEqual(MOST_PENGUINS)
+  expect(most + plan.pets.length).toBeLessThanOrEqual(MOST_PETS)
+  const counts: number[] = []
+  watch(visitors, 300, () => counts.push(visitors.all.filter((walker) => !isAway(walker)).length - staff))
+  expect(Math.max(...counts)).toBeLessThanOrEqual(most)
+  expect(counts.filter((count) => count < least).length / counts.length).toBeLessThan(0.05)
+})
+
+/** A layer to draw a room's penguins with, in which pets are boxes and every other model is an empty shape. */
+function layer() {
+  const box = {
+    geometry: new THREE.BoxGeometry(), // whose sides are its parts
+    materials: Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial()),
+  }
+  const { geometry, materials } = model()
+  const body: Limb = { name: "penguin", joint: new THREE.Vector3(), geometry, material: materials[0]! }
+  const gear = { pizzaSlice: model(), mug: model(), guitar: model(), tuba: model(), maraca: model() }
+  const crowd = new CrowdLayer(
+    [body],
+    { ...gear, pet: box, petGrumpy: model(), petToothy: model() },
+    { penguins: MOST_PENGUINS, pets: MOST_PETS, bits: 100 },
+  )
+  const pets = (crowd.group.children as THREE.InstancedMesh[]).find(
+    (mesh) => mesh.geometry.index === box.geometry.index,
+  )!
+  return {
+    crowd,
+    pets,
+    draw(visitors: Visitors) {
+      crowd.clear()
+      crowd.draw(visitors, STEP)
+      crowd.show()
+    },
+  }
+}
+
+/** A long way from the counter by the door to a single place to do something, in a room that is larger than its script made it. */
+const single = (activity: Activity): RoomPlan => ({
+  aisle: [
+    { x: 0, y: 0, z: -8 },
+    { x: 0, y: 0, z: 0 },
+  ],
+  spots: [
+    { activity: "order", x: 0.5, y: 0, z: -7.5, heading: 0, scale: 1.5 },
+    { activity, x: 1, y: 0, z: 0, heading: 0, scale: 1.5 },
+  ],
+  pets: [],
+})
+
+/** A guest that does one thing, and how to see what is drawn of something on its first visit, seen from the guest. */
+function guestAt(activity: Activity) {
+  const visitors = new Visitors(single(activity), { visits: [["order", activity]], headcount: [0, 1] })
+  const guest = visitors.all[0]!
+  const { crowd, draw } = layer()
+  const at = { x: 0, y: 0, z: 0 }
+  /** What is drawn on the way there and while it is busy, picture by picture. */
+  function see(meshes: THREE.InstancedMesh[]) {
+    const [onItsWay, busy]: [THREE.Vector3[][], THREE.Vector3[][]] = [[], []]
+    while (!guest.outing!.hangout.key.startsWith(activity)) visitors.advance(STEP)
+    while (!isAway(guest) && busy.length < 1000) {
+      draw(visitors)
+      visitors.locate(guest, at)
+      const seen = meshes.flatMap(drawn).map((point) => point.sub(at as THREE.Vector3))
+      if (guest.rest) busy.push(seen)
+      else if (busy.length === 0) onItsWay.push(seen)
+      else if (seen.length > 0) throw new Error("it still has it on the way out")
+      visitors.advance(STEP)
+    }
+    return { onItsWay, busy }
+  }
+  return { crowd, see }
+}
+
+test.each([
+  ["guitar", "guitar", 1],
+  ["tuba", "tuba", 1],
+  ["maracas", "maraca", 2],
+] as const)("whoever plays the %s has it all the way there and while playing", (activity, prop, count) => {
+  const { crowd, see } = guestAt(activity)
+  const { onItsWay, busy } = see([crowd.prop(prop).mesh])
+  expect(onItsWay.length).toBeGreaterThan(20)
+  expect(busy.length).toBeGreaterThan(200)
+  for (const seen of [...onItsWay, ...busy]) {
+    expect(seen).toHaveLength(count)
+    for (const each of seen) expect(each.length()).toBeLessThan(0.5)
+  }
+})
+
+test("a mug is carried to the table, and is then the one in the drinker's flippers", () => {
+  const [{ crowd, see }, other] = [guestAt("drink"), guestAt("drink")]
+  const counts = ({ onItsWay, busy }: ReturnType<typeof see>) =>
+    // For the first picture it still stands outside the door.
+    [onItsWay.slice(1), busy].map((pictures) => new Set(pictures.map(({ length }) => length > 0)))
+  expect(counts(see([crowd.prop("mug").mesh]))).toEqual([new Set([true]), new Set([false])])
+  expect(counts(other.see(other.crowd.bits.meshes))).toEqual([new Set([false]), new Set([true])])
+})
+
+test("a pizza is carried whole, and gets less on the table, which is as far away as the room is large", () => {
+  const { crowd, see } = guestAt("eat")
+  const { onItsWay, busy } = see([crowd.prop("pizzaSlice").mesh])
+  for (const slices of onItsWay) expect(slices).toHaveLength(6)
+  const left = busy.map(({ length }) => length)
+  expect(left).toEqual(left.toSorted((a, b) => b - a))
+  expect([left[0], left.at(-1)]).toEqual([6, 1])
+  for (const { x, y, z } of busy.flat()) {
+    expect(x).toBeCloseTo(0)
+    expect(y).toBeCloseTo(0.17 * 1.5)
+    expect(z).toBeCloseTo(0.3 * 1.5)
+  }
+})
+
+test("whoever reads has a book", () => {
+  const { crowd, see } = guestAt("read")
+  for (const book of see(crowd.bits.meshes).busy) expect(book.length).toBeGreaterThanOrEqual(4) // two covers and pages
+})
+
+test("a jackhammer stands before whoever digs, and is nowhere on the way there", () => {
+  const { crowd, see } = guestAt("mine")
+  const { onItsWay, busy } = see(crowd.bits.meshes)
+  expect(onItsWay.flat()).toEqual([])
+  for (const pieces of busy) expect(pieces.length).toBeGreaterThan(2)
+  expect(Math.max(...busy.flat().map(({ z }) => z))).toBeLessThan(0.6)
+})
+
+test("a pet that plays is drawn with the toy of its own color", () => {
+  const pets = Array.from({ length: PET_COLORS }, (_, i) => ({ x: i * 2, y: 0, z: 4, heading: 0, roams: 1 }))
+  const visitors = new Visitors({ ...single("eat"), pets }, { visits: [["eat"]], headcount: [0, 1] })
+  const { crowd, draw } = layer()
+  for (const pet of visitors.residents.values()) {
+    for (const each of visitors.residents.values()) each.playing = each === pet ? 2 : undefined
+    draw(visitors)
+    const toy = new Bits(100)
+    addTrick(toy, pet, pet.color, 2)
+    expect(crowd.bits.meshes.map(drawn)).toEqual(toy.meshes.map(drawn))
+  }
+})
+
+test("a snowball flies all the way to the target, 2.6 ahead", () => {
+  const { crowd, see } = guestAt("throw")
+  const ahead = see(crowd.bits.meshes).busy.flatMap((balls) => balls.map(({ z }) => z))
+  expect(Math.max(...ahead)).toBeGreaterThan(2)
+  expect(Math.max(...ahead)).toBeLessThan(2.7)
+})
+
+test.each([
+  ["order", "🥤"],
+  ["chat", "💬"],
+  ["browse", undefined],
+] as const)("over a guest that comes to %s, the bubble says %s", (activity, bubble) => {
+  const visitors = new Visitors(single(activity), { visits: [[activity]], headcount: [0, 1], order: "🥤" })
+  const guest = visitors.all[0]!
+  while (!guest.rest) visitors.advance(STEP)
+  expect(currentStep(guest)!.stay!.bubble).toBe(bubble)
+})
+
+test.each(Object.keys(ROOMS) as RoomName[])(
+  "the %s has as many guests as it says from the first picture on",
+  async (name) => {
+    const { plan } = await loadRoom(name)
+    const [least, most] = ROOMS[name]!.headcount
+    for (let k = 0; k < 20; k++) {
+      const { all } = new Visitors(plan, ROOMS[name]!)
+      const guests = all.filter((walker) => !isAway(walker) && walker.rest?.seconds !== Infinity).length
+      expect(guests).toBeGreaterThanOrEqual(least)
+      expect(guests).toBeLessThanOrEqual(most)
+    }
+  },
+)
+
+test("in the Pet Shop, pets race through the tube, wander on the play floor and sit on the shelves", async () => {
+  const { plan } = await loadRoom("petShop")
+  const visitors = new Visitors(plan, ROOMS.petShop!)
+  const pets = [...visitors.residents.values()]
+  const racers = pets.filter(({ home }) => home!.round)
+  const wanderers = pets.filter(({ home }) => home!.roams)
+  expect(racers.length).toBeGreaterThan(1)
+  expect(wanderers.length).toBeGreaterThan(1)
+  expect(pets.length - racers.length - wanderers.length).toBeGreaterThan(10)
+  // The round goes up the tube at its one end, over the door and down at the other, and back over the floor.
+  const round = racers[0]!.home!.round!
+  expect(Math.max(...round.map(({ y }) => y))).toBeGreaterThan(2)
+  expect(Math.max(...round.map(({ x }) => x)) - round[0]!.x).toBeGreaterThan(8)
+  expect(Math.min(...round.map(({ y }) => y))).toBeLessThan(0.1)
+  for (const { y, slide } of round) expect(slide !== undefined).toBe(y > 0.1) // in the tube, and else they hop
+
+  const { pets: mesh, draw } = layer()
+  const [through, back] = [new Set(), new Set()]
+  const bought = new Set<Pet>()
+  watch(visitors, 200, () => {
+    for (const racer of racers) {
+      if (racer.x > 4 && racer.y > 1.5) through.add(racer)
+      if (through.has(racer) && racer.route.length === 0 && racer.x === racer.home!.x) back.add(racer)
+    }
+    draw(visitors)
+    const sold = visitors.all.flatMap(({ pet }) => (pet && !pet.home ? [pet] : []))
+    for (const pet of sold) bought.add(pet)
+    expect(drawn(mesh)).toHaveLength(pets.length + sold.length) // each of them once, those with a guest too
+  })
+  expect([through.size, back.size]).toEqual([racers.length, racers.length])
+  expect(new Set([...bought].map(({ color }) => color)).size).toBeGreaterThan(1)
+})

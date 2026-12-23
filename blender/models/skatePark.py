@@ -3,6 +3,8 @@
 import itertools
 import math
 
+from models.pet import likeness
+
 from models import pineTree
 
 CONCRETE, CONCRETE_DARK, STONE = "#b4b1ac", "#8f8c8a", "#5c5c66"
@@ -394,12 +396,5 @@ def build(m):
 
 def statue(m):
     """A pet cast in gold."""
-    gold = "#a08a3e"
-    with m.at(z=0.15):
-        m.ball(0.18, gold, sides=9)
-        for lean in (-60, -20, 20, 60):
-            with m.at(lean=lean), m.at(z=0.135):
-                m.cyl(0.048, 0.12, gold, top=0.006, sides=5)
-        for s in (-1, 1):
-            with m.at(s * 0.06, -0.158, 0.03):
-                m.ball(0.042, "#d8c878", sides=6)
+    with m.at(scale=1.55):
+        likeness(m, "#a08a3e", "#d8c878")

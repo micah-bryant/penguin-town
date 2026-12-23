@@ -103,6 +103,7 @@ jobs:
       needs.check.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
+      actions: read # to see that the upload is listed
       pages: write
       id-token: write
     environment:
@@ -118,6 +119,17 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: dist
+      # It can take GitHub a moment to list what was just uploaded, and deploying fails before that.
+      - run: |
+          for _ in $(seq 30); do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq .total_count) || true
+            [ "$found" = 1 ] && exit 0
+            sleep 2
+          done
+          echo "::error::$NAME is not listed" && exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
         with:

@@ -205,6 +205,7 @@ const UP_TO_THE_PLATFORM = [
 export const PARKS: Plans = {
   // Skateboarding in the half-pipe and on the small ramps, and resting on the deck with the board at its feet.
   skatePark: {
+    headcount: [3, 5],
     ways: [
       { door: [0.5, -3.5], via: [] },
       { door: [1.5, -3.5], via: [[0.9, -2.85, PARK.floor]] },
@@ -244,6 +245,7 @@ export const PARKS: Plans = {
   // Everything here is done with a pet: a penguin's own, or the one that lives by it. They play, ride the ropes over the
   // pool, go along the boardwalk, and the pet goes down the slide.
   petPark: {
+    headcount: [3, 5],
     ways: [
       {
         door: [-0.5, -3.5],

@@ -10,9 +10,11 @@ test("only the copies that are drawn are sent to the graphics chip, and nothing 
   mesh.count = 0
   send(mesh)
   expect(versions()).toEqual(before)
+  expect(mesh.visible).toBe(false)
   for (const count of [7, 3]) {
     mesh.count = count
     send(mesh)
+    expect(mesh.visible).toBe(true)
     expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: count * 16 }])
     expect(mesh.instanceColor!.updateRanges).toEqual([{ start: 0, count: count * 3 }])
   }

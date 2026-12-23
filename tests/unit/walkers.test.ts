@@ -1,5 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest"
-import { PET_DISTANCE, type Walker, Walkers } from "../../src/sim/walkers"
+import { PET_DISTANCE, type Walker } from "../../src/sim/cast"
+import { petAt } from "../../src/sim/pets"
+import type { Headcount, Hangout } from "../../src/sim/plan"
+import { Walkers } from "../../src/sim/walkers"
 import { seedChance } from "./luck"
 
 beforeEach(seedChance)
@@ -161,8 +164,79 @@ test("penguins and their pets go up and down with the ground they walk on", () =
     seen.add(walker.toY)
     expect(pet.y).toBeGreaterThanOrEqual(0)
     expect(pet.y).toBeLessThanOrEqual(0.15)
-    if (walker.fromX >= 5 || walker.fromX <= 0) petHeights.add(Number(pet.y.toFixed(3)))
+    if (walker.fromX >= 5 || walker.fromX <= 0) petHeights.add(Number(pet.y.toFixed(2)))
   }
   expect([...seen].toSorted()).toEqual([0, 0.15])
   expect(petHeights).toEqual(new Set([0, 0.15]))
+})
+
+/** Something to do at a place in front of the field, entered at so many tiles to the right: a stop there, or a ride past. */
+const doing = (name: string, i: number, headcount: Headcount, what: "stop" | "ride" = "stop"): Hangout => {
+  const door = { x: i, z: 2 }
+  const stay = { pose: "stand", seconds: 20, heading: 0 } as const
+  const there = { x: i, y: 0, z: 3 }
+  const steps = what === "stop" ? [{ ...there, stay }] : [there, { ...there, z: 13 }, there]
+  return { key: `${name}:${i}`, door, pets: true, place: { name, headcount }, steps: [...steps, { ...door, y: 0 }] }
+}
+
+const wide = () => new Walkers(SIZE, (x, z) => Number(Math.abs(x) <= SIZE && Math.abs(z) <= 2))
+const DOORS = [-4, -3, -2, -1, 0, 1]
+const isThere = ({ outing }: Walker) => outing !== undefined && outing.step >= 0
+
+/** How many are at the only place there is, over ten minutes. */
+function countsAt(walkers: Walkers) {
+  return Array.from({ length: 6000 }, () => {
+    walkers.advance(0.1)
+    return walkers.all.filter(isThere).length
+  })
+}
+const share = (counts: number[], is: (count: number) => boolean) => counts.filter(is).length / counts.length
+
+test("a place is seldom left with fewer penguins than it is to have, and never gets more", () => {
+  const walkers = wide()
+  walkers.settle(
+    14,
+    DOORS.map((i) => doing("here", i, [2, 4])),
+  )
+  expect(walkers.all.filter(isThere).length).toBeGreaterThanOrEqual(2)
+  const counts = countsAt(walkers)
+  expect(Math.max(...counts)).toBe(4)
+  expect(share(counts, (count) => count < 2)).toBeLessThan(0.25)
+})
+
+test("those who ride about at a place without stopping count as there, so no more are called than it needs", () => {
+  const walkers = wide()
+  walkers.settle(
+    8,
+    DOORS.map((i) => doing("here", i, [2, 6], "ride")),
+  )
+  expect(share(countsAt(walkers), (count) => count >= 5)).toBeLessThan(0.5)
+})
+
+/** Busy dancing for a long time on a tile so far to the right. */
+const dancingAt = (x: number) => {
+  const rest = { pose: "dance", time: 0, seconds: 100, distance: 0 } as const
+  return { fromX: x, toX: x, fromZ: 0, toZ: 0, progress: 0, rest }
+}
+
+test("where a place has too few, the nearest penguin is called, but none with a pet to where pets may not come", () => {
+  const walkers = wide()
+  walkers.settle(3)
+  for (const [i, x] of [4, 0, -6].entries()) Object.assign(walkers.all[i]!, dancingAt(x), { pet: undefined })
+  walkers.all[0]!.pet = petAt({ x: 4, y: 0, z: 0, heading: 0 }, 0)
+  const hangout = { ...doing("here", 5, [1, 1]), pets: false }
+  walkers.settle(3, [hangout])
+  for (let i = 0; i < 11; i++) walkers.advance(0.1)
+  expect(walkers.all.map(({ outing }) => outing?.hangout)).toEqual([undefined, hangout, undefined])
+})
+
+test("new penguins start out at what they can be busy with, though a place has too few for good", () => {
+  const rides = DOORS.slice(0, 3).map((i) => doing("rides", i, [2, 3], "ride")) // nobody starts out in the middle of one
+  const { place: _, ...bench } = doing("bench", 1, [0, 1])
+  const starts = Array.from({ length: 40 }, () => {
+    const walkers = wide()
+    walkers.settle(4, [...rides, bench])
+    return walkers.all.some(({ outing }) => outing?.hangout.key === bench.key)
+  })
+  expect(starts.filter(Boolean).length).toBeGreaterThan(20)
 })

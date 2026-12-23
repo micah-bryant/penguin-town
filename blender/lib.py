@@ -116,7 +116,7 @@ class Model:
         return height
 
     def spot(self, kind, x=0, y=0, z=0, turn=0):
-        """Marks a place in a room where a penguin can do something, facing -Y unless turned."""
+        """Marks a place in a room where a penguin can do something, or where a pet lives, facing -Y unless turned."""
         with self.at(x, y, z, turn=turn):
             self.places.append((kind, self._matrix.copy()))
 

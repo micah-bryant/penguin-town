@@ -12,6 +12,8 @@ const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
   box: () => new THREE.BoxGeometry(1, 1, 1),
+  // A sixth of a ball, from end to end along Z.
+  wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
 }
 type Form = keyof typeof FORMS
 
@@ -39,7 +41,7 @@ export class Bits {
       made.count = 0
       return made
     }
-    this.#meshes = { ball: mesh("ball"), stick: mesh("stick"), box: mesh("box") }
+    this.#meshes = { ball: mesh("ball"), stick: mesh("stick"), box: mesh("box"), wedge: mesh("wedge") }
   }
 
   get meshes(): THREE.InstancedMesh[] {
@@ -47,7 +49,7 @@ export class Bits {
   }
 
   clear() {
-    for (const form of ["ball", "stick", "box"] as const) this.#meshes[form].count = 0
+    for (const mesh of this.meshes) mesh.count = 0
   }
 
   /** What is added from now on is placed as seen from here. */
@@ -205,7 +207,7 @@ const HELD: Partial<Record<Pose, (bits: Bits, time: number, place: Place, color:
   /** A slice of pizza, up at its beak for each bite. */
   eat(bits, time) {
     const bite = during(time % 3, 0, 1.2)
-    const [up, ahead] = [0.2 + bite * 0.09, 0.24 - bite * 0.05]
+    const [up, ahead] = [0.29 + bite * 0.02, 0.23 - bite * 0.05]
     bits.add("box", 0xf2c653, 0.03, up, ahead, 0.09, 0.02, 0.13, 0.25)
     bits.add("box", 0xd9a04a, 0.03, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
     for (const side of [0, 0.05]) bits.add("ball", 0xa8321f, side, up + 0.012, ahead - 0.02 + side * 0.8, 0.035, 0.015)
@@ -318,6 +320,15 @@ export function addVolleyball(
 
 export function addSnowball(bits: Bits, thrower: Place, ball: Offset | undefined) {
   if (ball) bits.from(thrower).add("ball", SNOW, ball.side ?? 0, ball.up, ball.ahead, 0.1 * (ball.size ?? 1))
+}
+
+/** Adds a jackhammer that shakes in front of a penguin, down on the rock. */
+export function addJackhammer(bits: Bits, place: Place, time: number) {
+  const up = Math.abs(Math.sin(time * 22)) * 0.025
+  bits.from(place)
+  bits.add("stick", STEEL, 0, up, 0.24, 0.03, 0.14, 0.03)
+  bits.add("box", 0xf2d21f, 0, 0.21 + up, 0.24, 0.1, 0.16, 0.1)
+  bits.add("box", HOLE, 0, 0.3 + up, 0.24, 0.26, 0.03, 0.035)
 }
 
 export function addSurfboard(bits: Bits, place: Place) {

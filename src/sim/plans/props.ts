@@ -273,6 +273,7 @@ export const PROPS: Plans = {
     visits: [-0.4, 0.4].map((x) => sitDown([x, 0.02, 0.172], [x, 0.4], "sit", 26, [x, 5])),
   },
   campfire: {
+    headcount: [1, 3],
     ways: [{ via: [] }, { via: [[0.8, -0.8]] }],
     hub: [0, -1],
     visits: [
@@ -289,6 +290,7 @@ export const PROPS: Plans = {
     ],
   },
   bleachers: {
+    headcount: [1, 4],
     ways: [{ via: [] }],
     hub: [-0.98, -0.78],
     visits: [inTheStands(0, 0.35), inTheStands(1, -0.25), inTheStands(1, 0.85), inTheStands(2, 0.3)],
@@ -307,6 +309,7 @@ export const PROPS: Plans = {
   },
   fishDogCart: { ...inFront(0.95), visits: [buying([0.2, -0.95], [-0.1, -0.62], [-0.55, -0.75], 0xdba05a)] },
   toursBooth: {
+    headcount: [1, 3],
     ...inFront(1.3),
     visits: [
       // The guide by the bell, with a flag, and two to listen.
