@@ -1,0 +1,95 @@
+# Adding or changing a building
+
+A building is a model on the island, an entry in the catalog, and a room inside. Outdoor places (`place` in the catalog) have no room.
+
+## 1. The model
+
+1. Write `blender/models/<name>.py`. One unit is one tile, and the front faces -Y.
+2. Build it with Blender 5.2:
+
+   ```bash
+   blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>
+   ```
+
+   Build only what you changed. Rebuilding anything else changes its file but not its looks. The exception is the penguin: always build `penguin`, `penguinFar`, `holiday/penguin` and `holiday/penguinFar` together.
+
+3. Add it to `src/sim/catalog.ts`, and say where it stands in `src/sim/layout.ts`.
+
+Good to know:
+
+- A `size` in the catalog makes the building larger than its model. Penguins stay the same size, so make seats and steps that fit them after that.
+- For something in the sea, the script needs that same `size` as its `SIZE`, so that it knows how high the water is.
+- What penguins do outside at a place is in `src/sim/plans/`, in the coordinates of its model script.
+- The unit tests check size, position and triangle count.
+
+## 2. The room
+
+1. Write `blender/rooms/<name>.py` and build `rooms/<name>` the same way. The script also marks where things happen.
+2. Say what happens there in `src/sim/rooms.ts`: at least the `headcount` (fewest and most penguins) and the `visits` (what a guest does, in order).
+
+Everything in `visits` needs a place marked in the script, and every marked place has to be used. A room where guests `order` also needs an `order`, the emoji of what they ask for. Doors go both ways, so list each in both rooms.
+
+Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
+
+### Ways
+
+| In the script               | What it is                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `m.aisle(...)`              | The line penguins walk along. It starts outside; its second and third points are on either side of the front door |
+| `m.side_way("<name>", ...)` | A way off that line, to places behind something                                                                   |
+| `m.stairs("<name>", ...)`   | A way from the floor up onto a stage                                                                              |
+| `m.lane("<name>", ...)`     | A lane of a pool, where penguins swim `lengths`                                                                   |
+| `m.table(<radius>)`         | Something round that penguins walk around                                                                         |
+| `m.way_to("<other room>")`  | The way to another room, which the room lists as one of its `doors`                                               |
+
+### Places
+
+`m.spot("<activity>")` marks a place for one penguin, such as `m.spot("eat")`. All activities are in `ACTIVITIES` in `src/sim/rooms.ts`. Some places are special (the files named here are in `src/sim/`):
+
+| Mark                    | Who or what is there                                                          |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `mat`                   | Those who come in shake off the snow; beside the way in from the front door   |
+| `lift`                  | Where the `bellhop` takes the luggage                                         |
+| `barista`, `mixer`      | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)        |
+| `fisher`                | Comes and goes by a door behind it (`fishing.ts`)                             |
+| `petHome`               | A pet that stays there                                                        |
+| `petFloor`              | A pet that wanders about, and is for sale in a shop                           |
+| `petRacer`, `petRound`  | A pet that races, and each point of its round, in order                       |
+| `petForSale`, `petCare` | A pet for sale, and a place next to a pet's home where the `staff` brushes it |
+
+### What goes on
+
+These options of a room in `src/sim/rooms.ts` bring its people together:
+
+| Option          | What it does                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `hasWaiter`     | Guests eat and drink only after a waiter (`wait`) has served them                                                       |
+| `hasConcerts`   | The musicians play songs together, and bow to those who `watch`                                                         |
+| `hasLessons`    | Those who `study` do so together, with a teacher (`teach`): a `"class"` with paper planes, or a `"briefing"`            |
+| `program`       | A `"play"` (`play.ts`) or a `"show"` (`show.ts`) for those who `watch`                                                  |
+| `hasFourInARow` | Those at a `game` drop discs into a board (`fourInARow.ts`)                                                             |
+| `hasMatches`    | Two `throw` against each other, and whoever plays at an `arcade` has a friend who cheers (`lounge.ts`)                  |
+| `hasEscalators` | Where the aisle goes up or down, penguins ride an escalator. Make the aisle a ring, as each escalator goes one way only |
+| `sellsPets`     | Whoever buys a pet leaves with it, and another one moves in (`petShop.ts`)                                              |
+
+Anything for two, such as a chat, a board game or a duel, needs two marks that face each other or are side by side. How long it lasts, and how long the first one waits, is in `MEETINGS` in `src/sim/company.ts`.
+
+## 3. Christmas
+
+Every building, outdoor place and room needs Christmas decorations; the unit tests check that.
+
+- `blender/holiday/<name>.py` builds the decorations of a building, and `blender/holiday/rooms/<name>.py` those of its room, in the same coordinates as the model. Build them as `holiday/<name>` and `holiday/rooms/<name>`.
+- Wreaths, strings of lights and other shared pieces are in `blender/holiday/kit.py`.
+- What stands on the island only at Christmas has an ordinary model and catalog entry, and its place is in `AT_CHRISTMAS` in `src/sim/layout.ts`.
+
+## Where to look in the code
+
+| File                 | What it does                                    |
+| -------------------- | ----------------------------------------------- |
+| `src/main.ts`        | Connects the parts                              |
+| `src/life.ts`        | Runs the penguins and the snow on the island    |
+| `src/inside.ts`      | Shows the rooms                                 |
+| `src/sim/layout.ts`  | Everything that stands on the island, and where |
+| `src/sim/catalog.ts` | Every kind of thing there, and how large it is  |
+
+Models are stored in plain git, not Git LFS: they are small, and GitHub Pages can't serve files from LFS.

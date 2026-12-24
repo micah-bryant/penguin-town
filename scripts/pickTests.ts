@@ -63,6 +63,7 @@ const UNSEEN = [
   /^tests\/unit\//,
   /^blender\//,
   /\.md$/,
+  /^docs\//,
   /^\.gitignore$/,
   /^LICENSE$/,
   /^scripts\/(python\.sh|phone\.ts)$/,
