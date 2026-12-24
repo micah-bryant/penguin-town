@@ -918,7 +918,7 @@ def by_the_fire(m):
     for x, y, turn, color, is_grand in (
         (-0.12, 0.5, 24, "#644b74", True),
         (0.04, -1.63, 155, "#2f9a7e", False),
-        (2.64, -1.78, 215, "#c84a4e", False),
+        (2.64, -1.78, 230, "#c84a4e", False),
     ):
         with m.at(x, y, 0.005, turn=turn, scale=1.12):
             g.armchair(m, color, "read", is_grand)

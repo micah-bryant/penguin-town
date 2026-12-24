@@ -85,7 +85,7 @@ export const DAYLIGHT: Light = { sky: 1.6, ground: 0xc4dcf0, sun: 1.75 }
 /** Rooms are lit more evenly, or their walls would be far darker than the same color on the floor. */
 export const ROOMLIGHT: Light = { sky: 2.15, ground: 0xf2f0ec, sun: 1.1 }
 /** Where only lamps shine. */
-const LAMPLIGHT: Light = { sky: 1.5, ground: 0xc4dcf0, sun: 0.35 }
+const LAMPLIGHT: Light = { sky: 2.2, ground: 0xf0ecf4, sun: 0.6 }
 
 function createControls(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, options: ViewOptions) {
   const { reach, distances, sideways = Infinity, keys } = options

@@ -256,7 +256,7 @@ def build(m):
     for name, x in (("findsa", -0.75), ("findsb", 0.37)):  # up the step
         m.side_way(name, (x, 0.62, 0.03), (x, 0.84, LIFT))
     m.side_way("chat", (1.5, -0.3, LIFT), (1.95, -0.36, LIFT))
-    m.side_way("cushions", (-1.44, 0.3), (-1.44, -0.57), (-2.15, -0.58))
+    m.side_way("cushions", (-1.44, 0.3), (-1.44, -0.57), (-2.3, -0.6))
     m.side_way("chair", (-2.25, 0.3))
     m.way_to("skiLodge", 1.5, 0.3, 0.5)
     with m.at(-0.2, 1.98, LIFT):

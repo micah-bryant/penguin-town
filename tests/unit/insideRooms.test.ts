@@ -1325,31 +1325,39 @@ test.each([
   expect(seen).toEqual(new Set([`${does} somebody`, "stand nobody"]))
 })
 
-test.each(["spa", "igloo", "hotel", "mall", "petShop", "coffeeShop", "danceLounge", "sportShop", "skiLodge"] as const)(
-  "in the %s, nobody walks through anybody who is busy",
-  async (room) => {
-    const { plan } = await loadRoom(room)
-    const visitors = new Visitors(plan, ROOMS[room]!)
-    const [at, other] = [
-      { x: 0, y: 0, z: 0 },
-      { x: 0, y: 0, z: 0 },
-    ]
-    const wrong = new Set<string>()
-    watch(visitors, 1800, () => {
-      const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
-      for (const walker of visitors.all) {
-        if (walker.rest) continue
-        visitors.locate(walker, at)
-        for (const each of busy) {
-          visitors.locate(each, other)
-          const isOnOneFloor = Math.abs(at.y - other.y) < 0.7
-          if (isOnOneFloor && Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
-        }
+test.each([
+  "spa",
+  "igloo",
+  "hotel",
+  "mall",
+  "petShop",
+  "coffeeShop",
+  "danceLounge",
+  "sportShop",
+  "skiLodge",
+  "nightClub",
+] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
+  const { plan } = await loadRoom(room)
+  const visitors = new Visitors(plan, ROOMS[room]!)
+  const [at, other] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+  ]
+  const wrong = new Set<string>()
+  watch(visitors, 1800, () => {
+    const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      for (const each of busy) {
+        visitors.locate(each, other)
+        const isOnOneFloor = Math.abs(at.y - other.y) < 0.7
+        if (isOnOneFloor && Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
       }
-    })
-    expect([...wrong]).toEqual([])
-  },
-)
+    }
+  })
+  expect([...wrong]).toEqual([])
+})
 
 test("in the Spa, the whole class does the same exercise at the same moment as whoever leads it", async () => {
   const { plan } = await loadRoom("spa")
@@ -2001,7 +2009,7 @@ test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits in
 /** How far to the side of its way a penguin may walk. */
 const ASIDE = 0.13
 /** Where nothing solid may be: at a penguin's feet, its middle and its head. */
-const [FEET, UP] = [0.15, [0.3, 0.42]]
+const [FEET, UP] = [0.15, [0.3, 0.36, 0.42]]
 /** The last bit of the way up onto something, such as a seat, where the feet go into it. */
 const ONTO = 0.75
 
@@ -2032,6 +2040,45 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(seen.filter(isSolidOn).map(named)).toEqual([])
   },
 )
+
+test("in the Night Club, everybody's feet are on the light floor and the steps, not in or over them", async () => {
+  const { plan } = await loadRoom("nightClub")
+  const triangles = trianglesOf("rooms/nightClub")
+  const isSeat = (place: Point3) => plan.spots.some((spot) => spot === place && spot.y > 0.2)
+  const off = stretchesIn(plan)
+    .filter((ends) => !ends.some(isSeat) && !ends.includes(plan.aisle[0]!)) // which is behind the door
+    .flatMap(([a, b]) =>
+      Array.from({ length: 21 }, (_, i) => {
+        const [x, y, z] = (["x", "y", "z"] as const).map((axis) => a[axis] + ((b[axis] - a[axis]) * i) / 20)
+        return Math.abs(y! - surfaceUnder(triangles, [x!, y!, z!], 0.15))
+      }),
+    )
+  expect(Math.max(...off)).toBeLessThan(0.09)
+})
+
+test("in the Night Club, nobody walks along inside somebody else who goes the same way", async () => {
+  const { plan } = await loadRoom("nightClub")
+  const visitors = new Visitors(plan, ROOMS.nightClub!)
+  const [at, other] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+  ]
+  /** For how long each two have been in one place. */
+  const together = new Map<string, number>()
+  let longest = 0
+  watch(visitors, 1800, () => {
+    for (const [i, one] of visitors.all.entries())
+      for (const [k, two] of visitors.all.slice(0, i).entries()) {
+        visitors.locate(one, at)
+        visitors.locate(two, other)
+        const isOne = !one.rest && !two.rest && dist(at, other) < 0.25 && Math.cos(one.heading - two.heading) > 0.5
+        const time = isOne ? (together.get(`${i} ${k}`) ?? 0) + STEP : 0
+        together.set(`${i} ${k}`, time)
+        longest = Math.max(longest, time)
+      }
+  })
+  expect(longest).toBeLessThan(1)
+})
 
 /** Whether there are four in a row among some discs, in whichever direction. */
 function hasFour(discs: readonly { column: number; up: number }[]) {
@@ -2111,6 +2158,25 @@ test("in the Ski Lodge, a disc after the other lands in the board between two wh
   expect(off).toBe(0)
 })
 
+/** The two sides of the door that is drawn in a room, seen from above. It is the widest box there. */
+function doorOf(room: RoomName, visitors: Visitors) {
+  const bits = new Bits(100)
+  addRoomParts(bits, room, visitors.clock, visitors)
+  const boxes = bits.meshes.find(({ geometry }) => geometry instanceof THREE.BoxGeometry)!
+  const all = Array.from({ length: boxes.count }, (_, i) =>
+    [-0.5, 0.5].map((side) =>
+      new THREE.Vector3(side, 0, 0)
+        .applyMatrix4(new THREE.Matrix4().fromArray(boxes.instanceMatrix.array, i * 16))
+        .setY(0),
+    ),
+  ).map(([one, other]) => new THREE.Line3(one, other))
+  return all.reduce((widest, box) => (box.distance() > widest.distance() + 0.01 ? box : widest))
+}
+
+/** How far somebody is from a door, seen from above. */
+const fromDoor = ({ x, z }: { x: number; z: number }, door: THREE.Line3) =>
+  door.closestPointToPoint(new THREE.Vector3(x, 0, z), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(x, 0, z))
+
 test("in the Ski Lodge, somebody comes in by the open fishing door, holds up a fish, and those on the bench clap", async () => {
   const { plan } = await loadRoom("skiLodge")
   const visitors = new Visitors(plan, ROOMS.skiLodge!)
@@ -2127,7 +2193,10 @@ test("in the Ski Lodge, somebody comes in by the open fishing door, holds up a f
   watch(visitors, 400, () => {
     const { hidden, color } = currentStep(fisher)!.stay!
     if (Math.abs(fisher.toZ - last) / STEP > 1.5) wrong.add("it jumps")
-    if (Math.abs(fisher.toZ - wall) < 0.3 && !hidden && doorAt(visitors.clock) < 0.9) wrong.add("through the door")
+    const door = doorOf("skiLodge", visitors)
+    if (!hidden && fromDoor({ x: fisher.toX, z: fisher.toZ }, door) < 0.17) wrong.add("through the door")
+    if (doorAt(visitors.clock) === 0 && dist(door.getCenter(new THREE.Vector3()), { ...post, z: wall }) > 0.12)
+      wrong.add("the door isn't shut")
     if (hidden && fisher.toZ > wall) wrong.add("gone while in the room")
     if (fisher.toZ < last && Math.cos(fisher.heading) > -0.9) wrong.add("goes out backwards")
     draw(visitors)
@@ -2214,6 +2283,38 @@ test("in the Ski Lodge, those who come in shake off the snow on the mat, one at 
   expect(places).toEqual(new Set([`${x} ${z}`]))
   expect(cameIn.size).toBeGreaterThan(20)
   expect(shaken.size / cameIn.size).toBeGreaterThan(0.6)
+})
+
+test("in the Night Club, the door is out of the way of whoever comes and goes, and closed for nobody", async () => {
+  const { plan } = await loadRoom("nightClub")
+  const visitors = new Visitors(plan, ROOMS.nightClub!)
+  const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
+  const doorway = new THREE.Vector3((outside.x + inside.x) / 2, 0, (outside.z + inside.z) / 2)
+  const at = { x: 0, y: 0, z: 0 }
+  const cameBy = new Set<object>()
+  const [alone, swings]: [number[], number[]] = [[], []]
+  let closest = Infinity
+  let before: THREE.Vector3 | undefined
+  watch(visitors, 600, () => {
+    const door = doorOf("nightClub", visitors)
+    let far = Infinity
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      far = Math.min(far, dist(at, doorway))
+      if (dist(at, doorway) < 0.3) cameBy.add(walker.outing!)
+      closest = Math.min(closest, fromDoor(at, door))
+    }
+    const middle = door.getCenter(new THREE.Vector3())
+    if (far > 1.5) alone.push(middle.distanceTo(doorway))
+    swings.push(middle.distanceTo(before ?? middle))
+    before = middle
+  })
+  expect(cameBy.size).toBeGreaterThan(20)
+  expect(closest).toBeGreaterThan(0.17)
+  expect(alone.length * STEP).toBeGreaterThan(100)
+  expect(Math.max(...alone)).toBeLessThan(0.1)
+  expect(Math.max(...swings)).toBeLessThan(4 * STEP) // it never jumps
 })
 
 test("in the Ski Lodge, two toast marshmallows by the fire together", async () => {

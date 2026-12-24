@@ -34,19 +34,29 @@ import {
   wiping,
 } from "./poses"
 
-/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, and a cone stands on its base. */
+/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, a glow a round one, and a cone stands on its base. */
 const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
   cone: () => new THREE.ConeGeometry(0.5, 1, 10).translate(0, 0.5, 0),
   box: () => new THREE.BoxGeometry(1, 1, 1),
   light: () => new THREE.BoxGeometry(1, 1, 1),
+  glow: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 28),
+  // Half a light, cut from corner to corner, with its right angle at -X and -Z.
+  halfLight: () =>
+    new THREE.ExtrudeGeometry(
+      new THREE.Shape([new THREE.Vector2(-0.5, 0.5), new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, 0.5)]),
+      { depth: 1, bevelEnabled: false },
+    )
+      .rotateX(-Math.PI / 2)
+      .translate(0, -0.5, 0),
   // A sixth of a ball, from end to end along Z.
   wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
   // Upright and round, as a window is.
   disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
 }
 type Form = keyof typeof FORMS
+const SHINES = new Set<Form>(["light", "glow", "halfLight"])
 
 const matrix = new THREE.Matrix4()
 const position = new THREE.Vector3()
@@ -67,11 +77,11 @@ export class Bits {
     const mesh = (form: Form) => {
       const made = new THREE.InstancedMesh(
         FORMS[form](),
-        form === "light" ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial(),
+        SHINES.has(form) ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial(),
         most,
       )
       made.setColorAt(0, tint) // makes room for the colors
-      made.castShadow = form !== "light"
+      made.castShadow = !SHINES.has(form)
       made.frustumCulled = false
       made.count = 0
       return made
@@ -82,6 +92,8 @@ export class Bits {
       cone: mesh("cone"),
       box: mesh("box"),
       light: mesh("light"),
+      glow: mesh("glow"),
+      halfLight: mesh("halfLight"),
       wedge: mesh("wedge"),
       disc: mesh("disc"),
     }

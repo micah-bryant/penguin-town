@@ -102,6 +102,8 @@ const LONGEST_BREAK = 25
 const [SHAKES, SNOW] = [1.5, 0xffffff]
 /** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
 const TO_TABLE = { ahead: 0.3, up: 0.17 }
+/** How far apart those stay who walk one after the other, in tiles. */
+const APART = 0.36
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
 const ASIDE = 0.13
 
@@ -120,6 +122,8 @@ export class Visitors extends Cast {
   readonly #petShop: PetShop | undefined
   /** What goes on in the Dance Lounge. */
   readonly lounge: Lounge | undefined
+  /** Whom each who waits lets go ahead. */
+  readonly #ahead = new Map<Walker, Walker>()
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert or in a lesson of which it is known how long they last. */
@@ -238,6 +242,32 @@ export class Visitors extends Cast {
     const away = this.all.filter(isAway)
     const breaks = away.map(({ rest }) => rest!)
     if (most - breaks.length < least) breaks[0]!.seconds = breaks[0]!.time
+  }
+
+  /** Whoever would walk right inside somebody else who goes the same way lets that one go ahead. */
+  protected override waits(walker: Walker): boolean {
+    this.#ahead.delete(walker)
+    if (currentStep(walker)?.gait) return false
+    const [here, there] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+    ]
+    this.locate(walker, here)
+    const first = this.all.find((other, i) => {
+      if (other === walker || other.rest || currentStep(other)?.gait) return false
+      this.locate(other, there)
+      const [x, z] = [there.x - here.x, there.z - here.z]
+      if (Math.hypot(x, there.y - here.y, z) > APART || Math.cos(other.heading - walker.heading) < 0.9) return false
+      const lead =
+        x * (Math.sin(walker.heading) + Math.sin(other.heading)) +
+        z * (Math.cos(walker.heading) + Math.cos(other.heading))
+      return Math.abs(lead) > 0.001 ? lead > 0 : i < this.all.indexOf(walker)
+    })
+    if (!first) return false
+    // Three side by side on ways that come together could wait for each other in a ring, for good.
+    for (let next: Walker | undefined = first; next; next = this.#ahead.get(next)) if (next === walker) return false
+    this.#ahead.set(walker, first)
+    return true
   }
 
   /** Everyone in a room is always out to do something. */

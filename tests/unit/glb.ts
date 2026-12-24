@@ -129,6 +129,8 @@ export function edgePointsOf(name: string, step: number): Point[] {
   return points
 }
 
+/** How far off a surface can be that tells something about a point, about as far as furniture is large. */
+const NEARBY = 1
 /** Some directions for rays, all nearly level, as the web models leave out faces that point straight down. */
 const LEVEL: Point[] = [
   [1, 0.0013, 0.31],
@@ -139,8 +141,9 @@ const LEVEL: Point[] = [
 ]
 
 /**
- * Tells whether a point is inside something solid in a model: a ray from there comes out of more surfaces than it goes
- * into. Rays in several directions vote, in case one grazes an edge.
+ * Tells whether a point is inside something solid in a model: a ray from there meets first a surface that it comes out of,
+ * or comes out of more surfaces nearby than it goes into. What is farther off doesn't count, such as the paint on a wall,
+ * which has no back. Rays in several directions vote, in case one grazes an edge.
  */
 export function solidsOf(name: string): (point: Point) => boolean {
   const triangles = (trianglesOf(name) as [Point, Point, Point][]).map((corners) => {
@@ -152,7 +155,12 @@ export function solidsOf(name: string): (point: Point) => boolean {
   return (point) => {
     const level = Math.round(point[1] * 50)
     const near = (levels[level] ??= triangles.filter(({ low, high }) => low < level / 50 && high > level / 50))
-    const isOut = (ray: Point) => near.reduce((sum, { corners }) => sum + crossing(point, ray, corners), 0) <= 0
+    const isOut = (ray: Point) => {
+      const met = near.map(({ corners }) => crossing(point, ray, corners)).filter((far) => far !== 0)
+      const first = met.reduce((best, far) => (Math.abs(far) < Math.abs(best) ? far : best), -Infinity)
+      const nearby = met.filter((far) => Math.abs(far) < NEARBY)
+      return first < 0 && nearby.reduce((sum, far) => sum + Math.sign(far), 0) <= 0
+    }
     let out = 0 // two votes for that are enough to stop
     return LEVEL.every((ray) => !isOut(ray) || ++out < 2)
   }
@@ -166,7 +174,7 @@ const cross = (p: Point, q: Point): Point => [
 ]
 const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
 
-/** 1 where a ray comes out of a triangle's surface, -1 where it goes in, and 0 where it misses (Möller and Trumbore's test). */
+/** How far off a ray comes out of a triangle's surface, less than 0 if it goes in there, and 0 if it misses (Möller and Trumbore's test). */
 function crossing(from: Point, ray: Point, [a, b, c]: [Point, Point, Point]): number {
   const [side1, side2] = [minus(b, a), minus(c, a)]
   const p = cross(ray, side2)
@@ -175,5 +183,6 @@ function crossing(from: Point, ray: Point, [a, b, c]: [Point, Point, Point]): nu
   const s = minus(from, a)
   const q = cross(s, side1)
   const [u, v] = [dot(s, p) / det, dot(ray, q) / det]
-  return u >= 0 && v >= 0 && u + v <= 1 && dot(side2, q) / det > 0 ? -Math.sign(det) : 0
+  const far = dot(side2, q) / det
+  return u >= 0 && v >= 0 && u + v <= 1 && far > 0 ? -Math.sign(det) * far : 0
 }

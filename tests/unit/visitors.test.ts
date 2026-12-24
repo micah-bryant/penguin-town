@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { currentStep, type Walker } from "../../src/sim/cast"
+import { currentStep, standingAt, type Walker } from "../../src/sim/cast"
 import { TURNS } from "../../src/sim/pose"
 import { type Activity, activityEntry } from "../../src/sim/rooms"
 import { AWAY, type RoomPlan, Visitors } from "../../src/sim/visitors"
@@ -72,6 +72,25 @@ test("guests who meet in the aisle keep to the right, and stand in the middle of
   })
   expect(Math.max(...walking)).toBeCloseTo(0.13)
   expect(Math.max(...resting)).toBeCloseTo(0)
+})
+
+test("three side by side on ways that come together don't wait for each other for good", () => {
+  const visitors = opened([["eat"]], 1)
+  // Each is a little behind one of the others, seen the way those two go.
+  const all = [
+    [0.13, 0.03, -0.2],
+    [-0.18, -0.01, 0],
+    [0.14, -0.05, 0.2],
+  ].map(([x, z, heading]) => {
+    const [right, along] = [Math.cos(heading!), Math.sin(heading!)]
+    const to = { x: x! + along * 5, y: 0, z: z! + right * 5 }
+    const outing = { hangout: { key: "", steps: [to], pets: false }, step: 0 }
+    const going = { asideX: -right * 0.13, asideZ: along * 0.13, toX: to.x, toZ: to.z, length: 5, outing }
+    return Object.assign(standingAt(x!, 0, z!, heading!, 1.7), going)
+  })
+  visitors.all = [...all]
+  watch(visitors, 2, () => {})
+  for (const { walked } of all) expect(walked).toBeGreaterThan(2)
 })
 
 test("nobody eats who couldn't order, and nobody orders again who has already eaten", () => {

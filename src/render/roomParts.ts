@@ -4,11 +4,11 @@ import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
-import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
 import type { Visitors } from "../sim/visitors"
 import type { Bits } from "./held"
 import { BEAT } from "./poses"
+import type { Place } from "./penguins"
 
 /** Those in a room, and the match in the Dance Lounge. */
 type Inside = Pick<Visitors, "all" | "lounge">
@@ -16,11 +16,21 @@ type Inside = Pick<Visitors, "all" | "lounge">
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 const ENLARGED = 1.55
 /** The Night Club's floor: how many tiles across and deep, the middle of the first, and how far apart they are, as in blender/rooms/nightClub.py. */
-const FLOOR = { across: 6, deep: 4, x: -1.27, z: 1.51, apartX: 0.508, apartZ: 0.513, y: 0.057 }
+const FLOOR = { across: 6, deep: 4, x: -1.475, z: 1.55, apartX: 0.53, apartZ: 0.513, y: 0.057 }
 /** How large each light is: a little more than the tile it covers, on all sides. */
-const WIDE = { x: 0.464 * ENLARGED, y: 0.014 * ENLARGED, z: 0.469 * ENLARGED }
+const WIDE = { x: 0.484 * ENLARGED, y: 0.014 * ENLARGED, z: 0.469 * ENLARGED }
 /** TILES there, so that the corners match. */
-const TILE_COLORS = [0xf03ad0, 0xff9a1e, 0xffee2e, 0xc8f03a, 0xf0281e] as const
+const TILE_COLORS = [0xe432d4, 0xf08a1e, 0xffee2e, 0xb8f82a, 0xdc1410] as const
+/** The same around the lamp under each tile, and right over it. */
+const PALER = [
+  [0xf02cf0, 0xff28ff],
+  [0xfa941c, 0xffa61e],
+  [0xfff63a, 0xffff5c],
+  [0xccfa34, 0xdcff3c],
+  [0xf00c0a, 0xff0404],
+] as const
+
+type Point = [x: number, y: number, z: number]
 
 /** So many beats a second: slow enough that nothing ever flashes more than twice in one. */
 const BEATS = BEAT / Math.PI
@@ -30,11 +40,86 @@ function danceFloor(lights: Bits, time: number) {
   const beat = Math.floor(time * BEATS)
   for (let i = 0; i < FLOOR.across; i++)
     for (let k = 0; k < FLOOR.deep; k++) {
-      if ((i === 0 || i === FLOOR.across - 1) && (k === 0 || k === FLOOR.deep - 1)) continue // the cut corners stay as they are
-      const color = TILE_COLORS[(i * 2 + k * 3 + beat * 3) % TILE_COLORS.length]!
-      const [x, z] = [(FLOOR.x + i * FLOOR.apartX) * ENLARGED, (FLOOR.z - k * FLOOR.apartZ) * ENLARGED]
-      lights.add("light", color, x, FLOOR.y * ENLARGED, z, WIDE.x, WIDE.y, WIDE.z)
+      const color = (i * 2 + k * 3 + beat * 3) % TILE_COLORS.length
+      const [x, y, z] = [FLOOR.x + i * FLOOR.apartX, FLOOR.y, FLOOR.z - k * FLOOR.apartZ].map(
+        (at) => at * ENLARGED,
+      ) as Point
+      // Which way the middle of the floor is from a cut corner, or 0.
+      const isCorner = (i === 0 || i === FLOOR.across - 1) && (k === 0 || k === FLOOR.deep - 1)
+      const [right, ahead] = isCorner ? [i === 0 ? 1 : -1, k === 0 ? -1 : 1] : [0, 0]
+      if (isCorner) lights.add("halfLight", TILE_COLORS[color]!, x, y, z, -right * WIDE.x, WIDE.y, -ahead * WIDE.z)
+      else lights.add("light", TILE_COLORS[color]!, x, y, z, WIDE.x, WIDE.y, WIDE.z)
+      for (const [n, paler] of PALER[color]!.entries()) {
+        const [wide, up] = [(n ? 0.56 : 0.76) * (isCorner ? 0.66 : 1), (0.007 + n * 0.001) * ENLARGED]
+        const [side, before] = [right * 0.19 * WIDE.x, ahead * 0.19 * WIDE.z]
+        lights.add("glow", paler, x + side, y + up, z + before, WIDE.x * wide, 0.002, WIDE.z * wide)
+      }
     }
+}
+
+/**
+ * A door on a hinge: the middle of its foot, which way it faces when it is closed, how large it is, whether the hinge is on
+ * its left (-1) or on its right (1), and how far it turns, in the sizes of the scripts in blender/rooms.
+ */
+interface Door extends Place {
+  wide: number
+  high: number
+  hinge: -1 | 1
+  turns: number
+}
+/** From how near somebody has a door wide open, and from how far off it starts to open, in tiles. */
+const OPENED = { near: 0.9, far: 1.35 }
+
+/** How far a door is open for whoever is nearest on the way through it, 0 to 1. */
+function openFor(all: Cast["all"], { x, z }: Door): number {
+  const far = all.map(({ rest, fromX, fromZ, toX, toZ, progress }) =>
+    rest
+      ? Infinity
+      : Math.hypot(fromX + (toX - fromX) * progress - x * ENLARGED, fromZ + (toZ - fromZ) * progress - z * ENLARGED),
+  )
+  return Math.min(1, Math.max(0, (OPENED.far - Math.min(...far)) / (OPENED.far - OPENED.near)))
+}
+
+/** Has what is added next go with a door that is so far open, seen from the middle of its foot. */
+function onDoor(bits: Bits, { x, y, z, heading, wide, hinge, turns }: Door, open: number) {
+  const [half, turned] = [(hinge * wide) / 2, heading - open * turns]
+  bits.from({
+    x: (x + (Math.cos(heading) - Math.cos(turned)) * half) * ENLARGED,
+    y: y * ENLARGED,
+    z: (z - (Math.sin(heading) - Math.sin(turned)) * half) * ENLARGED,
+    heading: turned,
+  })
+}
+
+/** The Night Club's door, on its step, as in blender/rooms/nightClub.py, and the colors of its boards, from the lowest up. */
+const CLUB_DOOR: Door = {
+  x: -2.575,
+  y: 0.12,
+  z: -1.475,
+  heading: (49.4 * Math.PI) / 180,
+  wide: 0.6,
+  high: 1.12,
+  hinge: 1,
+  turns: 1.75,
+}
+const BOARDS = [0xcfcab0, 0xc8c3aa, 0xc0bba2, 0xb7b29a, 0xaeaa93, 0xa5a18c, 0x9c9985]
+
+/** Pale, with an orange star. It swings out of the room for whoever comes or goes. */
+function clubDoor(bits: Bits, all: Cast["all"]) {
+  onDoor(bits, CLUB_DOOR, openFor(all, CLUB_DOOR))
+  const [wide, board] = [CLUB_DOOR.wide * ENLARGED, (CLUB_DOOR.high / BOARDS.length) * ENLARGED]
+  for (const [k, color] of BOARDS.entries())
+    bits.add("box", color, 0, (k + 0.5) * board, 0, wide, board - 0.012, k % 2 ? 0.055 : 0.06)
+  bits.add("box", 0x84878e, 0, 0.2, 0, wide * 0.94, 0.37, 0.075)
+  for (const right of [-0.36, 0.36])
+    for (const height of [0.09, 0.31]) bits.add("ball", 0xc8ccd2, right, height, 0.04, 0.045)
+  bits.add("ball", 0x55575e, -0.36, 0.7, 0.05, 0.07)
+  for (const [color, size] of [
+    [0xb86a10, 1.14],
+    [0xf0a01e, 1],
+  ] as const)
+    for (let k = 0; k < 5; k++)
+      bits.add("cone", color, 0, 1.05, 0.09 - size / 22, size / 5, size / 3, 0.06, 0, 0, (k * Math.PI * 2) / 5)
 }
 
 /** The curtain of the Theater: its middle, how far it goes to either side, how high it hangs and how far down, as in blender/rooms/theater.py. */
@@ -76,8 +161,8 @@ function escalators(bits: Bits, time: number) {
     }
 }
 
-/** The Ski Lodge's fishing door, by its hinge, and its cuckoo clock, by the middle of that, as in blender/rooms/skiLodge.py. */
-const DOOR = { x: 1.39, y: 0.1, z: -2.13, wide: 0.52, high: 1.1, opens: 1.7 }
+/** The Ski Lodge's fishing door and its cuckoo clock, by the middle of that, as in blender/rooms/skiLodge.py. */
+const DOOR: Door = { x: 1.65, y: 0.1, z: -2.13, heading: 0, wide: 0.52, high: 1.1, hinge: -1, turns: 1.7 }
 const CLOCK = { x: 2.95, y: 1.52, z: 0.98, heading: (8 * Math.PI) / 180 }
 /** How often the cuckoo comes out, how long for, and how often it calls. */
 const CUCKOO = { every: 30, first: 12, lasts: 4.5, calls: 3 }
@@ -86,17 +171,10 @@ const CUCKOO = { every: 30, first: 12, lasts: 4.5, calls: 3 }
 const GREEN = { leaf: 0x8a9f58, edge: 0x55683a, panel: 0x9cb06e }
 
 /**
- * A door with a half-round window, a panel and a golden knob on either side, so far around its hinge, as `door_leaf` in
- * blender/gear.py. The hinge is on its left, and sizes are those in the room's script.
+ * A door with a half-round window, a panel and a golden knob on either side, as `door_leaf` in blender/gear.py with its hinge
+ * on the left. It is added where `onDoor` says.
  */
-function swingingDoor(
-  bits: Bits,
-  hinge: Point3,
-  { wide, high }: { wide: number; high: number },
-  heading: number,
-  { leaf, edge, panel }: typeof GREEN,
-) {
-  bits.from({ x: hinge.x * ENLARGED, y: hinge.y * ENLARGED, z: hinge.z * ENLARGED, heading })
+function windowedDoor(bits: Bits, { wide, high }: Door, { leaf, edge, panel }: typeof GREEN) {
   const at = (
     side: number,
     up: number,
@@ -106,22 +184,23 @@ function swingingDoor(
     color: number,
     form: "box" | "ball" | "disc" = "box",
   ) => bits.add(form, color, side * ENLARGED, up * ENLARGED, 0, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
-  const [middle, sill, pane] = [wide / 2, high * 0.71, wide * 0.49]
-  at(middle, high / 2, wide + 0.01, high + 0.01, 0.04, leaf)
+  const [sill, pane, knob] = [high * 0.71, wide * 0.49, wide * 0.37]
+  at(0, high / 2, wide + 0.01, high + 0.01, 0.04, leaf)
   // A round window through it, whose lower half is behind a board, with a hill in the snow.
-  at(middle, sill, pane + 0.055, pane + 0.055, 0.07, edge, "disc")
-  at(middle, sill, pane, pane, 0.074, 0xcfeafa, "disc")
-  at(middle + pane * 0.1, sill, pane * 0.72, pane * 0.5, 0.077, 0x8fb5a0, "disc")
-  at(middle, sill - pane / 3, wide * 0.64, pane * 0.67, 0.08, leaf)
-  at(middle, sill, wide * 0.66, 0.022, 0.09, edge)
-  at(middle, high * 0.27, wide * 0.62, high * 0.34, 0.07, edge)
-  at(middle, high * 0.27, wide * 0.62 - 0.03, high * 0.34 - 0.03, 0.076, panel)
-  at(wide * 0.87, high * 0.48, 0.055, 0.13, 0.06, 0xd9a83a)
-  at(wide * 0.87, high * 0.49, 0.05, 0.05, 0.13, 0xd9a83a, "ball")
+  at(0, sill, pane + 0.055, pane + 0.055, 0.07, edge, "disc")
+  at(0, sill, pane, pane, 0.074, 0xcfeafa, "disc")
+  at(pane * 0.1, sill, pane * 0.72, pane * 0.5, 0.077, 0x8fb5a0, "disc")
+  at(0, sill - pane / 3, wide * 0.64, pane * 0.67, 0.08, leaf)
+  at(0, sill, wide * 0.66, 0.022, 0.09, edge)
+  at(0, high * 0.27, wide * 0.62, high * 0.34, 0.07, edge)
+  at(0, high * 0.27, wide * 0.62 - 0.03, high * 0.34 - 0.03, 0.076, panel)
+  at(knob, high * 0.48, 0.055, 0.13, 0.06, 0xd9a83a)
+  at(knob, high * 0.49, 0.05, 0.05, 0.13, 0xd9a83a, "ball")
 }
 
 function lodge(bits: Bits, time: number) {
-  swingingDoor(bits, DOOR, DOOR, doorAt(time) * -DOOR.opens, GREEN)
+  onDoor(bits, DOOR, doorAt(time))
+  windowedDoor(bits, DOOR, GREEN)
 
   bits.from({ x: CLOCK.x * ENLARGED, y: CLOCK.y * ENLARGED, z: CLOCK.z * ENLARGED, heading: CLOCK.heading })
   const swing = Math.sin(time * Math.PI) * 0.05
@@ -275,7 +354,10 @@ function lounge(bits: Bits, time: number, match?: Match) {
 
 const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside) => void>> = {
   danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
-  nightClub: danceFloor,
+  nightClub(bits, time, { all }) {
+    danceFloor(bits, time)
+    clubDoor(bits, all)
+  },
   theater: curtain,
   mall: escalators,
   skiLodge: lodge,

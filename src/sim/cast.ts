@@ -215,6 +215,7 @@ export abstract class Cast {
       if (walker.outing && walker.outing.step >= 0) this.onward(walker)
       return
     }
+    if (this.waits(walker)) return
     const step = currentStep(walker)
     const distance = (step?.speed ?? walker.speed) * seconds
     walker.progress += distance / walker.length
@@ -308,6 +309,11 @@ export abstract class Cast {
     if (partner === undefined) return false
     const other = this.all.find(({ outing, rest }) => rest?.pose === "volley" && outing?.hangout.key === partner)
     return other !== undefined && other.rest!.time < RALLY / 2
+  }
+
+  /** Whether somebody who walks lets others go first right now. */
+  protected waits(_walker: Walker): boolean {
+    return false
   }
 
   /** The points by which a pet goes to somebody or home again, if not straight there. */

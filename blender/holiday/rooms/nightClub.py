@@ -1,25 +1,22 @@
 """The night club at Christmas, after the original's dance club at the Christmas Party of 2008, which was a winter
 wonderland: snow on the loudspeakers, in drifts at their feet and along the tops of the walls with icicles below,
-snowflakes and gold stars hanging over the stage, a decorated tree beside the DJ, blue presents in one front corner
-and a snowman in the other."""
+snowflakes and gold stars hanging over the stage, a decorated tree on one side of the DJ and blue presents on the other,
+and a snowman on the carpet."""
 
 import math
 
 from furniture import WALL_THICK, D, H, W
 from holiday.kit import GOLD, WHITE, bauble, christmas_tree, present, snowflake, star
 from lib import SNOW, SNOW_SHADE
+from rooms.nightClub import MIDDLE, STAGE, UP
 
 SCARF = "#2f7fe6"
-# The loudspeakers that get snow on top, as (x, y, turn, height of the top it stands on, height), from
-# blender/rooms/nightClub.py. The tall one in the back left corner stays bare, as penguins climb onto it to go up.
-SPEAKERS = (
-    (-1.3, 1.75, 14, 0, 0.95),
-    (1.3, 1.75, -14, 0, 0.95),
-    (-1.3, 1.75, 14, 0.95, 0.4),
-    (1.3, 1.75, -14, 0.95, 0.4),
-    (1.95, 1.9, -12, 0, 0.5),
-    (-2.95, -1.95, 60, 0, 0.5),
-)
+# The loudspeakers, as (x, y, turn, height of the top it stands on, height), from blender/rooms/nightClub.py.
+SPEAKERS = [
+    (MIDDLE + s * x, y, -s * turn, z, h)
+    for s in (-1, 1)
+    for x, y, turn, z, h in ((1.51, 1.2, 12, 0, 0.8), (0.74, 1.82, 16, 1.12, 0.6), (1.62, 2.03, 15, 1.3, 0.48))
+]
 
 
 def hang(m, x, y, z, length):
@@ -59,7 +56,7 @@ def snowman(m, h):
 
 
 def build(m):
-    with m.at(0, D / 2 + WALL_THICK / 2, H):
+    with m.at(0, D / 2 + WALL_THICK / 2, H + 0.2):
         snowy_top(m, W + 2 * WALL_THICK, m.q(40, 22), 0)
     for s in (-1, 1):
         with m.at(s * (W / 2 + WALL_THICK / 2), -0.02, H, turn=s * 90 - 180):
@@ -70,34 +67,27 @@ def build(m):
 
     # Snowflakes and stars hanging high over the stage and the dance floor's back, none in front of a door.
     for x, y, z, size in (
-        (-1.75, 1.0, 1.55, 0.17),
-        (-0.95, 1.45, 1.62, 0.15),
-        (-0.3, 1.2, 1.48, 0.13),
-        (0.45, 1.5, 1.66, 0.18),
-        (1.55, 1.25, 1.52, 0.15),
-        (1.9, 0.95, 1.62, 0.14),
+        (-1.5, 1.0, 1.55, 0.16),
+        (-0.95, 1.3, 1.64, 0.15),
+        (0.62, 1.35, 1.64, 0.17),
+        (1.25, 1.0, 1.52, 0.15),
     ):
         with m.at(x, y, z, turn=20 * math.sin(x * 3)):
             snowflake(m, size)
         hang(m, x, y, z + size, H - z - size)
-    for x, y, z in ((-1.5, 1.2, 1.74), (-0.1, 1.65, 1.76), (1.05, 1.35, 1.72), (-2.6, 0.9, 1.74)):
+    for x, y, z in ((-1.2, 1.15, 1.74), (1.0, 1.15, 1.74)):
         with m.at(x, y, z):
             star(m, 0.1, color=GOLD)
         hang(m, x, y, z + 0.1, H - z - 0.1)
 
-    # Drifts of snow on the floor against the loudspeakers' feet and the sides of the stage, off the dance floor.
-    for x, y, w, d, seed in ((-1.3, 1.42, 0.7, 0.26, 1), (1.3, 1.42, 0.7, 0.26, 2), (1.95, 1.62, 0.36, 0.2, 3), (-2.8, -1.66, 0.4, 0.2, 4)):
-        with m.at(x, y):
-            m.snow(w, d, 0.06, drip=0.0, seed=seed, corner=0.5, detail=0.5)
+    for s in (-1, 1):  # drifts of snow at the feet of the loudspeakers
+        with m.at(MIDDLE + s * 1.52, 1.02, turn=-s * 12):
+            m.snow(0.46, 0.18, 0.09, drip=0.0, seed=s, corner=0.5)
 
-    # A snowman in the front right corner, behind the sofa and away from the aisle.
-    with m.at(2.45, -2.04, turn=-15):
+    with m.at(3.0, 0.12, UP, turn=-25):
         snowman(m, 0.5)
-
-    # The tree stands on the stage, right of the DJ, between the screens and the loudspeaker.
-    with m.at(0.78, 1.9, 0.16):
-        christmas_tree(m, 0.8, lights=m.full)
-
-    for x, y, turn, w, h in ((-2.58, -2.0, 15, 0.22, 0.18), (-2.32, -2.04, -20, 0.16, 0.13)):
-        with m.at(x, y, turn=turn):
+    with m.at(MIDDLE + 0.76, 1.42, STAGE):
+        christmas_tree(m, 0.72, lights=m.full)
+    for x, y, turn, w, h in ((-0.86, 1.42, 15, 0.2, 0.16), (-0.66, 1.3, -20, 0.15, 0.12)):
+        with m.at(MIDDLE + x, y, STAGE, turn=turn):
             present(m, w, w, h, "#2f7fe6", WHITE)

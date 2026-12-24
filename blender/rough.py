@@ -130,7 +130,7 @@ def fitted(sites, outline, gap):
             far = math.hypot(ox - x, oy - y)
             if far > 0:
                 nx, ny = (ox - x) / far, (oy - y) / far
-                piece = _clipped(piece, lambda p, nx=nx, ny=ny, far=far, x=x, y=y: (p[0] - x) * nx + (p[1] - y) * ny - (far - gap) / 2)
+                piece = clipped(piece, lambda p, nx=nx, ny=ny, far=far, x=x, y=y: (p[0] - x) * nx + (p[1] - y) * ny - (far - gap) / 2)
         if len(piece) > 2:
             pairs = zip(piece, [*piece[1:], piece[0]])
             worn = []
@@ -140,7 +140,7 @@ def fitted(sites, outline, gap):
             yield worn
 
 
-def _clipped(outline, beyond):
+def clipped(outline, beyond):
     """What of a convex outline is not beyond a line."""
     result = []
     for a, b in zip(outline, [*outline[1:], *outline[:1]]):
