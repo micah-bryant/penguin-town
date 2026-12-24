@@ -1,4 +1,5 @@
 import { existsSync, globSync, readdirSync, readFileSync } from "node:fs"
+import * as THREE from "three"
 import { expect, test } from "vitest"
 import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog"
 import { SEA_LEVEL } from "../../src/sim/coast"
@@ -220,13 +221,6 @@ test.each(Object.keys(ROOMS) as RoomName[])(
 
 const lowest = (piece: Point[][]) => Math.min(...piece.flat().map(([, up]) => up))
 const keyOf = (point: Point) => point.map((value) => value.toFixed(4)).join()
-const minus = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
-const cross = (p: Point, q: Point): Point => [
-  p[1] * q[2] - p[2] * q[1],
-  p[2] * q[0] - p[0] * q[2],
-  p[0] * q[1] - p[1] * q[0],
-]
-const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
 const middleOf = ([a, b, c]: Point[]): Point =>
   [0, 1, 2].map((axis) => (a![axis]! + b![axis]! + c![axis]!) / 3) as Point
 
@@ -266,18 +260,11 @@ function isInside(point: Point, piece: Point[][]) {
   return odd.length > RAYS.length / 2
 }
 
-/** Whether a ray from a point crosses a triangle (Möller and Trumbore's test). */
-function crosses(from: Point, ray: Point, [a, b, c]: Point[]) {
-  const side1 = minus(b!, a!)
-  const side2 = minus(c!, a!)
-  const p = cross(ray, side2)
-  const det = dot(side1, p)
-  if (Math.abs(det) < 1e-12) return false
-  const s = minus(from, a!)
-  const u = dot(s, p) / det
-  const q = cross(s, side1)
-  const v = dot(ray, q) / det
-  return u >= 0 && v >= 0 && u + v <= 1 && dot(side2, q) / det > 0
+/** Whether a ray from a point crosses a triangle. */
+function crosses(from: Point, direction: Point, triangle: Point[]) {
+  const [a, b, c] = triangle.map((corner) => new THREE.Vector3(...corner))
+  const ray = new THREE.Ray(new THREE.Vector3(...from), new THREE.Vector3(...direction))
+  return ray.intersectTriangle(a!, b!, c!, false, new THREE.Vector3()) !== null
 }
 
 test("the numbers in all models are rounded, as blender/compact.py does, so that they download quickly", () => {

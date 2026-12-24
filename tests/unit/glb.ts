@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs"
+import * as THREE from "three"
+import { MeshBVH } from "three-mesh-bvh"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { vi } from "vitest"
 
@@ -98,19 +100,19 @@ export function trianglesOf(name: string, only?: string): Point[][] {
   return triangles
 }
 
-/** How high a model's surface is under a point, or at most `above` over it; -Infinity where there is none. */
-export function surfaceUnder(triangles: Point[][], [x, up, z]: Point, above: number): number {
-  let highest = -Infinity
-  for (const [a, b, c] of triangles as [Point, Point, Point][]) {
-    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
-    if (Math.abs(area) < 1e-9) continue // seen from above it is only a line
-    const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area
-    const v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
-    if (u < 0 || v < 0 || u + v > 1) continue
-    const height = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1])
-    if (height <= up + above) highest = Math.max(highest, height)
-  }
-  return highest
+/** Finds quickly which triangles a ray meets. */
+function treeOf(triangles: Point[][]): MeshBVH {
+  const corners = new Float32Array(triangles.flat(2))
+  return new MeshBVH(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(corners, 3)))
+}
+
+const DOWN = new THREE.Vector3(0, -1, 0)
+
+/** Tells how high the surface of these triangles is under a point, or at most `above` over it; -Infinity where there is none. */
+export function surfaceOf(triangles: Point[][]): (point: Point, above: number) => number {
+  const tree = treeOf(triangles)
+  return ([x, up, z], above) =>
+    tree.raycastFirst(new THREE.Ray(new THREE.Vector3(x, up + above, z), DOWN), THREE.DoubleSide)?.point.y ?? -Infinity
 }
 
 /**
@@ -132,57 +134,39 @@ export function edgePointsOf(name: string, step: number): Point[] {
 /** How far off a surface can be that tells something about a point, about as far as furniture is large. */
 const NEARBY = 1
 /** Some directions for rays, all nearly level, as the web models leave out faces that point straight down. */
-const LEVEL: Point[] = [
+const LEVEL = [
   [1, 0.0013, 0.31],
   [-0.42, 0.0011, 1],
   [-1, -0.0012, -0.23],
   [0.37, 0.0007, -1],
   [0.8, -0.0009, 0.77],
-]
+].map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize())
+
+/** How close together two surfaces count as one, such as those of a cupboard and the wall that it stands at. */
+const SAME = 1e-4
 
 /**
  * Tells whether a point is inside something solid in a model: a ray from there meets first a surface that it comes out of,
- * or comes out of more surfaces nearby than it goes into. What is farther off doesn't count, such as the paint on a wall,
- * which has no back. Rays in several directions vote, in case one grazes an edge.
+ * even if it goes right into another thing there, or comes out of more surfaces nearby than it goes into. For that count,
+ * what is farther off is left out, such as the paint on a wall, which has no back. Rays in several directions vote, in case
+ * one grazes an edge.
  */
 export function solidsOf(name: string): (point: Point) => boolean {
-  const triangles = (trianglesOf(name) as [Point, Point, Point][]).map((corners) => {
-    const heights = corners.map(([, up]) => up)
-    return { corners, low: Math.min(...heights) - 0.05, high: Math.max(...heights) + 0.05 }
-  })
-  /** The triangles that a ray from so high up may meet, by that height in steps of 1/50. */
-  const levels: (typeof triangles)[] = []
+  const tree = treeOf(trianglesOf(name))
   return (point) => {
-    const level = Math.round(point[1] * 50)
-    const near = (levels[level] ??= triangles.filter(({ low, high }) => low < level / 50 && high > level / 50))
-    const isOut = (ray: Point) => {
-      const met = near.map(({ corners }) => crossing(point, ray, corners)).filter((far) => far !== 0)
-      const first = met.reduce((best, far) => (Math.abs(far) < Math.abs(best) ? far : best), -Infinity)
-      const nearby = met.filter((far) => Math.abs(far) < NEARBY)
-      return first < 0 && nearby.reduce((sum, far) => sum + Math.sign(far), 0) <= 0
+    const isOut = (direction: THREE.Vector3) => {
+      const met = tree
+        .raycast(new THREE.Ray(new THREE.Vector3(...point), direction), THREE.DoubleSide)
+        // 1 where it comes out of something, -1 where it goes in.
+        .map(({ distance, face }) => ({ distance, way: Math.sign(face!.normal.dot(direction)) }))
+      const first = Math.min(...met.map(({ distance }) => distance))
+      const nearby = met.filter(({ distance }) => distance < NEARBY)
+      return (
+        !met.some(({ distance, way }) => way > 0 && distance < first + SAME) &&
+        nearby.reduce((sum, { way }) => sum + way, 0) <= 0
+      )
     }
     let out = 0 // two votes for that are enough to stop
     return LEVEL.every((ray) => !isOut(ray) || ++out < 2)
   }
-}
-
-const minus = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
-const cross = (p: Point, q: Point): Point => [
-  p[1] * q[2] - p[2] * q[1],
-  p[2] * q[0] - p[0] * q[2],
-  p[0] * q[1] - p[1] * q[0],
-]
-const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
-
-/** How far off a ray comes out of a triangle's surface, less than 0 if it goes in there, and 0 if it misses (Möller and Trumbore's test). */
-function crossing(from: Point, ray: Point, [a, b, c]: [Point, Point, Point]): number {
-  const [side1, side2] = [minus(b, a), minus(c, a)]
-  const p = cross(ray, side2)
-  const det = dot(side1, p)
-  if (Math.abs(det) < 1e-12) return 0
-  const s = minus(from, a)
-  const q = cross(s, side1)
-  const [u, v] = [dot(s, p) / det, dot(ray, q) / det]
-  const far = dot(side2, q) / det
-  return u >= 0 && v >= 0 && u + v <= 1 && far > 0 ? -Math.sign(det) * far : 0
 }

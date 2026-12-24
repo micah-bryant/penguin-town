@@ -3,7 +3,7 @@
 // blender/build_all.py runs this after it has built models. Rooms that are packed already stay as they are.
 // The format is glTF's KHR_meshopt_compression, which three.js reads.
 import { globSync, readFileSync, writeFileSync } from "node:fs"
-import { MeshoptEncoder } from "meshoptimizer/encoder" // comes with @types/three
+import { MeshoptEncoder } from "meshoptimizer/encoder"
 
 const PACKED = "KHR_meshopt_compression"
 /** How often a whole number is halved to give those in a model: blender/compact.py rounds them to 1/4096 and so on. */

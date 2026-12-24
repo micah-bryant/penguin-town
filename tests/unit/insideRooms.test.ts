@@ -22,7 +22,7 @@ import { LESSON } from "../../src/sim/lessons"
 import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
-import { edgePointsOf, loadFromDisk, solidsOf, surfaceUnder, trianglesOf } from "./glb"
+import { edgePointsOf, loadFromDisk, solidsOf, surfaceOf, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 import { dist, named, stretchesIn } from "./walks"
@@ -836,12 +836,12 @@ test("in the Coffee Shop, nobody puts the cloth away in the middle of wiping, an
 
 test("in the Coffee Shop, the coffees stand on the counter", async () => {
   const { plan } = await loadRoom("coffeeShop")
-  const triangles = trianglesOf("rooms/coffeeShop")
+  const surface = surfaceOf(trianglesOf("rooms/coffeeShop"))
   const barista = plan.spots.find(({ activity }) => activity === "barista")!
   const bits = new Bits(30)
   addCups(bits, barista, BREW.ready, 3)
   const mugs = bits.meshes.filter((_, i) => i !== 0).flatMap(drawn) // without the steam
-  for (const { x, y, z } of mugs) expect(Math.abs(y - surfaceUnder(triangles, [x, y, z], 0.05))).toBeLessThan(0.12)
+  for (const { x, y, z } of mugs) expect(Math.abs(y - surface([x, y, z], 0.05))).toBeLessThan(0.12)
 })
 
 /** Where the cups are, each as its mug, its coffee and its handle, without the steam. */
@@ -1947,7 +1947,7 @@ test("in the Dance Lounge, a friend cheers beside whoever plays at a machine, an
 
 test("in the Dance Lounge, dancers bob under the window in the floor, and those who look down on them wave now and then", async () => {
   const { visitors, busy, parts } = await lounge()
-  const triangles = trianglesOf("rooms/danceLounge")
+  const surface = surfaceOf(trianglesOf("rooms/danceLounge"))
   const seen = new Set<string>()
   const places = new Set<string>()
   watch(visitors, 60, () => {
@@ -1962,7 +1962,7 @@ test("in the Dance Lounge, dancers bob under the window in the floor, and those 
   expect(seen).toEqual(new Set(["stoop", "wave"]))
   expect(places.size).toBeGreaterThan(10)
   for (const { x, y, z } of drawn(parts(1))) {
-    const over = y - surfaceUnder(triangles, [x, y, z], 0)
+    const over = y - surface([x, y, z], 0)
     expect(over).toBeGreaterThan(0)
     expect(over).toBeLessThan(0.02)
   }
@@ -2043,14 +2043,14 @@ test.each(Object.keys(ROOMS) as RoomName[])(
 
 test("in the Night Club, everybody's feet are on the light floor and the steps, not in or over them", async () => {
   const { plan } = await loadRoom("nightClub")
-  const triangles = trianglesOf("rooms/nightClub")
+  const surface = surfaceOf(trianglesOf("rooms/nightClub"))
   const isSeat = (place: Point3) => plan.spots.some((spot) => spot === place && spot.y > 0.2)
   const off = stretchesIn(plan)
     .filter((ends) => !ends.some(isSeat) && !ends.includes(plan.aisle[0]!)) // which is behind the door
     .flatMap(([a, b]) =>
       Array.from({ length: 21 }, (_, i) => {
         const [x, y, z] = (["x", "y", "z"] as const).map((axis) => a[axis] + ((b[axis] - a[axis]) * i) / 20)
-        return Math.abs(y! - surfaceUnder(triangles, [x!, y!, z!], 0.15))
+        return Math.abs(y! - surface([x!, y!, z!], 0.15))
       }),
     )
   expect(Math.max(...off)).toBeLessThan(0.09)

@@ -4,7 +4,7 @@ import { movePet, type Pet, petAt } from "../../src/sim/pets"
 import type { Thing } from "../../src/sim/layout"
 import { currentStep, PET_DISTANCE, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
-import type { Point } from "./glb"
+import { surfaceOf } from "./glb"
 import { atTheMiddle, doingAt, standingPoints, standingTriangles } from "./walks"
 
 // At the Pet Park, everything is done with a pet: a penguin's own, or the one that lives there.
@@ -126,23 +126,11 @@ test.each(named)("at %s, the penguin plays with its pet close by, and they look 
   expect(hops.size).toBeGreaterThan(2)
 })
 
-const [points, triangles] = [standingPoints("petPark"), standingTriangles("petPark")]
+const points = standingPoints("petPark")
+const surface = surfaceOf(standingTriangles("petPark"))
 
 /** How high the ground is under a pet: the highest part of the model no more than `above` over it, or the snow. */
-function groundUnder({ x, y, z }: Point3, above = 0.06) {
-  let highest = 0
-  for (const corners of triangles) {
-    const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = corners as [Point, Point, Point]
-    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
-    if (Math.abs(area) < 1e-9) continue
-    const b = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area
-    const c = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area
-    if (b < 0 || c < 0 || b + c > 1) continue
-    const up = ay + b * (by - ay) + c * (cy - ay)
-    if (up <= y + above) highest = Math.max(highest, up)
-  }
-  return highest
-}
+const groundUnder = ({ x, y, z }: Point3, above = 0.06) => Math.max(0, surface([x, y, z], above))
 
 test.each(named)(
   "at %s, the pet goes round the model, not through it, and touches the ground between hops",

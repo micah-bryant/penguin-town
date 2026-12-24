@@ -8,7 +8,7 @@ import { PET_COLORS } from "../../src/sim/pets"
 import { TOWN, wayTo } from "../../src/sim/town"
 import { currentStep, TRACE, type Walker } from "../../src/sim/cast"
 import { Walkers } from "../../src/sim/walkers"
-import { trianglesOf } from "./glb"
+import { surfaceOf, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { atTheMiddle, doingAt, sizeOn } from "./walks"
 
@@ -175,20 +175,9 @@ test.each(["cafeTable", "pizzaTable"] as const)("at the %s, two sit on its chair
   }
 })
 
-/** How high a triangle is over a point of the ground, if it is over that at all. */
-function heightOver([a, b, c]: number[][], x: number, z: number): number | undefined {
-  const side = ([fromX, , fromZ]: number[], [toX, , toZ]: number[]) =>
-    (toX! - fromX!) * (z - fromZ!) - (toZ! - fromZ!) * (x - fromX!)
-  const shares = [side(b!, c!), side(c!, a!), side(a!, b!)]
-  const whole = shares[0]! + shares[1]! + shares[2]!
-  if (Math.abs(whole) < 1e-9 || shares.some((share) => share / whole < 0)) return undefined
-  return (shares[0]! * a![1]! + shares[1]! * b![1]! + shares[2]! * c![1]!) / whole
-}
-
 test("in the log cabin, one sits on the cushion of the wing chair, facing the fire", () => {
   const seat = doingAt(atTheMiddle("logCabin"))[0]!.steps.find(({ stay }) => stay)!
-  const under = trianglesOf("logCabin").flatMap((triangle) => heightOver(triangle, seat.x, seat.z) ?? [])
-  expect(Math.max(...under.filter((height) => height < seat.y + 0.2))).toBeCloseTo(seat.y, 1.5)
+  expect(surfaceOf(trianglesOf("logCabin"))([seat.x, seat.y, seat.z], 0.2)).toBeCloseTo(seat.y, 1.5)
   expect(Math.sin(seat.stay!.heading)).toBeGreaterThan(0.4)
 })
 

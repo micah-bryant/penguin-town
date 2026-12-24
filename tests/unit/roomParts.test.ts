@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { Bits } from "../../src/render/held"
 import { BEAT, POSES, STANDING } from "../../src/render/poses"
 import { addRoomParts } from "../../src/render/roomParts"
-import { solidsOf, surfaceUnder, trianglesOf } from "./glb"
+import { solidsOf, surfaceOf, trianglesOf } from "./glb"
 import { drawn } from "./stage"
 
 /** Where the lights of a room's floor are after so many seconds, and in which colors, without the paler rings on them. */
@@ -69,7 +69,7 @@ test("the dance starts over after a whole number of beats", () => {
 test("a room without a dance floor has no such lights", () => expect(lit("bookRoom", 3)).toEqual([]))
 
 test("each light of the Night Club's floor lies right on a tile of the model, corner to corner", () => {
-  const triangles = trianglesOf("rooms/nightClub")
+  const surface = surfaceOf(trianglesOf("rooms/nightClub"))
   // The corners of a tile, and of one that is cut in half.
   const corners = [-0.44, 0.44].flatMap((x) => [-0.44, 0.44].map((z) => [x, z] as const))
   const half = [
@@ -80,7 +80,7 @@ test("each light of the Night Club's floor lies right on a tile of the model, co
   const over = lightsOf("nightClub", 0).flatMap(({ matrix, isHalf }) =>
     (isHalf ? half : corners).map(([x, z]) => {
       const top = new THREE.Vector3(x, 0.5, z).applyMatrix4(matrix)
-      return top.y - surfaceUnder(triangles, [top.x, top.y, top.z], 0.1)
+      return top.y - surface([top.x, top.y, top.z], 0.1)
     }),
   )
   expect(Math.min(...over)).toBeGreaterThan(0.001) // or the tile hides it
