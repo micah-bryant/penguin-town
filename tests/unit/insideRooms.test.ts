@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
 import { type Limb, loadRoom } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
-import { addRoomParts } from "../../src/render/roomParts"
-import { SLICES } from "../../src/render/props"
+import { addRoomParts, AT_TELEPHONES } from "../../src/render/roomParts"
+import { PropLayer, SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
@@ -20,6 +20,7 @@ import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
 import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
+import { notesOf } from "../../src/sim/office"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
 import { edgePointsOf, loadFromDisk, solidsOf, surfaceOf, trianglesOf } from "./glb"
@@ -78,7 +79,7 @@ function layer(hasSuit = false) {
   }
   const { geometry, materials } = model()
   const body: Limb = { name: "penguin", joint: new THREE.Vector3(), geometry, material: materials[0]! }
-  const gear = { pizzaSlice: model(), mug: model(), guitar: model(), tuba: model(), maraca: model() }
+  const gear = { pizzaSlice: model(), mug: model(), guitar: model(), tuba: model(), maraca: model(), receiver: model() }
   const crowd = new CrowdLayer(
     hasSuit ? [body, { ...body, name: "santa" }] : [body],
     { ...gear, pet: box, petGrumpy: model(), petToothy: model() },
@@ -1335,6 +1336,7 @@ test.each([
   "danceLounge",
   "sportShop",
   "skiLodge",
+  "phoneOffice",
   "nightClub",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
@@ -2329,4 +2331,137 @@ test("in the Ski Lodge, two toast marshmallows by the fire together", async () =
   })
   expect(Math.max(...counts)).toBe(2)
   expect(time).toBeGreaterThan(200)
+})
+
+test("in the Phone Office, a note goes from the reception to somebody at a desk without a jump, who then telephones", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const doing = (activity: string) => visitors.all.find(({ outing }) => outing!.hangout.key.startsWith(activity))!
+  const messenger = doing("messenger")
+  const notes = (activity: string) => plan.spots.filter((spot) => spot.activity === activity).map(notesOf)
+  const { crowd, draw } = layer()
+  const boxes = crowd.bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")
+  const ways: THREE.Vector3[][] = []
+  const callers = new Set<number>()
+  const sinceGiven: number[] = []
+  /** Who has been off the telephone for longest when the messenger sets out. */
+  let idlest: object | undefined
+  const wentToIdlest = new Set<boolean>()
+  let isCarrying = false
+  watch(visitors, 900, () => {
+    draw(visitors)
+    const at = { x: 0, y: 0, z: 0 }
+    visitors.locate(messenger, at)
+    // Nobody else who has something square comes near the messenger.
+    const note = drawn(boxes!).find((box) => Math.hypot(box.x - at.x, box.z - at.z) < 1.2 && box.y > 0.2)
+    if (note && !isCarrying) {
+      ways.push([])
+      const atDesks = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("desk"))
+      idlest = atDesks.toSorted((a, b) => b.rest!.time - a.rest!.time)[0]
+    }
+    if (note) ways.at(-1)!.push(note)
+    if (!note && isCarrying) {
+      const [end] = ways.at(-1)!.slice(-1)
+      const desk = notes("desk").findIndex((place) => end!.distanceTo(place as THREE.Vector3) < 0.15)
+      const spot = plan.spots.filter(({ activity }) => activity === "desk")[desk]!
+      const guest = visitors.all.find(({ rest, toX, toZ }) => rest && toX === spot.x && toZ === spot.z)
+      callers.add(desk)
+      wentToIdlest.add(guest === idlest)
+      sinceGiven.push(guest!.rest!.time)
+    }
+    isCarrying = note !== undefined
+  })
+  expect(ways.length).toBeGreaterThan(20)
+  expect(callers.size).toBeGreaterThan(2)
+  expect([...wentToIdlest]).toEqual([true])
+  const [start] = notes("operator")
+  for (const way of ways.slice(0, -1)) {
+    expect(way[0]!.distanceTo(start as THREE.Vector3)).toBeLessThan(0.15)
+    // Farthest where the messenger runs around a corner.
+    for (const [i, place] of way.slice(1).entries()) expect(place.distanceTo(way[i]!)).toBeLessThan(0.36)
+  }
+  expect(Math.max(...sinceGiven)).toBeLessThan(1)
+})
+
+test("in the Phone Office, the boss sleeps, starts up when its telephone rings, and answers that", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const boss = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("boss"))!
+  const poses: string[] = []
+  watch(visitors, 60, () => poses.at(-1) !== boss.rest!.pose && poses.push(boss.rest!.pose))
+  expect(poses.slice(0, 5)).toEqual(["doze", "gasp", "phone", "doze", "gasp"])
+})
+
+test("in the Phone Office, every telephone has its receiver on it or at the ear of whoever sits there", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const seats = plan.spots.filter(({ activity }) => ["desk", "operator", "typist", "boss"].includes(activity))
+  const [bits, receivers] = [new Bits(300), new PropLayer(model(), 20)]
+  const last = new Map<object, THREE.Vector3>()
+  const [wrong, seen] = [new Set<string>(), new Set<boolean>()]
+  watch(visitors, 300, () => {
+    receivers.clear()
+    bits.clear()
+    addRoomParts(bits, "phoneOffice", visitors.clock, visitors, receivers)
+    const places = drawn(receivers.mesh)
+    if (places.length !== seats.length) wrong.add("too many or too few")
+    for (const seat of seats) {
+      const place =
+        places[AT_TELEPHONES.findIndex(({ x, z }) => dist({ x: x * 1.55, y: 0, z: z * 1.55 }, seat) < 0.01)]!
+      const [before, far] = [last.get(seat), dist(place, seat)]
+      last.set(seat, place)
+      if (before && place.distanceTo(before) > 2.5 * STEP) wrong.add("it jumps")
+      const sitter = visitors.all.find(({ rest, toX, toZ }) => rest && toX === seat.x && toZ === seat.z)
+      const isUp = far < 0.3
+      if (isUp && sitter?.rest!.pose !== "phone") wrong.add("nobody holds it")
+      if (!sitter && Math.abs(far - 0.674) > 0.01) wrong.add("it isn't on its telephone")
+      seen.add(isUp)
+    }
+  })
+  expect([...wrong]).toEqual([])
+  expect(seen.size).toBe(2)
+})
+
+test("in the Phone Office, the red lamp shines while the reception's telephone rings, and at no other time", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const operator = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("operator"))!
+  const bits = new Bits(300)
+  const flares = bits.meshes.find(({ geometry }) => geometry.type === "CircleGeometry")!
+  const [shining, dark]: [number[], number[]] = [[], []]
+  watch(visitors, 120, () => {
+    bits.clear()
+    addRoomParts(bits, "phoneOffice", visitors.clock, visitors)
+    ;(flares.count > 0 ? shining : dark).push(operator.rest!.time)
+  })
+  expect(shining.length * STEP).toBeGreaterThan(5)
+  expect(Math.max(...shining)).toBeLessThan(2.05)
+  expect(Math.min(...dark.filter((time) => time > STEP))).toBeGreaterThan(1.95)
+})
+
+test("in the Phone Office, the doors open outward for whoever goes through them", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const bits = new Bits(300)
+  const boxes = bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")
+  const door = { x: -3.24 * 1.55, y: 0, z: plan.aisle[1]!.z }
+  /** How far outside the wall whatever is farthest on the doors is. */
+  const opened = () => {
+    bits.clear()
+    addRoomParts(bits, "phoneOffice", visitors.clock, visitors)
+    const near = drawn(boxes!).filter((box) => dist(box, door) < 1.2)
+    return Math.max(...near.map(({ x }) => door.x - x))
+  }
+  const at = { x: 0, y: 0, z: 0 }
+  const [passing, others]: [number[], number[]] = [[], []]
+  watch(visitors, 300, () => {
+    const isPassing = visitors.all.some((walker) => {
+      visitors.locate(walker, at)
+      return !walker.rest && dist(at, door) < 0.2
+    })
+    ;(isPassing ? passing : others).push(opened())
+  })
+  expect(passing.length).toBeGreaterThan(10)
+  expect(Math.min(...passing)).toBeGreaterThan(0.2)
+  expect(Math.min(...others)).toBeLessThan(0.02)
 })

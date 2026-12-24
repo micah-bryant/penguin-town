@@ -42,15 +42,16 @@ def door_leaf(m, w, h, color, light, is_round=False):
                 m.ball(0.026, "#f0c04a", sides=10)
 
 
-def armchair(m, color, kind, is_grand=False):
-    """Soft and round, with a high back and rolled arms. Faces -Y. The grand one has a roll over its back, and a skirt."""
+def armchair(m, color, kind, is_grand=False, taller=0.0):
+    """Soft and round, with a high back and rolled arms. Faces -Y. The grand one has a roll over its back, and a skirt. One that is
+    `taller` has a plain back so much higher, with four buttons."""
     dark, light = mixed(color, "#120c20", 0.38), mixed(color, "#ffffff", 0.1)
     with m.at(z=0.03):
         m.box(0.44, 0.38, 0.1, dark, bevel=0.02)
     with m.at(y=-0.035, z=f.SEAT - 0.065):
         m.box(0.33, 0.36, 0.075, light, bevel=0.034)
     # The back is round at the top, and its middle bulges.
-    high = 0.06 if is_grand else 0.0
+    high = 0.06 if is_grand else taller
     outline = [(0.21 * math.cos(a), 0.31 + high + 0.12 * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
     outline = [(-0.195, 0.02), (0.195, 0.02), *outline]
     with m.at(y=0.17, z=f.SEAT - 0.06, tilt=-10):
@@ -63,7 +64,8 @@ def armchair(m, color, kind, is_grand=False):
             smooth=True,
             blend=True,
         )
-        for x, z in ((-0.07, 0.21), (0.07, 0.21)) if is_grand else ((0, 0.24),):
+        buttons = [(x, z + taller) for x in (-0.075, 0.075) for z in (0.22, 0.33)] if taller else [(0, 0.24)]
+        for x, z in ((-0.07, 0.21), (0.07, 0.21)) if is_grand else buttons:
             with m.at(x, -0.124, z):
                 m.ball(0.015, dark, scale=(1, 0.6, 1), sides=8)
         if is_grand:  # a roll along its top, and a padded flap below that
@@ -98,7 +100,8 @@ def armchair(m, color, kind, is_grand=False):
         for k in range(9):
             with m.at(-0.2 + k * 0.05, -0.215, 0.012):
                 m.lathe([(0.03, 0), (0.023, 0.07), (0, 0.07)], (dark, color)[k % 2], sides=8, squash=0.6)
-    m.spot(kind, y=-0.04, z=f.SEAT)
+    if kind:
+        m.spot(kind, y=-0.04, z=f.SEAT)
 
 
 def files(m):
@@ -175,35 +178,84 @@ def desk_lamp(m, color="#2f7d5b"):
             m.cyl(0.066, 0.006, "#fff0b8", sides=12, material="glow")
 
 
-def keyboard(m):
-    m.box(0.27, 0.11, 0.014, "#8d9aa4")
+def keyboard(m, color="#8d9aa4", keys="#cdd6dc"):
+    m.box(0.27, 0.11, 0.014, color)
     for j in range(4):
         for i in range(9 if j else 5):
             with m.at((i - 4) * 0.028 if j else (i - 2) * 0.05, -0.036 + j * 0.024, 0.014):
-                m.box(0.022 if j else 0.042, 0.018, 0.006, "#cdd6dc", top=(0.8, 0.8))
+                m.box(0.022 if j else 0.042, 0.018, 0.006, keys, top=(0.8, 0.8))
 
 
-def telephone(m):
-    """Large and red, with its receiver across the back and a pale pad of keys."""
-    red = "#cf5a5e"
+def telephone(m, has_receiver=True, label="", worn=False):
+    """Large and red, with a pad of keys on its slanted front, its receiver across the back and a coiled cord beside it. Without the
+    receiver, which the game may move, there are the forks that it lies in. It can have a paper label in some color, or `worn` keys."""
+    red, dark = "#cf5a5e", "#9c3f44"
+
+    def ring(w, y1, y2, z, r=0.012):
+        """Around it at some height, with round corners."""
+        corners = ((-w + r, y1 + r, 180), (w - r, y1 + r, 270), (w - r, y2 - r, 0), (-w + r, y2 - r, 90))
+        turns = [(x, y, math.radians(a + step)) for x, y, a in corners for step in (0, 45, 90)]
+        return [(x + r * math.cos(a), y + r * math.sin(a), z) for x, y, a in turns]
+
+    m.loft([ring(0.102, -0.092, 0.092, z) for z in (0, 0.012)], dark)
     m.loft(
         [
-            [(x * w, y, z) for x, y in ((-1, -0.09 * s), (1, -0.09 * s), (1, 0.09), (-1, 0.09))]
-            for w, s, z in ((0.1, 1, 0), (0.1, 1, 0.025), (0.08, 0.2, 0.085))
+            ring(0.099, -0.089, 0.089, 0.012),
+            ring(0.099, -0.089, 0.089, 0.022),
+            ring(0.081, -0.022, 0.087, 0.079),
+            ring(0.074, -0.014, 0.08, 0.086),
         ],
         red,
     )
     with m.at(0, -0.056, 0.055, tilt=38):
-        m.box(0.12, 0.085, 0.006, "#f0dcd0")
+        m.box(0.12, 0.085, 0.006, "#f0dcd0", bevel=0.002)
         for i in range(12):
             with m.at((i % 3 - 1) * 0.034, (i // 3 - 1.5) * 0.02, 0.006):
-                m.box(0.024, 0.013, 0.005, "#b0474c")
-    with m.at(0, 0.05, 0.1):
-        m.tube([(0.13 * k / 4, 0, 0.022 - 0.022 * (k / 4) ** 2) for k in range(-4, 5)], 0.019, "#dd6f72", sides=8)
-        for s in (-1, 1):
-            with m.at(s * 0.12, 0, -0.024):
-                m.lathe([(0.032, 0), (0.034, 0.012), (0.02, 0.034), (0, 0.036)], "#dd6f72", sides=10)
-    m.tube([(-0.13, 0.05, 0.08), (-0.17, 0.0, 0.01), (-0.12, -0.05, 0.006), (-0.09, -0.03, 0.012)], 0.006, "#8f3a3e", sides=5)
+                m.box(0.024, 0.013, 0.005, "#c98083" if worn and i in (4, 7, 10) else "#b0474c", top=(0.86, 0.8))
+    with m.at(-0.055, -0.0165, 0.082):  # a small lamp over the pad
+        m.ball(0.006, "#f3c94a", sides=8)
+    if label:
+        with m.at(0.03, -0.0165, 0.0845, turn=-3):
+            m.box(0.06, 0.016, 0.0015, label)
+    for x in (-0.05, 0.05):
+        m.tube([(x, 0.02, 0.112), (x, 0.026, 0.094), (x, 0.05, 0.09), (x, 0.074, 0.094), (x, 0.08, 0.112)], 0.0065, dark, sides=6)
+    if has_receiver:
+        with m.at(0, 0.05, 0.1):
+            telephone_receiver(m)
+    # The cord hangs from the left end of the receiver, and lies beside the telephone in a coil.
+    coil, way = [], [(-0.118, 0.05, 0.07), (-0.135, 0.045, 0.02), (-0.14, 0.0, 0.013), (-0.135, -0.045, 0.013), (-0.1, -0.06, 0.013)]
+    for k in range(49):
+        at = k / 48 * (len(way) - 1)
+        i = min(int(at), len(way) - 2)
+        x, y, z = (a + (b - a) * (at - i) for a, b in zip(way[i], way[i + 1]))
+        a = math.tau * k / 6
+        coil.append((x + 0.008 * math.cos(a), y + 0.003 * math.cos(a), z + 0.008 * math.sin(a)))
+    m.tube(coil, 0.0035, "#8f3a3e", sides=4)
+
+
+def telephone_receiver(m):
+    """Lying across a telephone, the middle of its cups on the origin: a grip that bends up, with a line of light along it, and two cups
+    with dark faces down."""
+    red, dark = "#dd6f72", "#8f3a3e"
+    steps = [k / 6 - 1 for k in range(13)]
+    spine = [(0.13 * t, 0.024 * (1 - t * t), 0.0185 + 0.006 * t * t) for t in steps]
+    turns = [math.tau * k / 10 for k in range(10)]
+    m.loft([[(x, r * 0.9 * math.cos(a), z + r * math.sin(a)) for a in turns] for x, z, r in spine], red, smooth=True)
+    m.sheet([[(x, -0.0075 + up * 0.006, z + r + 0.0004 - up * 0.0012) for x, z, r in spine[2:11]] for up in (0, 1)], "#f0a0a0")
+    cup = [
+        (0, 0.006),
+        (0.025, 0.006),
+        (0.027, 0),
+        (0.033, 0.001),
+        (0.035, 0.009),
+        (0.034, 0.017),
+        (0.027, 0.032),
+        (0.016, 0.041),
+        (0, 0.043),
+    ]
+    for x in (-0.119, 0.119):
+        with m.at(x, 0, -0.026):
+            m.lathe(cup, lambda face: dark if math.hypot(*face.calc_center_median()[:2]) < 0.026 and face.normal.z < 0 else red, sides=16)
 
 
 def shovel(m):

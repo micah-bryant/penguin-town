@@ -11,7 +11,7 @@ A building is a model on the island, an entry in the catalog, and a room inside.
    blender --background --factory-startup --python-exit-code 1 --python blender/build_all.py -- <name>
    ```
 
-   Build only what you changed. Rebuilding anything else changes its file but not its looks. The exception is the penguin: always build `penguin`, `penguinFar`, `holiday/penguin` and `holiday/penguinFar` together.
+   Build only what you changed. Rebuilding anything else changes its file, and its looks too if a shared piece it uses has changed since. Look at it then. The exception is the penguin: always build `penguin`, `penguinFar`, `holiday/penguin` and `holiday/penguinFar` together.
 
 3. Add it to `src/sim/catalog.ts`, and say where it stands in `src/sim/layout.ts`.
 
@@ -46,16 +46,18 @@ Rooms are enlarged after they are built, so that penguins look as small in them 
 
 `m.spot("<activity>")` marks a place for one penguin, such as `m.spot("eat")`. All activities are in `ACTIVITIES` in `src/sim/rooms.ts`. Some places are special (the files named here are in `src/sim/`):
 
-| Mark                    | Who or what is there                                                          |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `mat`                   | Those who come in shake off the snow; beside the way in from the front door   |
-| `lift`                  | Where the `bellhop` takes the luggage                                         |
-| `barista`, `mixer`      | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)        |
-| `fisher`                | Comes and goes by a door behind it (`fishing.ts`)                             |
-| `petHome`               | A pet that stays there                                                        |
-| `petFloor`              | A pet that wanders about, and is for sale in a shop                           |
-| `petRacer`, `petRound`  | A pet that races, and each point of its round, in order                       |
-| `petForSale`, `petCare` | A pet for sale, and a place next to a pet's home where the `staff` brushes it |
+| Mark                     | Who or what is there                                                           |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `mat`                    | Those who come in shake off the snow; beside the way in from the front door    |
+| `lift`                   | Where the `bellhop` takes the luggage                                          |
+| `barista`, `mixer`       | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)         |
+| `fisher`                 | Comes and goes by a door behind it (`fishing.ts`)                              |
+| `operator`, `messenger`  | Notes down a call, and runs with the note to a guest at a `desk` (`office.ts`) |
+| `boss`, `typist`, `vend` | Naps until its telephone rings; types; gets a coffee out of a machine          |
+| `petHome`                | A pet that stays there                                                         |
+| `petFloor`               | A pet that wanders about, and is for sale in a shop                            |
+| `petRacer`, `petRound`   | A pet that races, and each point of its round, in order                        |
+| `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it  |
 
 ### What goes on
 

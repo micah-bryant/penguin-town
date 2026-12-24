@@ -1,9 +1,10 @@
 import * as THREE from "three"
-import { type Cast, currentStep, TRACE, type Walker } from "../sim/cast"
+import { ahead as aheadOf, type Cast, currentStep, TRACE, type Walker } from "../sim/cast"
 import { BALL } from "../sim/ball"
 import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
-import type { Pose } from "../sim/pose"
+import { HANDS_OVER } from "../sim/office"
+import { between, type Pose } from "../sim/pose"
 import type { Limb, Model } from "./assets"
 import {
   addBall,
@@ -16,6 +17,7 @@ import {
   addDrumsticks,
   addHeld,
   addJackhammer,
+  addNote,
   addParcels,
   addRolled,
   addSnowball,
@@ -46,8 +48,9 @@ const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
 /** What a penguin carries before it, in both flippers. */
-const IN_BOTH_FLIPPERS = new Set<Gear>(["pizza", "tray", "coffee", "emptyTray", "parcels"])
+const IN_BOTH_FLIPPERS = new Set<Gear>(["pizza", "tray", "coffee", "emptyTray", "parcels", "note"])
 const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
+const NOTE_IN_FLIPPERS = { ahead: 0.27, up: 0.21 }
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
 /** Over the edge of the sofa of whoever it is brought to. */
 const COFFEE_IN_FLIPPERS = { ahead: 0.29, up: 0.27 }
@@ -61,7 +64,17 @@ export const SKATEBOARD_HEIGHT = 0.055
 const SURFBOARD_HEIGHT = 0.06
 
 /** The models of what penguins have with them, and how many of each one penguin can need. */
-const MOST_EACH = { tube: 1, liftChair: 1, skateboard: 1, pizzaSlice: SLICES, mug: 1, guitar: 1, tuba: 1, maraca: 2 }
+const MOST_EACH = {
+  tube: 1,
+  liftChair: 1,
+  skateboard: 1,
+  pizzaSlice: SLICES,
+  mug: 1,
+  guitar: 1,
+  tuba: 1,
+  maraca: 2,
+  receiver: 1,
+}
 type GearModel = keyof typeof MOST_EACH
 
 interface CrowdSize {
@@ -263,6 +276,19 @@ export class CrowdLayer {
     brush: (pose, time, { stay, y }) =>
       addBrush(this.bits, this.#where, pose === "pet" ? time : undefined, stay && stay.pet![0]!.y - y),
     catch: (_, time, { stay }) => addCatch(this.bits, this.#where, time, stay!.color!),
+    // From the desk where it was written into its flippers, or out of them onto another one, where it is one of many.
+    note: (_, time, { stay }) => {
+      const { y, heading } = this.#where
+      const held = { ...aheadOf(this.#where, heading, NOTE_IN_FLIPPERS.ahead), y: y + NOTE_IN_FLIPPERS.up }
+      const other = stay?.takes ?? stay?.puts
+      const share = between(time, 0, HANDS_OVER)
+      if (!other) return addNote(this.bits, { ...held, heading })
+      if (stay!.puts && time >= HANDS_OVER) return
+      const off = stay!.takes ? 1 - share : share
+      const high = held.y + (other.y - held.y) * off + 0.5 * off * (1 - off)
+      const place = { x: held.x + (other.x - held.x) * off, y: high, z: held.z + (other.z - held.z) * off, heading }
+      addNote(this.bits, place)
+    },
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },

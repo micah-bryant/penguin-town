@@ -86,6 +86,7 @@ export type Pose =
   | "show"
   | "stoop"
   | "getCan"
+  | "phone"
   | "steer"
   | "tow"
   // In the hockey match.
@@ -117,6 +118,10 @@ export const BLEND = { whirls: 3.9, pours: 7, filled: 9, slides: 16, served: 17.
 
 /** Wiping a counter while there is nothing else to do, in seconds: how often that begins, and when it starts and ends. */
 export const WIPE = { every: 7, from: 2, to: 6 }
+
+/** A telephone call, in seconds: when whoever is called reaches for the receiver, has it at its ear, puts it down again and lets
+ * go of it. At the reception that is followed by writing down what was said. */
+export const CALL = { picks: 1.5, talks: 2.2, hangsUp: 9, ends: 9.8, written: 14 }
 
 /** A turn at the basketball hoop, in seconds: when the first ball is picked up, when it is dribbled, raised and thrown, when it
  * is at the hoop, when the other one has it, and how long all that takes; and how many turns make a game. */

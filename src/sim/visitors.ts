@@ -13,6 +13,7 @@ import { goFishing } from "./fishing"
 import { playFourInARow } from "./fourInARow"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
+import { HANDS_OVER, notesOf, openOffice, runOffice, TURNS_AROUND } from "./office"
 import { play } from "./play"
 import { attend } from "./salon"
 import { show } from "./show"
@@ -84,6 +85,8 @@ export const SONG = 40.5
 export const APPLAUSE = 9
 /** How near to the seat of a guest the waiter comes. With coffee, it stops right before that. */
 const AT_TABLE = 0.95
+/** How near to somebody at a desk the messenger comes, and how fast. */
+const [AT_DESK, RUNS] = [0.4, 2.7]
 /** How long the waiter is at the counter between two guests, at least. */
 const AT_COUNTER = 1
 /** From how near a pet hops straight to somebody, and from how high up on it is in the hutch of the Pet Shop. */
@@ -158,6 +161,7 @@ export class Visitors extends Cast {
     this.#visit(newcomer)
     // For the first picture, which is the only one with less motion.
     openBar(this.#spots)
+    openOffice(this.#spots)
     this.meet()
     this.#goOn()
   }
@@ -193,6 +197,7 @@ export class Visitors extends Cast {
     this.#race()
     this.#serve()
     this.#carry()
+    this.#bringNote()
     this.#petShop?.advance(this.clock, this.#spots, this)
     this.#tend()
     this.#goOn()
@@ -452,6 +457,27 @@ export class Visitors extends Cast {
     ])
   }
 
+  /** The messenger of the Phone Office runs to a desk with what has been noted down at the reception, and comes back. */
+  #bringNote() {
+    const message = runOffice(this.#spots)
+    if (!message) return
+    const { messenger, post, from, to } = message
+    const way = wayThrough(this.#plan, post, to)
+    const last = way.at(-1) ?? post
+    const heading = Math.atan2(to.x - last.x, to.z - last.z)
+    const far = Math.hypot(to.x - last.x, to.z - last.z)
+    const beside = { ...ahead(to, heading, -Math.min(AT_DESK, far)), y: last.y }
+    const there = roundCorners([post, ...way, beside]).slice(1)
+    const stay = { pose: "stand", seconds: HANDS_OVER + TURNS_AROUND } as const
+    this.#errand(messenger, [
+      { ...at(post), gear: "note", stay: { ...stay, heading: post.heading, takes: from } },
+      ...there.map(running("note")),
+      { ...beside, gear: "note", stay: { ...stay, heading, puts: notesOf(to) } },
+      ...there.toReversed().slice(1).map(running()),
+      { ...running()(post), stay: { pose: "stand", seconds: Infinity, heading: post.heading } },
+    ])
+  }
+
   /** The keeper of the Pet Shop goes to brush one of the pets now and then, but not while somebody wants to buy one. */
   #tend() {
     const { petCare = [], pets } = this.#plan
@@ -585,7 +611,7 @@ function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
     .toSorted((a, b) => far(a) - far(b))[0]
 }
 
-const isOrder = (activity: Activity) => activity === "order" || activity === "buyLunch"
+const isOrder = (activity: Activity) => activity === "order" || activity === "buyLunch" || activity === "vend"
 
 /** A hop from one place to another, so high over the higher one. */
 const hopOver = (from: Point3, to: Point3, high: number): Step[] => [
@@ -598,6 +624,27 @@ const at = ({ x, y, z }: Point3): Point3 => ({ x, y, z })
 const carrying =
   (gear?: Gear) =>
   ({ x, y, z }: Point3): Step => ({ x, y, z, gear })
+
+/** How much of the way before and after a corner is cut off, in tiles. */
+const CUTS = 0.25
+
+/** The same way with its corners rounded, so that somebody who runs along it doesn't turn too far at once. */
+function roundCorners(points: Point3[]): Point3[] {
+  const way = points.filter((point, i) => i === 0 || !isSamePlace(point, points[i - 1]!)) // where one way meets another
+  return way.flatMap((point, i) => {
+    if (i === 0 || i === way.length - 1) return [point]
+    const [from, to] = [way[i - 1]!, way[i + 1]!].map((other) => {
+      const share = Math.min(0.5, CUTS / Math.hypot(other.x - point.x, other.z - point.z))
+      return { x: point.x + (other.x - point.x) * share, y: point.y, z: point.z + (other.z - point.z) * share }
+    }) as [Point3, Point3]
+    const middle = { x: (from.x + to.x) / 4 + point.x / 2, y: point.y, z: (from.z + to.z) / 4 + point.z / 2 }
+    return [from, middle, to]
+  })
+}
+
+const running =
+  (gear?: Gear) =>
+  ({ x, y, z }: Point3): Step => ({ x, y, z, gear, speed: RUNS })
 
 const pushing =
   (gear: Gear) =>

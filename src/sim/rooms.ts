@@ -46,6 +46,9 @@ const ACTIVITIES = {
   game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
   toast: { seconds: 36, pose: "toast", bubble: "🔥", forTwo: "beside" },
   call: { seconds: 12, pose: "stand", bubble: "☎️" },
+  /** At a desk of the Phone Office: see office.ts. */
+  desk: { seconds: 32, pose: "phone", bubble: "☎️" },
+  vend: { seconds: 6, pose: "stand", bubble: "☕" },
   work: { seconds: 30, pose: "sit", bubble: "☎️" },
   tinker: { seconds: 20, pose: "play", bubble: "🔧" },
   arcade: { seconds: 25, pose: "play", bubble: "🕹️", forTwo: "beside", other: "cheerOn" },
@@ -104,6 +107,10 @@ const ACTIVITIES = {
   master: { seconds: Infinity, pose: "teach" },
   /** Comes and goes by a door of its own: see fishing.ts. */
   fisher: { seconds: Infinity, pose: "show", gear: "catch" },
+  operator: { seconds: Infinity, pose: "phone", bubble: "☎️" },
+  typist: { seconds: Infinity, pose: "phone" },
+  boss: { seconds: Infinity, pose: "doze", bubble: "☎️" },
+  messenger: { seconds: Infinity, pose: "stand", wears: "bellhop" },
   cook: { seconds: Infinity, pose: "cook" },
   barista: { seconds: Infinity, pose: "brew", gear: "cups", wears: "coffeeApron" },
   mixer: { seconds: Infinity, pose: "blend", wears: "coffeeApron" },
@@ -255,13 +262,16 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   phoneOffice: {
-    headcount: [6, 10],
+    headcount: [6, 11],
     order: "❓",
     doors: [{ to: "commandRoom", label: "A loose panel?" }],
     visits: [
-      ["order", "work"],
-      ["call", "drink"],
-      ["chat", "read"],
+      ["order", "desk"],
+      ["desk", "vend", "drink"],
+      ["call", "desk"],
+      ["order", "sit", "chat"],
+      ["chat", "vend", "drink"],
+      ["desk", "read"],
     ],
   },
   nightClub: {

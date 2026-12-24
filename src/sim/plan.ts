@@ -33,6 +33,7 @@ export type Gear =
   | "maracas"
   | "drumsticks"
   | "catch"
+  | "note"
 
 /** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {
@@ -90,6 +91,9 @@ export interface Stay {
   discs?: Disc[] | undefined
   /** How many coffees a barista has on the counter, the one being made included. */
   cups?: number | undefined
+  /** Where the note it carries comes from, or where it puts that down. */
+  takes?: Point3 | undefined
+  puts?: Point3 | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
   aboard?: "wheel" | "stern" | "tube" | undefined
   /** Which goal it shoots at in the hockey match, which moves it about on the ice meanwhile: see Match. */

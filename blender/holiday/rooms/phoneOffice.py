@@ -1,11 +1,11 @@
 """The phone office at Christmas, after the original's agency lobby at its Holiday Party of 2012: a wire of giant
-colored bulbs along the top of the back wall, a wreath around the telephone sign in the window, a lit garland along
-the reception desk, a Santa hat on the phone box's lamp and presents by the desk."""
+colored bulbs along the top of each side wall, a wreath around the telephone sign in the window, a lit garland along
+the reception desk, a Santa hat on the phone box's lamp and presents."""
 
 import itertools
 import math
 
-from furniture import D, H
+from furniture import D, H, W
 from holiday.kit import BULBS, DARK_GREEN, FUR, GOLD, WIRE, gift, lit_garland, sag, santa_hat, wreath
 from mathutils import Vector
 
@@ -30,31 +30,30 @@ def giant_bulbs(m, points, droop, xs, size):
 
 
 def build(m):
-    # Anchored above the clock and the giant handsets, with the bulbs hanging clear of them, of the window's wreath and of
-    # the phone box (see rooms/phoneOffice.py).
-    giant_bulbs(
-        m,
-        [(x, D / 2 - 0.2, H - 0.02) for x in (-3.15, -2.5, -1.77, 0.15, 2.07, 3.15)],
-        droop=0.07,
-        xs=(-2.85, -2.12, -1.15, -0.55, 0.85, 1.42, 2.3),
-        size=0.115,
-    )
+    # Along the top of both side walls, clear of the board and the doors (see rooms/phoneOffice.py).
+    for side in (-1, 1):
+        with m.at(side * W / 2, turn=-side * 90):
+            giant_bulbs(
+                m,
+                [(x, -0.1, H - 0.02) for x in (-2.1, -0.7, 0.7, 2.1)],
+                droop=0.06,
+                xs=(-1.75, -1.05, -0.35, 0.35, 1.05, 1.75),
+                size=0.1,
+            )
 
-    # A wreath around the telephone sign in the window (a disc 0.32 across, 1.2 up).
-    with m.at(0.15, D / 2 - 0.07, 1.2):
-        wreath(m, 0.37, thick=0.045)
+    # A wreath around the telephone sign in the window.
+    with m.at(0, D / 2 - 0.09, 1.14):
+        wreath(m, 0.375, thick=0.045, twisted=True, bow_at=128)
 
     # A lit garland under the lip of the curved reception desk.
-    arc = [
-        (0.15 + 1.15 * math.cos(a), 1.55 + 1.15 * 0.72 * math.sin(a), 0.31) for a in (math.radians(d) for d in (205, 240, 270, 300, 335))
-    ]
+    arc = [(1.5 * math.cos(a), 1.55 + 0.9 * math.sin(a), 0.31) for a in (math.radians(d) for d in range(200, 341, 20))]
     lit_garland(m, arc, droop=0.05, r=0.024, every=2)
 
     # A Santa hat on the red lamp on top of the phone box.
-    with m.at(2.8, 1.85, 1.55, tilt=-6):
-        santa_hat(m, 0.12)
+    with m.at(1.92, 1.71, 1.71, tilt=-6):
+        santa_hat(m, 0.145)
 
-    # Presents beside the ends of the desk.
-    for x, y, turn, size, color, ribbon in ((-0.95, 1.62, 20, 0.17, "#d8262e", GOLD), (1.25, 1.62, -25, 0.15, "#2f9a48", FUR)):
+    # Presents beside the desk and the sofa.
+    for x, y, turn, size, color, ribbon in ((-1.66, 1.66, 20, 0.2, "#d8262e", GOLD), (-1.5, -1.85, -25, 0.19, "#2f9a48", FUR)):
         with m.at(x, y, turn=turn):
             gift(m, size, size, size * 0.75, color, ribbon)

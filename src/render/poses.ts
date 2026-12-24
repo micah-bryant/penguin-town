@@ -3,6 +3,7 @@ import {
   between,
   BLEND,
   BREW,
+  CALL,
   CAN,
   DRESSING,
   DUEL,
@@ -61,6 +62,14 @@ const clamp = (share: number) => Math.min(1, Math.max(0, share))
 /** Goes from 0 to 1 and back as `t` goes from `start` to `end`, and is 0 outside. */
 export function during(t: number, start: number, end: number): number {
   return t <= start || t >= end ? 0 : Math.sin((Math.PI * (t - start)) / (end - start))
+}
+
+/** The flippers at the keys of a keyboard or a typewriter, `busy` from 0 to 1. */
+function tapKeys(time: number, stance: Stance, busy = 1) {
+  const key = Math.sin(time * 15) * 0.13 * busy
+  stance.leftForward = 1 + key
+  stance.rightForward = 1 - key
+  stance.leftOut = stance.rightOut = -0.17
 }
 
 function waddle(steps: number, stance: Stance) {
@@ -328,6 +337,13 @@ export const drinkingCan = (time: number) => ({
   turn: between(time, CAN.taken + 0.3, CAN.taken + 1.1) * 0.88,
   sip: sipping(Math.max(0, time - CAN.taken - 0.6)),
 })
+
+/** How far a receiver is up from its telephone, 0 to 1 at the ear, so long after that rang. */
+export const onThePhone = (time: number) =>
+  between(time, CALL.picks, CALL.talks) - between(time, CALL.hangsUp, CALL.ends)
+
+/** How brightly the red lamp of the Phone Office shines so long after its telephone began to ring, 0 to 1: it swells twice, once a second. */
+export const calling = (time: number) => (time < 2 ? Math.sin(time * Math.PI) ** 2 : 0)
 
 /** When whoever mixes throws each piece of fruit into the blender, and how long that flies, in seconds. */
 export const TOSSES = [0.6, 1.6, 2.6]
@@ -1099,6 +1115,22 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = push * 1.3 + Math.max(reach * 0.6, holds * (0.8 + sip * 0.7), throws * 1.8)
     stance.leftOut = holds * -0.35 + back * 0.4
     stance.rightOut = back * 0.4
+  },
+  /** Taking the receiver at its left, talking into it with a flipper going, and back at the keyboard once it is down. */
+  phone(time, stance) {
+    sit(stance)
+    const looking = during(time % 7, 5, 7)
+    stance.bow = 0.14 - looking * 0.12
+    tapKeys(time, stance, 1 - looking)
+    const reach = during(time, CALL.picks - 0.6, CALL.talks) + during(time, CALL.hangsUp, CALL.ends + 0.4)
+    const at = onThePhone(time)
+    const mix = (from: number, to: number) => from + (to - from) * at
+    stance.bow = mix(stance.bow, 0.05 + Math.sin(time * 5) * 0.05) + reach * 0.1
+    stance.lean = at * (0.05 + Math.sin(time * 1.7) * 0.05)
+    stance.leftForward = mix(stance.leftForward, 1.3)
+    stance.leftOut = mix(stance.leftOut, 1.35) + reach * 0.25
+    stance.rightForward = mix(stance.rightForward, 0.6 + Math.sin(time * 3) * 0.6)
+    stance.rightOut = mix(stance.rightOut, 0.25 + Math.max(0, Math.sin(time * 1.3)) * 0.7)
   },
   /** Looking round to all sides. */
   peek(time, stance) {

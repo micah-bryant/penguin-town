@@ -65,6 +65,8 @@ class Window(NamedTuple):
     """How much of the height its round top takes."""
     bars: tuple[int, int] = (1, 1)
     curtains: str = ""
+    view: bool = True
+    """Hills in the snow behind it, with a shine on the glass. Without that, the room's script has a view of its own."""
 
 
 def pierced(m, x1, x2, h, color, holes):
@@ -92,11 +94,8 @@ def pierced(m, x1, x2, h, color, holes):
             m.sheet([[(a, y, z), (b, y, z)] for y in (y1, y2)], color)
 
 
-def glaze(m, window, wall, frame):
-    """Fills an opening, seen from its bottom middle: hills in the snow, glass with a shine, bars, a frame and a sill."""
-    w, h, arch = window.w, window.h, window.arch
-    with m.at(0, 0.105, -0.03):
-        m.box(w + 0.06, 0.02, h + 0.06, "#a5dcf5", material="glow")
+def snowy_hills(m, w, h):
+    """The view from a window, seen from its bottom middle, and the light on its glass."""
     with m.at(0, 0.085):
         for x, tall, shade in ((-0.28, 0.62, "#8fbfe0"), (0.3, 0.75, "#b5d8ee")):
             m.slab([((x - 0.42) * w, 0), ((x + 0.42) * w, 0), (x * w, tall * h)], 0.01, shade, material="glow")
@@ -112,6 +111,15 @@ def glaze(m, window, wall, frame):
                 "#eefaff",
                 material="glow",
             )
+
+
+def glaze(m, window, wall, frame):
+    """Fills an opening, seen from its bottom middle: hills in the snow, glass with a shine, bars, a frame and a sill."""
+    w, h, arch = window.w, window.h, window.arch
+    with m.at(0, 0.105, -0.03):
+        m.box(w + 0.06, 0.02, h + 0.06, "#a5dcf5", material="glow")
+    if window.view:
+        snowy_hills(m, w, h)
     round_top = [(w / 2 * math.cos(t), h - arch + arch * math.sin(t)) for t in (math.pi * k / 10 for k in range(11))]
     if arch:
         for half, corner in ((round_top[:6], w / 2), (round_top[5:], -w / 2)):
@@ -142,13 +150,14 @@ def glaze(m, window, wall, frame):
                 curtain(m, 0.24, h + 0.055, (window.curtains,), folds=4)
 
 
-def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = ()):
+def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = (), gap=None):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
     Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow.
+    `gap` is an opening in the left wall, from one Y to another and from one height to another.
     Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
-    holes = {"back": [], "left": [], "right": []}
+    holes = {"back": [], "left": [gap] if gap else [], "right": []}
     spans = [(-W / 2, W / 2)]
     if door:
         x, width, height = door
@@ -189,6 +198,46 @@ def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float 
             m.box(WALL_THICK + 0.04, D, 0.05, trim)
     with m.at(0, back, h):
         m.box(W + 2 * WALL_THICK, WALL_THICK + 0.04, 0.05, trim)
+
+
+def strip(m, length, profile, color, **kw):
+    """A moulding along X, centered on the origin: an outline in Y and Z, counter-clockwise from its right end, all the way along."""
+    m.loft([[(x, y, z) for y, z in profile] for x in (-length / 2, length / 2)], color, **kw)
+
+
+def edging(m, light, dark, band):
+    """Finishes a room where it is cut open: a rounded sill along the front of the floor, a post before the end of either side wall, and
+    rounded caps on the walls. Each has a light tone on top or in front and a dark one, and the posts have bands."""
+
+    def shade(face):
+        return light if face.normal.z > 0.3 or (face.normal.y < -0.6 and face.calc_center_median().z > 0.1) else dark
+
+    def rounded(w, h, y=0.0, z=0.0):
+        turns = [math.tau * (k + 0.5) / 20 for k in range(20)]
+        ring = [(math.copysign(abs(math.cos(a)) ** 0.45, math.cos(a)), math.copysign(abs(math.sin(a)) ** 0.45, math.sin(a))) for a in turns]
+        return [(y + w / 2 * u, z + h / 2 * v) for u, v in ring]
+
+    out = W / 2 + WALL_THICK / 2
+    with m.at(0, -D / 2):
+        strip(m, W + 2 * WALL_THICK, rounded(0.11, 0.15, -0.045, -0.025), lambda face: light if face.normal.z > 0.2 else dark)
+    cap = rounded(0.2, 0.095, 0, H + 0.035)
+    with m.at(0, D / 2 + WALL_THICK / 2):
+        strip(m, W + 2 * WALL_THICK + 0.06, cap, lambda face: light if face.normal.z > 0.2 else dark)
+    for s in (-1, 1):
+        with m.at(s * out, 0.02, turn=90):
+            strip(m, D + 0.1, cap, lambda face: light if face.normal.z > 0.2 else dark)
+        with m.at(s * out, -D / 2 - 0.035):
+            for w, low, high, color in (
+                (0.14, -0.1, H + 0.06, shade),
+                (0.165, -0.1, 0.05, band),
+                (0.155, 0.52, 0.58, band),
+                (0.155, 1.5, 1.56, band),
+            ):
+                m.loft([[(x, y, z) for x, y in rounded(w, w)] for z in (low, high)], color)
+            with m.at(z=H + 0.05):
+                m.loft(
+                    [[(x * k, y * k, z) for x, y in rounded(0.17, 0.17)] for k, z in ((0.94, 0), (1, 0.012), (1, 0.04), (0.8, 0.06))], light
+                )
 
 
 def hatch(m, w, length, colors):

@@ -83,7 +83,8 @@ export function createVisits(
 
   /** The second drawing area, with everything that rooms share. Only made once somebody goes inside. */
   async function setStage(): Promise<Stage> {
-    const models = await loadModels(["pet", "petGrumpy", "petToothy", "pizzaSlice", "mug", "guitar", "tuba", "maraca"])
+    const held = ["pizzaSlice", "mug", "guitar", "tuba", "maraca", "receiver"] as const
+    const models = await loadModels(["pet", "petGrumpy", "petToothy", ...held])
     if (stage) return stage // made by an earlier visit that ended before this arrived
     const view = createView(dialog.canvas, {
       reach: REACH,
@@ -141,7 +142,7 @@ export function createVisits(
     const { crowd } = on
     crowd.clear()
     crowd.draw(visitors, seconds)
-    addRoomParts(crowd.bits, name, visitors.clock, visitors)
+    addRoomParts(crowd.bits, name, visitors.clock, visitors, crowd.prop("receiver"))
     crowd.show()
     for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }

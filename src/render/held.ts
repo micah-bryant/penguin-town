@@ -34,13 +34,14 @@ import {
   wiping,
 } from "./poses"
 
-/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, a glow a round one, and a cone stands on its base. */
+/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, a glow a round one, glass a box to look through, and a cone stands on its base. A flare is upright and round, and adds its color to what is behind it, most in its middle. */
 const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
   cone: () => new THREE.ConeGeometry(0.5, 1, 10).translate(0, 0.5, 0),
   box: () => new THREE.BoxGeometry(1, 1, 1),
   light: () => new THREE.BoxGeometry(1, 1, 1),
+  glass: () => new THREE.BoxGeometry(1, 1, 1),
   glow: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 28),
   // Half a light, cut from corner to corner, with its right angle at -X and -Z.
   halfLight: () =>
@@ -54,9 +55,19 @@ const FORMS = {
   wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
   // Upright and round, as a window is.
   disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
+  flare: () => {
+    const round = new THREE.CircleGeometry(0.5, 28)
+    const shades = Array.from({ length: round.getAttribute("position").count }, (_, i) => Array(3).fill(i ? 0 : 1))
+    return round.setAttribute("color", new THREE.Float32BufferAttribute(shades.flat(), 3))
+  },
 }
-type Form = keyof typeof FORMS
-const SHINES = new Set<Form>(["light", "glow", "halfLight"])
+export type Form = keyof typeof FORMS
+const SHINES = new Set<Form>(["light", "glow", "halfLight", "flare"])
+/** What some forms are made of besides. */
+const LOOKS: Partial<Record<Form, THREE.MeshBasicMaterialParameters>> = {
+  glass: { transparent: true, opacity: 0.55, depthWrite: false },
+  flare: { transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending },
+}
 
 const matrix = new THREE.Matrix4()
 const position = new THREE.Vector3()
@@ -77,11 +88,13 @@ export class Bits {
     const mesh = (form: Form) => {
       const made = new THREE.InstancedMesh(
         FORMS[form](),
-        SHINES.has(form) ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial(),
+        SHINES.has(form)
+          ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...LOOKS[form] })
+          : new THREE.MeshLambertMaterial(LOOKS[form]),
         most,
       )
       made.setColorAt(0, tint) // makes room for the colors
-      made.castShadow = !SHINES.has(form)
+      made.castShadow = !SHINES.has(form) && form !== "glass"
       made.frustumCulled = false
       made.count = 0
       return made
@@ -95,7 +108,9 @@ export class Bits {
       glow: mesh("glow"),
       halfLight: mesh("halfLight"),
       wedge: mesh("wedge"),
+      glass: mesh("glass"),
       disc: mesh("disc"),
+      flare: mesh("flare"),
     }
   }
 
@@ -730,6 +745,11 @@ export function addBrush(bits: Bits, place: Place, time: number | undefined, hig
   bits.from(place)
   bits.add("box", RED, 0.13, up, ahead, 0.05, 0.03, 0.17)
   bits.add("box", PAPER, 0.13, up - 0.025, ahead + 0.03, 0.045, 0.03, 0.1)
+}
+
+/** Adds a note of the Phone Office, somewhere in the room. */
+export function addNote(bits: Bits, place: Place) {
+  bits.from(place).add("box", PAPER, 0, 0, 0, 0.14, 0.01, 0.18)
 }
 
 /** Adds the flag that a guide holds up. */

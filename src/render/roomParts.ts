@@ -4,10 +4,13 @@ import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
+import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
+import { CALL } from "../sim/pose"
 import type { Visitors } from "../sim/visitors"
-import type { Bits } from "./held"
-import { BEAT } from "./poses"
+import type { Bits, Form } from "./held"
+import { BEAT, calling, onThePhone } from "./poses"
+import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
 /** Those in a room, and the match in the Dance Lounge. */
@@ -352,7 +355,193 @@ function lounge(bits: Bits, time: number, match?: Match) {
   }
 }
 
-const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside) => void>> = {
+/** The two leaves of the Phone Office's doors in its left wall, the front one first, as in
+ * blender/rooms/phoneOffice.py. They open outward. */
+const ENTRANCE = [1, -1].map((side): Door => ({
+  x: -3.24,
+  y: 0.36,
+  z: -1.05 + side * 0.18,
+  heading: Math.PI / 2,
+  wide: 0.36,
+  high: 1.11,
+  hinge: side > 0 ? -1 : 1,
+  turns: side * -1.6,
+}))
+/** Our receiver, etched on both leaves of them, of discs side by side on the glass: how far from where they meet and from the bottom
+ * each is, in tiles, and how large. The grip comes first, and then its two cups. */
+const ETCHED = Array.from({ length: 41 }, (_, k) => {
+  const [size, lean] = [0.42, 0.6]
+  const angle = Math.PI - (k - 12) * 0.083
+  const end = k < 33 ? 1 : -1
+  const [x, y, wide] =
+    k < 25
+      ? [0.6 + 0.74 * Math.cos(angle), 0.6 * Math.sin(angle), 0.2 + 0.09 * ((k - 12) / 12) ** 2]
+      : [
+          0.16 + ((k - 25) % 8) * 0.032,
+          end * 0.5 - end * ((k - 25) % 8) * 0.006,
+          0.4 - (((k - 25) % 8) - 3.5) ** 2 * 0.006,
+        ]
+  return {
+    side: size * ((x - 0.12) * Math.cos(lean) - y * Math.sin(lean)),
+    up: 1.16 + size * ((x - 0.12) * Math.sin(lean) + y * Math.cos(lean)),
+    wide: wide * size,
+  }
+})
+/** All who sit at a telephone there: their seats, and which way they face, in degrees, as in blender/rooms/phoneOffice.py. */
+export const AT_TELEPHONES = [
+  { x: 0.46, y: 0.2, z: -1.36, turn: 0 },
+  { x: -0.46, y: 0.2, z: -1.36, turn: 0 },
+  { x: 2.81, y: 0.14, z: -0.4, turn: -90 },
+  { x: -0.34, y: 0.14, z: 0.95, turn: -90 },
+  { x: 0.04, y: 0.14, z: 1.4, turn: 0 },
+  { x: 0.8, y: 0.14, z: 0.95, turn: 90 },
+  { x: 1.58, y: 0.14, z: 1.4, turn: 0 },
+  { x: 2.3, y: 0.14, z: 0.95, turn: 90 },
+]
+/** Where a receiver is on its telephone and at an ear, seen from whoever sits there, in tiles, and how it is turned and then tipped. */
+const RECEIVER = {
+  down: { side: 0.325, up: 0.403, ahead: 0.59, turn: 0, tip: 0 },
+  up: { side: 0.2, up: 0.31, ahead: 0.08, turn: -0.7, tip: -1.2 },
+}
+/** Which of the telephones stands a little askew, and how far that is turned. */
+const ASKEW = { which: 5, turn: 0.14 }
+
+/** Glass doors that open for whoever comes or goes. */
+function glassDoors(bits: Bits, all: Cast["all"]) {
+  for (const door of ENTRANCE) {
+    onDoor(bits, door, openFor(all, door))
+    const { wide, high, hinge } = door
+    const side = -hinge
+    const leaf = wide * ENLARGED
+    const tall = high * ENLARGED
+    /** `along` is 0 at the hinge and 1 at the other leaf, and `up` 0 at the bottom and 1 at the top. */
+    const part = (form: Form, color: number, along: number, up: number, w: number, h: number, deep: number, tip = 0) =>
+      bits.add(form, color, side * (along - 0.5) * leaf, up * tall, 0, w * leaf, h * tall, deep, 0, 0, side * tip)
+    for (const [along, w] of [
+      [0.05, 0.09],
+      [0.975, 0.04],
+    ] as const)
+      part("box", 0xc3d2d5, along, 0.5, w, 1, 0.05)
+    for (const up of [0.03, 0.97]) part("box", 0xc3d2d5, 0.5, up, 0.98, 0.06, 0.05)
+    part("glass", 0x6fb0bb, 0.525, 0.5, 0.87, 0.9, 0.012)
+    // Light on the glass, and our receiver, half on this leaf.
+    for (const [along, w] of [
+      [0.36, 0.1],
+      [0.55, 0.04],
+    ] as const)
+      part("glass", 0xf2ffff, along, 0.64, w, 0.44, 0.016, -0.35)
+    for (const { side: right, up, wide: across } of ETCHED)
+      if (Math.sign(right) !== side && Math.abs(right) > 0.025)
+        bits.add("disc", 0xcfe6ea, right + (side * leaf) / 2, up, 0.008, across, across, 0.001)
+    // One plate over both leaves, with slanted shoulders, and bent handles on it.
+    part("box", 0xdfe9ea, 0.5, 0.13, 0.98, 0.2, 0.066)
+    part("box", 0xdfe9ea, 0.74, 0.27, 0.5, 0.2, 0.064)
+    part("box", 0xdfe9ea, 0.45, 0.235, 0.27, 0.2, 0.062, -0.62)
+    for (const up of [0.33, 0.47]) part("box", 0x9c6d40, 0.8, up, 0.07, 0.03, 0.17)
+    bits.add("stick", 0xb98a5a, side * 0.3 * leaf, 0.31 * tall, 0.095, 0.036, 0.18 * tall, 0.036)
+    bits.add("stick", 0xb98a5a, side * 0.3 * leaf, 0.31 * tall, -0.095, 0.036, 0.18 * tall, 0.036)
+  }
+}
+
+/** Who sits somewhere in a room, if anybody does. */
+const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
+  all.find(({ rest, toX, toZ }) => rest && Math.hypot(toX - x * ENLARGED, toZ - z * ENLARGED) < 0.1)
+
+/** The receivers of telephones, which whoever sits at one picks up while it is in the pose for that. */
+function telephones(receivers: Receivers, all: Cast["all"]) {
+  for (const [i, seat] of AT_TELEPHONES.entries()) {
+    const rest = sitterAt(all, seat)?.rest
+    const time = rest && ["phone", "doze", "gasp"].includes(rest.pose) ? rest.time : CALL.ends
+    const share = onThePhone(time)
+    const { down, up } = RECEIVER
+    const mix = (part: keyof typeof down) => down[part] + (up[part] - down[part]) * share
+    const jumps = time < CALL.picks ? Math.abs(Math.sin(time * 24)) * 0.03 : 0
+    receivers.add(
+      { x: seat.x * ENLARGED, y: seat.y * ENLARGED, z: seat.z * ENLARGED, heading: (seat.turn * Math.PI) / 180 },
+      {
+        side: mix("side") + share * (1 - share) * 0.3,
+        up: mix("up") + jumps + share * (1 - share) * 0.4,
+        ahead: mix("ahead"),
+        turn: mix("turn") + (i === ASKEW.which ? ASKEW.turn * (1 - share) : 0),
+        tip: mix("tip"),
+        size: ENLARGED,
+      },
+    )
+  }
+}
+
+/** What shines while the reception's telephone rings: the grille over the phone box, on the wall around it too, and the lamp there. */
+function ringingLamp(bits: Bits, all: Cast["all"]) {
+  const rest = sitterAt(all, AT_TELEPHONES[0]!)?.rest
+  const bright = rest?.pose === "phone" ? calling(rest.time) : 0
+  if (bright === 0) return
+  const color = (Math.round(185 * bright) << 16) | (Math.round(62 * bright) << 8) | Math.round(48 * bright)
+  bits.from({ x: 1.92 * ENLARGED, y: 0, z: 0, heading: 0 })
+  bits.add("flare", color, 0, 1.71 * ENLARGED, -2.08 * ENLARGED, 1.1 * ENLARGED, 0.6 * ENLARGED, 1)
+  bits.add("flare", color, 0, 1.76 * ENLARGED, -1.55 * ENLARGED, 0.62 * ENLARGED, 0.62 * ENLARGED, 1, -0.7)
+}
+
+/** The water bottle in the Phone Office: its middle at the height that the fish swims at, how far out that is, and how many seconds it
+ * takes once around, as in blender/rooms/phoneOffice.py. */
+const BOTTLE = { x: -1.16, y: 0.57, z: 0.95, out: 0.141, lap: 40 }
+
+/** A fish that swims around in it, seen at its front when the room opens. It bends along the bottle, or its tail would be outside. */
+function fish(bits: Bits, time: number) {
+  const angle = 0.2 + (time / BOTTLE.lap) * Math.PI * 2
+  const up = Math.sin(time * 0.9) * 0.02
+  /** Adds a part so far ahead of its middle, around the bottle. */
+  const part = (
+    form: Form,
+    color: number,
+    along: number,
+    high: number,
+    out: number,
+    size: Point3,
+    turn = 0,
+    tip = 0,
+  ) => {
+    const at = angle + along / (BOTTLE.out * ENLARGED)
+    const [x, z] = [BOTTLE.x + Math.sin(at) * BOTTLE.out, BOTTLE.z + Math.cos(at) * BOTTLE.out]
+    bits.from({ x: x * ENLARGED, y: BOTTLE.y * ENLARGED, z: z * ENLARGED, heading: at })
+    bits.add(form, color, 0, up + high, out, size.x, size.y, size.z, 0, turn, tip)
+  }
+  part("ball", 0xf08a35, 0, 0, 0, { x: 0.157, y: 0.099, z: 0.041 })
+  part("cone", 0xe0702a, -0.13, 0, 0.012, { x: 0.115, y: 0.09, z: 0.02 }, Math.sin(time * 5) * 0.2, -Math.PI / 2)
+  part("cone", 0xe0702a, -0.01, 0.036, 0.002, { x: 0.07, y: 0.045, z: 0.014 }, 0, 0.5)
+  part("ball", 0xffffff, 0.042, 0.014, 0.015, { x: 0.029, y: 0.029, z: 0.02 })
+  part("ball", 0x20262c, 0.046, 0.013, 0.023, { x: 0.014, y: 0.014, z: 0.012 })
+}
+
+/** The clocks on the right wall of the Phone Office, as in blender/rooms/phoneOffice.py: how many hours later it is there. */
+const CLOCKS = [0, 5, 9].map((later, k) => ({ x: 3.175, y: 1.24, z: 1.02 + 0.36 * k, later }))
+
+/** The hands of those clocks, which show the real time. */
+function clockHands(bits: Bits, now: Date) {
+  const minutes = now.getMinutes() + now.getSeconds() / 60
+  for (const { x, y, z, later } of CLOCKS) {
+    bits.from({ x: x * ENLARGED, y: y * ENLARGED, z: z * ENLARGED, heading: -Math.PI / 2 })
+    for (const [angle, long, ahead] of [
+      [((now.getHours() + later + minutes / 60) / 12) * Math.PI * 2, 0.08, 0],
+      [(minutes / 60) * Math.PI * 2, 0.11, 0.003],
+    ] as const)
+      bits.add(
+        "box",
+        0x33404c,
+        (Math.sin(angle) * long) / 2,
+        (Math.cos(angle) * long) / 2,
+        ahead,
+        0.018,
+        long,
+        0.004,
+        0,
+        0,
+        -angle,
+      )
+  }
+}
+
+type Receivers = Pick<PropLayer, "add">
+const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside, receivers?: Receivers) => void>> = {
   danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
   nightClub(bits, time, { all }) {
     danceFloor(bits, time)
@@ -360,6 +549,13 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside)
   },
   theater: curtain,
   mall: escalators,
+  phoneOffice(bits, time, { all }, receivers) {
+    glassDoors(bits, all)
+    ringingLamp(bits, all)
+    fish(bits, time)
+    clockHands(bits, new Date())
+    if (receivers) telephones(receivers, all)
+  },
   skiLodge: lodge,
   sportShop(bits, time, { all }) {
     fittingRooms(bits, time, all)
@@ -367,7 +563,8 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside)
   },
 }
 
-/** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. */
-export function addRoomParts(bits: Bits, room: RoomName, time: number, inside: Inside) {
-  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside)
+/** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need
+ * a layer for their receivers. */
+export function addRoomParts(bits: Bits, room: RoomName, time: number, inside: Inside, receivers?: Receivers) {
+  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside, receivers)
 }

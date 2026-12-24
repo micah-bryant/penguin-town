@@ -218,6 +218,14 @@ class Model:
                 part.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
         self._commit(part, color, **kw)
 
+    def flakes(self, faces, **kw):
+        """Many loose flat faces at once, such as leaves: each its corners, counter-clockwise as seen from outside, and its color."""
+        part = bmesh.new()
+        for corners, _ in faces:
+            part.faces.new([part.verts.new(p) for p in corners])
+        part.faces.index_update()
+        self._commit(part, lambda face: faces[face.index][1], **kw)
+
     def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):
         """Spins (radius, height) points around Z. A radius of 0 closes an end. `squash` flattens it front to back."""
         sides = self._sides(sides or self.q(48, 12), max(r for r, _ in profile))
@@ -519,7 +527,7 @@ def shade_corners(shape):
     around, reach = _all_around(SHADE["rays"]), SHADE["reach"]
     shades, beside, corners = {}, defaultdict(set), []
     for face in shape.faces:
-        if face.material_index == MATERIALS.index("glow") or face.normal.length < 0.5:
+        if face.material_index != MATERIALS.index("body") or face.normal.length < 0.5:
             continue
         middle = face.calc_center_median()
         keys = []

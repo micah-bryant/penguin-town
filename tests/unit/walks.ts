@@ -152,7 +152,7 @@ export const doingAt = (...things: (Thing | PlaySpot)[]) =>
 export const pathOf = ({ steps, door }: Hangout) => (door ? steps.slice(0, -1) : [...steps, steps[0]!])
 
 /** These belong to a room too, but go about in it. */
-const ERRANDS = new Set<Activity>(["wait", "bellhop"])
+const ERRANDS = new Set<Activity>(["wait", "bellhop", "messenger"])
 
 /**
  * Every straight stretch that somebody may walk in a room, from whichever place to whichever other, in each direction once,

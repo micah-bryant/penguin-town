@@ -1,6 +1,7 @@
 """Small things that make a room look lived in: pictures, boxes, bottles, plants and lamps."""
 
 import math
+from random import Random
 
 import furniture as f
 
@@ -193,12 +194,41 @@ def flowers(m, colors, pot="#b8603f", h=0.22):
             m.ball(0.035, colors[i % len(colors)], scale=(1, 1, 0.7), sides=7)
 
 
-def papers(m, seed=0):
+def papers(m, seed=0, is_written=False):
     """Three loose sheets lying about."""
     for i in range(3):
         a = i * 2.2 + seed
         with m.at(0.09 * math.cos(a), 0.07 * math.sin(a), 0.002 * i, turn=a * 50):
             m.box(0.12, 0.16, 0.004, (f.PAPER, "#dfe9f4", "#f4e6b0")[(i + seed) % 3])
+            if is_written:
+                written(m, 0.12, 0.16, 0.0046, seed + i)
+
+
+def waste_basket(m, r, color, seed=0):
+    """Full of paper that somebody has crumpled, with one ball beside it. `r` is its radius at the top."""
+    luck = Random(seed)
+    side = [(0, 0), (0.74, 0), (0.76, 0.1), (0.94, 1.75), (1, 1.78), (1, 1.9), (0.9, 1.9), (0.86, 1.5), (0, 1.5)]
+    m.lathe(
+        [(r * x, r * z) for x, z in side], lambda face: "#2a333a" if abs(face.calc_center_median().z - r * 1.5) < 0.001 else color, sides=18
+    )
+    balls = [(0.45 * math.cos(a), 0.45 * math.sin(a), 1.72) for a in (0.4, 2.5, 4.6)] + [(0.05, 0.0, 2.05), (-1.3, -0.75, 0.3)]
+    for k, (x, y, z) in enumerate(balls):
+        size = r * luck.uniform(0.36, 0.44)
+        rings = [[(0, 0, -size)]]
+        for up in (-0.9, -0.3, 0.3, 0.9):
+            turns = [math.tau * (i + luck.uniform(-0.2, 0.2)) / 7 for i in range(7)]
+            fars = [size * luck.uniform(0.78, 1.12) for _ in range(7)]
+            rings.append([(q * math.cos(up) * math.cos(a), q * math.cos(up) * math.sin(a), q * math.sin(up)) for q, a in zip(fars, turns)])
+        with m.at(r * x, r * y, r * z):
+            m.loft([*rings, [(0, 0, size)]], ("#eceae2", "#dfe3e6", "#e6dfc9")[k % 3])
+
+
+def written(m, w, d, z, seed=0, ink="#8a949e"):
+    """A few lines of writing on a sheet that lies on the origin."""
+    for k in range(4):
+        long = w * (0.72 if k < 3 else 0.4) * (1 - 0.18 * ((k * 3 + seed) % 3) / 2)
+        y = d * (0.27 - 0.17 * k)
+        m.sheet([[(x, y + add, z) for x in (-w * 0.36, long - w * 0.36)] for add in (-0.004, 0.004)], ink)
 
 
 def book_pile(m, colors, count=4):

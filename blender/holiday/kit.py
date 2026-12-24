@@ -68,18 +68,27 @@ def bow(m, size, color=RED, shade=DARK_RED):
             m.ball(size * 0.26, color, scale=(1, 0.45, 0.62), sides=m.q(16, 6))
         with m.at(side * size * 0.13, 0.002, -size * 0.12, lean=side * -20):
             m.slab(
-                [(-size * 0.06, 0), (size * 0.06, 0), (size * 0.08, -size * 0.42), (0, -size * 0.36), (-size * 0.08, -size * 0.42)],
-                -size * 0.03,
+                [(size * 0.06, 0), (-size * 0.06, 0), (-size * 0.08, -size * 0.42), (0, -size * 0.36), (size * 0.08, -size * 0.42)],
+                size * 0.03,
                 shade,
             )
     m.ball(size * 0.11, shade, scale=(1, 0.7, 1), sides=m.q(12, 5))
 
 
-def wreath(m, r, thick=None, ribbon=True, baubles=True):
-    """A round wreath of fir standing up and facing -Y, centered on the origin, with red baubles and a bow below."""
+def wreath(m, r, thick=None, ribbon=True, baubles=True, twisted=False, bow_at=-90):
+    """A round wreath of fir standing up and facing -Y, centered on the origin, with red baubles and a bow, which is below unless
+    `bow_at` has another angle. A `twisted` one has strands around it like those of `garland`, for where it is seen from near."""
     thick = thick or r * 0.28
-    with m.at(tilt=90), m.at(z=-thick):
-        m.ring(r, thick, GREEN)
+    if twisted:
+        around = [math.tau * k / 96 for k in range(97)]
+        middle = [(r * math.cos(a), -thick, r * math.sin(a)) for a in around[::2]]
+        m.tube(middle, thick * 0.92, GREEN, sides=10)
+        for start in (0, math.pi):
+            strand = [(r + thick * 0.62 * math.cos(16 * a + start), thick * 0.62 * math.sin(16 * a + start), a) for a in around]
+            m.tube([(far * math.cos(a), -thick - out, far * math.sin(a)) for far, out, a in strand], thick * 0.55, FIR, sides=6)
+    else:
+        with m.at(tilt=90), m.at(z=-thick):
+            m.ring(r, thick, GREEN)
     if m.full:
         for k in range(18):
             a = 2 * math.pi * k / 18
@@ -91,8 +100,10 @@ def wreath(m, r, thick=None, ribbon=True, baubles=True):
             with m.at(r * math.cos(a), -thick * 1.05, r * math.sin(a)):
                 m.ball(thick * 0.3, BAUBLES[k % 3], sides=m.q(10, 5))
     if ribbon:
-        with m.at(0, -thick * 1.2, -r):
-            bow(m, r * 0.9)
+        angle = math.radians(bow_at)
+        far = r + thick * 0.6 if twisted else r
+        with m.at(far * math.cos(angle), -thick * (2.7 if twisted else 1.2), far * math.sin(angle), lean=(bow_at + 90) * 0.12):
+            bow(m, r * (0.7 if twisted else 0.9))
 
 
 def candy_cane(m, h, r=None, hook_to=-1, steps=None, stripe=3, sides=None):
