@@ -58,7 +58,7 @@ Plants are in `blender/plants.py`, clothes, hats, tills and food for shops in `g
 | `boss`, `typist`, `vend` | Naps until its telephone rings; types; gets a coffee out of a machine          |
 | `petHome`                | A pet that stays there                                                         |
 | `petFloor`               | A pet that wanders about, and is for sale in a shop                            |
-| `petRacer`, `petRound`   | A pet that races, and each point of its round, in order                        |
+| `petRacer`, `petRound`   | A pet that races, and each point of its round, in order: it hops on the floor  |
 | `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it  |
 | `paperBin`, `paperFeed`  | The bin of a printing press, and the press itself (`press.ts`)                 |
 | `paper`                  | A guest gets a newspaper from the `staff` at the news desk                     |

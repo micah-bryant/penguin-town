@@ -38,7 +38,7 @@ import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { notesOf } from "../../src/sim/office"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
-import { edgePointsOf, loadFromDisk, solidsOf, surfaceOf, trianglesOf } from "./glb"
+import { edgePointsOf, loadFromDisk, type Point, solidsOf, surfaceOf, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
 import { drawn, model } from "./stage"
 import { dist, named, stretchesIn } from "./walks"
@@ -340,12 +340,12 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
   expect(racers.length).toBeGreaterThan(1)
   expect(wanderers.length).toBeGreaterThan(1)
   expect(pets.length - racers.length - wanderers.length).toBeGreaterThan(10)
-  // The round goes up the tube at its one end, over the door and down at the other, and back over the floor.
+  // The round goes up at the left wall, over the door, down at the right wall, and back through both tubes in the floor.
   const round = racers[0]!.home!.round!
   expect(Math.max(...round.map(({ y }) => y))).toBeGreaterThan(2)
-  expect(Math.max(...round.map(({ x }) => x)) - round[0]!.x).toBeGreaterThan(8)
-  expect(Math.min(...round.map(({ y }) => y))).toBeLessThan(0.1)
-  for (const { y, slide } of round) expect(slide !== undefined).toBe(y > 0.1) // in the tube, and else they hop
+  expect(Math.max(...round.map(({ x }) => x)) - round[0]!.x).toBeGreaterThan(7)
+  for (const side of [-1, 1]) expect(round.filter(({ x, y }) => x * side > 2 && y < -0.3).length).toBeGreaterThan(5)
+  for (const { y, slide } of round) expect(slide !== undefined).toBe(y < 0 || y > 0.05) // in a tube, and else they hop
 
   const { pets: mesh, draw } = layer()
   const [through, back] = [new Set(), new Set()]
@@ -361,14 +361,50 @@ test("in the Pet Shop, pets race through the tube, wander on the play floor and 
   expect([through.size, back.size]).toEqual([racers.length, racers.length])
 })
 
+test("in the Pet Shop, the tubes in the floor are hollow, and pets that race run in them, below the floor", async () => {
+  const { visitors, room } = await petShop()
+  const racers = [...visitors.residents.values()].filter(({ home }) => home!.round)
+  // Everything that can't be seen through.
+  const { groups, index, attributes } = room.geometry
+  const solid = groups.filter(({ materialIndex }) => !room.materials[materialIndex!]!.transparent)
+  const place = new THREE.Vector3()
+  const corners = solid.flatMap(({ start, count }) =>
+    Array.from({ length: count }, (_, i): Point =>
+      place.fromBufferAttribute(attributes.position!, index!.getX(start + i)).toArray(),
+    ),
+  )
+  const surface = surfaceOf(Array.from({ length: corners.length / 3 }, (_, i) => corners.slice(3 * i, 3 * i + 3)))
+  const { pets: mesh, draw } = layer()
+  /** For how long one was seen in the tube on the left and on the right, and any was under way. */
+  const seen = { left: 0, right: 0 }
+  let running = 0
+  watch(visitors, 600, () => {
+    if (racers.some(({ route }) => route.length > 0)) running += STEP
+    draw(visitors)
+    const all = drawn(mesh)
+    for (const [i, racer] of [...visitors.residents.values()].entries()) {
+      const { x, y, z } = all[i]!
+      // Not where it comes down into the floor, or out, or goes far below everything.
+      if (!racers.includes(racer) || y > -0.25 || y < -0.45 || z < -2.5) continue
+      const bottom = surface([x, y, z], 0.4 - y)
+      if (bottom > -0.01) continue // below the floor, the mat or a cushion
+      if (Math.abs(x) < 3) seen[x < 0 ? "left" : "right"] += STEP
+      expect(Math.abs(y - bottom - 0.03)).toBeLessThan(0.045) // it runs on the bottom
+      for (const side of [-0.14, 0.14]) expect(surface([x + side, y + 0.12, z], 0)).toBeGreaterThan(-0.45) // between the walls
+    }
+  })
+  expect(Math.min(seen.left, seen.right)).toBeGreaterThan(10)
+  expect(running / 600).toBeGreaterThan(0.5)
+})
+
 /** The Pet Shop, with its keeper and those there who are busy with something. */
 async function petShop() {
-  const { plan } = await loadRoom("petShop")
+  const { plan, model: room } = await loadRoom("petShop")
   const visitors = new Visitors(plan, ROOMS.petShop!)
   const busy = (what: string) =>
     visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${what} `))
   const keeper = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("staff"))!
-  return { plan, visitors, busy, keeper }
+  return { plan, room, visitors, busy, keeper }
 }
 
 const placesOf = (pets: Iterable<Pet>) => new Map([...pets].map((pet) => [pet, { x: pet.x, y: pet.y, z: pet.z }]))
@@ -452,6 +488,86 @@ test("in the Pet Shop, the keeper goes to brush one pet after another, and is at
   expect(furthest).toBeLessThan(0.16) // the brush is on the pet, however high that is
   expect(atCounter.length).toBeGreaterThan(8)
   expect(Math.min(...atCounter.slice(0, -1))).toBeGreaterThan(35)
+})
+
+test("in the Pet Shop, both leaves of the front door are out of the way of guests and pets that come and go, and closed for nobody", async () => {
+  const { visitors, plan } = await petShop()
+  const door = { ...plan.aisle[1]!, z: -2.23 * 1.55 }
+  const at = { x: 0, y: 0, z: 0 }
+  let [passing, moving, others] = [0, 0, 0]
+  let [before, swing, closest, ajar, inward] = [0.4, 0, Infinity, 0, 0]
+  const seen = new THREE.Matrix4()
+  watch(visitors, 900, () => {
+    const bits = new Bits(100)
+    addRoomParts(bits, "petShop", visitors.clock, visitors)
+    // The middle of each leaf, which is drawn first.
+    const mesh = bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!
+    const boxes = drawn(mesh)
+    const leaves = [boxes[0]!, boxes[boxes.length / 2]!]
+    /** How far something is from the nearest leaf, on the floor. */
+    const toLeaf = ({ x, z }: Point3) =>
+      Math.min(
+        ...[0, boxes.length / 2].map((i) => {
+          mesh.getMatrixAt(i, seen)
+          const [wide, middle] = [new THREE.Vector3(), new THREE.Vector3().setFromMatrixPosition(seen)]
+          wide.setFromMatrixColumn(seen, 0).divideScalar(2)
+          const leaf = new THREE.Line3(middle.clone().sub(wide), middle.clone().add(wide))
+          const place = new THREE.Vector3(x, middle.y, z)
+          return leaf.closestPointToPoint(place, true, new THREE.Vector3()).distanceTo(place)
+        }),
+      )
+    swing = Math.max(swing, Math.abs(leaves[1]!.x - before))
+    before = leaves[1]!.x
+    inward = Math.max(inward, ...leaves.map(({ z }) => z - door.z))
+    const far = visitors.all.map((walker) => {
+      visitors.locate(walker, at)
+      if (!walker.rest) closest = Math.min(closest, toLeaf(at))
+      return walker.rest ? Infinity : dist(at, door)
+    })
+    const pets = [...visitors.residents.values()].filter(({ y }) => y < 1)
+    closest = Math.min(closest, ...pets.map(toLeaf))
+    const near = pets.map((pet) => dist(pet, door))
+    if (Math.min(...near) < 0.4) moving++
+    far.push(...near)
+    if (Math.min(...far) < 0.4) {
+      passing++
+    } else if (Math.min(...far) > 2) {
+      others++
+      ajar = Math.max(ajar, ...leaves.map(({ z }) => Math.abs(z - door.z)))
+    }
+  })
+  expect(Math.min(passing, others)).toBeGreaterThan(100)
+  expect(closest).toBeGreaterThan(0.2)
+  expect(Math.max(ajar, inward)).toBeLessThan(0.01)
+  expect(swing).toBeLessThan(2.5 * STEP) // they never jump
+  expect(moving).toBeGreaterThan(5) // pets that move in come by it too
+})
+
+test("in the Pet Shop, the closed doors fill their frame", () => {
+  const isInside = solidsOf("rooms/petShop")
+  const bits = new Bits(100)
+  addRoomParts(bits, "petShop", 0, { all: [] } as never)
+  const doors = new THREE.Box3()
+  for (const mesh of bits.meshes) {
+    mesh.computeBoundingBox()
+    if (mesh.count > 0) doors.union(mesh.boundingBox!)
+  }
+  const { min, max } = doors
+  const [middle, z] = [(min.y + max.y) / 2, -2.23 * 1.55]
+  const around: Point[] = [
+    [min.x - 0.05, middle, z],
+    [max.x + 0.05, middle, z],
+    [0, min.y - 0.03, z],
+    [0, max.y + 0.05, z],
+  ]
+  expect(around.map(isInside)).toEqual([true, true, true, true])
+  const within: Point[] = [
+    [min.x + 0.05, middle, z],
+    [max.x - 0.05, middle, z],
+    [0, min.y + 0.05, z],
+    [0, max.y - 0.05, z],
+  ]
+  expect(within.map(isInside)).toEqual([false, false, false, false])
 })
 
 test("in the Pet Shop, a pet brings back the ball that is thrown for it, while no other one plays, and its friend takes the ball home", async () => {

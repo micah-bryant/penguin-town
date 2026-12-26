@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { type Cast, currentStep } from "../sim/cast"
+import { type Cast, currentStep, type Walker } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
@@ -15,8 +15,8 @@ import { BEAT, calling, onThePhone } from "./poses"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room, the match in the Dance Lounge, and the newspapers of the Book Room. */
-type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press">>
+/** Those in a room and the pets that live there, the match in the Dance Lounge, and the newspapers of the Book Room. */
+type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 const ENLARGED = 1.55
@@ -75,8 +75,10 @@ interface Door extends Place {
 /** From how near somebody has a door wide open, and from how far off it starts to open, in tiles. */
 const OPENED = { near: 0.9, far: 1.35 }
 
+type Passing = Pick<Walker, "rest" | "fromX" | "fromY" | "fromZ" | "toX" | "toY" | "toZ" | "progress">
+
 /** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
-function openFor(all: Cast["all"], { x, y, z }: Point3, { near, far: farthest } = OPENED): number {
+function openFor(all: readonly Passing[], { x, y, z }: Point3, { near, far: farthest } = OPENED): number {
   const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
     rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
@@ -508,6 +510,65 @@ function glassDoors(bits: Bits, all: Cast["all"]) {
   }
 }
 
+/** The two leaves of the Pet Shop's front door up its steps, as UP and DOOR in blender/rooms/petShop.py. They open outward. */
+const PET_DOORS = ([-1, 1] as const).map((side): Door => ({
+  x: side * 0.26,
+  y: 0.302,
+  z: -2.23,
+  heading: 0,
+  wide: 0.52,
+  high: 1.23,
+  hinge: side,
+  turns: side * 1.45,
+}))
+
+/** Cream leaves with a tall window in a golden frame, a blind behind it and a plate with a knob. They open for pets that move in too. */
+function creamDoors(bits: Bits, { all, residents = new Map() }: Inside) {
+  // But not for those that race, whose tube comes out beside the steps.
+  const coming = [...residents.values()].filter(({ home }) => !home?.round)
+  const pets = coming.map(({ x, y, z }): Passing => ({
+    fromX: x,
+    fromY: y,
+    fromZ: z,
+    toX: x,
+    toY: y,
+    toZ: z,
+    progress: 0,
+  }))
+  const passing = [...all, ...pets]
+  for (const door of PET_DOORS) {
+    onDoor(bits, door, openFor(passing, door))
+    const { wide, high, hinge } = door
+    /** `along` is 0 at the hinge and 1 at the other leaf, and `up` 0 at the bottom and 1 at the top. */
+    const part = (form: Form, color: number, along: number, up: number, w: number, h: number, deep: number, tip = 0) =>
+      bits.add(
+        form,
+        color,
+        hinge * (0.5 - along) * wide * ENLARGED,
+        up * high * ENLARGED,
+        0,
+        w * wide * ENLARGED,
+        h * high * ENLARGED,
+        deep,
+        0,
+        0,
+        tip,
+      )
+    part("box", 0xfbe68e, 0.5, 0.5, 1, 1, 0.05)
+    part("box", 0xf3c63c, 0.5, 0.58, 0.54, 0.72, 0.07)
+    part("box", 0x8f640f, 0.5, 0.58, 0.42, 0.64, 0.076)
+    part("light", 0x86d5f0, 0.5, 0.58, 0.36, 0.6, 0.08)
+    for (const [along, w] of [
+      [0.44, 0.1],
+      [0.58, 0.04],
+    ] as const)
+      part("light", 0xdff6fd, along, 0.5, w, 0.26, 0.084, -0.3)
+    part("box", 0xf5e4bd, 0.5, 0.82, 0.36, 0.12, 0.088)
+    part("box", 0xb9bcc4, 0.87, 0.44, 0.18, 0.14, 0.09)
+    part("ball", 0x6d7078, 0.9, 0.44, 0.07, 0.03, 0.14)
+  }
+}
+
 /** Who sits somewhere in a room, if anybody does. */
 const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
   all.find(({ rest, toX, toZ }) => rest && Math.hypot(toX - x * ENLARGED, toZ - z * ENLARGED) < 0.1)
@@ -730,6 +791,7 @@ const PARTS: Partial<
     escalators(bits, time)
     slidingDoors(bits, all)
   },
+  petShop: (bits, _, inside) => creamDoors(bits, inside),
   phoneOffice(bits, time, { all }, receivers, heads = []) {
     glassDoors(bits, all)
     ringingLamp(bits, all)

@@ -37,13 +37,15 @@ export interface Pet extends Point3 {
 const SPEED = 2.2
 /** How quickly it turns, in radians per second. */
 const TURN_SPEED = 9
+/** How much a pet in a tube looks toward the viewer. With 1 it is halfway when it runs sideways. */
+const LOOKS_OUT = 0.7
 const HOPS_PER_TILE = 3
 const HOPS_PER_SECOND = 2.2
 /** How many times a second, by chance, a pet waiting at home gives a hop. */
 const HOP_CHANCE = 0.3
 /** And how many times a second it sets off to somewhere near its home, or on its round. */
 const ROAM_CHANCE = 0.2
-const ROUND_CHANCE = 0.1
+const ROUND_CHANCE = 0.07
 
 /** How many times a second a pet on a play floor gets out its toy, if there is room, and for how long it plays. */
 export const TRICK_CHANCE = 0.1
@@ -88,7 +90,10 @@ export function movePet(pet: Pet, seconds: number, goal?: PetStop, short = 0): b
     const speed = stop.slide ?? SPEED
     const move = Math.min(toStop, left, speed * time)
     if (move > 0) {
-      if (stop.x !== pet.x || stop.z !== pet.z) turnPet(pet, Math.atan2(stop.x - pet.x, stop.z - pet.z), seconds)
+      // One that races through a tube looks partly toward the viewer, who would otherwise see it only from the side.
+      const front = pet.home?.round && stop.slide ? LOOKS_OUT * Math.hypot(stop.x - pet.x, stop.z - pet.z) : 0
+      if (stop.x !== pet.x || stop.z !== pet.z)
+        turnPet(pet, Math.atan2(stop.x - pet.x, stop.z - pet.z + front), seconds)
       const share = move / toStop
       pet.x += (stop.x - pet.x) * share
       pet.y += (stop.y - pet.y) * share

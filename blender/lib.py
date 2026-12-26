@@ -17,6 +17,7 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 MATERIALS = ("body", "glow", "tint", "glass")
 
@@ -244,6 +245,28 @@ class Model:
         for low, high in itertools.pairwise(rows):
             for i in range(len(low) - 1):
                 part.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
+        self._commit(part, color, **kw)
+
+    def pierced(self, rows, holes, color, **kw):
+        """A level sheet through rows of points, with openings along outlines given as points (x, y)."""
+        around = [[Vector(p) for p in hole] for hole in holes]
+        points = [Vector(p[:2]) for row in rows for p in row] + [p for hole in around for p in hole]
+        edges, start = [], len(points) - sum(map(len, around))
+        for hole in around:
+            edges += [(start + i, start + (i + 1) % len(hole)) for i in range(len(hole))]
+            start += len(hole)
+        points, _, faces, *_ = delaunay_2d_cdt(points, edges, [], 0, 1e-5)
+
+        def is_open(face):
+            middle = sum((points[i] for i in face), Vector((0, 0))) / 3
+            return any(_is_within(middle, hole) for hole in around)
+
+        part = bmesh.new()
+        corners = [part.verts.new((*p, rows[0][0][2])) for p in points]
+        for face in faces:
+            if not is_open(face):
+                part.faces.new([corners[i] for i in face])
+        bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
         self._commit(part, color, **kw)
 
     def flakes(self, faces, **kw):
@@ -664,6 +687,15 @@ def _add_object(name, shape):
 
 # Height of a capital in Blender's built-in font, at size 1.
 CAPITAL = 0.69
+
+
+def _is_within(point, outline):
+    """Whether a point is inside an outline: a line from there to one side crosses it an odd number of times."""
+    crossed = 0
+    for a, b in itertools.pairwise([*outline, outline[0]]):
+        if (a.y > point.y) != (b.y > point.y):
+            crossed += point.x < a.x + (b.x - a.x) * (point.y - a.y) / (b.y - a.y)
+    return crossed % 2 == 1
 
 
 def inset(points, by):

@@ -138,6 +138,8 @@ export interface Room {
   games: (Point3 & { game: GameName })[]
 }
 
+/** Points of a pet's round from 0 up to this are on the floor, and others in a tube. */
+const FLOOR = 0.04
 /** How high the middle of a doorway is. */
 const DOORWAY_MIDDLE = 0.8
 
@@ -179,7 +181,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       else if (kind === "petCare") plan.petCare!.push(place)
       else if (kind === "petRacer") plan.pets.push({ ...place, round })
       else if (kind === "petRound")
-        round.push({ x, y, z, slide: y > 0.1 ? RACING : undefined }) // hops over the floor
+        round.push({ x, y, z, slide: y < 0 || y > FLOOR ? RACING : undefined }) // hops over the floor
       else plan.spots.push({ ...place, scale: scale.x, activity: kind as Activity })
     }
   }
