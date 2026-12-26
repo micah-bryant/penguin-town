@@ -170,3 +170,60 @@ test("the window in the Dance Lounge's floor is open down to a dance floor, wher
     0.03,
   )
 })
+
+test("the windows of the Underground Pool look into the sea, where a crab and a fish pass all three, with bubbles", async () => {
+  const { marks, piecesAt } = await movingIn("undergroundPool", "seaLife")
+  expect(marks).toHaveLength(1)
+  const { plan, model } = await loadRoom("undergroundPool")
+  const mesh = new THREE.Mesh(model.geometry, model.materials)
+  /** How far back the room goes, seen from before the back wall at eye level. */
+  const depthAt = (x: number) => {
+    const hits = new THREE.Raycaster(new THREE.Vector3(x, 1.55, -2.5), new THREE.Vector3(0, 0, -1)).intersectObject(
+      mesh,
+    )
+    return hits.find(({ face }) => !model.materials[face!.materialIndex]!.transparent)!.point.z
+  }
+  const wall = -2.2 * 1.55
+  const windows = plan.spots.filter(({ activity }) => activity === "browse").map(({ x }) => x)
+  expect(windows).toHaveLength(3)
+  const back = Math.max(...windows.map(depthAt))
+  expect(back).toBeLessThan(wall - 0.6)
+  for (const x of [0.6, -0.6].map((aside) => windows[1]! + aside * 1.55))
+    expect(depthAt(x)).toBeGreaterThan(wall - 0.05)
+
+  /** By the color of its body: where the middle of that is, at each moment at which it is there. */
+  const colors = { crab: 0xd8222a, fish: 0xf4bd2a }
+  const pictures = during(110).map((time) => {
+    const pieces = piecesAt(time)
+    for (const { at, size } of pieces) {
+      expect(at.z + size.z / 2).toBeLessThan(wall - 0.1) // behind the glass
+      expect(at.z - size.z / 2).toBeGreaterThan(back)
+    }
+    const [who, body = []] = Object.entries(colors)
+      .map(([name, color]) => [name, pieces.filter((each) => each.color === color)] as const)
+      .find(([, found]) => found.length > 0) ?? ["nobody"]
+    const middle = (axis: "x" | "y") => body.reduce((sum, { at }) => sum + at[axis] / body.length, 0)
+    return { who, x: middle("x") - marks[0]!.x, isHigh: middle("y") > marks[0]!.y, isEmpty: pieces.length === 0 }
+  })
+  const apart = windows[1]! - windows[0]!
+  const pairs = pictures.slice(1).map((next, i) => [pictures[i]!, next] as const)
+  const steps = pairs.filter(([a, b]) => a.who === b.who).map(([a, b]) => Math.abs(a.x - b.x))
+  expect(Math.max(...steps)).toBeLessThan(0.03)
+  // It comes and goes out of sight, beside the windows.
+  const ends = pairs.filter(([a, b]) => a.who !== b.who).flat()
+  const from = ends.filter(({ who }) => who !== "nobody").map(({ x }) => Math.abs(x))
+  expect(Math.min(...from)).toBeGreaterThan(1.6 * apart)
+  const bubbles = during(110).flatMap((time) => piecesAt(time).filter(({ color }) => color === 0xb4dcf6))
+  for (const i of [-1, 0, 1])
+    expect(bubbles.some(({ at }) => Math.abs(at.x - marks[0]!.x - i * apart) < apart / 2)).toBe(true)
+  // Each comes twice, once high up and once low down, and there is nothing to see for a while in between.
+  const seen = pictures.flatMap(({ who, x, isHigh }) =>
+    [-1, 0, 1].flatMap((i) => (Math.abs(x - i * apart) < 0.05 && who !== "nobody" ? [`${who} ${i} ${isHigh}`] : [])),
+  )
+  expect(new Set(seen).size).toBe(12)
+  const still = pictures.filter(({ isEmpty }) => isEmpty).length / pictures.length
+  expect(still).toBeGreaterThan(0.3)
+  expect(still).toBeLessThan(0.7)
+  expect(pictures[0]).toMatchObject({ who: "crab", isEmpty: false }) // for those who see only the first picture
+  expect(Math.abs(pictures[0]!.x)).toBeLessThan(0.1)
+})

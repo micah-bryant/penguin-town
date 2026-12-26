@@ -60,6 +60,10 @@ class Model:
         """Scales the finished height."""
         self.is_room = False
         """Rooms are seen from near: small bevels stay, and where things meet they are shaded softly."""
+        self.is_glass_clear = False
+        """Light gets through glass, such as down to the bottom of a pool: what is behind it is shaded as if it weren't there."""
+        self.wall_at = None
+        """How far back a wall is that faces the viewer and is made of many small faces: shaded evenly, as large ones are."""
 
     def q(self, full, web):
         """Returns `full` for the detailed version and `web` for the light one in the game. Rooms are seen from near, and
@@ -483,7 +487,7 @@ class Model:
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
         if self.is_room:
-            shade_corners(self.bm)
+            shade_corners(self.bm, self.is_glass_clear, self.wall_at)
             shine(self.bm, self.lamps)
             round_off(self.bm)
         for v in self.bm.verts:
@@ -550,16 +554,21 @@ def _cut_wide(shape):
                 bmesh.ops.bisect_plane(shape, geom=list(geometry), plane_co=normal * at, plane_no=normal, dist=0.0001)
 
 
-def shade_corners(shape):
+def shade_corners(shape, is_glass_clear=False, wall_at=None):
     """Darkens the colors where little light gets to: in corners, under things and where they stand on something. It is
     worked out here once, so it costs nothing in the game."""
     shape.normal_update()
     is_wall = shape.faces.layers.int.new("wall")
     for face in shape.faces:
-        face[is_wall] = abs(face.normal.z) < 0.1 and face.calc_area() > SHADE["wall"]
+        is_there = wall_at is not None and all(abs(v.co.y - wall_at) < 0.002 for v in face.verts)
+        face[is_wall] = is_there or (abs(face.normal.z) < 0.1 and face.calc_area() > SHADE["wall"])
     _cut_wide(shape)
     shape.normal_update()
     tree = BVHTree.FromBMesh(shape)
+    if is_glass_clear:
+        shape.verts.index_update()
+        solid = [[v.index for v in f.verts] for f in shape.faces if f.material_index != MATERIALS.index("glass")]
+        tree = BVHTree.FromPolygons([v.co for v in shape.verts], solid)
     layer = shape.loops.layers.color["Color"]
     around, reach = _all_around(SHADE["rays"]), SHADE["reach"]
     shades, beside, corners = {}, defaultdict(set), []

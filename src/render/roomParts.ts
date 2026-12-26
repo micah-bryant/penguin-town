@@ -284,6 +284,59 @@ function archedDoor(bits: Bits, all: Cast["all"]) {
   at(0.19, 0.29, 0.014, 0.045, 0.064, 0x1c1a1e)
 }
 
+/** The Underground Pool's door to the boiler room, as DOOR in blender/rooms/undergroundPool.py. It opens out of the room. */
+const GREEN_DOOR: Door = {
+  x: -3.039,
+  y: 0.012,
+  z: -0.36,
+  heading: (76 * Math.PI) / 180,
+  wide: 0.61,
+  high: 1.18,
+  hinge: -1,
+  turns: -1.5,
+}
+/** The colors of its planks. */
+const PLANKS = [0x769c80, 0x6a9174, 0x7da488, 0x6f967a, 0x7aa184]
+
+/** Of planks, with a board at the top and one at the bottom, two crossed ones between, and a handle on both sides. */
+function plankDoor(bits: Bits, all: Cast["all"]) {
+  // Behind it, where it swings to, it has to be open earlier.
+  const { x, z, heading } = GREEN_DOOR
+  const isBehind = ({ fromX, fromZ, toX, toZ, progress }: Passing) =>
+    (fromX + (toX - fromX) * progress - x * ENLARGED) * Math.sin(heading) +
+      (fromZ + (toZ - fromZ) * progress - z * ENLARGED) * Math.cos(heading) <
+    0
+  const behind = openFor(all.filter(isBehind), GREEN_DOOR, { near: 1.1, far: 1.5 })
+  const inside = openFor(
+    all.filter((each) => !isBehind(each)),
+    GREEN_DOOR,
+    { near: 0.7, far: 1.2 },
+  )
+  onDoor(bits, GREEN_DOOR, Math.max(behind, inside))
+  const { wide, high } = GREEN_DOOR
+  const at = piecesOf(bits)
+  const plank = wide / PLANKS.length
+  at(0, high / 2, wide - 0.01, high - 0.01, 0.028, 0x3f644e)
+  for (const [i, color] of PLANKS.entries())
+    at((i - 2) * plank, high / 2 + (i % 2) * 0.004, plank - 0.012, high - 0.012, 0.04, color)
+  for (const [up, tall] of [
+    [0.08, 0.13],
+    [high - 0.09, 0.14],
+  ] as const) {
+    at(0, up, wide, tall, 0.064, 0x8db598)
+    for (const side of [-0.24, -0.12, 0, 0.12, 0.24]) at(side, up, 0.017, 0.017, 0.07, 0x44604f, "ball")
+  }
+  // The crossed boards go from one of those to the other.
+  for (const side of [-1, 1]) {
+    const [long, tip] = [Math.hypot(0.9, 0.34), side * Math.atan2(0.34, 0.9)]
+    const [w, deep] = [0.075 * ENLARGED, (side > 0 ? 0.06 : 0.054) * ENLARGED]
+    bits.add("box", side > 0 ? 0x84ac8f : 0x7ba387, 0, 0.59 * ENLARGED, 0, w, long * ENLARGED, deep, 0, 0, tip)
+  }
+  at(0.235, 0.56, 0.06, 0.13, 0.066, 0x9a9da4)
+  at(0.235, 0.58, 0.035, 0.035, 0.13, 0xd4d7dc, "ball")
+  at(0.2, 0.575, 0.11, 0.026, 0.12, 0xc3c6cc, "ball")
+}
+
 /** The three fitting rooms of the Sport Shop: the middle of their front and which way that faces, how far apart they are, how
  * wide each is, and how high up the curtains hang, as in blender/rooms/sportShop.py. */
 const FITTING_ROOMS = { x: -2.5, z: -1.15, heading: (65 * Math.PI) / 180, apart: 0.6, wide: 0.56, top: 1.39 }
@@ -992,6 +1045,7 @@ const PARTS: Partial<
     fittingRooms(bits, time, all)
     basketball(bits, time, all)
   },
+  undergroundPool: (bits, _, { all }) => plankDoor(bits, all),
 }
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need

@@ -30,6 +30,7 @@ import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
+import { nearest as nearestOf } from "../../src/sim/ways"
 import { ESCALATOR, stepsAt } from "../../src/sim/escalator"
 import { doorAt } from "../../src/sim/fishing"
 import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
@@ -821,6 +822,47 @@ test("in the Underground Pool, penguins swim lengths on the water, in lanes of t
   expect(Math.min(...over.values())).toBeGreaterThan(visitors.water + 0.1) // clear of the edge
   expect(Math.min(...pieces)).toBeGreaterThanOrEqual(3) // its wake
   expect(swims * STEP).toBeGreaterThan(200) // seconds with somebody in the water
+})
+
+test("the Underground Pool is sunk into the floor, with water in it that one looks through", async () => {
+  const { plan, model: room } = await loadRoom("undergroundPool")
+  const mesh = new THREE.Mesh(room.geometry, room.materials)
+  const isClear = ({ face }: THREE.Intersection) => room.materials[face!.materialIndex]!.transparent
+  /** What a ray meets that can't be seen through, and the water before that. */
+  const look = (from: THREE.Vector3, to: THREE.Vector3) => {
+    const met = new THREE.Raycaster(from, to).intersectObject(mesh)
+    return { solid: met.find((each) => !isClear(each))!, water: met.find(isClear) }
+  }
+  for (const [, near, far] of plan.lanes!)
+    for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+      const at = new THREE.Vector3().copy(near as THREE.Vector3).lerp(far as THREE.Vector3, share)
+      const { solid, water } = look(at.clone().setY(at.y + 0.03), new THREE.Vector3(0, -1, 0))
+      expect(Math.abs(water!.point.y - at.y)).toBeLessThan(0.03) // swimmers are on it
+      expect(solid.point.y).toBeLessThan(at.y - 0.5)
+      for (const [x, z] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const wall = look(at.clone().setY(at.y - 0.3), new THREE.Vector3(x, 0, z)).solid
+        expect(wall.distance).toBeGreaterThan(0.25)
+        expect(wall.distance).toBeLessThan(6)
+      }
+    }
+})
+
+test("in the Underground Pool, about as many guests leave by the green door as by the tunnel", async () => {
+  const { plan } = await loadRoom("undergroundPool")
+  const visitors = new Visitors(plan, ROOMS.undergroundPool!)
+  const left = new Map<object, boolean>()
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all.filter(isAway))
+      left.set(walker.outing!, dist({ x: walker.toX, y: 0, z: walker.toZ }, plan.backDoor!) < 0.01)
+  })
+  const byGreenDoor = [...left.values()].filter(Boolean).length
+  expect(byGreenDoor / left.size).toBeGreaterThan(0.3)
+  expect(byGreenDoor / left.size).toBeLessThan(0.7)
 })
 
 /** How a swimmer holds itself at an end of its lane, if it is at one. */
@@ -1626,6 +1668,7 @@ test.each([
   "bookRoom",
   "lighthouse",
   "giftShop",
+  "undergroundPool",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2668,13 +2711,15 @@ test.each([
   ["nightClub", 0.5],
   ["lighthouse", 0.82],
   ["giftShop", 0.41],
+  ["undergroundPool", 0.6], // a second door, seen from behind it
 ] as const)(
   "in the %s, the door is out of the way of whoever comes and goes, and closed for nobody",
   async (room, share) => {
     const { plan } = await loadRoom(room)
     const visitors = new Visitors(plan, ROOMS[room]!)
-    const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
-    const [first, second] = [outside, inside].map(({ x, z }) => new THREE.Vector3(x, 0, z))
+    const { aisle, backDoor } = plan
+    const ends = backDoor ? [backDoor, nearestOf(aisle, backDoor)] : [aisle[1]!, aisle[2]!]
+    const [first, second] = ends.map(({ x, z }) => new THREE.Vector3(x, 0, z))
     const doorway = first!.lerp(second!, share)
     const at = { x: 0, y: 0, z: 0 }
     const cameBy = new Set<object>()

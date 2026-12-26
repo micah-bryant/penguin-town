@@ -211,7 +211,151 @@ function danceFloor(bits: Bits, time: number, size: number) {
   }
 }
 
-const MOVING = { loudspeaker, fire, neonDancer, danceFloor }
+/**
+ * The sea behind the windows of the Underground Pool, in the sizes of its script and seen from the middle window: how far apart
+ * these are, how far to either side it is out of sight, and how high up the crab walks below them, and upside down above.
+ */
+const SEA = { apart: 1.2, ends: 2.15, floor: -0.36, ceiling: 0.3 }
+/** What passes, one after the other: which way, how high up, and how long after the last one's turn. */
+const PASSES = [
+  { who: crab, way: -1, up: SEA.floor, after: 0 },
+  { who: fish, way: -1, up: 0.14, after: 7 },
+  { who: crab, way: 1, up: SEA.ceiling, after: 2 },
+  { who: fish, way: 1, up: -0.16, after: 10 },
+] as const
+/** How long each turn is, how far they get in a second, and how long the crab stops at the middle window and looks in. */
+const [TURN, SPEED, LOOKS] = [27, 0.5, 3]
+/** How large the crab and the fish are, as they fill most of a window, and how thick, so that they fit between its glass and the rocks. */
+const [LARGE, THICK] = [1.45, 0.75]
+/** When it is there, which is what the first picture shows. */
+const AT_WINDOW = SEA.ends / SPEED
+/** How fast bubbles rise, when they come up after somebody is at a window, how high up they are out of sight, and at which moment of
+ * each turn some more come up by themselves. */
+const BUBBLES = { rise: 0.32, after: [0.3, 0.75, 1.1], top: 0.62, alone: 21 }
+
+/** Adds a part in its own sizes: how far to the right, up and ahead it is, how large, and how far it is tipped to its left. */
+type Part = (
+  form: "ball" | "cone",
+  color: number,
+  at: readonly [side: number, up: number, ahead: number],
+  size: readonly [wide: number, high: number, deep: number],
+  tip?: number,
+) => void
+
+/** Red, with its eyes on stalks. It walks sideways, and blinks when it stands still. */
+function crab(part: Part, walked: number, stands: number) {
+  const [red, dark, light] = [0xd8222a, 0xa3141c, 0xee4a44]
+  const bob = Math.abs(Math.sin(walked * 24)) * 0.008
+  for (const side of [-1, 1]) {
+    for (const [i, out] of [0.2, 0.235, 0.25].entries()) {
+      // From the body up to a knee, and down to where it stands.
+      const step = Math.sin(walked * 24 + i * 2.1 + (side > 0 ? Math.PI : 0))
+      const foot = [side * (out + step * 0.018), Math.max(0, Math.cos(walked * 24 + i * 2.1)) * 0.02] as const
+      const knee = [side * (out - 0.045), 0.15 - i * 0.022 + bob] as const
+      for (const [[x, y], [toX, toY], thick] of [
+        [[side * 0.09, 0.085 + bob], knee, 0.032],
+        [knee, foot, 0.024],
+      ] as const) {
+        const long = Math.hypot(toX - x, toY - y) + 0.02
+        const tip = Math.atan2(x - toX, toY - y)
+        part("ball", i === 1 ? red : dark, [(x + toX) / 2, (y + toY) / 2, 0.03 - i * 0.04], [thick, long, thick], tip)
+      }
+    }
+    // Its claws, held before it.
+    part("ball", red, [side * 0.105, 0.075 + bob, 0.075], [0.09, 0.05, 0.05], side * 0.5)
+    part("ball", light, [side * 0.075, 0.048 + bob, 0.105], [0.115, 0.075, 0.06], side * -0.15)
+    part("cone", light, [side * 0.035, 0.055 + bob, 0.115], [0.04, 0.06, 0.03], side * 1.15)
+    part("cone", red, [side * 0.04, 0.033 + bob, 0.115], [0.03, 0.05, 0.025], side * 1.6)
+    part("ball", red, [side * 0.04, 0.185 + bob, 0.03], [0.022, 0.07, 0.022], side * -0.12)
+    const isBlinking = stands > 0 && (stands * 0.9) % 1 > 0.86
+    part("ball", isBlinking ? light : 0xffffff, [side * 0.046, 0.222 + bob, 0.035], [0.056, 0.056, 0.05])
+    if (!isBlinking) part("ball", 0x14161c, [side * 0.044, 0.222 + bob, 0.06], [0.02, 0.022, 0.012])
+  }
+  part("ball", red, [0, 0.1 + bob, 0], [0.27, 0.15, 0.16])
+  part("ball", light, [0, 0.128 + bob, 0.008], [0.2, 0.1, 0.13])
+  for (const side of [-1, 1]) part("ball", dark, [side * 0.02, 0.125 + bob, 0.072], [0.012, 0.06, 0.012], side * 0.15)
+}
+
+/** Yellow, with dark specks. It looks to its right, and beats its tail. */
+function fish(part: Part, swum: number) {
+  const [yellow, light, dark] = [0xf4bd2a, 0xffd95a, 0xc98a12]
+  const beat = Math.sin(swum * 18)
+  part("ball", yellow, [0, 0, 0], [0.38, 0.165, 0.1])
+  part("ball", yellow, [0.11, -0.005, 0], [0.24, 0.125, 0.085], 0.1)
+  part("ball", light, [0.02, 0.03, 0.012], [0.28, 0.1, 0.085])
+  part("ball", yellow, [-0.17, 0.002, beat * 0.012], [0.16, 0.07, 0.05])
+  for (const side of [-1, 1]) {
+    part("cone", yellow, [-0.215, side * 0.008, beat * 0.025], [0.075, 0.13, 0.02], Math.PI / 2 - side * 0.55)
+    part("cone", dark, [-0.245, side * 0.028, beat * 0.03 + 0.008], [0.012, 0.075, 0.012], Math.PI / 2 - side * 0.5)
+  }
+  part("cone", light, [-0.02, 0.06, 0], [0.13, 0.085, 0.02], 0.5)
+  part("cone", light, [0.0, -0.06, 0.02], [0.07, 0.08, 0.02], Math.PI - 0.5 + beat * 0.12)
+  part("cone", dark, [0.05, -0.02, 0.05], [0.05, 0.085, 0.014], 1.9 + beat * 0.25)
+  part("ball", 0xffffff, [0.125, 0.04, 0.034], [0.055, 0.055, 0.03])
+  part("ball", 0x14161c, [0.135, 0.042, 0.049], [0.02, 0.022, 0.012])
+  part("ball", dark, [0.19, -0.022, 0.026], [0.06, 0.01, 0.02], 0.2)
+  for (const [x, y] of [
+    [-0.08, 0.01],
+    [-0.04, 0.035],
+    [-0.12, 0.025],
+    [-0.03, -0.015],
+    [0.015, 0.02],
+  ] as const)
+    part("ball", dark, [x, y, 0.047], [0.011, 0.014, 0.006], 0.5)
+}
+
+/** A bubble that has come up from `start` for so many seconds, with light on it. The `k`th of a few sways in its own way. */
+function bubble(bits: Bits, size: number, x: number, start: number, age: number, k: number) {
+  const high = start + age * BUBBLES.rise
+  if (age < 0 || high > BUBBLES.top) return
+  const side = x + Math.sin(age * 5 + k) * 0.018
+  const wide = Math.min(1, age / 0.3) * (0.05 + Math.min(age, 1.5) * 0.03)
+  bits.add("ball", 0xb4dcf6, side * size, high * size, 0.05 * size, wide * size)
+  // prettier-ignore
+  bits.add("ball", 0xffffff, (side - wide * 0.2) * size, (high + wide * 0.2) * size, (0.05 + wide * 0.4) * size, wide * 0.3 * size)
+}
+
+/** Now and then a crab walks or a fish swims past all three windows, and bubbles rise from it, or by themselves at one of them. */
+function seaLife(bits: Bits, time: number, size: number) {
+  const now = time + AT_WINDOW + LOOKS / 6
+  const turn = Math.floor(now / TURN)
+  const { who, way, up, after } = PASSES[turn % PASSES.length]!
+  for (const [k, later] of BUBBLES.after.entries()) {
+    const window = ((turn % 3) - 1) * SEA.apart
+    bubble(bits, size, window + (k - 1) * 0.05, SEA.floor - 0.1, (now % TURN) - BUBBLES.alone - later, k)
+  }
+  const t = (now % TURN) - after
+  if (t < 0) return
+  const looks = who === crab ? LOOKS : 0
+  const stands = Math.min(looks, Math.max(0, t - AT_WINDOW))
+  const gone = (t - stands) * SPEED
+  /** Upside down it is turned around, and a fish that swims to the left is seen from its other side. */
+  const over = up === SEA.ceiling ? -1 : 1
+  const mirror = who === fish ? way : over
+  const x = (gone - SEA.ends) * way
+  if (gone < 2 * SEA.ends)
+    who(
+      (form, color, [side, high, ahead], [wide, tall, deep], tip = 0) => {
+        const turned = over < 0 ? tip + Math.PI : mirror < 0 ? -tip : tip
+        // prettier-ignore
+        bits.add(form, color, (x + side * mirror * LARGE) * size, (up + high * over * LARGE) * size, ahead * THICK * size, wide * LARGE * size, tall * LARGE * size, deep * THICK * size, 0, 0, turned)
+      },
+      gone,
+      stands,
+    )
+  if (over < 0) return // they would rise right through it
+  // From the crab while it looks in, and from the fish at each window.
+  const from = who === crab ? [0] : [-SEA.apart, 0, SEA.apart]
+  for (const [i, window] of from.entries())
+    for (const [k, later] of BUBBLES.after.entries()) {
+      if (who === fish && k !== i) continue // one at each
+      const start = up + (who === crab ? 0.24 * LARGE : 0.02)
+      const mouth = who === fish ? 0.2 * LARGE + later * SPEED : (k - 1) * 0.05
+      bubble(bits, size, (window + mouth) * way, start, t - (SEA.ends + window) / SPEED - later, k)
+    }
+}
+
+const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

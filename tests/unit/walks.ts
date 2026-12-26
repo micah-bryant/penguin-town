@@ -163,7 +163,8 @@ export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
     ({ activity }) => activityEntry(activity).seconds < Infinity || ERRANDS.has(activity),
   )
   const outOfPool = (plan.lanes ?? []).map((lane) => lane[3])
-  const places: Point3[] = [plan.aisle[0]!, ...guests, ...outOfPool, ...(plan.lift ? [plan.lift] : [])]
+  const others = [plan.lift, plan.backDoor].filter((place) => place !== undefined)
+  const places: Point3[] = [plan.aisle[0]!, ...guests, ...outOfPool, ...others]
   // The keeper of the Pet Shop only goes from the counter to beside those pets that it looks after, and back.
   const keeper = plan.spots.filter(({ activity }) => activity === "staff")
   const pets = (plan.petCare ?? []).map(({ x, z, heading }) => ahead({ x, y: 0, z }, heading, PET_DISTANCE))

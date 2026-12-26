@@ -35,6 +35,8 @@ export interface RoomPlan extends Floor {
   spots: Spot[]
   /** The lanes of a pool. */
   lanes?: Lane[]
+  /** Out of sight behind a second door that guests come and go by. */
+  backDoor?: Point3
   /** Where the bellhop takes luggage. */
   lift?: Point3 & { heading: number }
   /** Where the bin for the newspapers and the press itself are reached from, where papers are printed. */
@@ -67,7 +69,7 @@ type Rules = Pick<
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, bounce, wander about and race, the
  * round for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
- * bellhop goes, the mat by the front door, and where newspapers are fetched and printed. */
+ * bellhop goes, the mat by the front door, a second door, and where newspapers are fetched and printed. */
 export const OTHER_MARKS = [
   "petHome",
   "petBouncer",
@@ -81,6 +83,7 @@ export const OTHER_MARKS = [
   "table",
   "lift",
   "mat",
+  "backDoor",
   "paperBin",
   "paperFeed",
 ]
@@ -329,7 +332,7 @@ export class Visitors extends Cast {
     }
     const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
     if (spot) this.#spots.set(walker, spot)
-    const hangout = spot ? this.#doing(spot, from, hasOrdered, paper) : this.#away(this.#way(from), bought)
+    const hangout = spot ? this.#doing(spot, from, hasOrdered, paper) : this.#leaving(from, last === undefined, bought)
     if (last && activityEntry(last.activity).hops) hangout.steps.splice(0, 1, ...hopOver(from, hangout.steps[0]!, 0.25))
     if (last) hangout.wears = walker.outing!.hangout.wears // it keeps on what it has tried on until it has left
     walker.outing = { hangout, step: -1 }
@@ -569,9 +572,16 @@ export class Visitors extends Cast {
     return this.#room.hasEscalators ? ridden(from, way) : way
   }
 
+  /** The way out by either door, or none for somebody who found nothing to do and is still behind the second one. */
+  #leaving(from: Point3, hasJustCome: boolean, bought?: Gear): Hangout {
+    const { backDoor } = this.#plan
+    if (hasJustCome && backDoor && isSamePlace(from, backDoor)) return this.#away([], bought, backDoor)
+    const out = !hasJustCome && backDoor && Math.random() < 0.5 ? backDoor : undefined
+    return this.#away(this.#way(from, out), bought, out)
+  }
+
   /** The way out, with what it takes home, and a break out of sight. */
-  #away(way: Step[], gear?: Gear): Hangout {
-    const { x, y, z } = this.#plan.aisle[0]!
+  #away(way: Step[], gear?: Gear, { x, y, z } = this.#plan.aisle[0]!): Hangout {
     const stay = { pose: "stand", seconds: Math.random() * LONGEST_BREAK, heading: 0, hidden: true } as const
     return { key: AWAY, steps: [...way.map((step) => ({ ...step, gear })), { x, y, z, stay }], pets: false }
   }

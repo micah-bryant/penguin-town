@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 
@@ -51,6 +51,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | Mark                     | Who or what is there                                                           |
 | ------------------------ | ------------------------------------------------------------------------------ |
 | `mat`                    | Those who come in shake off the snow; beside the way in from the front door    |
+| `backDoor`               | Half of the guests come and go by a second door; out of sight behind it        |
 | `lift`                   | Where the `bellhop` takes the luggage                                          |
 | `barista`, `mixer`       | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)         |
 | `fisher`                 | Comes and goes by a door behind it (`fishing.ts`)                              |
@@ -76,6 +77,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `fire`        | Flames so high                                                           |
 | `neonDancer`  | The Night Club's neon penguin                                            |
 | `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
+| `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
 
 ### What goes on
 
