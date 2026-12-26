@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from there shine on what is near them. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Clothes, hats, tills and food for shops are in `goods.py`. Lamps from there shine on what is near them. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 

@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { type Cast, currentStep } from "../sim/cast"
+import { type Cast, currentStep, type Walker } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
@@ -15,8 +15,8 @@ import { BEAT, calling, onThePhone } from "./poses"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room, the match in the Dance Lounge, and the newspapers of the Book Room. */
-type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press">>
+/** Those in a room and the pets that live there, the match in the Dance Lounge, and the newspapers of the Book Room. */
+type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 const ENLARGED = 1.55
@@ -75,10 +75,12 @@ interface Door extends Place {
 /** From how near somebody has a door wide open, and from how far off it starts to open, in tiles. */
 const OPENED = { near: 0.9, far: 1.35 }
 
-/** How far a door is open for whoever is nearest on the way through it, 0 to 1. */
-function openFor(all: Cast["all"], { x, z }: Door): number {
-  const far = all.map(({ rest, fromX, fromZ, toX, toZ, progress }) =>
-    rest
+type Passing = Pick<Walker, "rest" | "fromX" | "fromY" | "fromZ" | "toX" | "toY" | "toZ" | "progress">
+
+/** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
+function openFor(all: readonly Passing[], { x, y, z }: Point3): number {
+  const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
+    rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
       : Math.hypot(fromX + (toX - fromX) * progress - x * ENLARGED, fromZ + (toZ - fromZ) * progress - z * ENLARGED),
   )
@@ -146,9 +148,9 @@ function curtain(bits: Bits, time: number) {
 }
 
 /** The Mall's escalators: how far to either side, where they start and end, how high they go and how wide a step is, as in blender/rooms/mall.py, and how much that is enlarged. */
-const ESCALATORS = { x: 0.75, foot: 0.42, head: -0.74, up: 0.62, wide: 0.5, enlarged: 1.7 }
+const ESCALATORS = { x: 0.82, foot: 0.5, head: -0.84, up: 0.82, wide: 0.5, enlarged: 1.7 }
 
-/** The steps go up on the left and down on the right, each with a yellow edge. */
+/** The steps go up on the left and down on the right, each with a yellow edge in front and at both sides. */
 function escalators(bits: Bits, time: number) {
   const { x, foot, head, up, wide, enlarged } = ESCALATORS
   const half = 0.5 / ESCALATOR.steps
@@ -160,10 +162,39 @@ function escalators(bits: Bits, time: number) {
       if (back <= front) continue
       const top = up * Math.min(1, middle) * enlarged - 0.006
       const [z, deep] = [foot + ((head - foot) * (front + back)) / 2, (foot - head) * (back - front)]
-      bits.add("box", 0x5a626e, side * x * enlarged, top - 0.08, z * enlarged, wide * enlarged, 0.16, deep * enlarged)
+      bits.add("box", 0x4d4f55, side * x * enlarged, top - 0.08, z * enlarged, wide * enlarged, 0.16, deep * enlarged)
       const edge = (z + deep / 2) * enlarged - 0.012
       bits.add("box", 0xd0b03a, side * x * enlarged, top - 0.01, edge, wide * enlarged, 0.026, 0.03)
+      for (const end of [-1, 1]) {
+        const aside = (side * x + (end * wide) / 2) * enlarged - end * 0.02
+        bits.add("box", 0xb89a2e, aside, top - 0.078, z * enlarged + 0.003, 0.04, 0.16, deep * enlarged)
+      }
     }
+}
+
+/** The Mall's doors under its gallery, as in blender/rooms/mall.py, where rooms are enlarged a little more. */
+const MALL_DOORS = { x: -2.59, y: 0, z: -0.542, heading: 0.626, wide: 0.79, high: 0.757 }
+
+/** Two leaves of glass in metal frames, each with a golden bar and a plate to push, which slide apart for whoever comes or goes. */
+function slidingDoors(bits: Bits, all: Cast["all"]) {
+  const { x, y, z, heading, wide, high } = MALL_DOORS
+  const [leaf, tall] = [(wide / 2) * ENLARGED, high * ENLARGED]
+  const slid = openFor(all, MALL_DOORS) * 0.95
+  bits.from({ x: x * ENLARGED, y: y * ENLARGED, z: z * ENLARGED, heading })
+  for (const side of [-1, 1]) {
+    /** `along` is 0 where the leaves meet and 1 at the frame, and `up` 0 at the bottom and 1 at the top. */
+    const part = (form: Form, color: number, along: number, up: number, w: number, h: number, deep: number, tip = 0) =>
+      bits.add(form, color, side * (along + slid) * leaf, up * tall, 0, w * leaf, h * tall, deep, 0, 0, tip)
+    part("box", 0xc4c4d4, 0.5, 0.5, 1, 1, 0.03)
+    part("light", 0x9ddcff, 0.5, 0.5, 0.88, 0.94, 0.036)
+    part("light", 0x6fb4d0, 0.5, 0.855, 0.88, 0.23, 0.038)
+    // Light on the glass.
+    part("light", 0xd8f3ff, 0.7, 0.68, 0.09, 0.34, 0.04, -0.42)
+    part("light", 0xd8f3ff, 0.5, 0.68, 0.035, 0.34, 0.04, -0.42)
+    part("light", 0xd8f3ff, 0.34, 0.2, 0.07, 0.26, 0.04, -0.42)
+    part("box", 0xc9ae4a, 0.5, 0.42, 0.98, 0.1, 0.05)
+    part("box", 0xdcdce8, 0.34, 0.42, 0.4, 0.36, 0.08)
+  }
 }
 
 /** The Ski Lodge's fishing door and its cuckoo clock, by the middle of that, as in blender/rooms/skiLodge.py. */
@@ -445,6 +476,63 @@ function glassDoors(bits: Bits, all: Cast["all"]) {
   }
 }
 
+/** The two leaves of the Pet Shop's front door up its steps, as UP and DOOR in blender/rooms/petShop.py. They open outward. */
+const PET_DOORS = ([-1, 1] as const).map((side): Door => ({
+  x: side * 0.26,
+  y: 0.302,
+  z: -2.23,
+  heading: 0,
+  wide: 0.52,
+  high: 1.23,
+  hinge: side,
+  turns: side * 1.45,
+}))
+
+/** Cream leaves with a tall window in a golden frame, a blind behind it and a plate with a knob. They open for pets that move in too. */
+function creamDoors(bits: Bits, { all, residents = new Map() }: Inside) {
+  const pets = [...residents.values()].map(({ x, y, z }): Passing => ({
+    fromX: x,
+    fromY: y,
+    fromZ: z,
+    toX: x,
+    toY: y,
+    toZ: z,
+    progress: 0,
+  }))
+  const passing = [...all, ...pets]
+  for (const door of PET_DOORS) {
+    onDoor(bits, door, openFor(passing, door))
+    const { wide, high, hinge } = door
+    /** `along` is 0 at the hinge and 1 at the other leaf, and `up` 0 at the bottom and 1 at the top. */
+    const part = (form: Form, color: number, along: number, up: number, w: number, h: number, deep: number, tip = 0) =>
+      bits.add(
+        form,
+        color,
+        hinge * (0.5 - along) * wide * ENLARGED,
+        up * high * ENLARGED,
+        0,
+        w * wide * ENLARGED,
+        h * high * ENLARGED,
+        deep,
+        0,
+        0,
+        tip,
+      )
+    part("box", 0xfbe68e, 0.5, 0.5, 1, 1, 0.05)
+    part("box", 0xf3c63c, 0.5, 0.58, 0.54, 0.72, 0.07)
+    part("box", 0x8f640f, 0.5, 0.58, 0.42, 0.64, 0.076)
+    part("light", 0x86d5f0, 0.5, 0.58, 0.36, 0.6, 0.08)
+    for (const [along, w] of [
+      [0.44, 0.1],
+      [0.58, 0.04],
+    ] as const)
+      part("light", 0xdff6fd, along, 0.5, w, 0.26, 0.084, -0.3)
+    part("box", 0xf5e4bd, 0.5, 0.82, 0.36, 0.12, 0.088)
+    part("box", 0xb9bcc4, 0.87, 0.44, 0.18, 0.14, 0.09)
+    part("ball", 0x6d7078, 0.9, 0.44, 0.07, 0.03, 0.14)
+  }
+}
+
 /** Who sits somewhere in a room, if anybody does. */
 const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
   all.find(({ rest, toX, toZ }) => rest && Math.hypot(toX - x * ENLARGED, toZ - z * ENLARGED) < 0.1)
@@ -662,7 +750,11 @@ const PARTS: Partial<
     clubDoor(bits, all)
   },
   theater: curtain,
-  mall: escalators,
+  mall(bits, time, { all }) {
+    escalators(bits, time)
+    slidingDoors(bits, all)
+  },
+  petShop: (bits, _, inside) => creamDoors(bits, inside),
   phoneOffice(bits, time, { all }, receivers, heads = []) {
     glassDoors(bits, all)
     ringingLamp(bits, all)

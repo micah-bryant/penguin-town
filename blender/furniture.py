@@ -208,7 +208,7 @@ def strip(m, length, profile, color, **kw):
     m.loft([[(x, y, z) for y, z in profile] for x in (-length / 2, length / 2)], color, **kw)
 
 
-def edging(m, light, dark, band):
+def edging(m, light, dark, band, h=H):
     """Finishes a room where it is cut open: a rounded sill along the front of the floor, a post before the end of either side wall, and
     rounded caps on the walls. Each has a light tone on top or in front and a dark one, and the posts have bands."""
 
@@ -223,7 +223,7 @@ def edging(m, light, dark, band):
     out = W / 2 + WALL_THICK / 2
     with m.at(0, -D / 2):
         strip(m, W + 2 * WALL_THICK, rounded(0.11, 0.15, -0.045, -0.025), lambda face: light if face.normal.z > 0.2 else dark)
-    cap = rounded(0.2, 0.095, 0, H + 0.035)
+    cap = rounded(0.2, 0.095, 0, h + 0.035)
     with m.at(0, D / 2 + WALL_THICK / 2):
         strip(m, W + 2 * WALL_THICK + 0.06, cap, lambda face: light if face.normal.z > 0.2 else dark)
     for s in (-1, 1):
@@ -231,13 +231,13 @@ def edging(m, light, dark, band):
             strip(m, D + 0.1, cap, lambda face: light if face.normal.z > 0.2 else dark)
         with m.at(s * out, -D / 2 - 0.035):
             for w, low, high, color in (
-                (0.14, -0.1, H + 0.06, shade),
+                (0.14, -0.1, h + 0.06, shade),
                 (0.165, -0.1, 0.05, band),
                 (0.155, 0.52, 0.58, band),
                 (0.155, 1.5, 1.56, band),
             ):
                 m.loft([[(x, y, z) for x, y in rounded(w, w)] for z in (low, high)], color)
-            with m.at(z=H + 0.05):
+            with m.at(z=h + 0.05):
                 m.loft(
                     [[(x * k, y * k, z) for x, y in rounded(0.17, 0.17)] for k, z in ((0.94, 0), (1, 0.012), (1, 0.04), (0.8, 0.06))], light
                 )
