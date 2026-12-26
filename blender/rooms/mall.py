@@ -144,7 +144,7 @@ def ground(m):
         m.box(W, D, 0.098, TERRAZZO)
     m.sheet([[(x, y, 0.0) for x in (-W / 2, W / 2)] for y in (-D / 2, 1.0)], TERRAZZO)
     luck = Random(5)
-    places = ((luck.uniform(-3.15, 3.15), luck.uniform(-2.15, 0.7)) for _ in range(3600))
+    places = ((luck.uniform(-3.15, 3.15), luck.uniform(-2.15, 0.7)) for _ in range(2400))
     speckled(m, [(x, y) for x, y in places if not (within(white, x, y) or within(CAFE, x, y))], 0.0015, luck)
     # The cafe has a green floor of its own.
     for grow, z, color in ((0.03, 0.002, "#5c7048"), (0, 0.004, "#83986a")):
