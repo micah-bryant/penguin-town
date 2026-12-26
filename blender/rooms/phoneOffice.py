@@ -403,7 +403,7 @@ def wall_unit(m):
             m.box(0.055, 0.055, top + 0.03, "#cba074", bevel=0.01)
     line = arc(0, 1.05, 1.3, 0.96, 157, 23, 10, top + 0.09)
     line = [(x, y, z + 0.03 * abs(k - 5) / 5 + 0.012 * (-1) ** k) for k, (x, y, z) in enumerate(line)]  # higher at both ends
-    plants.hedge(m, line, 0.48, 0.38, 0.29, seed=1, leaf=0.045, turns=[(5 - k) * 11 for k in range(11)])
+    plants.hedge(m, line, [(5 - k) * 11 for k in range(11)], 0.48, 0.38, 0.29, seed=1, leaf=0.045)
     for s in (-1, 1):  # twigs at both ends
         for k in range(2):
             x, tall = s * (1.12 + 0.12 * k), 0.4 - 0.12 * k
@@ -1310,6 +1310,7 @@ def build(m):
     cornice(m)
     with m.at(0, D / 2 - 0.24, H - 0.02, tilt=-20):
         ceiling_lamp(m)
+    m.lamp(0, 0.9, 1.7, "#fff8ee", strength=0.7, reach=2)
     wall_unit(m)
     reception(m)
     entrance(m)
@@ -1335,6 +1336,7 @@ def build(m):
         return mixed("#a4f4f3", "#f5988e", (1 - far * far) * 1.25 * min(1, (cut - at.z) / 0.06))
 
     m.sheet([[glow(a, k) for a in (*angles, angles[0])] for k in (1, 0.85, 0.7, 0.5, 0.3, 0.02)], reddened, blend=True)
+    m.lamp(BOOTH, 1.75, 1.75, "#ff6050", strength=1.8, reach=0.95)
     with m.at(BOOTH, D / 2 - 0.05, 1.6):  # in a frame
         m.box(0.6, 0.03, 0.24, "#ff6a5c", material="glow")
         for z in (-0.02, 0.24):
@@ -1482,6 +1484,7 @@ def build(m):
     # The lounge on the left: a coffee machine, a sofa, and water with a fish in it.
     with m.at(-2.97, -0.12, turn=90):
         coffee_machine(m)
+        m.lamp(0, -0.62, 0.7, "#ffc27a", strength=1.4, reach=1.35)
     m.spot("vend", -2.42, -0.12, turn=-90)
     with m.at(-2.72, 0.4):
         plants.potted_bush(m, 0.2, 0.22, seed=20, leaf=0.045)

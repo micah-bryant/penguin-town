@@ -21,6 +21,7 @@ def oven(m, w=1.1):
     with m.at(0, -0.305, 0.2):
         arch = [(0.26 * math.cos(t), 0.02 + 0.28 * math.sin(t)) for t in (math.pi * k / 10 for k in range(11))]
         m.slab([(-0.26, 0), (0.26, 0), *arch[:-1]], 0.02, "#ffb13a", material="glow")
+        m.lamp(0, -0.06, 0.13, "#ff9a3e", strength=1, reach=1.3)
         for k in range(9):
             t = math.pi * (k + 0.5) / 9
             with m.at(0.31 * math.cos(t), -0.02, 0.02 + 0.33 * math.sin(t), lean=90 - math.degrees(t)):

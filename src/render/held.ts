@@ -11,13 +11,13 @@ import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
 import {
   baking,
+  biting,
   brewing,
   cooking,
   digging,
   drinkingCan,
   drying,
   dueling,
-  during,
   fitting,
   FLIES,
   flying,
@@ -32,6 +32,8 @@ import {
   shaking,
   sinceMixed,
   sipping,
+  snacking,
+  stroking,
   TO_BASKET,
   TOSSES,
   typing,
@@ -249,7 +251,7 @@ function addElement(bits: Bits, card: keyof typeof FACES, time: number, up: numb
 
 /** What a penguin has in its flippers, or stirs up, in each of the poses that go with something. */
 const HELD: Partial<
-  Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined, water: number) => void>
+  Record<Pose, (bits: Bits, time: number, place: Place, color: number | undefined, water: number, head: Place) => void>
 > = {
   fish(bits, time, { y }) {
     const pull = pulling(time)
@@ -301,7 +303,8 @@ const HELD: Partial<
       bits.add("ball", k % 2 ? GOO : SMOKE, side, 0.45 + puff * 0.14 + (k % 3) * 0.08, ahead, size)
     }
   },
-  propel(bits, time) {
+  propel(bits, time, _, __, ___, head) {
+    bits.from(head)
     if (!CHRISTMAS) bits.add("ball", RED, 0, 0.47, 0, 0.17, 0.09, 0.17)
     bits.add("stick", STEEL, 0, 0.46, 0, 0.022, 0.14)
     for (const turn of [0, Math.PI / 2])
@@ -347,27 +350,24 @@ const HELD: Partial<
       bits.add("light", PAPER, 0, 0.475, 0.27, 0.24, 0.24, 0.02, 0, 0, Math.PI / 4)
   },
   // Its hat, or glasses at Christmas, when everybody has a hat already.
-  fit(bits, time) {
-    const { isOn, round, turn } = fitting(time)
+  fit(bits, time, _, __, ___, head) {
+    const { isOn, round } = fitting(time)
     if (!isOn) return
+    bits.from(head)
     const color = HATS[round % HATS.length]!
     if (!CHRISTMAS) {
       bits.add("stick", color, 0, 0.43, -0.01, 0.34, 0.018)
       bits.add("stick", HOLE, 0, 0.445, -0.01, 0.2, 0.03)
       return bits.add("stick", color, 0, 0.475, -0.01, 0.19, 0.1)
     }
-    const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
-    const [up, ahead] = [0.37, 0.13]
-    for (const side of [-0.052, 0.052])
-      bits.add("ball", color, side * cos + ahead * sin, up, ahead * cos - side * sin, 0.105, 0.09, 0.03, 0, turn)
-    bits.add("box", HOLE, ahead * sin, up + 0.02, ahead * cos, 0.2, 0.014, 0.014, 0, turn)
+    for (const side of [-0.052, 0.052]) bits.add("ball", color, side, 0.37, 0.13, 0.105, 0.09, 0.03)
+    bits.add("box", HOLE, 0, 0.39, 0.13, 0.2, 0.014, 0.014)
   },
   // A burger, which gets smaller.
   munch(bits, time) {
     const { up, bites } = munching(time)
-    const size = Math.max(0, 1 - bites / 10)
-    if (size === 0) return
-    addBurger(bits, 0.24 + up * 0.08, 0.25 - up * 0.03, 0.55 + size * 0.45)
+    const size = 1 - Math.min(9, bites) / 10
+    addBurger(bits, 0.2 + up * 0.055, 0.25 - up * 0.035, 0.55 + size * 0.45)
   },
   duel(bits, time) {
     const { t, card, isWinner, bow } = dueling(time)
@@ -402,18 +402,21 @@ const HELD: Partial<
     if (card === "fire") spray(bits, time + 0.4, GLOW, 0, 0.25, OPPONENT - 0.1, size * 0.7, high)
   },
   // A robe down to its feet, tied with a belt, a white beard, and a wide straw hat, unless it is Christmas.
-  teach(bits) {
+  teach(bits, _, __, ___, ____, head) {
     bits.add("ball", ROBE, 0, 0.15, 0.02, 0.43, 0.36, 0.44)
     bits.add("stick", BAND, 0, 0.13, 0.02, 0.47, 0.025, 0.48)
     bits.add("ball", PAPER, 0, 0.21, 0.2, 0.13, 0.2, 0.08, -0.15)
     if (CHRISTMAS) return
+    bits.from(head)
     bits.add("cone", STRAW, 0, 0.42, -0.02, 0.5, 0.17)
     bits.add("stick", BAND, 0, 0.42, -0.02, 0.45, 0.012)
   },
-  cook(bits, time) {
+  cook(bits, time, place, _, __, head) {
     if (!CHRISTMAS) {
+      bits.from(head)
       bits.add("stick", PAPER, 0, 0.43, -0.01, 0.2, 0.09, 0.2)
       bits.add("ball", PAPER, 0, 0.54, -0.01, 0.27, 0.15, 0.27)
+      bits.from(place)
     }
     const { toss, sauce, oven } = cooking(time)
     if (toss !== undefined) {
@@ -547,7 +550,7 @@ const HELD: Partial<
     // Back over its right flipper, which has turned with it, and in a bow into the basket.
     const [lifted, flown] = [share(thrown - 0.7, thrown), share(thrown, lands)]
     const turned = -TO_BASKET * lifted
-    const [far, right] = [PAGE.ahead - lifted * 0.17, lifted * 0.17]
+    const [far, right] = [PAGE.ahead - lifted * 0.05, lifted * 0.23]
     const [side, ahead] = [
       far * Math.sin(turned) - right * Math.cos(turned),
       far * Math.cos(turned) + right * Math.sin(turned),
@@ -579,9 +582,11 @@ const HELD: Partial<
     spray(bits, time, FOAM, 0, 0.27, 0.47, 0.07, 0.28)
     spray(bits, time * 0.7 + 0.3, DROP, 0, 0.26, 0.47, 0.04, 0.4)
   },
-  snack(bits, _, __, color = 0xdba05a) {
-    bits.add("box", RED, 0.07, 0.24, 0.2, 0.1, 0.1, 0.1)
-    bits.add("ball", color, 0.07, 0.31, 0.2, 0.13, 0.11, 0.13)
+  snack(bits, time, _, color = 0xdba05a) {
+    const { up } = snacking(time)
+    const [high, ahead] = [0.185 + up * 0.055, 0.24 - up * 0.03]
+    bits.add("box", RED, 0.07, high, ahead, 0.1, 0.1, 0.1)
+    bits.add("ball", color, 0.07, high + 0.07, ahead, 0.13, 0.11, 0.13)
   },
   /** A mug, up at its beak while it sips, or a glass of something in a color of its own. */
   drink(bits, time, _, color) {
@@ -594,11 +599,12 @@ const HELD: Partial<
   },
   /** A slice of pizza, up at its beak for each bite. */
   eat(bits, time) {
-    const bite = during(time % 3, 0, 1.2)
-    const [up, ahead] = [0.29 + bite * 0.02, 0.23 - bite * 0.05]
-    bits.add("box", 0xf2c653, 0.03, up, ahead, 0.09, 0.02, 0.13, 0.25)
-    bits.add("box", 0xd9a04a, 0.03, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
-    for (const side of [0, 0.05]) bits.add("ball", 0xa8321f, side, up + 0.012, ahead - 0.02 + side * 0.8, 0.035, 0.015)
+    const { bite } = biting(time)
+    const [side, up, ahead] = [0.06 - bite * 0.03, 0.19 + bite * 0.105, 0.25 - bite * 0.07]
+    bits.add("box", 0xf2c653, side, up, ahead, 0.09, 0.02, 0.13, 0.25)
+    bits.add("box", 0xd9a04a, side, up - 0.015, ahead + 0.07, 0.12, 0.035, 0.03, 0.25)
+    for (const k of [0, 0.05])
+      bits.add("ball", 0xa8321f, side - 0.03 + k, up + 0.012, ahead - 0.02 + k * 0.8, 0.035, 0.015)
   },
   /** A can, which drops in the machine, is taken out, drunk up and thrown into the bin beside that. */
   getCan(bits, time) {
@@ -783,6 +789,7 @@ const BLENDER = { side: 0.31, ahead: 0.48, up: 0.39, wide: 0.32, tall: 0.31, top
 /** Where a cup stands in the machine behind the barista, where the clean ones are, and where the full ones go, side by side. */
 const MACHINE = { ahead: 0.46, up: 0.342 }
 const CLEAN = { side: 0.155, ahead: 0.44 }
+const CARRIED = { ahead: 0.28, up: 0.3 }
 const ROW = { ahead: 0.5, side: -0.06, apart: 0.13 }
 const [MUG, COFFEE] = [0x6fc0ae, 0x5b3a22]
 
@@ -826,10 +833,13 @@ export function addCups(bits: Bits, place: Place, time: number, cups: number) {
   const { turn, atMachine, atCounter, isRunning } = brewing(time)
   const taken = Math.min(1, (time - 0.4) / 0.5)
   const far =
-    0.26 + (1 - taken) * (CLEAN.ahead - 0.26) + atMachine * (MACHINE.ahead - 0.26) + atCounter * (ROW.ahead - 0.26)
+    CARRIED.ahead +
+    (1 - taken) * (CLEAN.ahead - CARRIED.ahead) +
+    atMachine * (MACHINE.ahead - CARRIED.ahead) +
+    atCounter * (ROW.ahead - CARRIED.ahead)
   const aside = (1 - taken) * CLEAN.side + atCounter * (ROW.side - (cups - 1) * ROW.apart)
   const [side, ahead] = [Math.sin(turn) * far + aside, Math.cos(turn) * far]
-  const up = MACHINE.up - atCounter * (MACHINE.up - COUNTER)
+  const up = CARRIED.up + atMachine * (MACHINE.up - CARRIED.up) - atCounter * (CARRIED.up - COUNTER)
   addMug(bits, side, up, ahead, time > BREW.pours + 1)
   if (isRunning) bits.add("stick", COFFEE, side, up + 0.04, ahead, 0.016, 0.14)
   if (atMachine > 0.5) addSteam(bits, time, side, up + 0.1, ahead * 0.78, 0.09)
@@ -873,12 +883,16 @@ export function addBall(bits: Bits, place: Place, { ahead, up, side = 0 }: Offse
   bits.from(place).add("ball", TENNIS, side, up, ahead, 2 * BALL.radius)
 }
 
-/** Adds a brush in the left flipper, which goes to and fro with that while a pet is brushed. */
-export function addBrush(bits: Bits, place: Place, time: number | undefined, high = 0) {
-  const [up, ahead] = time === undefined ? [0.17, 0.16] : [0.2 + high + Math.sin(time * 6) * 0.045, 0.3]
+/** Adds a brush in the left flipper, which goes to and fro with that while a pet is brushed: a low one, or one high up. */
+export function addBrush(bits: Bits, place: Place, time: number | undefined, isHigh = false) {
+  const stroke = time === undefined ? 0 : stroking(time)
+  let [up, ahead] = [0.17, 0.16]
+  // Pets high up sit at two heights, and this is on either.
+  if (time !== undefined)
+    [up, ahead] = isHigh ? [0.365 + stroke * 0.07, 0.33] : [0.15 + stroke * 0.05, 0.33 + stroke * 0.05]
   bits.from(place)
-  bits.add("box", RED, 0.13, up, ahead, 0.05, 0.03, 0.17)
-  bits.add("box", PAPER, 0.13, up - 0.025, ahead + 0.03, 0.045, 0.03, 0.1)
+  bits.add("box", RED, 0.11, up, ahead, 0.05, 0.03, 0.17)
+  bits.add("box", PAPER, 0.11, up - 0.025, ahead + 0.03, 0.045, 0.03, 0.1)
 }
 
 /** Adds a note of the Phone Office, somewhere in the room. */
@@ -907,9 +921,17 @@ export function addPuck(bits: Bits, { x, y, z }: Point3) {
   bits.from({ x, y, z, heading: 0 }).add("stick", HOLE, 0, 0.004, 0, 0.115, 0.036, 0.115)
 }
 
-/** Adds what goes with a pose, for a penguin that has held it for `time` seconds. */
-export function addHeld(bits: Bits, pose: Pose, time: number, place: Place, color?: number, water = SEA_LEVEL) {
-  HELD[pose]?.(bits.from(place), time, place, color, water)
+/** Adds what goes with a pose, for a penguin that has held it for `time` seconds. Hats go on its `head`. */
+export function addHeld(
+  bits: Bits,
+  pose: Pose,
+  time: number,
+  place: Place,
+  color?: number,
+  water = SEA_LEVEL,
+  head = place,
+) {
+  HELD[pose]?.(bits.from(place), time, place, color, water, head)
 }
 
 /** Adds the snowball that a penguin pushes along, or lifts, given how far across it is. */

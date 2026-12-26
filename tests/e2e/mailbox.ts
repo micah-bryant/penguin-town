@@ -26,7 +26,13 @@ export function createMailbox() {
         asked.push({ method: asking.method(), url: asking.url() })
         // It only answers the game's own site, and here the game is at another address.
         const headers = { origin: "https://micah-bryant.github.io" }
-        const request = new Request(asking.url(), { method: asking.method(), headers, body: asking.postData() })
+        const gone = new AbortController()
+        asking.response().then(
+          (response) => response ?? gone.abort(), // the page has stopped asking
+          () => gone.abort(),
+        )
+        const init = { method: asking.method(), headers, body: asking.postData(), signal: gone.signal }
+        const request = new Request(asking.url(), init)
         const answer = await worker.fetch(request, env)
         const allowed = { ...Object.fromEntries(answer.headers), "access-control-allow-origin": "*" }
         await route.fulfill({ status: answer.status, headers: allowed, body: await answer.text() }).catch(() => {}) // the page has stopped asking, or is closed

@@ -659,41 +659,29 @@ def console(m):
 
 
 def plant(m, size):
-    """Round and blue-green like a pineapple, with a crown of leaves that hang over."""
+    """Round, smooth and blue-green like a glass pineapple, with a crown of leaves that curl over."""
 
-    def color(face):
-        x, y, z = face.calc_center_median()
-        across = abs(math.atan2(x, -y))
-        return "#0a7a9c" if across < 0.4 and z < size * 0.75 else "#0f9a9c" if across < 0.85 else "#22e4d4"
+    def color(at):
+        around = abs(math.atan2(at.x, -at.y)) / 1.2
+        return mixed("#0a6f96", "#25dccf", min(1, around) ** 1.6 * 0.75 + 0.45 * max(0, at.z / size - 0.55))
 
-    m.lathe(
-        [
-            (size * 0.5, 0),
-            (size * 0.68, size * 0.2),
-            (size * 0.72, size * 0.5),
-            (size * 0.6, size * 0.85),
-            (size * 0.36, size * 1.02),
-            (0, size * 1.05),
-        ],
-        color,
-        sides=28,
-    )
-    for k in range(22):
-        long, up, turn = (0.74, 0.26, k * 40) if k < 9 else (0.52, 0.52, k * 60 + 15) if k < 15 else (0.18, 0.78, k * 51)
-        with m.at(z=size * 0.95, turn=turn), m.at(scale=size):
-            leaf = [
-                (0.03, -0.05, 0.1),
-                (long * 0.45, up * 0.8, 0.15),
-                (long * 0.8, up, 0.15),
-                (long, up * 0.78, 0.1),
-                (long * 1.08, up * 0.5, 0.02),
-            ]
-            m.loft(
-                [[(x, -w, z), (x + 0.03, 0, z - 0.05), (x, w, z), (x - 0.02, 0, z + 0.05)] for x, z, w in leaf],
-                lambda face, long=long: (
-                    mixed("#0c8a98", "#46fbe8", face.calc_center_median().x / long * 1.2) if face.normal.z > 0 else "#0f7f8c"
-                ),
-            )
+    outline = ((0.42, 0), (0.6, 0.1), (0.69, 0.27), (0.72, 0.48), (0.68, 0.7), (0.58, 0.88), (0.42, 1.0), (0, 1.05))
+    m.lathe([(size * r, size * z) for r, z in outline], color, sides=28, blend=True)
+    for count, long, up, start in ((10, 0.78, 0.3, 0), (8, 0.58, 0.55, 20), (6, 0.32, 0.74, 5)):
+        for k in range(count):
+            far, high = long * (1 + 0.07 * math.sin(k * 2.7)), up * (1 + 0.1 * math.sin(k * 4.1 + 1))
+            rows = []
+            for t, wide in ((0, 0.05), (0.2, 0.09), (0.42, 0.125), (0.64, 0.135), (0.82, 0.105), (0.95, 0.055), (1.02, 0.008)):
+                out, rise = far * math.sin(1.75 * t) / 0.99, high * math.sin(2.55 * t) ** 0.9 if t < 1 else high * 0.5
+                rows.append([(size * (0.04 + out), size * y * wide, size * (rise + 0.03 * abs(y))) for y in (1, 0.45, 0, -0.45, -1)])
+            with m.at(z=size * 0.97, turn=start + (k + 0.12 * math.sin(k * 3.3)) * 360 / count):
+
+                def shade(at, far=far):
+                    """Darker at its foot and along its middle."""
+                    return mixed("#0b8494", "#52fbe9", 1.15 * at.x / size / far - 0.05 - (0.22 if abs(at.y) < 0.01 * size else 0))
+
+                m.sheet(rows, shade, smooth=True, blend=True)
+                m.sheet([row[::-1] for row in rows], "#0e7480", smooth=True)
 
 
 def joystick(m):

@@ -9,7 +9,21 @@ import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
 import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
-import { BLEND, BREW, CAN, DRESSING, DUEL, HOOPS, RACE, REACH, STORY, THROW, TURNS, TYPING } from "../../src/sim/pose"
+import {
+  BLEND,
+  BREW,
+  CALL,
+  CAN,
+  DRESSING,
+  DUEL,
+  HOOPS,
+  RACE,
+  REACH,
+  STORY,
+  THROW,
+  TURNS,
+  TYPING,
+} from "../../src/sim/pose"
 import { PRINTS } from "../../src/sim/press"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
@@ -2346,8 +2360,8 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
   const ways: THREE.Vector3[][] = []
   const callers = new Set<number>()
   const sinceGiven: number[] = []
-  /** Who has been off the telephone for longest when the messenger sets out. */
-  let idlest: object | undefined
+  /** Who has been off the telephone for longest when the messenger sets out: two, if they sat down together. */
+  let idlest: object[] = []
   const wentToIdlest = new Set<boolean>()
   let isCarrying = false
   watch(visitors, 900, () => {
@@ -2359,7 +2373,8 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
     if (note && !isCarrying) {
       ways.push([])
       const atDesks = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("desk"))
-      idlest = atDesks.toSorted((a, b) => b.rest!.time - a.rest!.time)[0]
+      const longest = Math.max(...atDesks.map(({ rest }) => rest!.time))
+      idlest = atDesks.filter(({ rest }) => rest!.time === longest)
     }
     if (note) ways.at(-1)!.push(note)
     if (!note && isCarrying) {
@@ -2368,7 +2383,7 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
       const spot = plan.spots.filter(({ activity }) => activity === "desk")[desk]!
       const guest = visitors.all.find(({ rest, toX, toZ }) => rest && toX === spot.x && toZ === spot.z)
       callers.add(desk)
-      wentToIdlest.add(guest === idlest)
+      wentToIdlest.add(idlest.includes(guest!))
       sinceGiven.push(guest!.rest!.time)
     }
     isCarrying = note !== undefined
@@ -2422,6 +2437,37 @@ test("in the Phone Office, every telephone has its receiver on it or at the ear 
   })
   expect([...wrong]).toEqual([])
   expect(seen.size).toBe(2)
+})
+
+/** How far from the first of some places the others are, at most. */
+const spread = (places: THREE.Vector3[]) => Math.max(...places.map((place) => place.distanceTo(places[0]!)))
+
+test("in the Phone Office, a receiver stays at the ear however whoever has it moves its head", async () => {
+  const { plan } = await loadRoom("phoneOffice")
+  const visitors = new Visitors(plan, ROOMS.phoneOffice!)
+  const operator = visitors.all.findIndex(({ outing }) => outing!.hangout.key.startsWith("operator"))
+  const { crowd, draw } = layer()
+  const receivers = new PropLayer(model(), 20)
+  const [atEar, inRoom]: THREE.Vector3[][] = [[], []]
+  watch(visitors, 60, () => {
+    draw(visitors)
+    receivers.clear()
+    addRoomParts(crowd.bits, "phoneOffice", visitors.clock, visitors, receivers, crowd.heads)
+    const { time, pose } = visitors.all[operator]!.rest!
+    if (pose !== "phone" || time < CALL.talks || time > CALL.hangsUp) return
+    const [place] = drawn(receivers.mesh)
+    const { x, y, z, tilt } = crowd.heads[operator]!
+    inRoom!.push(place!)
+    atEar!.push(
+      place!
+        .clone()
+        .sub(new THREE.Vector3(x, y, z))
+        .applyQuaternion(tilt!.clone().invert()),
+    )
+  })
+  expect(atEar!.length).toBeGreaterThan(50)
+  expect(spread(atEar!)).toBeLessThan(0.001)
+  expect(spread(inRoom!)).toBeGreaterThan(0.02)
 })
 
 test("in the Phone Office, the red lamp shines while the reception's telephone rings, and at no other time", async () => {

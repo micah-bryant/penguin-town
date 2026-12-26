@@ -47,6 +47,10 @@ class Model:
         """Parts the game moves by themselves, as (name, shape, joint)."""
         self.places = []
         """Marked places, as (kind, matrix): where penguins walk and what they do there."""
+        self.lamps = []
+        """What shines on things near it in a room, as (place, color, strength, reach)."""
+        self.inside: tuple[float, float] | None = None
+        """How far a room reaches to both sides and to the back, up to its walls."""
         self.flare = 0
         """How much wider everything gets per unit of height, for a cartoon look."""
         self.seen_from_below = False
@@ -91,6 +95,21 @@ class Model:
             self._matrix = before
 
     @contextmanager
+    def bent_by_walls(self):
+        """Bends everything made inside back before the walls of the room, as leaves do."""
+        known = len(self.bm.verts)
+        yield
+        if not self.inside:
+            return
+        wide, deep = self.inside
+        soft = 0.12 * self._matrix.median_scale
+        for v in list(self.bm.verts)[known:]:
+            for axis, sign, far in ((0, 1, wide), (0, -1, wide), (1, 1, deep)):
+                over = v.co[axis] * sign - (far - soft)
+                if over > 0:
+                    v.co[axis] = sign * (far - 0.1 * soft - 0.9 * soft * math.exp(-over / (0.9 * soft)))
+
+    @contextmanager
     def limb(self, name, x, y, z):
         """Keeps everything made inside as a part of its own, which the game turns around the given joint."""
         body, self.bm = self.bm, bmesh.new()
@@ -130,6 +149,10 @@ class Model:
 
         return height
 
+    def here(self):
+        """Where the origin of what is being made is in the whole model."""
+        return self._matrix.translation.copy()
+
     def spot(self, kind, x=0, y=0, z=0, turn: float = 0):
         """Marks a place in a room where a penguin can do something, or where a pet lives, facing -Y unless turned."""
         with self.at(x, y, z, turn=turn):
@@ -164,6 +187,11 @@ class Model:
         """Something round in the middle of the floor, which penguins walk around."""
         with self.at(scale=radius):
             self.spot("table")
+
+    def lamp(self, x: float = 0, y: float = 0, z: float = 0, color="#ffc27a", strength: float = 1.2, reach: float = 1.2):
+        """Lets a lamp or a fire shine on what is near it in a room, up to `reach`, twice as brightly at most where `strength` is 1. It
+        shines through what glows and through glass, so its place is inside its bulb or shade."""
+        self.lamps.append((self._matrix @ Vector((x, y, z)), Vector(rgba(color)[:3]), strength, reach * self._matrix.median_scale))
 
     # --- solids; all stand on (0, 0, 0) unless moved with at() ---
 
@@ -244,15 +272,6 @@ class Model:
         bmesh.ops.create_uvsphere(part, u_segments=sides, v_segments=max(4, sides // 2), radius=r)
         for v in part.verts:
             v.co = Vector(a * b for a, b in zip(v.co, scale))
-        self._commit(part, color, smooth=True, **kw)
-
-    def puff(self, r, color, out=(0, 0, 0), **kw):
-        """A small ball of few triangles, for the many that make up leaves, without the side away from `out`, which is hidden
-        among the others."""
-        part = bmesh.new()
-        bmesh.ops.create_icosphere(part, subdivisions=2, radius=r)
-        hidden = [face for face in part.faces if face.calc_center_median().dot(Vector(out)) < -0.35 * r]
-        bmesh.ops.delete(part, geom=hidden, context="FACES")
         self._commit(part, color, smooth=True, **kw)
 
     def slab(self, points, depth, color, back_face=False, **kw):
@@ -448,6 +467,7 @@ class Model:
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
         if self.is_room:
             shade_corners(self.bm)
+            shine(self.bm, self.lamps)
             round_off(self.bm)
         for v in self.bm.verts:
             v.co.x *= 1 + self.flare * v.co.z
@@ -532,8 +552,7 @@ def shade_corners(shape):
         middle = face.calc_center_median()
         keys = []
         for corner in face.loops:
-            normals = [f.normal for f in corner.vert.link_faces if f.normal.length > 0.5 and f.normal.angle(face.normal) < ROUND]
-            normal = sum(normals, Vector()).normalized()
+            normal = _normal(corner)
             key = tuple(round(n, 2) for n in (*corner.vert.co, *normal))
             keys.append(key)
             corners.append((corner, key))
@@ -557,6 +576,62 @@ def shade_corners(shape):
         shade = min(shades[key] or 0, SHADE["on_wall"] if corner.face[is_wall] else 1)
         color = corner[layer]
         corner[layer] = (*[c * (1 - shade * (1 - d)) for c, d in zip(color[:3], SHADE["dark"])], color[3])
+
+
+LAMP_SIZE = 0.09
+"""Lamps are as large as this, which makes the edges of the shadows in their light soft. What is this near to one doesn't stand in
+its light, such as its own foot."""
+ON_WALL = 0.2
+"""What is this near to a wall and faces like it, such as panels and pictures, belongs to it."""
+
+
+def shine(shape, lamps):
+    """Colors what stands near lamps and fires in their light, except for walls. It is worked out here once, after `shade_corners`."""
+    if not lamps:
+        return
+    is_wall, layer = shape.faces.layers.int["wall"], shape.loops.layers.color["Color"]
+    walls = {(*[round(n, 1) for n in f.normal], round(f.normal.dot(f.verts[0].co), 1)): f.normal.copy() for f in shape.faces if f[is_wall]}
+
+    def is_lit(face):
+        if face.material_index != MATERIALS.index("body") or face[is_wall] or face.normal.length < 0.5:
+            return False
+        beyond = ((face.normal.dot(normal), normal.dot(face.verts[0].co) - far) for (*_, far), normal in walls.items())
+        return not any(alike > 0.9 and abs(out) < ON_WALL for alike, out in beyond)
+
+    shape.verts.index_update()
+    shape.faces.index_update()
+    lit = [is_lit(face) for face in shape.faces]
+    solid = [[v.index for v in f.verts] for f in shape.faces if f.material_index == MATERIALS.index("body")]
+    tree = BVHTree.FromPolygons([v.co for v in shape.verts], solid)
+    for place, color, strength, reach in lamps:
+        bulbs = [place + Vector(way) * LAMP_SIZE for way in ((0, 0, 0), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1))]
+        seen = {}
+        for vert in shape.verts:
+            way = place - vert.co
+            far = way.length
+            if not 0 < far < reach:
+                continue
+            for corner in vert.link_loops:
+                if not lit[corner.face.index]:
+                    continue
+                normal = _normal(corner)
+                key = (vert.index, *(round(n, 2) for n in normal))
+                if key not in seen:
+                    start, facing = vert.co + normal * 0.01, max(0, 0.15 + 0.85 * normal.dot(way) / far)
+                    ways = [bulb - start for bulb in bulbs]
+                    free = sum(tree.ray_cast(start, w, max(0.001, w.length - 2 * LAMP_SIZE))[0] is None for w in ways) if facing else 0
+                    seen[key] = strength * (1 - far / reach) ** 1.5 * facing * free / len(bulbs)
+                old = corner[layer]
+                bright = [c * (1 + seen[key] * part) for c, part in zip(old[:3], color)]
+                most = max(1, *bright)  # what is white already takes on the lamp's color instead of getting brighter
+                corner[layer] = (*[c / most for c in bright], old[3])
+
+
+def _normal(corner):
+    """The direction of the surface at a corner of a face, which is round if it goes on over its edges."""
+    face = corner.face
+    normals = [f.normal for f in corner.vert.link_faces if f.normal.length > 0.5 and f.normal.angle(face.normal) < ROUND]
+    return sum(normals, Vector()).normalized()
 
 
 def _shade(tree, start, normal, around, reach):

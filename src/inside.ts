@@ -142,7 +142,7 @@ export function createVisits(
     const { crowd } = on
     crowd.clear()
     crowd.draw(visitors, seconds)
-    addRoomParts(crowd.bits, name, visitors.clock, visitors, crowd.prop("receiver"))
+    addRoomParts(crowd.bits, name, visitors.clock, visitors, crowd.prop("receiver"), crowd.heads)
     crowd.show()
     for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }

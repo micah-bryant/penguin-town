@@ -149,7 +149,8 @@ export function startJoin(game: GameName, code: string, fromLink?: string): Pair
   const agreed = () =>
     new Promise<void>((resolve) => {
       clear()
-      say(`Another phone invites you to play ${GAMES[game]}.`)
+      const invitation = say(`Another phone invites you to play ${GAMES[game]}.`)
+      invitation.id = "invitation"
       const play = createButton("Play", () => {
         clear()
         say("Connecting to the other phone. Keep this page open.")
@@ -157,6 +158,7 @@ export function startJoin(game: GameName, code: string, fromLink?: string): Pair
       })
       play.className = "primary"
       play.autofocus = true
+      play.setAttribute("aria-describedby", invitation.id) // read out along with the button
       element.append(play)
     })
   const joined = attempt(async () => {

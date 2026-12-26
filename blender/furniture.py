@@ -157,6 +157,9 @@ def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float 
     Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
+    with m.at(W / 2, D / 2):
+        x, y, _ = m.here()
+        m.inside = x, y
     holes = {"back": [], "left": [gap] if gap else [], "right": []}
     spans = [(-W / 2, W / 2)]
     if door:
@@ -455,31 +458,6 @@ def frame(m, w, h, wood, picture, mark=None):
             m.ball(min(w, h) * 0.22, mark, scale=(1, 0.15, 1.1), sides=12)
 
 
-def plant(m, h, pot="#4f7d78", leaf="#5d9478", light="#93c9a4"):
-    m.lathe([(0.07, 0), (0.1, 0.13), (0.11, 0.14), (0.09, 0.15), (0, 0.15)], pot, sides=14)
-    for i in range(6):
-        t = i / 5
-        size = 0.13 * (1.1 - 0.6 * t)
-        with m.at(0.05 * math.sin(i * 2.3), 0.05 * math.cos(i * 2.3), 0.18 + (h - 0.25) * t):
-            m.ball(size, lambda f: light if f.normal.z > 0.55 else leaf, scale=(1, 1, 1.1), sides=9)
-
-
-def palm(m, h):
-    """A slightly crooked trunk with seven drooping leaves."""
-    path = [(0.12 * math.sin(t * 1.8), 0, h * t) for t in (0, 0.35, 0.7, 1)]
-    m.tube(path, 0.05, "#a8743f", sides=7)
-    with m.at(*path[-1]):
-        for k in range(7):
-            with m.at(turn=k * 360 / 7):
-                m.loft(
-                    [
-                        [(x, w, z), (x, -w, z), (x, 0, z - 0.04)]
-                        for x, w, z in ((0, 0.02, 0.02), (0.22, 0.08, 0.1), (0.42, 0.06, 0.0), (0.56, 0.01, -0.16))
-                    ],
-                    "#4f9a45",
-                )
-
-
 def hanging_lamp(m, drop, color, size=0.12):
     """Hangs down from the origin."""
     with m.at(z=-drop):
@@ -488,12 +466,14 @@ def hanging_lamp(m, drop, color, size=0.12):
             m.lathe([(size, 0), (size * 0.75, size * 0.35), (size * 0.25, size * 0.6), (0.01, size * 0.9)], color, sides=16)
         with m.at(z=-size * 0.75):
             m.ball(size * 0.42, "#fff3b0", sides=10, material="glow")
+        m.lamp(z=-size * 0.75, strength=1, reach=1.4)
 
 
 def lamp_ball(m, h, post=GOLD, r=0.1):
     m.cyl(0.04, h, post, top=0.03, sides=10)
     with m.at(z=h + r * 0.85):
         m.ball(r, "#ffe98c", sides=14, material="glow")
+        m.lamp(strength=1, reach=0.95)
 
 
 def string_lights(m, points, colors):
@@ -686,6 +666,7 @@ def fireplace(m, stone="#7d828c", mantel=WOOD, w=1.0, h=0.85):
                 material="glow",
                 squash=0.4,
             )
+    m.lamp(0, -0.28, 0.2, "#ff9a3e", strength=0.9, reach=1.5)
     with m.at(0, -0.22, 0.02), m.at(-0.2, lean=90):
         m.cyl(0.03, 0.4, WOOD_DARK, sides=7)
     with m.at(0, -0.03, h):
@@ -716,16 +697,3 @@ def curtain(m, w, h, colors, folds=8):
     for i in range(folds):
         with m.at(-w / 2 + (i + 0.5) * w / folds):
             m.cyl(w / folds * 0.58, h, colors[i % len(colors)], sides=8)
-
-
-def tree(m, h=1.0, leaf="#2f7d5b"):
-    m.cyl(0.06 * h, 0.2 * h, WOOD_DARK, sides=6)
-    for i in range(3):
-        with m.at(z=(0.16 + i * 0.25) * h, turn=i * 20):
-            r = (0.34 - i * 0.085) * h
-            m.lathe(
-                [(r, 0), (r * 0.7, 0.17 * h), (0, 0.3 * h)],
-                lambda f: "#f4f9ff" if f.normal.z > 0.6 else leaf,
-                sides=8,
-                smooth=False,
-            )

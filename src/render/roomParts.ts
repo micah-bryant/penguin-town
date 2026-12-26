@@ -449,26 +449,40 @@ function glassDoors(bits: Bits, all: Cast["all"]) {
 const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
   all.find(({ rest, toX, toZ }) => rest && Math.hypot(toX - x * ENLARGED, toZ - z * ENLARGED) < 0.1)
 
+/** Where a receiver is seen from: the seat while it is down, and the head that it is at while it is up. */
+const seenFrom = { x: 0, y: 0, z: 0, heading: 0, tilt: new THREE.Quaternion() }
+const UPRIGHT = new THREE.Vector3(0, 1, 0)
+
 /** The receivers of telephones, which whoever sits at one picks up while it is in the pose for that. */
-function telephones(receivers: Receivers, all: Cast["all"]) {
+function telephones(receivers: Receivers, all: Cast["all"], heads: readonly Place[]) {
   for (const [i, seat] of AT_TELEPHONES.entries()) {
-    const rest = sitterAt(all, seat)?.rest
+    const sitter = sitterAt(all, seat)
+    const rest = sitter?.rest
     const time = rest && ["phone", "doze", "gasp"].includes(rest.pose) ? rest.time : CALL.ends
     const share = onThePhone(time)
     const { down, up } = RECEIVER
     const mix = (part: keyof typeof down) => down[part] + (up[part] - down[part]) * share
     const jumps = time < CALL.picks ? Math.abs(Math.sin(time * 24)) * 0.03 : 0
-    receivers.add(
-      { x: seat.x * ENLARGED, y: seat.y * ENLARGED, z: seat.z * ENLARGED, heading: (seat.turn * Math.PI) / 180 },
-      {
-        side: mix("side") + share * (1 - share) * 0.3,
-        up: mix("up") + jumps + share * (1 - share) * 0.4,
-        ahead: mix("ahead"),
-        turn: mix("turn") + (i === ASKEW.which ? ASKEW.turn * (1 - share) : 0),
-        tip: mix("tip"),
-        size: ENLARGED,
-      },
-    )
+    const from = seenFrom
+    from.x = seat.x * ENLARGED
+    from.y = seat.y * ENLARGED
+    from.z = seat.z * ENLARGED
+    from.tilt.setFromAxisAngle(UPRIGHT, (seat.turn * Math.PI) / 180)
+    const head = sitter && heads[all.indexOf(sitter)]
+    if (head) {
+      from.x += (head.x - from.x) * share
+      from.y += (head.y - from.y) * share
+      from.z += (head.z - from.z) * share
+      from.tilt.slerp(head.tilt!, share)
+    }
+    receivers.add(from, {
+      side: mix("side") + share * (1 - share) * 0.3,
+      up: mix("up") + jumps + share * (1 - share) * 0.4,
+      ahead: mix("ahead"),
+      turn: mix("turn") + (i === ASKEW.which ? ASKEW.turn * (1 - share) : 0),
+      tip: mix("tip"),
+      size: ENLARGED,
+    })
   }
 }
 
@@ -636,7 +650,9 @@ function newspapers(bits: Bits, { printed, inBin, onDesk, sale }: Press) {
   addNewspapers(bits, { ...paper, up: paper.up + away * (1 - away) * 0.9 })
 }
 
-const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside, receivers?: Receivers) => void>> = {
+const PARTS: Partial<
+  Record<RoomName, (bits: Bits, time: number, inside: Inside, receivers?: Receivers, heads?: readonly Place[]) => void>
+> = {
   bookRoom(bits, _, { press }) {
     if (press) newspapers(bits, press)
   },
@@ -647,12 +663,12 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside,
   },
   theater: curtain,
   mall: escalators,
-  phoneOffice(bits, time, { all }, receivers) {
+  phoneOffice(bits, time, { all }, receivers, heads = []) {
     glassDoors(bits, all)
     ringingLamp(bits, all)
     fish(bits, time)
     clockHands(bits, new Date())
-    if (receivers) telephones(receivers, all)
+    if (receivers) telephones(receivers, all, heads)
   },
   skiLodge: lodge,
   sportShop(bits, time, { all }) {
@@ -662,7 +678,14 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside,
 }
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need
- * a layer for their receivers. */
-export function addRoomParts(bits: Bits, room: RoomName, time: number, inside: Inside, receivers?: Receivers) {
-  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside, receivers)
+ * a layer for their receivers, and the `heads` of those in the room, at which these are. */
+export function addRoomParts(
+  bits: Bits,
+  room: RoomName,
+  time: number,
+  inside: Inside,
+  receivers?: Receivers,
+  heads?: readonly Place[],
+) {
+  PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside, receivers, heads)
 }

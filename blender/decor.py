@@ -4,6 +4,9 @@ import math
 from random import Random
 
 import furniture as f
+import plants
+from mathutils import Vector
+from rough import mixed
 
 CARTON = ("#c99a62", "#b88a54", "#d6ac78")
 
@@ -53,6 +56,7 @@ def wall_lamp(m):
         m.box(0.05, 0.12, 0.04, f.GOLD)
     with m.at(0, -0.12, 0.06):
         m.ball(0.075, "#ffe9a0", sides=10, material="glow")
+        m.lamp(strength=1)
         with m.at(z=-0.09):
             m.lathe([(0.03, 0), (0.08, 0.05), (0, 0.04)], f.GOLD, sides=10)
 
@@ -167,31 +171,22 @@ def rope(m):
             m.ring(r, 0.026, "#c9a868")
 
 
-def fern(m, size=0.3, leaf="#3f8a4a", pot=None, count=8):
-    """Arching leaves from one point, in a pot if it has a color."""
+def fern(m, size=0.3, leaf="#3f8a4a", pot=None):
+    """Long leaves that hang over, `size` long, in a pot if it has a color."""
     if pot:
-        m.lathe([(size * 0.3, 0), (size * 0.42, size * 0.55), (size * 0.34, size * 0.55), (0, size * 0.48)], pot, sides=12)
-    with m.at(z=size * 0.45 if pot else 0):
-        for k in range(count):
-            up = 1.15 if k % 2 else 0.75
-            with m.at(turn=k * 360 / count + 11):
-                m.loft(
-                    [
-                        [(x * size, w * size, z * size * up), (x * size, -w * size, z * size * up), (x * size, 0, (z - 0.06) * size * up)]
-                        for x, w, z in ((0, 0.04, 0.05), (0.4, 0.14, 0.75), (0.8, 0.11, 0.8), (1.1, 0.01, 0.45))
-                    ],
-                    leaf,
-                )
+        plants.pot(m, size * 0.4, pot)
+    colors = (mixed(leaf, "#0c3a20", 0.45), mixed(leaf, "#8fd070", 0.12))
+    with m.at(z=size * 0.5 if pot else 0), m.bent_by_walls():
+        plants.fern(m, size * 1.08, tuple(range(11, 371, 40)), colors)
+        plants.fern(m, size * 0.72, tuple(range(30, 390, 72)), colors, seed=1)
 
 
 def flowers(m, colors, pot="#b8603f", h=0.22):
-    m.lathe([(0.05, 0), (0.075, 0.1), (0.06, 0.1), (0, 0.09)], pot, sides=10)
-    for i in range(5):
-        a = i * 1.26
-        x, y, z = 0.07 * math.cos(a), 0.07 * math.sin(a), h + 0.03 * (i % 2)
-        m.tube([(0, 0, 0.08), (x, y, z)], 0.007, "#3f8a4a", sides=4)
-        with m.at(x, y, z):
-            m.ball(0.035, colors[i % len(colors)], scale=(1, 1, 0.7), sides=7)
+    """Five in a pot."""
+    plants.pot(m, 0.066, pot)
+    with m.at(z=0.08):
+        for i in range(5):
+            plants.flower(m, h - 0.04 + 0.03 * (i % 2), 0.045, colors[i % len(colors)], i * 72 + 20, 24 if i else 5, seed=i)
 
 
 def papers(m, seed=0, is_written=False):
@@ -246,6 +241,7 @@ def lantern(m):
     m.cyl(0.07, 0.03, f.METAL_DARK, sides=8)
     with m.at(z=0.03):
         m.cyl(0.055, 0.12, "#ffdf7a", sides=8, material="glow")
+        m.lamp(z=0.06, strength=1, reach=0.8)
     with m.at(z=0.15):
         m.lathe([(0.08, 0), (0.03, 0.05), (0, 0.05)], f.METAL_DARK, sides=8)
 
@@ -327,10 +323,26 @@ def suitcase(m, color, w=0.34, h=0.24):
 
 
 def pineapple(m, size=0.2):
+    """With its scales in spirals, and a tuft of stiff leaves."""
     with m.at(z=size * 0.5):
-        m.ball(size * 0.36, "#dd9a2c", scale=(1, 1, 1.4), sides=9)
+        m.ball(size * 0.33, "#a8671e", scale=(1, 1, 1.4), sides=9)
+        turn, count, scales = math.pi * (3 - math.sqrt(5)), 84, []
+        for k in range(count):
+            up = 0.94 - 1.7 * (k + 0.5) / count
+            flat = math.sqrt(1 - up * up)
+            out = Vector((flat * math.cos(k * turn), flat * math.sin(k * turn), up))
+            east = Vector((-out.y, out.x, 0)).normalized()
+            south, foot = east.cross(out), Vector((out.x, out.y, out.z * 1.4)) * size * 0.33
+            ring = [foot + (east * x + south * y) * size * 0.075 for x, y in ((0, 1.15), (1, 0), (0, -1.15), (-1, 0))]
+            tip = foot + out * size * 0.045
+            for i in range(4):
+                shade = mixed("#d98f22", "#f4c84e", (0.1, 0.55, 0.95, 0.65)[i] + 0.12 * (k % 3 - 1))
+                scales.append(((ring[i], ring[(i + 1) % 4], tip), shade))
+        m.flakes(scales)
     with m.at(z=size * 0.9):
-        fern(m, size * 0.4, "#4f9a45", count=6)
+        for long, leaves, start in ((0.42, 8, 0), (0.34, 6, 20), (0.22, 4, 5)):
+            with m.at(z=size * (0.42 - long) * 0.6):
+                plants.fern(m, size * long, tuple(range(start, start + 360, 360 // leaves)), ("#2f7038", "#6fb04e"), seed=leaves)
 
 
 def lamp_table(m, wood=f.WOOD):
@@ -339,6 +351,7 @@ def lamp_table(m, wood=f.WOOD):
         m.cyl(0.02, 0.1, f.GOLD, sides=6)
         with m.at(z=0.1):
             m.lathe([(0.13, 0), (0.08, 0.14), (0, 0.14)], "#fbe9b0", sides=12, material="glow")
+            m.lamp(z=0.07, color="#ffe2b8", strength=0.5)
 
 
 def music_note(m, color, size=0.3):

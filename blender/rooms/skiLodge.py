@@ -6,6 +6,7 @@ import math
 import decor as d
 import furniture as f
 import gear as g
+import plants
 import rough as r
 from furniture import D, H, W
 from lib import curve
@@ -17,7 +18,7 @@ CREAM, PLANKS = "#fdeab0", ("#ffdc92", "#fcd78c", "#ffdf9a")
 PAVING = ("#cdbf9f", "#c9b996", "#d2c3a6")
 BOARDS = ("#e2cb98", "#dcc28c", "#e8d3a4", "#d8bf90")
 BARK = "#a87850"
-LEAF_DARK, LEAF = "#1f5a2c", "#4aa052"
+LEAVES = ("#1b5a30", "#5cb060")
 ROCKS, MORTAR = ("#bab6af", "#aaa6a0", "#c6c2b9", "#9e9b96"), "#75736e"
 
 LOW = 0.1
@@ -145,7 +146,7 @@ def hearth(m):
     front = [(-0.57 + 0.38 * i, y) for y in (-0.51, -0.36, -0.21) for i in range(4)]
     m.sheet(
         [[(x, y, 0.0515) for x, _ in front[k : k + 4]] for k, y in ((0, -0.51), (4, -0.36), (8, -0.21))],
-        lambda at: mixed("#6f7277", "#d98a4a", 0.7 if abs(at.x) < 0.3 and at.y > -0.4 else 0.1),
+        lambda at: mixed("#6f7277", "#d98a4a", 0.4 if abs(at.x) < 0.3 and at.y > -0.4 else 0.1),
         blend=True,
     )
     with m.at(0, -0.02):  # ashes
@@ -213,6 +214,7 @@ def hearth(m):
                     m.cyl(0.03, 0.004, "#ff7a2a", sides=8, material="glow")
     with m.at(0, -0.15, 0.12):
         r.flame(m, 0.34)
+        m.lamp(0, -0.12, 0.12, "#ffb46a", strength=0.9, reach=1.9)
     with m.at(0, -0.2, 0.92):
         log(m, 1.34, 0.1, "#7d5638", seed=8, knots=2, lines=5)
         for x, size, turn in ((-0.42, 0.13, 0), (-0.3, 0.17, 40), (-0.17, 0.12, 80), (0.3, 0.16, 10), (0.42, 0.12, 60)):
@@ -383,19 +385,16 @@ def tree_stair(m, count=12, reach=0.58):
     # Two boughs that lean out over the steps.
     m.tube([(0.05, -0.1, 1.3), (0.12, -0.24, 1.5), (0.22, -0.34, 1.75)], 0.045, BARK, sides=8)
     m.tube([(-0.08, 0, 1.35), (-0.24, -0.08, 1.55), (-0.44, -0.12, 1.9)], 0.05, BARK, sides=8)
-    for i, (x, y, z, size) in enumerate(
-        (
-            (-0.56, -0.14, 1.98, 0.27),
-            (-0.3, -0.28, 2.08, 0.3),
-            (-0.02, -0.22, 2.24, 0.32),
-            (0.28, -0.32, 2.08, 0.28),
-            (0.46, -0.2, 1.86, 0.2),
-            (-0.5, 0.1, 2.2, 0.26),
-            (0.2, 0.05, 2.22, 0.26),
-        )
-    ):
-        with m.at(x, y, z):
-            r.leafy(m, size * 2.3, size * 1.7, size * 1.65, LEAF_DARK, LEAF, seed=i, puffs=30, size=0.23)
+    crown = (
+        (-0.56, -0.14, 1.98, 0.27),
+        (-0.3, -0.28, 2.08, 0.3),
+        (-0.02, -0.22, 2.24, 0.32),
+        (0.28, -0.32, 2.08, 0.28),
+        (0.46, -0.2, 1.86, 0.2),
+        (-0.5, 0.1, 2.2, 0.26),
+        (0.2, 0.05, 2.22, 0.26),
+    )
+    plants.clumps(m, [((x, y, z), (size * 2.4, size * 1.9, size * 1.9)) for x, y, z, size in crown], LEAVES, leaf=0.06)
 
 
 def banister(m, start, end, seed=0):
@@ -883,7 +882,7 @@ def desk(m):
                 m.ball(size, "#f4efe6", scale=(1, 0.8, 0.9), sides=6)
     for i, (x, y, w, h) in enumerate(((-1.0, -1.86, 0.55, 0.46), (-1.5, -1.9, 0.4, 0.33))):
         with m.at(x, y, h * 0.42):
-            r.leafy(m, w, w * 0.78, h, "#17502a", "#3f8a46", seed=i + 9, puffs=64, size=0.155)
+            plants.bush(m, w * 1.08, w * 0.84, h * 1.12, ("#154d2a", "#4f9e54"), seed=i + 9, leaf=0.045)
 
 
 def by_the_fire(m):

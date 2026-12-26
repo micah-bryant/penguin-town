@@ -116,6 +116,7 @@ test("the first phone goes on past errors and what it can't unlock, and the seco
   const { address } = await openMailbox("secret")
   const answers = [
     isLost,
+    () => Promise.resolve(new Response(null, { status: 204 })), // at once, without waiting for the other phone
     () => Promise.resolve(new Response("rubbish")),
     () => ask({}, new URL(address).pathname).then(isLost), // handed over, but the first phone was paused
   ]
@@ -136,5 +137,5 @@ test("the first phone goes on past errors and what it can't unlock, and the seco
   ])
   expect(taken).toEqual(["reply"])
   expect(answers).toEqual([])
-  expect(performance.now() - start).toBeGreaterThan(5000) // it paused after each
+  expect(performance.now() - start).toBeGreaterThan(7000) // it paused after each
 })

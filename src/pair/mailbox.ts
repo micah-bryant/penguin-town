@@ -42,8 +42,8 @@ export async function unlock(key: CryptoKey, locked: string): Promise<string> {
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, bytes.slice(IV_BYTES)))
 }
 
-/** Asks again and again until `stopped`, with a pause unless `ask` says that the mailbox only had nobody there yet. */
-async function keepAsking(stopped: AbortSignal, ask: (signal: AbortSignal) => Promise<boolean>) {
+/** Asks again and again until `stopped`. The pause each time keeps it from flooding a mailbox that answers at once. */
+async function keepAsking(stopped: AbortSignal, ask: (signal: AbortSignal) => Promise<unknown>) {
   const done = AbortSignal.any([stopped, AbortSignal.timeout(GIVE_UP_MS)])
   let back = new AbortController()
   // A page that was paused in the background may have lost its request without noticing, so it asks anew.
@@ -51,8 +51,8 @@ async function keepAsking(stopped: AbortSignal, ask: (signal: AbortSignal) => Pr
   while (!done.aborted) {
     back = new AbortController()
     const signal = AbortSignal.any([done, back.signal])
-    const isEarly = await ask(AbortSignal.any([signal, AbortSignal.timeout(CUT_OFF_MS)])).catch(() => false)
-    if (isEarly || signal.aborted) continue
+    await ask(AbortSignal.any([signal, AbortSignal.timeout(CUT_OFF_MS)])).catch(() => {}) // the next may do better
+    if (signal.aborted) continue
     await new Promise<void>((resolve) => {
       setTimeout(resolve, PAUSE_MS)
       signal.addEventListener("abort", () => resolve())
@@ -72,9 +72,7 @@ export async function collectReply(secret: string, stopped: AbortSignal, take: (
   const { address, key } = await openMailbox(secret)
   await keepAsking(stopped, async (signal) => {
     const response = await visit(address, { signal })
-    if (response.status === 204) return true
-    take(await unlock(key, await response.text()))
-    return false
+    if (response.status === 200) take(await unlock(key, await response.text())) // 204: nobody has come yet
   })
 }
 
@@ -85,5 +83,5 @@ export async function collectReply(secret: string, stopped: AbortSignal, take: (
 export async function offerReply(secret: string, reply: string, stopped: AbortSignal) {
   const { address, key } = await openMailbox(secret)
   const body = await lock(key, reply)
-  await keepAsking(stopped, async (signal) => (await visit(address, { method: "POST", body, signal })).status === 204)
+  await keepAsking(stopped, (signal) => visit(address, { method: "POST", body, signal }))
 }

@@ -1,5 +1,5 @@
 """The surf shop at Christmas, dressed in the style of the original's rooms at its Christmas parties, the beach way:
-the palm by the hammocks is the Christmas tree, with bulbs under its leaves and around its trunk, a star on top and
+the palm by the hammocks is the Christmas tree, with bulbs on its leaves and around its trunk, a star on top and
 presents at its foot; the other palm has bulbs too, lit garlands hang along the juice bar and over
 the sign, a wreath hangs over the doorway and the life ring wears a Santa hat."""
 
@@ -12,15 +12,20 @@ from holiday.kit import BULBS, FUR, GOLD, RED, bulb_at, gift, lit_garland, santa
 PALM, HEIGHT = (-2.95, -0.7), 1.3
 
 
+def light_leaves(m, height, leaves, start=0):
+    """Hangs a bulb at the end of some of the eight low leaves of a plants.palm."""
+    for k in leaves:
+        a = math.tau * k / 8
+        with m.at(0.12 * math.sin(1.8) + 0.47 * math.cos(a), 0.47 * math.sin(a), height - 0.17):
+            bulb_at(m, 0.028, BULBS[(k + start) % len(BULBS)])
+
+
 def build(m):
     with m.at(*PALM):
         top = (0.12 * math.sin(1.8), 0, HEIGHT)
-        # A bulb hanging under each of its seven leaves, and a gold star above them.
-        for k in range(7):
-            a = 2 * math.pi * k / 7
-            with m.at(top[0] + 0.36 * math.cos(a), 0.36 * math.sin(a), HEIGHT - 0.07):
-                bulb_at(m, 0.028, BULBS[k % len(BULBS)])
-        with m.at(top[0], -0.02, HEIGHT + 0.16):
+        # Bulbs at the ends of its low leaves, except by the wall, and a gold star above the high ones.
+        light_leaves(m, HEIGHT, (0, 1, 2, 6, 7))
+        with m.at(top[0], -0.02, HEIGHT + 0.3):
             star(m, 0.11)
         # More bulbs winding up the trunk.
         count = 12
@@ -42,12 +47,9 @@ def build(m):
     with m.at(2.25, 0.15, turn=-90):
         lit_garland(m, [(x, -0.25, 1.08) for x in (-0.82, 0, 0.82)], droop=0.06, r=0.026)
 
-    # Bulbs under the leaves of the other palm, in the front corner.
+    # Bulbs on the leaves of the other palm, in the front corner.
     with m.at(2.5, -1.8):
-        for k in range(7):
-            a = 2 * math.pi * (k + 0.5) / 7
-            with m.at(0.12 * math.sin(1.8) + 0.36 * math.cos(a), 0.36 * math.sin(a), 1.2 - 0.07):
-                bulb_at(m, 0.028, BULBS[(k + 2) % len(BULBS)])
+        light_leaves(m, 1.2, range(8), start=2)
 
     # Garland along the top of the sign over the shelf (0.9 wide, its top 1.57 up), and a wreath over the doorway.
     with m.at(1.75, D / 2 - 0.08):

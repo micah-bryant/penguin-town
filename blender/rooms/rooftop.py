@@ -5,6 +5,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, W
 
 SAND, CREAM, PLANKS = "#d6c684", "#ebe3d0", ("#c08a4c", "#ab763c", "#cc9a5c")
@@ -210,6 +211,7 @@ def build(m):
         with m.at(x, y, 1.74):
             m.cyl(0.1, 0.012, "#4a3e48", sides=12)
             m.cyl(0.07, 0.018, "#eafffb", sides=12, material="glow")
+            m.lamp(z=-0.12, color="#eafff4", strength=0.6, reach=1.7)
     with m.at(-3.15, 0.75):
         m.box(0.18, 0.18, 1.6, STONE)
     with m.at(-1.6, 0.98, 1.02):  # to the food
@@ -247,8 +249,10 @@ def build(m):
             m.box(0.34, 0.05, 0.42 if k % 2 else 0.56, "#dca850", bevel=0.015)
             with m.at(0, -0.03, 0.24):
                 m.box(0.16, 0.02, 0.1 if k % 2 else 0.2, "#8a5f2a")
-    with m.at(0.0, 2.36, -0.05):
-        m.bush(6.2, 0.26, 0.55, "#5fa884", "#bfe6c4")
+    line = [(-2.86 + 0.52 * k, 0.03 * (-1) ** k, 0.7 + 0.13 * math.sin(k * 2.3)) for k in range(12)]
+    with m.at(0.0, 2.32):
+        hedge = [((x, y, h * 0.33 - 0.18), (0.74, 0.3, h)) for x, y, h in line]
+        plants.clumps(m, hedge, ("#3a9478", "#c4f6c6"), seed=1, leaf=0.075)
 
     # The pool, with sofas behind it.
     with m.at(*POOL):

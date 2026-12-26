@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 WOOD, WOOD_DARK = "#6b4a38", "#4a3226"
@@ -143,11 +144,7 @@ def build(m):
         with m.at(0, 0, 0.1):
             m.box(0.42, 0.36, 0.07, "#4f9a86", bevel=0.05)
         with m.at(0.76, 0, 0.1, scale=1.4):
-            m.box(0.22, 0.18, 0.07, WOOD_DARK)
-            m.tube([(0, 0, 0.07), (0.04, 0, 0.18), (-0.02, 0, 0.28)], 0.02, f.WOOD, sides=6)
-            for x, z in ((-0.06, 0.3), (0.08, 0.24), (0.02, 0.36)):
-                with m.at(x, 0, z):
-                    m.ball(0.09, "#4f9a45", scale=(1.2, 1, 0.6), sides=8)
+            plants.bonsai(m, ("#2f6236", "#86bc66"), seed=3)
         with m.at(-0.78, 0, 0.1):
             m.lathe([(0.06, 0), (0.12, 0.06), (0.13, 0.14), (0.1, 0.14), (0, 0.11)], "#77757a", sides=12)
             for x in (-0.03, 0.03):
@@ -193,6 +190,7 @@ def build(m):
             m.cyl(0.007, 0.25, WOOD_DARK, sides=4)
         with m.at(s * 1.72, 1.1, H - 0.4):
             m.ball(0.16, "#ffb060", scale=(1, 1, 0.8), sides=12, material="glow")
+            m.lamp(color="#ffa850", strength=1.1, reach=1.5)
             for z in (-0.13, 0.11):
                 with m.at(z=z):
                     m.cyl(0.07, 0.025, RED, sides=10)
@@ -234,11 +232,8 @@ def build(m):
     for x in (-2.55, 2.55):
         with m.at(x, 1.8):
             m.lathe([(0.1, 0), (0.14, 0.16), (0.1, 0.26), (0, 0.24)], "#4f7a9a", sides=12)
-            for i in range(4):
-                lean = 0.07 * (i - 1.5)
-                m.tube([(0.02 * i - 0.03, 0, 0.2), (lean, 0.02 * i, 0.95 + 0.1 * (i % 2))], 0.016, "#7fae4a", sides=5)
-                with m.at(lean, 0.02 * i, 0.85 + 0.1 * (i % 2)):
-                    d.fern(m, 0.16, "#5f9a3a", count=4)
+            with m.at(z=0.2):
+                plants.bamboo(m, 0.85, seed=round(x))
     # Cushions along the front, candles by the seat, and tea.
     for i in range(5):
         with m.at(-0.8 + i * 0.4, -1.98):
@@ -248,6 +243,7 @@ def build(m):
             m.cyl(0.03, 0.14, f.PAPER, sides=8)
             with m.at(z=0.17):
                 m.ball(0.022, "#ffc84a", scale=(1, 1, 1.6), sides=6, material="glow")
+                m.lamp(z=0.02, color="#ffb04a", strength=0.7, reach=0.45)
     with m.at(1.55, 0.72):
         f.table(m, 0.5, 0.3, WOOD, leg=WOOD_DARK, h=0.15)
         with m.at(z=0.15):

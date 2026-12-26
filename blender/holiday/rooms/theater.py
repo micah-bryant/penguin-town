@@ -7,30 +7,26 @@ import math
 
 from furniture import D, H, W
 from holiday.kit import BULBS, GOLD, RED, WHITE, bulb_at, light_string, present, star, swag
-from rooms.theater import STAGE
-
-TREE = 0.8
-"""The height of the firs on the stage in blender/rooms/theater.py, whose tiers come from furniture.tree."""
+from plants import fir_tiers
+from rooms.theater import FIR, STAGE
 
 
-def dress(m, h, seed):
-    """Bulbs round the rim of each tier of a furniture.tree, and a star on top."""
-    for i in range(3):
-        z = (0.16 + i * 0.25) * h
-        r = (0.34 - i * 0.085) * h * 0.92
-        count = m.q(12, 6) - i
+def dress(m, seed):
+    """Bulbs at the tips of the boughs of a fir on the stage, and a star on top."""
+    for i, (z, r) in enumerate(fir_tiers(FIR)[::2]):
+        count = m.q(12, 8) - 2 * i
         for k in range(count):
             a = math.tau * (k + 0.5 * i) / count
-            with m.at(r * math.cos(a), r * math.sin(a), z + 0.012):
+            with m.at(r * 0.98 * math.cos(a), r * 0.98 * math.sin(a), z + 0.012):
                 bulb_at(m, 0.024, BULBS[(k + 2 * i + seed) % len(BULBS)])
-    with m.at(z=0.96 * h + 0.06):
+    with m.at(z=FIR + 0.06):
         star(m, 0.07)
 
 
 def build(m):
     for x, seed in ((-0.95, 0), (1.95, 3)):
         with m.at(x, 1.75, STAGE):
-            dress(m, TREE, seed)
+            dress(m, seed)
     for x, y, turn, w, h, color, ribbon in ((-0.7, 1.58, 15, 0.16, 0.12, RED, GOLD), (2.22, 1.62, -20, 0.15, 0.12, "#2f7fe6", WHITE)):
         with m.at(x, y, STAGE, turn=turn):
             present(m, w, w, h, color, ribbon)

@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 PURPLE, PURPLE_DARK = "#4b3a5c", "#33263f"
@@ -71,7 +72,7 @@ def build(m):
         with m.at(x, 1.8):
             m.lathe([(0.1, 0), (0.15, 0.2), (0.12, 0.2), (0, 0.17)], "#a85a45", sides=10)
             with m.at(z=0.15, scale=0.62):
-                f.palm(m, 1.7)
+                plants.palm(m, 1.7, seed=round(x))
 
     # A great golden fish hangs at the upper left, in glasses for films in three dimensions.
     with m.at(-2.3, 0.42, H - 0.32, turn=-25):

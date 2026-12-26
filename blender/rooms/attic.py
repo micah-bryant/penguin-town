@@ -4,6 +4,8 @@ import math
 
 import decor as d
 import furniture as f
+import plants
+import rough as r
 from furniture import D, H, W
 from models.pet import fluffball
 
@@ -16,40 +18,33 @@ PURPLE, GREEN = "#6a4a94", "#3f7a52"
 LIFT = 0.15
 
 
-def leaves(m, points, size):
-    for i, (x, y, z) in enumerate(points):
-        with m.at(x, y, z):
-            m.ball(size * (1 - 0.15 * (i % 3)), ("#3f8a4a", "#4f9a55")[i % 2], scale=(1.2, 1, 0.75), sides=7)
+TREE = (2.45, 1.62, LIFT)
+CROWN = (
+    ((-1.02, -0.08, 1.68), (0.5, 0.42, 0.36)),
+    ((-0.74, -0.12, 1.47), (0.38, 0.34, 0.24)),
+    ((-0.5, 0, 1.68), (0.36, 0.32, 0.24)),
+    ((-0.15, 0, H + 0.36), (0.5, 0.42, 0.32)),
+    ((0.12, 0.05, H + 0.2), (0.4, 0.36, 0.26)),
+    ((0.42, -0.16, 1.26), (0.4, 0.34, 0.32)),
+    ((0.52, -0.12, 1.06), (0.32, 0.28, 0.24)),
+)
+"""Where the tree stands, and its clumps of leaves around its foot, each its middle and its size."""
 
 
 def tree(m):
     """Comes up through the floor and leans out over the room."""
-    for a in (20, 130, 250):
-        m.tube([(0, 0, 0.16), (0.3 * math.cos(math.radians(a)), 0.3 * math.sin(math.radians(a)), 0)], 0.07, "#8a6238", sides=5)
-    m.loft(
-        [
-            [(x + r * math.cos(a), r * math.sin(a), z) for a in (math.tau * k / 9 for k in range(9))]
-            for x, r, z in ((0, 0.24, 0), (0.02, 0.18, 0.4), (-0.02, 0.16, 0.95), (-0.12, 0.15, 1.45), (-0.1, 0.12, H + 0.3))
-        ],
-        "#96693c",
-        smooth=True,
-    )
-    m.tube([(-0.05, 0, 1.15), (-0.45, -0.05, 1.45), (-0.95, -0.08, 1.6)], 0.07, "#96693c", sides=6)
-    m.tube([(0.02, 0, 0.9), (0.35, -0.12, 1.15)], 0.05, "#96693c", sides=6)
-    leaves(
-        m,
-        (
-            (-1.0, -0.08, 1.68),
-            (-0.75, -0.1, 1.5),
-            (-0.5, 0, 1.66),
-            (-0.15, 0, H + 0.36),
-            (0.1, 0.05, H + 0.2),
-            (0.4, -0.14, 1.25),
-            (0.5, -0.1, 1.08),
-        ),
-        0.2,
-    )
-    m.tube([(-0.5, -0.06, 1.42), (-0.5, -0.06, 1.0)], 0.012, "#d9c08a", sides=4)  # a sign on a rope
+    for a in (20, 130, 205, 250, 320):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        plants.bough(m, [(0.08 * c, 0.08 * s, 0.22, 0.09), (0.21 * c, 0.21 * s, 0.07, 0.07), (0.4 * c, 0.4 * s, -0.02, 0.03)], seed=a)
+    trunk = ((0, 0.25, -0.02), (0.02, 0.19, 0.25), (0.01, 0.165, 0.6), (-0.02, 0.16, 0.95), (-0.12, 0.15, 1.45), (-0.1, 0.12, H + 0.3))
+    plants.bough(m, [(x, 0, z, r) for x, r, z in trunk], sides=22)
+    plants.bough(m, [(-0.03, 0, 1.08, 0.1), (-0.4, -0.05, 1.4, 0.075), (-0.7, -0.07, 1.52, 0.06), (-1.0, -0.08, 1.64, 0.035)], seed=1)
+    plants.bough(m, [(-0.36, -0.04, 1.38, 0.05), (-0.45, 0, 1.55, 0.03), (-0.5, 0, 1.66, 0.02)], seed=2, sides=8)
+    plants.bough(m, [(0.02, 0, 0.88, 0.07), (0.25, -0.09, 1.05, 0.05), (0.42, -0.14, 1.22, 0.03)], seed=3)
+    with m.at(0.03, -0.165, 0.62, tilt=90):  # a knot
+        r.cut_end(m, 0.055, "#b98c5a")
+    plants.clumps(m, CROWN, ("#256a33", "#8ad468"), leaf=0.06)
+    m.tube([(-0.5, -0.06, 1.42), (-0.5, -0.06, 1.0)], 0.012, "#d9c08a", sides=6)  # a sign on a rope
     with m.at(-0.5, -0.06, 0.75, lean=25):
         m.slab(
             [(-0.07, 0.3), (-0.07, 0.12), (-0.14, 0.12), (0, -0.06), (0.14, 0.12), (0.07, 0.12), (0.07, 0.3)],
@@ -292,7 +287,12 @@ def build(m):
     with m.at(-1.38, 1.0, LIFT):
         f.round_table(m, 0.16, GREEN, leg=BEAM_DARK)
         with m.at(z=f.TABLE):
-            d.flowers(m, ("#d94b6a", "#4f78c4"), pot="#8a4a94", h=0.3)
+            m.lathe([(0.055, 0), (0.05, 0.05), (0.034, 0.14), (0.052, 0.21), (0.04, 0.205), (0, 0.15)], "#8a4a94", sides=20)
+            for k, (long, turn, lean, color) in enumerate(
+                ((0.29, -30, 26, "#c43a6c"), (0.2, 65, 34, "#3f6cc8"), (0.16, -75, 36, "#d9a0c0"))
+            ):
+                with m.at(z=0.17):
+                    plants.flower(m, long, 0.075, color, turn, lean, seed=k)
     with m.at(1.1, 1.3, LIFT):
         m.lathe([(0.17, 0), (0.15, 0.4), (0.07, 0.62), (0, 0.66)], STONE, sides=9)  # something under a sheet
     for k in range(2):  # pizza boxes, and one left open
@@ -302,7 +302,7 @@ def build(m):
         pizza_box(m)
         with m.at(0, 0.18, 0.06, tilt=-62):
             m.box(0.36, 0.02, 0.36, "#a5a2a0")
-    with m.at(2.45, 1.62, LIFT):
+    with m.at(*TREE):
         tree(m)
     # The left side: notes, a lamp on a desk and an armchair.
     for x, y, turn, w, seed in ((-2.45, D / 2, 0, 0.95, 3), (-W / 2, 1.2, 90, 0.75, 11)):
@@ -318,6 +318,7 @@ def build(m):
             m.lathe([(0.05, 0), (0.08, 0.08), (0.03, 0.18), (0, 0.18)], TEAL, sides=9)
             with m.at(z=0.18):
                 m.lathe([(0.13, 0), (0.07, 0.16), (0, 0.16)], "#fff0b8", sides=10, material="glow")
+                m.lamp(z=0.08, reach=1.1)
     with m.at(-1.93, 1.4):
         f.stool(m, PURPLE, leg=f.GOLD)
     with m.at(-2.1, 1.1):

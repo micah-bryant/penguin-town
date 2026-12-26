@@ -1,5 +1,5 @@
 """The hotel lobby at Christmas, dressed in the style of the original's rooms at its Christmas parties: lit garland
-winding up the two columns by the entrance and over the reception and coat check signs, the topiaries by the
+winding up the two columns by the entrance and over the reception and coat check signs, the slender trees by the
 columns lit like little trees with stars on top, a wreath beside the lift, presents by the columns and a Santa hat
 on the pet in the fountain."""
 
@@ -7,12 +7,8 @@ import math
 
 from furniture import D, H, W
 from holiday.kit import BULBS, FUR, GOLD, GREEN, RED, bulb_at, gift, lit_garland, santa_hat, star, wreath
-
-# The topiary by each column (rooms/hotel.py, furniture.plant at height 1.1): its six balls, as (x, y, z, size).
-PLANT_H = 1.1
-BALLS = [
-    (0.05 * math.sin(i * 2.3), 0.05 * math.cos(i * 2.3), 0.18 + (PLANT_H - 0.25) * i / 5, 0.13 * (1.1 - 0.6 * i / 5)) for i in range(6)
-]
+from plants import cypress_radius
+from rooms.hotel import CYPRESS
 
 
 def build(m):
@@ -30,14 +26,15 @@ def build(m):
                 with m.at(x * 1.2, y * 1.2, z - 0.035):
                     bulb_at(m, 0.022, BULBS[(k + 2 * s) % len(BULBS)])
 
-        # The topiary: bulbs on the front of each ball, and a star on top.
-        with m.at(s * 1.15, 2.0):
-            for i, (x, y, z, size) in enumerate(BALLS):
-                for k in range(3 if i < 4 else 2):
-                    a = math.radians(-90 + (k - (1 if i < 4 else 0.5)) * 55 + 20 * i)
-                    with m.at(x + size * 1.02 * math.cos(a), y + size * 1.02 * math.sin(a), z + 0.02 * (k % 2)):
-                        bulb_at(m, 0.022, BULBS[(i * 3 + k) % len(BULBS)])
-            with m.at(BALLS[-1][0], BALLS[-1][1], BALLS[-1][2] + BALLS[-1][3] + 0.08):
+        # The tree beside it: bulbs in a spiral round its front, and a star on top.
+        with m.at(s * 1.15, 2.0, CYPRESS["up"]):
+            for k in range(30):
+                t, a = 0.06 + 0.86 * k / 30, k * 0.86
+                if math.sin(a) < 0.35:
+                    r = cypress_radius(CYPRESS["w"], t) * 1.08 + 0.02
+                    with m.at(r * math.cos(a), r * math.sin(a), CYPRESS["h"] * t):
+                        bulb_at(m, 0.022, BULBS[k % len(BULBS)])
+            with m.at(z=CYPRESS["h"] + 0.055):
                 star(m, 0.08)
 
         # A present before the column, clear of the trolley.

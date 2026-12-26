@@ -191,6 +191,7 @@ def build(m):
             m.cyl(0.12, 0.16, "#3a3f4a", top=0.07, sides=9)
             with m.at(z=-0.012):
                 m.cyl(0.095, 0.012, color, sides=9, material="glow")
+                m.lamp(z=-0.05, color=color, strength=0.8, reach=1.6)
     for s in (-1, 1):
         with m.at(-1.75 + s * 0.92, D / 2 - 0.2, 1.22, turn=-s * 10):
             f.speaker(m, 0.5)
@@ -297,6 +298,7 @@ def build(m):
             m.cyl(0.1, 0.16, "#dfe4ee", top=0.04, sides=10)
             with m.at(z=-0.01):
                 m.ball(0.07, "#fff0a8", sides=8, material="glow")
+                m.lamp(z=-0.03, strength=0.8, reach=1.3)
         with m.at(x, 1.22):
             salon_chair(m, "salon" if x < 2 else "sit")
     with m.at(1.08, 1.2):

@@ -94,10 +94,8 @@ function byMaterial(parts: ReturnType<typeof partsOf>): ReturnType<typeof partsO
     if (!shapes.has(material)) shapes.set(material, [])
     shapes.get(material)!.push(geometry)
   }
-  return [...shapes].map(([material, list]) => ({
-    material,
-    geometry: list.length > 1 ? mergeGeometries(list) : list[0]!,
-  }))
+  // Merging also brings the packed directions of surfaces, which come with gaps, into the form that the next merge takes.
+  return [...shapes].map(([material, list]) => ({ material, geometry: mergeGeometries(list) }))
 }
 
 function toModel(scene: THREE.Group): Model {

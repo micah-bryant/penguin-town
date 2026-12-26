@@ -85,6 +85,8 @@ function startGame(canvas: HTMLCanvasElement, view: View, { models, penguin, far
     music?.setHeld(document.querySelector(WITH_SOUND) !== null)
   }).observe(document.body, { subtree: true, attributeFilter: ["open"] })
   joinFromLink(tableGames)
+  // Opened in a tab that already shows the game, an invitation only changes the end of the address.
+  window.addEventListener("hashchange", () => location.hash.includes("&join=") && location.reload())
   const goInside = createVisits(
     penguin,
     {

@@ -191,6 +191,7 @@ test("one scan connects two phones, and somebody else who opens the invitation d
     await guest.goto(invitation)
     await expect(room(guest, "Chess").getByText("Another phone invites you to play Chess.")).toBeVisible()
     await expect(playButton(guest, "Chess")).toBeFocused()
+    await expect(playButton(guest, "Chess")).toHaveAccessibleDescription(/invites you/)
     await waitForGame(guest)
     expect(mailbox.asked.filter(({ method }) => method === "POST")).toEqual([]) // opening the link answers nothing
     await playButton(guest, "Chess").click()
@@ -203,6 +204,10 @@ test("one scan connects two phones, and somebody else who opens the invitation d
     await square(host, "e2").click()
     await square(host, "e4").click()
     await expect(square(guest, "e4")).toHaveAccessibleName("e4: Star's pawn")
+
+    // Opened again in the same tab, where only the end of the address changes.
+    await late.page.evaluate((address) => location.assign(address), invitation)
+    await expect(playButton(late.page, "Chess")).toBeVisible()
 
     // The mailbox only ever learns one name, which says nothing.
     const secret = new URLSearchParams(new URL(invitation).hash.slice(1)).get("key")!

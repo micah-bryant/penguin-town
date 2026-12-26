@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 from models import pet
@@ -12,6 +13,8 @@ WALL, WALL_DARK = "#7d9148", "#525f2c"
 GREEN, GREEN_LIGHT = "#6d8a34", "#8aa548"
 WOOD = "#9a5a30"
 PURPLE = "#8a62b4"
+CYPRESS = {"w": 0.31, "h": 0.98, "up": 0.12}
+"""The trees by the columns: how wide and high they are, and how high they stand in their pots."""
 RAINBOW = ("#7fc8f0", "#5fe0c8", "#7fe06a", "#ffe24a", "#ff9a2e", "#f0452e")
 """From the bottom of the pet in the fountain to its hair."""
 
@@ -83,7 +86,9 @@ def build(m):
         with m.at(s * 0.72, 1.95):
             f.column(m, 0.14, H - 0.05, "#b5713c", f.WOOD_DARK)
         with m.at(s * 1.15, 2.0):
-            f.plant(m, 1.1, pot=f.GOLD, leaf="#3f7a45", light="#6aa860")
+            plants.pot(m, 0.1, "#6b4246")
+            with m.at(z=0.12):
+                plants.cypress(m, CYPRESS["w"], CYPRESS["h"], ("#225041", "#6fb088"), seed=s)
     with m.at(0, 1.5, H - 0.15):
         for r, z in ((0.3, 0), (0.2, -0.1)):
             with m.at(z=z + 0.04):
@@ -95,6 +100,7 @@ def build(m):
                 with m.at(r * math.cos(k * math.pi / 4), r * math.sin(k * math.pi / 4), z):
                     m.ball(0.045, "#fdf6d0", sides=7, material="glow")
         m.cyl(0.02, 0.3, f.GOLD, sides=6)
+        m.lamp(z=-0.1, color="#ffe0a8", strength=0.9, reach=1.7)
     for x, text, kind in ((-2.1, "RECEPTION", "#c9b23a"), (2.1, "COATS", "#c9b23a")):
         with m.at(x, D / 2, 1.5):
             f.sign(m, text, 1.35, 0.3, "#6a6a3a", kind, border=f.GOLD)
@@ -103,6 +109,7 @@ def build(m):
         for s in (-1, 1):
             with m.at(x + s * 0.8, D / 2 - 0.1, 1.5):
                 m.ball(0.07, "#fff0a8", sides=10, material="glow")
+                m.lamp(strength=0.8)
         with m.at(x, 1.35):
             f.counter(m, 1.3, 0.4, WOOD, "#5c8a96", "#79a9b4")
         d.staff(m, x, 1.78, 0.08)
@@ -157,7 +164,8 @@ def build(m):
 
     for s in (-1, 1):
         with m.at(s * 1.2, -1.95):
-            m.bush(0.34, 0.25, 0.26, "#3f6b48", "#5a8a62")
+            bed = [((-0.1, 0, 0.1), (0.29, 0.27, 0.28)), ((0.11, 0.03, 0.09), (0.27, 0.25, 0.24))]
+            plants.clumps(m, bed, ("#2a5546", "#78b096"), seed=round(s) + 4, leaf=0.04)
 
     # Cafe on blue tiles, front left.
     with m.at(-2.2, -1.1):

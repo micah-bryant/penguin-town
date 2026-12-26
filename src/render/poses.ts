@@ -25,6 +25,8 @@ export const STANDING = {
   /** Turns all of it away from where it is heading. */
   turn: 0,
   lift: 0,
+  /** How high it is off the ground, its feet too. */
+  hop: 0,
   /** The body: forward, toward its left, and taller. */
   bow: 0,
   lean: 0,
@@ -39,13 +41,20 @@ export const STANDING = {
   leftToes: 0,
   rightStep: 0,
   rightToes: 0,
+  /** The head, on top of what the body does: toward its left, down, tilted to its left, and how far its eyes are shut. */
+  look: 0,
+  nod: 0,
+  cock: 0,
+  lids: 0,
 }
 
 /** How a penguin holds itself. */
 export type Stance = typeof STANDING
 
 const FULL_TURN = Math.PI * 2
-const STEPS_PER_TILE = 3
+/** Each foot takes so many steps on a tile, and so long ones that it hardly slides while it is down. */
+const STEPS_PER_TILE = 2.3
+const STRIDE = 0.092
 /** A throw repeats after this many seconds. */
 const THROW_SECONDS = THROW.every
 /** When the ball is picked up, let go of, and lands. */
@@ -62,6 +71,10 @@ const FISHING = { every: 9, bite: 6 }
 
 const clamp = (share: number) => Math.min(1, Math.max(0, share))
 
+/** Goes from 0 to 1 after `start`, stays there, and is back at `end`. Either way takes some seconds. */
+const upFor = (t: number, start: number, end: number, takes: number) =>
+  between(t, start, start + takes) - between(t, end - takes, end)
+
 /** Goes from 0 to 1 and back as `t` goes from `start` to `end`, and is 0 outside. */
 export function during(t: number, start: number, end: number): number {
   return t <= start || t >= end ? 0 : Math.sin((Math.PI * (t - start)) / (end - start))
@@ -75,13 +88,21 @@ function tapKeys(time: number, stance: Stance, busy = 1) {
   stance.leftOut = stance.rightOut = -0.17
 }
 
-function waddle(steps: number, stance: Stance) {
+/** Where a foot is that goes forward through the air in the first half of a step and back on the ground in the second, -1 to 1. */
+const stepping = (step: number) => {
+  const share = step - Math.floor(step)
+  return share < 0.5 ? -Math.cos(share * FULL_TURN) : 3 - 4 * share
+}
+
+/** From foot to foot, the weight over the one that is down, and higher in the middle of each step. */
+function waddle(steps: number, stance: Stance, stride = 0.05) {
   const swing = Math.sin(steps * FULL_TURN)
-  stance.lean = -swing * 0.13
-  stance.leftStep = swing * 0.06
-  stance.leftToes = Math.max(0, swing) * 0.5
-  stance.rightStep = -swing * 0.06
-  stance.rightToes = Math.max(0, -swing) * 0.5
+  stance.lean = -swing * 0.11
+  stance.lift = swing * swing * 0.016
+  stance.leftStep = stepping(steps) * stride
+  stance.leftToes = Math.max(0, swing) * 0.55
+  stance.rightStep = stepping(steps + 0.5) * stride
+  stance.rightToes = Math.max(0, -swing) * 0.55
 }
 
 function sit(stance: Stance) {
@@ -98,12 +119,42 @@ export const pulling = (time: number) => clamp((time % FISHING.every) - FISHING.
 export const digging = (time: number) => during(time % 1.8, 0.5, 1.6)
 
 /** How far a mug is up at the beak, 0 to 1. */
-export const sipping = (time: number) => during(time % 4, 1, 2.4)
+export const sipping = (time: number) => upFor(time % 4, 1, 2.6, 0.55)
+
+/** How far up at its beak a slice of pizza is, 0 to 1, and how far a mouth full is chewed. */
+export function biting(time: number) {
+  const t = time % 3
+  return { bite: upFor(t, 0, 1.15, 0.4), chewing: during(t, 1, 2.8) * Math.sin((t - 1) * 10.5) ** 2 }
+}
 
 /** How far up lunch is, 0 to 1, how far a mouth full is chewed, and how many bites are gone. */
 export function munching(time: number) {
   const t = time % 3.5
-  return { up: during(t, 0, 1.3), chewing: t > 1.3 ? during(t % 0.6, 0, 0.6) : 0, bites: Math.floor(time / 3.5) }
+  return {
+    up: upFor(t, 0, 1.25, 0.42),
+    chewing: during(t, 1.1, 3.4) * Math.sin((t - 1.1) * 9.6) ** 2,
+    bites: Math.floor((time + 2.8) / 3.5), // while it is at the beak
+  }
+}
+
+/** How far up a snack is, 0 to 1, and how far a mouth full of it is chewed. */
+export function snacking(time: number) {
+  const t = time % 2.6
+  return { up: upFor(t, 0, 1, 0.35), chewing: during(t, 0.85, 2.5) * Math.sin((t - 0.85) * 11.4) ** 2 }
+}
+
+/** How far a flipper has stroked down a pet's back, 0 to 1: slowly there and quickly back, and every fourth time it scratches. */
+export function stroking(time: number) {
+  const strokes = time / 1.3
+  const share = strokes % 1
+  if (Math.floor(strokes) % 4 === 3) return 0.5 - Math.cos(share * FULL_TURN * 5) * 0.2 * during(share, 0, 1)
+  return 0.5 - Math.cos((share < 0.65 ? share / 1.3 : 0.5 + (share - 0.65) / 0.7) * FULL_TURN) / 2
+}
+
+/** How far a line has been read or written, 0 to 1, and back at the start of the next one. */
+const alongLine = (time: number, takes: number) => {
+  const share = (time % takes) / takes
+  return between(share, 0, 0.82) - between(share, 0.82, 1)
 }
 
 /**
@@ -140,9 +191,10 @@ function lieBack(stance: Stance) {
   stance.leftToes = stance.rightToes = 1.35
 }
 
-/** One flipper up beside the head, wagging. */
-function wave(t: number, start: number, end: number): number {
-  return t > start && t < end ? 1.4 + Math.sin((t - start) * FULL_TURN * 4) * 0.25 : 0
+/** How far one flipper is up beside the head, 0 to 1, and out from the body while it wags there. */
+function waving(t: number, start: number, end: number, takes: number, wags: number) {
+  const up = upFor(t, start, end, takes)
+  return { up, out: up * (1.4 - Math.cos((t - start) * wags) * 0.27 * up) }
 }
 
 /** The dance from the original game: a waddling turn, two big circles, a wave on each side and two bows. */
@@ -150,7 +202,8 @@ function dance(time: number, stance: Stance) {
   const t = ((time * BEAT) / Math.PI / 1.5) % 8 // all of it takes 12 beats
   if (t < 2.6) {
     waddle(t * 2.3, stance)
-    stance.turn = (-FULL_TURN / 2) * (clamp((t - 0.5) / 0.5) + clamp((t - 2) / 0.5)) // it stays turned away for a second
+    stance.turn = (-FULL_TURN / 2) * (between(t, 0.45, 1.05) + between(t, 1.95, 2.55)) // it stays turned away for a second
+    stance.leftOut = stance.rightOut = 0.3 + Math.sin(t * FULL_TURN * 2.3 - 0.8) * 0.12
   } else if (t < 4.7) {
     const circle = ((t - 2.6) / 2.1) * FULL_TURN * 2
     stance.lean = Math.sin(circle) * 0.3
@@ -158,10 +211,14 @@ function dance(time: number, stance: Stance) {
     stance.stretch = Math.cos(circle) * 0.1
     stance.leftForward = stance.rightForward = 0.95 // the tips meet in front of the belly
     stance.leftOut = stance.rightOut = -1.1
+    stance.cock = Math.sin(circle - 0.5) * 0.14 // the head comes after
   } else if (t < 6.1) {
-    stance.leftOut = wave(t, 4.9, 5.4)
-    stance.rightOut = wave(t, 5.6, 6.1)
-    stance.lean = -during(t, 4.9, 5.4) * 0.12 + during(t, 5.6, 6.1) * 0.12
+    const [left, right] = [waving(t, 4.75, 5.4, 0.14, 26), waving(t, 5.45, 6.1, 0.14, 26)]
+    stance.leftOut = left.out + right.up * 0.25
+    stance.rightOut = right.out + left.up * 0.25
+    stance.lean = (right.up - left.up) * 0.13
+    stance.rightToes = left.up * 0.35
+    stance.leftToes = right.up * 0.35
   } else {
     const right = during(t, 6.1, 6.6)
     const left = during(t, 6.8, 7.3)
@@ -169,24 +226,61 @@ function dance(time: number, stance: Stance) {
     stance.bow = stance.leftForward = stance.rightForward = (right + left) * 1.25 // flippers hang to the floor
     stance.lift = (right + left) * 0.1 // or its belly and bill are in it
   }
+  const onBeat = Math.abs(Math.sin(time * BEAT))
+  stance.lift += onBeat * 0.012
+  stance.nod = 0.07 - onBeat * 0.14
+}
+
+/** Telling something, in three phrases. Which flippers go with that changes from one time to the next. */
+function explain(which: number, t: number, stance: Stance) {
+  const lasts = TURNS.chat
+  const at = upFor(t, 0, lasts, 0.45)
+  const phrase = during(t, 0.25, 1) + during(t, 1.05, 1.8) * 0.7 + during(t, 1.9, 2.8)
+  if (which === 0) {
+    stance.leftForward = at * 0.45 + phrase * 0.95
+    stance.leftOut = phrase * 0.25
+    stance.rightOut = at * 0.12
+  } else if (which === 1) {
+    stance.leftOut = stance.rightOut = at * 0.2 + phrase * 0.7
+    stance.leftForward = stance.rightForward = at * 0.35
+  } else {
+    stance.rightForward = at * 0.6 + phrase * 0.9
+    stance.rightOut = at * 0.3 - phrase * 0.2
+    stance.leftOut = at * 0.15
+  }
+  stance.bow = at * 0.05 + phrase * 0.08
+  stance.lean = Math.sin(t * 2.1) * 0.05 * at
+  stance.lift = phrase * 0.008
+  stance.nod = phrase * 0.08
+  stance.cock = Math.sin(t * 2.6) * 0.08 * at
+}
+
+/** Listening to that, its head to one side, with a nod now and then, and drawing breath to answer in the end. */
+function listen(isLeft: boolean, t: number, stance: Stance) {
+  const at = upFor(t, 0, TURNS.chat, 0.5)
+  const nods = during(t, 0.8, 1.15) + during(t, 1.2, 1.5) * 0.6 + during(t, 2.2, 2.6)
+  stance.bow = at * 0.05 + nods * 0.05
+  stance.nod = nods * 0.26
+  stance.cock = at * (isLeft ? 0.15 : -0.15)
+  stance.lean = at * (isLeft ? 0.03 : -0.03)
+  stance.leftForward = stance.rightForward = at * 0.12
+  stance.stretch = during(t, TURNS.chat - 0.6, TURNS.chat) * 0.03
 }
 
 /** Bends right down for snow, stands up with the flipper back and high, and sweeps it across the body. */
 function throwSnowball(time: number, stance: Stance) {
   const t = time % THROW_SECONDS
-  if (t < 0.7) {
-    stance.bow = 1.25
-    stance.lift = 0.1 // or its belly and bill are in the snow
-    stance.leftForward = 1.25
-  } else if (t < RELEASE - 0.1) {
-    stance.bow = -0.1
-    stance.leftOut = 1.5
-    stance.leftForward = -0.5
-  } else if (t < 1.35) {
-    stance.bow = 0.35
-    stance.leftOut = t < RELEASE + 0.08 ? 0 : -1.1
-    stance.leftForward = t < RELEASE + 0.08 ? 1.7 : 0.9
-  }
+  const bends = between(t, 0, SCOOP - 0.05) - between(t, 0.58, 0.85)
+  const back = between(t, 0.6, 0.85) - between(t, RELEASE - 0.05, RELEASE + 0.08)
+  const flings = between(t, RELEASE - 0.05, RELEASE + 0.08) - between(t, RELEASE + 0.05, 1.3)
+  const across = between(t, RELEASE + 0.05, 1.3) - between(t, 1.45, 1.9)
+  stance.lift = bends * 0.1 // or its belly and bill are in the snow
+  stance.bow = bends * 1.25 - back * 0.14 + (flings + across) * 0.35
+  stance.leftForward = bends * 1.25 - back * 0.5 + flings * 1.7 + across * 0.9
+  stance.leftOut = back * 1.5 - across * 1.1
+  stance.rightOut = back * 0.5 // for balance
+  stance.rightForward = back * 0.5 - across * 0.4
+  stance.leftToes = back * 0.45 // and down with the throw
 }
 
 /** The tempo of all who make music or move to it, in radians a second. Whatever they do repeats after a whole number of its beats, which
@@ -322,6 +416,8 @@ export const wiping = (idle: number) => ({
 function wipe(idle: number, stance: Stance) {
   const { busy, side } = wiping(idle)
   stance.bow += busy * 0.16
+  stance.lean += busy * side * 0.5 // all of it goes along with the cloth
+  stance.look += busy * side * 1.6
   stance.rightForward += busy * 1.1
   stance.rightOut -= busy * (0.3 + side * 2)
 }
@@ -393,8 +489,11 @@ export function maracasAt(time: number): Offset[] {
 export function snowballAt(time: number, distance: number, hitUp?: number): Offset | undefined {
   const t = time % THROW_SECONDS
   if (t < SCOOP || t > LANDING + 0.25) return undefined
-  if (t < 0.7) return { ahead: 0.33, up: 0.06, side: 0.16 }
-  if (t < RELEASE) return { ahead: -0.06, up: 0.5, side: 0.26 }
+  if (t < RELEASE) {
+    const lifted = between(t, 0.58, 0.83) // with the flipper
+    const side = 0.16 + lifted * 0.1 + lifted * (1 - lifted) * 0.4
+    return { ahead: 0.33 - lifted * 0.33, up: 0.06 + lifted * 0.44, side }
+  }
   const way = (t - RELEASE) / (LANDING - RELEASE)
   const end = hitUp ?? 0.25
   const arc = (hitUp === undefined ? 1.6 : LOB * distance) * way * (1 - way)
@@ -416,8 +515,24 @@ export function ballAt(time: number, distance: number): Offset {
  */
 export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   stand() {},
-  walk: (tiles, stance) => waddle(tiles * STEPS_PER_TILE, stance),
-  sit: (_, stance) => sit(stance),
+  /** The flippers swing with the other foot, a moment after it. */
+  walk(tiles, stance) {
+    const steps = tiles * STEPS_PER_TILE
+    waddle(steps, stance, STRIDE)
+    const swing = Math.cos(steps * FULL_TURN - 0.7)
+    stance.bow = 0.05
+    stance.leftForward = swing * 0.2
+    stance.rightForward = -swing * 0.2
+    stance.leftOut = 0.12 - swing * 0.04
+    stance.rightOut = 0.12 + swing * 0.04
+  },
+  /** Its feet go up and down for a while now and then. */
+  sit(time, stance) {
+    sit(stance)
+    const kick = during(time % 13, 5, 9) * Math.sin(time * 5) * 0.22
+    stance.leftToes += kick
+    stance.rightToes -= kick
+  },
   steer(time, stance) {
     sit(stance)
     // Its flippers on the wheel, turning it a little to and fro.
@@ -439,33 +554,50 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = 0.35 + cheer * (1.3 + Math.sin(time * 14) * 0.15)
     stance.rightOut = 0.35
   },
+  /** Up on its toes a little, and leaning away from the flipper that waves. */
   wave(time, stance) {
-    stance.leftOut = wave(time % 4, 0, 1.5)
+    const { up, out } = waving(time % 4, 0, 1.75, 0.32, 15)
+    stance.leftOut = out
+    stance.rightOut = up * 0.22
+    stance.lean = up * -0.07
+    stance.stretch = up * 0.03
+    stance.bow = up * -0.04
+    stance.look = up * -0.2 // at whom it waves to, and not at its flipper
+    stance.cock = up * 0.13
   },
   dance,
   throw: throwSnowball,
   eat(time, stance) {
     sit(stance)
-    const bite = during(time % 3, 0, 1.2)
-    stance.leftForward = 0.5 + bite * 1.3
-    stance.leftOut = -0.3 - bite * 0.3
-    stance.rightForward = 0.5
-    stance.bow = 0.08 + during(time % 0.6, 0, 0.6) * 0.06
+    const { bite, chewing } = biting(time)
+    stance.leftForward = 0.85 + bite * 0.65
+    stance.leftOut = -0.5 - bite * 0.1
+    stance.rightForward = 0.25 + bite * 0.15
+    stance.bow = 0.07 + bite * 0.05 + chewing * 0.02
+    stance.nod = chewing * 0.09
   },
   drink(time, stance) {
     sit(stance)
     const sip = sipping(time)
+    const enjoys = during(time % 4, 2.5, 3.4)
     stance.leftForward = 0.8 + sip * 0.7
     stance.leftOut = -0.35
-    stance.bow = -sip * 0.16
+    stance.rightForward = 0.15 + sip * 0.2
+    stance.bow = -sip * 0.16 + enjoys * 0.04
+    stance.stretch = enjoys * 0.025
+    stance.cock = enjoys * 0.1
+    stance.lids = enjoys
   },
   /** Lunch in both flippers, up at its beak for each bite. */
   munch(time, stance) {
     sit(stance)
     const { up, chewing } = munching(time)
-    stance.leftForward = stance.rightForward = 0.55 + up * 0.85
-    stance.leftOut = stance.rightOut = -0.35
-    stance.bow = 0.08 + chewing * 0.05
+    stance.leftForward = stance.rightForward = 1 + up * 0.35
+    stance.leftOut = stance.rightOut = -0.65
+    stance.bow = 0.05 + up * 0.07 + chewing * 0.02
+    stance.stretch = -up * 0.015
+    stance.nod = chewing * 0.1
+    stance.cock = during(time % 7, 1.6, 3.4) * 0.1
   },
   /** Trying on a hat and turning around in it, then nodding or shaking its head at the other one's. */
   fit(time, stance) {
@@ -476,12 +608,19 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   doze(time, stance) {
     sit(stance)
+    stance.lids = 1
     stance.bow = -0.22 + Math.sin(time * 1.6) * 0.03
     stance.stretch = Math.sin(time * 1.6) * 0.03
   },
   pet(time, stance) {
-    stance.bow = 0.4
-    stance.leftForward = 0.7 + Math.sin(time * 6) * 0.25
+    const stroke = stroking(time)
+    stance.bow = 0.37 + stroke * 0.05
+    stance.leftForward = 1.1 + stroke * 0.35
+    stance.leftOut = -0.5
+    stance.rightForward = 0.3
+    stance.rightOut = 0.12
+    stance.lean = 0.03 + stroke * 0.03
+    stance.cock = Math.sin(time * 0.8) * 0.13
   },
   play(time, stance) {
     const beat = Math.sin(time * BEAT * 2)
@@ -564,7 +703,8 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
       stance.leftForward = stance.rightForward = (holds * 0.95 - pats * 0.3 + up * 1.35) * (1 - after)
       stance.leftOut = stance.rightOut = -0.25 * (1 - after)
       stance.bow = bends * 0.75 + pats * 0.12 - up * (1 - after) * 0.08
-      stance.lift = bends * 0.03 + during(t, throws - 0.25, throws + 0.3) * 0.1
+      stance.lift = bends * 0.03 + during(t, throws - 0.25, throws + 0.3) * 0.02
+      stance.hop = during(t, throws - 0.25, throws + 0.3) * 0.08
       stance.leftToes = stance.rightToes = during(t, throws - 0.25, throws + 0.3) * 0.4
     }
     const moved = during(t, hits + 0.1, hits + 1.5)
@@ -572,7 +712,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
       stance.turn = Math.sin((t - hits) * 9) * 0.4 * moved
       stance.bow += moved * 0.12
     } else {
-      stance.lift += moved * Math.abs(Math.sin(t * 9)) * 0.08
+      stance.hop += moved * Math.abs(Math.sin(t * 9)) * 0.08
       stance.leftOut += moved * 1.7
       stance.rightOut += moved * 1.7
     }
@@ -626,8 +766,8 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Shaking the water off. */
   shiver(time, stance) {
-    stance.lean = Math.sin(time * 26) * 0.16
-    stance.turn = Math.sin(time * 26 + 1) * 0.2
+    stance.lean = Math.sin(time * 26) * 0.11
+    stance.turn = Math.sin(time * 26 + 1) * 0.1
     stance.leftOut = stance.rightOut = 0.5
   },
   /** Making a snow angel: flippers up and down in the snow. */
@@ -639,6 +779,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   nap(time, stance) {
     lieBack(stance)
+    stance.lids = 1
     stance.leftOut = stance.rightOut = 0.3
     stance.stretch = Math.sin(time * 1.6) * 0.03
   },
@@ -701,39 +842,56 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Hopping with both flippers up. */
   rejoice(time, stance) {
-    stance.lift = Math.abs(Math.sin(time * 9)) * 0.09
-    stance.leftOut = stance.rightOut = 1.75 // any higher, and they go through a Santa hat
-    stance.leftToes = stance.rightToes = 0.3
+    const high = Math.abs(Math.sin(time * 9))
+    stance.hop = high * 0.07
+    stance.lift = high * 0.02
+    stance.stretch = high * 0.07 - 0.03 // flat where it lands, and long in the air
+    stance.leftOut = 1.68 + Math.sin(time * 4.5) * 0.07 // any higher, and they go through a Santa hat
+    stance.rightOut = 1.68 - Math.sin(time * 4.5) * 0.07
+    stance.leftToes = stance.rightToes = high * 0.4
     stance.lean = Math.sin(time * 4.5) * 0.1
+    stance.turn = Math.sin(time * 2.25) * 0.22
+    stance.bow = -0.05
+    stance.nod = -0.08 + (1 - high) * 0.14
   },
   /** The same with the stick held up in them. */
   celebrate(time, stance) {
     POSES.rejoice(time, stance)
+    stance.turn = stance.stretch = stance.bow = 0 // or its flippers leave the stick
   },
   /** Hitting a volleyball each time a rally comes round to it, which is at 0. */
   volley(time, stance) {
     const since = ((time % RALLY) + RALLY) % RALLY
     const hit = Math.max(0, 1 - Math.min(since, RALLY - since) / 0.35)
-    stance.lift = hit * 0.12
+    stance.lift = hit * 0.02
+    stance.hop = hit * 0.1
     stance.bow = 0.1 - hit * 0.15
     stance.leftForward = stance.rightForward = 0.8 + hit * 1.4
     stance.leftOut = stance.rightOut = 0.1
   },
   /** Sitting in the stands, and up with both flippers in the air as the wave comes by. */
   cheer(time, stance) {
-    const up = during(((time % CHEER) + CHEER) % CHEER, 0, 1.1)
+    const t = ((time % CHEER) + CHEER) % CHEER
+    const up = during(t, 0, 1.1)
+    const ready = during(t, CHEER - 0.7, CHEER)
     sit(stance)
-    stance.lift += up * 0.12
+    // It watches the wave come from its right and go on to its left, and ducks before it jumps up.
+    stance.look = during(t, 1, 2.6) * 0.5 - during(t, CHEER - 1.8, CHEER) * 0.6
+    stance.bow = ready * 0.2 - up * 0.08 + during(t, 1, 1.5) * 0.1
+    stance.stretch = up * 0.06 - ready * 0.05 - during(t, 1, 1.4) * 0.04
+    stance.leftForward = stance.rightForward = ready * -0.35
+    stance.lean = up * Math.sin(t * 9) * 0.07
+    stance.lift += up * 0.05
+    stance.hop = up * 0.07
     stance.leftToes = stance.rightToes = 1.2 * (1 - up)
     stance.leftStep = stance.rightStep = 0.1 * (1 - up)
     stance.leftOut = stance.rightOut = 0.15 + up * 1.6
   },
   /** Talking away, a flipper going. */
   talk(time, stance) {
-    stance.bow = 0.12 + Math.sin(time * 7) * 0.05
-    stance.leftForward = 0.6 + Math.sin(time * 3) * 0.6
-    stance.rightOut = 0.3 + Math.max(0, Math.sin(time * 1.3)) * 0.9
-    stance.lean = Math.sin(time * 2.1) * 0.06
+    const round = Math.floor(time / TURNS.chat)
+    explain(round % 3, time - round * TURNS.chat, stance)
+    stance.lift += Math.abs(Math.sin(time * 3.5)) * 0.01
   },
   /** Showing visitors round with a flag held up, pointing here and there. */
   guide(time, stance) {
@@ -747,24 +905,38 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   carry(tiles, stance) {
     POSES.walk(tiles, stance)
     POSES.hold(tiles, stance)
+    // Level, and leaning back a little against what it carries.
+    stance.lean *= 0.45
+    stance.lift *= 0.5
+    stance.bow = -0.03
   },
   /** Standing with that. */
   hold(_, stance) {
     stance.leftForward = stance.rightForward = 1.05
-    stance.leftOut = stance.rightOut = -0.12
+    stance.leftOut = stance.rightOut = -0.42
+  },
+  /** Walking so many tiles with something small in its left flipper. */
+  bring(tiles, stance) {
+    POSES.walk(tiles, stance)
+    POSES.keep(tiles, stance)
+  },
+  /** Standing with that. */
+  keep(_, stance) {
+    stance.leftForward = 0.85
+    stance.leftOut = -0.4
   },
   /** Walking ahead of visitors with the flag up, for so many tiles. */
   lead(tiles, stance) {
     POSES.walk(tiles, stance)
+    stance.leftForward = 0
     stance.leftOut = 1.7
   },
   /** A chat between two, who take turns: talking with its flippers, then listening with a nod now and then. */
   chat(time, stance) {
-    const turn = TURNS.chat
-    const t = time % (2 * turn)
-    if (t < turn) return this.talk(time, stance)
-    stance.bow = 0.04 + during(t, turn + 0.6, turn + 1.1) * 0.16 + during(t, turn + 1.9, turn + 2.4) * 0.16
-    stance.lean = Math.sin(time * 0.9) * 0.05
+    const round = Math.floor(time / TURNS.chat)
+    const t = time - round * TURNS.chat
+    if (round % 2 === 0) explain((round / 2) % 3, t, stance)
+    else listen(round % 4 === 1, t, stance)
   },
   /** At a board game: leaning over it, and reaching out for a move when it is its turn. */
   ponder(time, stance) {
@@ -773,10 +945,17 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     const t = time % (2 * turn)
     const thinking = during(t, turn + 0.6, 2 * turn - 0.6)
     const move = during(t, 2.2, 3.4)
-    stance.bow = 0.12 + move * 0.2 + Math.sin(time * 1.1) * 0.03
-    stance.leftForward = 0.35 + move * 1.1
-    stance.rightForward = 0.35 + thinking * 1.35 // to its chin while it is the other one's turn
-    stance.rightOut = -thinking * 0.3
+    const theirs = during(t, turn + 2.2, turn + 3.6)
+    const decides = during(t, 0.4, 2.3)
+    stance.bow = 0.12 + move * 0.2 + theirs * 0.1 + Math.sin(time * 1.1) * 0.02
+    stance.leftForward = 0.35 + move * 1.1 + decides * 0.15
+    stance.leftOut = Math.sin(t * 6) * 0.12 * decides // above one square and then another
+    stance.rightForward = 0.35 + thinking * (1.05 + Math.sin(time * 6.5) * 0.05) // tapping its chin on the other one's turn
+    stance.rightOut = -thinking * 0.95
+    // Its eyes go over the board, to the other one once it has moved, and to where that moves.
+    stance.look = Math.sin(t * 2.7) * 0.2 * decides
+    stance.nod = 0.1 + theirs * 0.12 - during(t, 3.2, turn + 1.4) * 0.3
+    stance.cock = thinking * 0.17 - decides * 0.1
   },
   /** Bowing to those who listened, and looking up at them again. */
   bow(time, stance) {
@@ -792,10 +971,18 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** The same, standing. */
   applaud(time, stance) {
-    const apart = Math.abs(Math.sin(time * 8 + Math.sin(time * 0.7) * 2))
-    stance.leftForward = stance.rightForward = 1
-    stance.leftOut = stance.rightOut = -1.05 + apart * 0.7
+    const apart = Math.sin(time * 8 + Math.sin(time * 0.7) * 2) ** 2
+    const eager = 0.8 + Math.sin(time * 1.1) * 0.2
+    // One flipper claps on the other one, which gives way a little.
+    stance.leftForward = 0.95
+    stance.rightForward = 1.02 + apart * 0.08
+    stance.leftOut = -1.03 + apart * 0.4 * eager
+    stance.rightOut = -1.05 + apart * 0.95 * eager
     stance.bow = 0.06 + Math.sin(time * 1.6) * 0.04
+    stance.lift += (1 - apart) * 0.007 * eager
+    stance.lean = Math.sin(time * 1.3) * 0.05
+    stance.nod = (1 - apart) * 0.05
+    stance.cock = Math.sin(time * 0.9) * 0.1
   },
   /** A pizza chef: tossing dough three times, spreading the sauce, and baking it in the oven behind. */
   cook(time, stance) {
@@ -814,13 +1001,26 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** A barista: taking a cup, letting coffee run into it at the machine behind, and putting it on the counter. */
   brew(time, stance) {
+    const { turned, pours, poured, ready, ends } = BREW
     const { turn, atMachine, atCounter, isRunning } = brewing(time)
-    const holding = between(time, 0.3, 0.8) - between(time, BREW.ready, BREW.ends)
+    const holding = between(time, 0.1, 0.5) - between(time, ready, ends)
+    // It bends over to where it takes the cup and puts it.
+    const bends = during(time, 0, 1) + during(time, turned, pours + 0.4) + during(time, poured - 0.4, poured + 0.7)
     stance.turn = turn + during(time, 0, 1) * 0.35
-    stance.bow = 0.04 + (atMachine + atCounter) * 0.16
-    stance.leftForward = stance.rightForward = holding * 0.95 + (atMachine + atCounter) * 0.35
-    stance.leftOut = stance.rightOut = holding * -0.35
-    if (isRunning) stance.rightForward = 1.75 + Math.sin(time * 9) * 0.08 // at the lever
+    stance.bow = 0.04 + atMachine * 0.1 + bends * 0.25 + atCounter * 0.36
+    stance.leftForward = stance.rightForward = holding * 1.48 + bends * 0.4 + atCounter * 0.46
+    stance.leftOut = stance.rightOut = holding * -0.74
+    if (isRunning) {
+      stance.rightForward = 1.75 + Math.sin(time * 9) * 0.08 // at the lever
+      stance.rightOut = -0.35
+    }
+    // It shifts from foot to foot while that runs, looks around at its guests, and is content once the cup stands there.
+    const waits = between(time, pours, pours + 0.6) - between(time, poured - 0.6, poured)
+    stance.lean = waits * Math.sin(time * 2.4) * 0.05
+    stance.look = during(time, pours + 0.7, poured - 0.6) * 0.75
+    stance.nod = (during(time, turned, pours + 0.8) + during(time, poured - 0.8, poured + 0.4)) * 0.15
+    stance.cock = during(time, ready, ends + 0.6) * 0.16
+    stance.stretch = during(time, ready, ends + 0.4) * 0.03
     wipe(time - BREW.ends, stance)
   },
   /** Mixing a smoothie: throwing fruit into the blender, holding on to that, filling a glass, and sliding it to a guest. */
@@ -879,11 +1079,15 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   /** At a desk, writing, with a look up in between. */
   write(time, stance) {
     sit(stance)
-    const looking = during(time % 6, 4, 6)
+    const looking = upFor(time % 6, 4, 6, 0.6)
+    const along = alongLine(time % 6, 2)
     stance.bow = 0.24 - looking * 0.2
-    stance.rightForward = 0.95 + Math.sin(time * 11) * 0.06 * (1 - looking)
-    stance.rightOut = -0.2 + Math.sin(time * 2.2) * 0.12
+    stance.rightForward = 0.95 + Math.sin(time * 11) * 0.06 * (1 - looking) + looking * 0.45 // to its chin
+    stance.rightOut = -0.36 + along * 0.3 * (1 - looking) - looking * 0.59
     stance.leftForward = 0.8
+    stance.look = (0.12 - along * 0.26) * (1 - looking) + looking * 0.3
+    stance.nod = 0.08 - looking * 0.3
+    stance.cock = looking * 0.14
   },
   /** At a desk with a flipper up, stretching to be seen. */
   raise(time, stance) {
@@ -1025,8 +1229,14 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Brushing a pet that sits higher up than itself. */
   groom(time, stance) {
-    stance.bow = 0.15
-    stance.leftForward = 1.45 + Math.sin(time * 6) * 0.2
+    const stroke = stroking(time)
+    stance.bow = 0.13 + stroke * 0.04
+    stance.leftForward = 1.7 + stroke * 0.33
+    stance.leftOut = -0.5
+    stance.rightForward = 0.55 // holding it still
+    stance.lean = stroke * 0.05
+    stance.stretch = stroke * 0.02
+    stance.cock = Math.sin(time * 0.8) * 0.12
   },
   /** Pushing a trolley. */
   cart(time, stance) {
@@ -1052,7 +1262,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.bow = bow
     const after = during(t, HIT, 5.1)
     if (isWinner) {
-      stance.lift = after * Math.abs(Math.sin(t * 9)) * 0.07
+      stance.hop = after * Math.abs(Math.sin(t * 9)) * 0.07
       stance.rightOut = after * 1.6
     } else {
       stance.rightOut = after * 1.3
@@ -1070,10 +1280,13 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   /** Eating on its feet. */
   snack(time, stance) {
-    const bite = during(time % 2.2, 0, 1)
-    stance.leftForward = 0.85 + bite * 0.95
-    stance.leftOut = -0.35
-    stance.bow = bite * 0.06
+    const { up, chewing } = snacking(time)
+    stance.leftForward = 0.85 + up * 0.5
+    stance.leftOut = -0.45
+    stance.rightForward = 0.1 + up * 0.15
+    stance.bow = up * 0.07 + chewing * 0.02
+    stance.nod = chewing * 0.1
+    stance.lean = Math.sin(time * 0.9) * 0.03
   },
   /** Holding a stick into a fire. */
   toast(time, stance) {
@@ -1084,7 +1297,13 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   },
   read(time, stance) {
     sit(stance)
-    stance.bow = 0.12
+    // Its head follows the lines, and now and then something in there is funny.
+    const fun = during(time % 23, 14, 16.2)
+    stance.bow = 0.12 + fun * Math.sin(time * 12) * 0.05
+    stance.lift += fun * Math.abs(Math.sin(time * 12)) * 0.012
+    stance.look = 0.12 - alongLine(time, 1.5) * 0.24
+    stance.nod = during(time % 6, 0.4, 1.6) * -0.08 + 0.05
+    stance.cock = during(time % 23, 6, 11) * 0.12
     stance.leftForward = 0.85 + during(time % 6, 0, 0.7) * 0.5
     stance.rightForward = 0.85
     stance.leftOut = stance.rightOut = -0.3
@@ -1154,6 +1373,8 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     const mix = (from: number, to: number) => from + (to - from) * at
     stance.bow = mix(stance.bow, 0.05 + Math.sin(time * 5) * 0.05) + reach * 0.1
     stance.lean = at * (0.05 + Math.sin(time * 1.7) * 0.05)
+    stance.look = at * -0.17 // straight on, though one flipper is up
+    stance.cock = at * 0.12 // toward the receiver
     stance.leftForward = mix(stance.leftForward, 1.3)
     stance.leftOut = mix(stance.leftOut, 1.35) + reach * 0.25
     stance.rightForward = mix(stance.rightForward, 0.6 + Math.sin(time * 3) * 0.6)
@@ -1163,8 +1384,8 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
   reach(time, stance) {
     const share = reaching(time)
     stance.bow = share * 0.4
-    stance.leftForward = stance.rightForward = 1.05 + share * 0.3
-    stance.leftOut = stance.rightOut = -0.12
+    stance.leftForward = stance.rightForward = 1.05 + share * 0.37
+    stance.leftOut = stance.rightOut = -0.42
   },
   /** At a typewriter: typing line by line, tearing the page out and reading it through, and then crumpling it up and throwing it away. */
   type(time, stance) {
@@ -1175,17 +1396,23 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.bow = 0.12
     if (t < torn) {
       if (lines > 0 && along === 1) stance.leftOut = 0.3 // on to the next line
+      stance.look = (0.5 - along) * 0.2
+      stance.nod = 0.06
     } else if (t < decides) {
       const thinks = during(t, torn + 1.4, decides)
-      stance.rightForward += during(t, torn, torn + 0.7) * 0.9
-      stance.bow = 0.02 + (isGood ? Math.abs(Math.sin(t * 5)) * 0.2 * thinks : 0)
-      stance.turn = isGood ? 0 : Math.sin(t * 7) * 0.35 * thinks
+      const holds = between(t, torn + 0.1, torn + 0.6)
+      stance.leftForward = 1 + holds * 0.1
+      stance.rightForward = stance.leftForward + during(t, torn, torn + 0.7) * 0.9
+      stance.leftOut = stance.rightOut = -0.17 - holds * 0.43
+      stance.bow = 0.02
+      if (isGood) stance.nod = Math.abs(Math.sin(t * 5)) * 0.25 * thinks
+      else stance.look = Math.sin(t * 7) * 0.4 * thinks
     } else if (t < thrown) {
       const swings = between(t, thrown - 0.7, thrown - 0.1)
       stance.turn = -TO_BASKET * swings
-      stance.leftForward = 1 - swings * 0.5
-      stance.rightForward = 1 + swings * 1.05
-      stance.leftOut = stance.rightOut = -0.7 * (1 - swings) + Math.sin(t * 17) * 0.12 * (1 - swings)
+      stance.leftForward = 1.56 - swings * 1.06
+      stance.rightForward = 1.56 + swings * 0.74
+      stance.leftOut = stance.rightOut = (-0.78 + Math.sin(t * 17) * 0.1) * (1 - swings)
     } else {
       const looks = 1 - between(t, lands + 0.5, lands + 1.2)
       stance.turn = -TO_BASKET * looks
@@ -1203,7 +1430,7 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftForward = 0.85 + during(leafing(time), 0, 1) * 0.5
     stance.rightForward = 0.85
     stance.leftOut = stance.rightOut = -0.3
-    if (time < begins) return
+    if (time < begins) return void (stance.look = 0.12 - alongLine(time, 1.5) * 0.24)
     if (time >= ends) return void (stance.bow = 0.12 + during(time, ends + 0.8, ends + 3.2) * 0.35)
     if (time > scares - 2 && time < scares + 1.6) {
       const isOut = time >= scares

@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 SCALE = 1.7
@@ -13,6 +14,8 @@ WHITE, TEAL, TEAL_DARK = "#eef4f6", "#8fd3d0", "#5fa9ae"
 BLUE = "#9fc0de"
 UP = 0.62
 EDGE = 0.75
+TOPIARY = 0.82
+"""How high the clipped trees downstairs are, over their pots."""
 
 
 FOOT, HEAD = -0.42, 0.74
@@ -193,7 +196,9 @@ def build(m):
     # Downstairs: plants, tables and a food counter.
     for s in (-1, 1):
         with m.at(s * 1.35, 0.45):
-            f.plant(m, 0.95, pot="#f4f8fa", leaf="#3f8a55", light="#7ac08a")
+            plants.pot(m, 0.1, "#e6edf0")
+            with m.at(z=0.13):
+                plants.topiary(m, TOPIARY, ("#2f6e45", "#84c894"), seed=s)
     for x, y, seats in TABLES:
         with m.at(x, y):
             m.table(0.28)
@@ -277,7 +282,7 @@ def build(m):
         for dy, color in ((0.18, "#e0564a"), (-0.18, "#5fd0e8")):
             with m.at(x + dy * 0.4, y + dy, f.TABLE):
                 m.lathe([(0.025, 0), (0.035, 0.1), (0, 0.11)], color, sides=8)
-    for x, y, size in ((2.85, -1.85, 0.34), (-2.85, -1.85, 0.34)):
+    for x, y, size in ((2.85, -1.85, 0.34), (-2.85, -1.85, 0.2)):
         with m.at(x, y):
             d.fern(m, size, pot="#f4f8fa")
     with m.at(2.55, -1.28, turn=90):
