@@ -762,6 +762,31 @@ function steelDoor(bits: Bits, all: Cast["all"]) {
   at(0, 0.12, 0.4, 0.13, 0.05, 0xb2b0b4)
 }
 
+/** The Coffee Shop's front door, on its deck, as in blender/rooms/coffeeShop.py. Penguins come from its left outside. */
+const CAFE_DOOR: Door = { x: -0.15, y: 0.15, z: -2.25, heading: 0, wide: 0.6, high: 1.14, hinge: 1, turns: 1.7 }
+
+/** Of wood, with a blind before its glass, two bars across that, and a brass handle. It opens outward for whoever comes or goes. */
+function cafeDoor(bits: Bits, all: Cast["all"]) {
+  onDoor(bits, CAFE_DOOR, openFor(all, CAFE_DOOR, SHOP_OPENED))
+  const at = piecesOf(bits)
+  const { wide, high } = CAFE_DOOR
+  const [low, tall] = [0.36, high - 0.45]
+  const middle = low + tall / 2
+  at(0, high / 2, wide, high, 0.036, 0x7a4f38)
+  for (const side of [-1, 1]) at(side * (wide / 2 - 0.045), high / 2, 0.08, high - 0.01, 0.05, 0x94664a)
+  for (const up of [0.17, high - 0.05]) at(0, up, wide - 0.1, up < 0.5 ? 0.3 : 0.09, 0.048, 0x8a5c42)
+  at(0, 0.17, wide - 0.2, 0.2, 0.056, 0x9c6e50)
+  at(0, middle, wide - 0.17, tall, 0.04, 0xcfe4f0)
+  at(0.08, middle - 0.14, 0.06, tall - 0.34, 0.042, 0xeef7fb)
+  // The blind is half down, with a cord.
+  for (let k = 0; k < 7; k++) at(0, high - 0.125 - k * 0.042, wide - 0.19, 0.034, 0.05, k % 2 ? 0xd9b48c : 0xe6c6a0)
+  at(0.13, high - 0.46, 0.008, 0.1, 0.054, 0x6a4a34)
+  at(0.13, high - 0.52, 0.026, 0.03, 0.06, 0xc99a34, "ball")
+  for (const up of [low + 0.01, middle - 0.1]) at(0, up, wide - 0.17, 0.028, 0.052, 0x94664a)
+  at(-0.225, 0.52, 0.05, 0.17, 0.06, 0xb8862a)
+  at(-0.225, 0.53, 0.05, 0.05, 0.15, 0xe0b04a, "ball")
+}
+
 /** The curtain at the end of the runway: its middle, how far it goes to either side and how high up it hangs, and how near a model
  * is, in tiles, when it is open and when it starts to be. */
 const RUNWAY = { x: -0.35, z: -2.09, half: 0.29, up: 0.1, high: 0.66, near: 0.3, far: 0.75 }
@@ -1032,6 +1057,7 @@ const PARTS: Partial<
   bookRoom(bits, _, { press }) {
     if (press) newspapers(bits, press)
   },
+  coffeeShop: (bits, _, { all }) => cafeDoor(bits, all),
   danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
   nightClub(bits, time, { all }) {
     danceFloor(bits, time)

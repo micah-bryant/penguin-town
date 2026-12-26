@@ -87,6 +87,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
 | `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
 | `juicer`      | Slices, ice and bubbles that go round in a tank of juice                 |
+| `steam`       | Thin steam that rises so high                                            |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 

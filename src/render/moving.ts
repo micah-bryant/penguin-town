@@ -370,7 +370,19 @@ function juicer(bits: Bits, time: number, size: number) {
   }
 }
 
-const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife, juicer }
+/** Steam: how many puffs there are, and how long one takes to rise, in seconds. */
+const STEAM = { puffs: 6, lasts: 3.2 }
+
+/** Round puffs that rise one after the other with room between them, sway, swell and are gone at the top, as over a full cup. */
+function steam(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < STEAM.puffs; k++) {
+    const up = (time / STEAM.lasts + k / STEAM.puffs) % 1
+    const wide = 0.14 * size * Math.sin(Math.PI * up ** 0.7)
+    bits.add("ball", 0xf6efe9, Math.sin(up * 8 + k) * 0.07 * (0.3 + up) * size, up * size, 0, wide)
+  }
+}
+
+const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife, juicer, steam }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

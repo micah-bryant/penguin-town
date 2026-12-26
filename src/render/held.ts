@@ -810,7 +810,7 @@ export function addTray(bits: Bits, place: Place, { ahead, up }: Offset, hasBurg
 /** How high the counters of the Coffee Shop are over the feet of whoever works behind them, and where the blender stands on
  * the one with fruit, how wide and tall it is and how high its top is, as in blender/rooms/coffeeShop.py. */
 const COUNTER = 0.295
-const BLENDER = { side: 0.31, ahead: 0.48, up: 0.39, wide: 0.32, tall: 0.31, top: 0.76 }
+const BLENDER = { side: 0.31, ahead: 0.48, up: 0.39, wide: 0.31, tall: 0.37, top: 0.9 }
 /** Where a cup stands in the machine behind the barista, where the clean ones are, and where the full ones go, side by side. */
 const MACHINE = { ahead: 0.46, up: 0.342 }
 const CLEAN = { side: 0.155, ahead: 0.44 }

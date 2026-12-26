@@ -67,11 +67,11 @@ def ledge(m, w, depth, h, r, color):
 # --- furniture ---
 
 
-def padded(m, w, d, h, color, seed=0, buttons=(), piping="", soft=0.3):
+def padded(m, w, d, h, color, seed=0, buttons=(), piping="", soft=0.3, coarse: float = 1):
     """A stuffed cushion lying on the origin and facing up: pulled down at its buttons, with pleats along its edge, piping around it and
-    stitches beside that. `soft` is how much of its height bulges."""
+    stitches beside that. `soft` is how much of its height bulges. A `coarse` one, above 1, has fewer triangles for a room with many."""
     dark, light = mixed(color, "#1a0a08", 0.42), mixed(color, "#ffd8a8", 0.09)
-    across, along, low = max(8, round(w / 0.026)), max(6, round(d / 0.028)), h * (1 - soft)
+    across, along, low = max(8, round(w / 0.026 / coarse)), max(6, round(d / 0.028 / coarse)), h * (1 - soft)
 
     def place(u, v, lift=0.0):
         """A point of its top, each of `u` and `v` from -1 to 1."""
@@ -92,16 +92,19 @@ def padded(m, w, d, h, color, seed=0, buttons=(), piping="", soft=0.3):
     rim = [(u, -1) for u in us] + [(1, v) for v in vs[1:]] + [(u, 1) for u in us[-2::-1]] + [(-1, v) for v in vs[-2:0:-1]]
     edge = [place(u, v) for u, v in rim]
     m.loft(
-        [[(x * k, y * k, z * up) for x, y, z in edge] for k, up in ((0.95, 0), (1.01, 0.25), (1.015, 0.7), (1, 1))],
+        [
+            [(x * k, y * k, z * up) for x, y, z in edge]
+            for k, up in (((0.95, 0), (1.01, 0.25), (1.015, 0.7), (1, 1)) if coarse == 1 else ((0.97, 0), (1.015, 0.6), (1, 1)))
+        ],
         lambda at: mixed(dark, color, 0.25 + 0.8 * at.z / h),
         open_ends=(False, True),
         smooth=True,
         blend=True,
     )
     if piping:
-        m.tube([*edge[::2], edge[0]], 0.0065, piping, sides=6)
+        m.tube([*edge[:: 2 if coarse == 1 else 1], edge[0]], 0.0065, piping, sides=6 if coarse == 1 else 3)
         thread = mixed(piping, "#ffe8c0", 0.35)
-        for (u1, v1), (u2, v2) in itertools.pairwise(rim):
+        for (u1, v1), (u2, v2) in itertools.pairwise(rim[:: 1 if coarse == 1 else 2]):
             a, b = place(u1 * 0.9, v1 * 0.9, 0.0012), place((u1 + u2) * 0.45, (v1 + v2) * 0.45, 0.0012)
             long = math.dist(a, b) or 1
             nx, ny = (b[1] - a[1]) / long * 0.0014, -(b[0] - a[0]) / long * 0.0014
@@ -109,8 +112,8 @@ def padded(m, w, d, h, color, seed=0, buttons=(), piping="", soft=0.3):
     for x, y in buttons:
         z = place(2 * x / w, 2 * y / d)[2]
         with m.at(x, y, z + 0.006):
-            m.ball(0.013, mixed(color, "#1a0a08", 0.6), scale=(1, 1, 0.55), sides=10)
-        for k in range(6):
+            m.ball(0.013, mixed(color, "#1a0a08", 0.6), scale=(1, 1, 0.55), sides=10 if coarse == 1 else 6)
+        for k in range(6 if coarse == 1 else 5):
             a = math.radians(25 + 60 * k + 9 * math.sin(k * 5 + seed))
             line = [place(2 * (x + t * math.cos(a)) / w, 2 * (y + t * math.sin(a)) / d, 0.0008) for t in (0.012, 0.026, 0.04, 0.058)]
             wide = (0.0032, 0.0028, 0.0018, 0.0002)

@@ -88,6 +88,23 @@ test("the Ski Lodge's fire never holds still, never jumps, and stays in its fire
   }
 })
 
+test("steam rises from the Coffee Shop's machine all the time, never jumps, and is gone at the top", async () => {
+  const { marks, piecesAt } = await movingIn("coffeeShop", "steam")
+  const { x, y, z, size } = marks[0]!
+  expect(surfaceOf(trianglesOf("rooms/coffeeShop"))([x, y, z], 0.1)).toBeGreaterThan(y - 0.4) // the machine is right there
+  for (const time of during(6)) {
+    const [now, later] = [piecesAt(time), piecesAt(time + 1 / 60)]
+    expect(now.length).toBeGreaterThan(5)
+    for (const { at, size: wide } of now) {
+      expect(Math.hypot(at.x - x, at.z - z)).toBeLessThan(0.3 * size)
+      // What is large enough to be seen is a little higher a moment later.
+      const next = later.map((each) => each.at).toSorted((a, b) => a.distanceTo(at) - b.distanceTo(at))[0]!
+      expect(wide.x < 0.05 * size || (next.distanceTo(at) < 0.03 * size && next.y > at.y)).toBe(true)
+      expect(at.y < y + 0.97 * size || wide.x < 0.03 * size).toBe(true)
+    }
+  }
+})
+
 test("the Night Club's neon penguin takes one of four steps on each beat, on its sign", async () => {
   const { marks, piecesAt } = await movingIn("nightClub", "neonDancer")
   expect(marks).toHaveLength(1)

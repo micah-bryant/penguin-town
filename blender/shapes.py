@@ -174,3 +174,39 @@ def beach_ball(m, r, colors):
 
     with m.at(z=r, tilt=28, lean=20):
         m.ball(r, color, sides=24)
+
+
+def swept(m, line, profile, color, **kw):
+    """A moulding along a line on the floor, with mitred corners: its outline is given as (how far to the right of the line, height)."""
+    points = [Vector((*p[:2], 0)) for p in line]
+    ways = [(b - a).normalized() for a, b in itertools.pairwise(points)]
+    rings = []
+    for p, before, after in zip(points, [ways[0], *ways], [*ways, ways[-1]]):
+        way = (before + after).normalized()
+        right = Vector((way.y, -way.x, 0)) / way.dot(after)
+        rings.append([(p.x + right.x * out, p.y + right.y * out, z) for out, z in profile])
+    turns = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(profile, [*profile[1:], profile[0]]))
+    m.loft(rings if turns < 0 else [ring[::-1] for ring in rings], color, **kw)
+
+
+def plaster(m, x1, x2, z1, z2, color, holes=(), step=0.12, y=-0.004):
+    """What a wall that faces -Y is painted with: `color` is a function of X and Z and blends from place to place. `holes` are
+    (x1, x2, z1, z2)."""
+
+    def ticks(low, high, edges):
+        cuts = {low, high, *(edge for edge in edges if low < edge < high)}
+        count = max(1, round((high - low) / step))
+        even = [low + (high - low) * k / count for k in range(count)]
+        return sorted(cuts | {tick for tick in even if all(abs(tick - cut) > step / 3 for cut in cuts)})
+
+    xs, zs = ticks(x1, x2, [x for hole in holes for x in hole[:2]]), ticks(z1, z2, [z for hole in holes for z in hole[2:]])
+    for low, high in itertools.pairwise(zs):
+        run = [xs[0]]
+        for a, b in itertools.pairwise(xs):
+            is_open = any(left < (a + b) / 2 < right and under < (low + high) / 2 < over for left, right, under, over in holes)
+            if not is_open:
+                run.append(b)
+            if (is_open or b == xs[-1]) and len(run) > 1:
+                m.sheet([[(x, y, z) for x in run] for z in (low, high)], lambda p: color(p.x, p.z), blend=True)
+            if is_open:
+                run = [b]

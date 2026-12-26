@@ -244,7 +244,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     visits: [
       ["order", "drink"],
       ["chat", "order", "drink", "news"],
-      ["order", "game"],
+      ["order", "drink", "game"],
       ["smoothie", "game"],
       ["news", "smoothie"],
       ["smoothie", "read"],

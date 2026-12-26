@@ -1080,6 +1080,88 @@ test("a coffee stands still from when the barista puts it on the counter, beside
   for (const point of after) expect(Math.min(...before.map((each) => each.distanceTo(point)))).toBeLessThan(0.01)
 })
 
+test("in the Coffee Shop, the fruit is mixed in the blender, between its foot and its lid, and all of it goes into the glass", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const surface = surfaceOf(trianglesOf("rooms/coffeeShop"))
+  const mixer = plan.spots.find(({ activity }) => activity === "mixer")!
+  const mango = 0xf7a32a
+  /** What is drawn at some moment, with how wide and tall each piece is: only fruit in the blender is so wide. */
+  const seenAt = (time: number) => {
+    const bits = new Bits(30)
+    addHeld(bits, "blend", time, mixer, mango)
+    const [matrix, size, color] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Color()]
+    return bits.meshes.flatMap((mesh) =>
+      drawn(mesh).map((at, i) => {
+        mesh.getMatrixAt(i, matrix)
+        mesh.getColorAt(i, color)
+        size.setFromMatrixScale(matrix)
+        return { x: at.x, y: at.y, z: at.z, r: size.x / 2, tall: size.y, isMango: color.getHex() === mango }
+      }),
+    )
+  }
+  const layers = seenAt(BLEND.pours - 0.1).filter(({ r }) => r > 0.125)
+  expect(layers.map(({ isMango }) => isMango)).toEqual([true, true, true])
+  const [low, high] = [layers[0]!, layers[2]!]
+  for (const [side, ahead] of [
+    [low.r, 0],
+    [-low.r, 0],
+    [0, low.r],
+    [0, -low.r],
+  ] as const) {
+    const [x, z] = [low.x + side * 0.95, low.z + ahead * 0.95]
+    const lid = surface([x, high.y, z], 1)
+    expect(lid).toBeGreaterThan(high.y + high.tall)
+    expect(Math.abs(low.y - surface([x, low.y, z], 0.03))).toBeLessThan(0.03)
+  }
+  const after = seenAt(BLEND.filled)
+  expect(after.filter(({ r }) => r > 0.125)).toHaveLength(0)
+  expect(after.some(({ isMango }) => isMango)).toBe(true)
+})
+
+test("in the Coffee Shop, the front door opens outward for whoever comes or goes, and fills its frame for nobody", async () => {
+  const { plan } = await loadRoom("coffeeShop")
+  const visitors = new Visitors(plan, ROOMS.coffeeShop!)
+  const bits = new Bits(300)
+  const boxes = bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!
+  const door = { x: plan.aisle[1]!.x, y: 0.15 * 1.55, z: -2.25 * 1.55 }
+  const at = { x: 0, y: 0, z: 0 }
+  const [passing, others]: [number[], number[]] = [[], []]
+  watch(visitors, 300, () => {
+    bits.clear()
+    addRoomParts(bits, "coffeeShop", visitors.clock, visitors)
+    const walkers = visitors.all.filter((walker) => !walker.rest)
+    const near = Math.min(
+      ...walkers.map((walker) => {
+        visitors.locate(walker, at)
+        return dist(at, door)
+      }),
+    )
+    // How far outside the wall the farthest piece of the door is.
+    const opened = Math.max(...drawn(boxes).map(({ z }) => door.z - z))
+    if (near < 0.3) passing.push(opened)
+    else if (near > 2) others.push(opened)
+  })
+  expect(passing.length).toBeGreaterThan(20)
+  expect(Math.min(...passing)).toBeGreaterThan(0.5)
+  expect(others.length).toBeGreaterThan(20)
+  expect(Math.max(...others)).toBeLessThan(0.01)
+  // The closed leaf leaves no gap in the wall that anybody could look through.
+  bits.clear()
+  addRoomParts(bits, "coffeeShop", 0, { ...visitors, all: [] })
+  const [leaf, middle, size] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3()]
+  boxes.getMatrixAt(0, leaf)
+  leaf.decompose(middle, new THREE.Quaternion(), size)
+  const isSolid = solidsOf("rooms/coffeeShop")
+  for (const [far, isWall] of [
+    [-0.03, false],
+    [0.04, true],
+  ] as const) {
+    for (const side of [-1, 1]) expect(isSolid([middle.x + side * (size.x / 2 + far), middle.y, door.z])).toBe(isWall)
+    expect(isSolid([middle.x, middle.y + size.y / 2 + far, door.z])).toBe(isWall)
+  }
+  expect(middle.y - size.y / 2).toBeCloseTo(door.y)
+})
+
 test("in the Coffee Shop, whoever sits at the juice bar gets the smoothie that has just been mixed", async () => {
   const { plan } = await loadRoom("coffeeShop")
   const visitors = new Visitors(plan, ROOMS.coffeeShop!)
@@ -3312,10 +3394,10 @@ test("in the Surf Shop, breakers roll in below the hatch, a mobile turns, and em
 })
 
 test.each(["surfShop", "coffeeShop", "rooftop"] as const)(
-  "in the %s, whoever waits for a drink gets a seat for it",
+  "in the %s, whoever orders gets a drink, and a seat for it",
   async (room) => {
     const { plan } = await loadRoom(room)
-    const visits = ROOMS[room]!.visits.filter((visit) => visit[visit.indexOf("order") + 1] === "drink")
+    const visits = ROOMS[room]!.visits.filter((visit) => visit.includes("order"))
     const visitors = new Visitors(plan, { ...ROOMS[room]!, visits })
     const last = new Map<Walker, string>()
     const next: string[] = []

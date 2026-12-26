@@ -166,11 +166,12 @@ def walls(
     gap=None,
     openings=(),
     from_left=False,
+    right_gap=None,
 ):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
     Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow.
     `gap` is an opening in the left wall, from one Y to another and from one height to another, and `openings` are more of them in the
-    back wall. Outside the door, penguins come from the right, or `from_left`.
+    back wall. `right_gap` is one in the right wall. Outside the door, penguins come from the right, or `from_left`.
     Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
@@ -178,6 +179,8 @@ def walls(
         x, y, _ = m.here()
         m.inside = x, y
     holes = {"back": [*openings], "left": [gap] if gap else [], "right": []}
+    if right_gap:
+        holes["right"].append((-right_gap[1], -right_gap[0], *right_gap[2:]))
     spans = [(-W / 2, W / 2)]
     if door:
         x, width, height = door
@@ -557,21 +560,6 @@ def steps(m, w, count, rise, run, color, edge=None):
             m.box(w, run, rise * (i + 1) - 0.015, edge or color)
             with m.at(0, -0.01, rise * (i + 1) - 0.015):
                 m.box(w + 0.02, run + 0.02, 0.015, color)
-
-
-def stairway(m, w, h, frame, inside, step=WOOD):
-    """A doorway with stairs going up, on a wall facing -Y."""
-    with m.at(0, -0.01):
-        m.box(w, 0.02, h, inside)
-    for s in (-1, 1):
-        with m.at(s * (w / 2 + 0.03), -0.03):
-            m.box(0.07, 0.06, h, frame)
-    with m.at(0, -0.03, h):
-        m.box(w + 0.13, 0.06, 0.07, frame)
-    for i in range(7):
-        depth = 0.28 - i * 0.036
-        with m.at(0, -0.02 - depth / 2, i * 0.07):
-            m.box(w, depth, 0.07, step if i % 2 else WOOD_DARK)
 
 
 def rail(m, points, color, h=0.26, r=0.014):
