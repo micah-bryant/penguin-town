@@ -5,10 +5,12 @@ import { CrowdLayer } from "./render/crowd"
 import { addPuck } from "./render/held"
 import type { Place } from "./render/penguins"
 import { LONGEST_STEP, type View } from "./render/scene"
+import { addLift } from "./render/lift"
 import { createSnowfall } from "./render/snowfall"
 import { RIDE_SECONDS } from "./sim/boat"
 import { hangoutsAt } from "./sim/outdoors"
 import { PLAY_SPOTS, TOUR_STOPS } from "./sim/layout"
+import { liftOf } from "./sim/lift"
 import type { Hangout } from "./sim/plan"
 import { tourBy } from "./sim/tour"
 import { heightAt, isOnWay, isOpen, TOWN, wayTo } from "./sim/town"
@@ -27,6 +29,8 @@ const WAY_APPEAL = 4
 const appeal = (x: number, z: number) => (isOpen(x, z) ? (isOnWay(x, z) ? WAY_APPEAL : 1) : 0)
 /** More pets than can be about: one for each penguin, and the few that live at the Pet Park. */
 const MOST_PETS = PENGUINS + 10
+/** How far from the middle of Sled Mountain its lift goes, with its shadow. */
+const LIFT_REACH = 14
 /** Room for this many balls, sticks, cones and boxes each, more than are ever drawn at once. */
 const MOST_BITS = 600
 /** What penguins have with them that is a model of its own. */
@@ -58,6 +62,7 @@ export function bringToLife(
     TOWN.find(({ type }) => type === "dock")!,
   )
   crowd.group.add(boat.mesh)
+  const mountain = TOWN.find(({ type }) => type === "sledMountain")!
   scene.add(crowd.group)
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches
   /** What the camera sees. */
@@ -78,6 +83,8 @@ export function bringToLife(
     crowd.clear()
     sight.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     boat.draw(crowd.bits, crowd.prop("tube"), walkers.sailing)
+    if (sight.intersectsSphere(around.set(at.set(mountain.x, 3, mountain.z), LIFT_REACH)))
+      addLift(crowd.bits, crowd.prop("tube"), crowd.prop("liftChair"), liftOf(mountain), walkers.clock)
     if (walkers.puck) addPuck(crowd.bits, walkers.puck)
     crowd.draw(walkers, seconds, { isInView, isFar, carry })
     crowd.show()

@@ -44,7 +44,6 @@ import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 const HOP_HEIGHT = 0.07
 /** Where gear goes, seen from the penguin. The tube is as big as those lying about on Sled Mountain. */
 const TUBE = { ahead: 0, up: -0.02, size: 1.4 }
-const CHAIR = { ahead: -0.04, up: 0 }
 const UNDERFOOT = { ahead: 0, up: 0 }
 /** From how high above the keeper's feet on it reaches up to a pet to brush it. */
 const HIGH_UP = 0.1
@@ -263,9 +262,6 @@ export class CrowdLayer {
     },
     tube: (pose) => {
       if (pose === "sit") this.#add("tube", TUBE)
-    },
-    chair: (pose) => {
-      if (pose === "sit") this.#add("liftChair", CHAIR)
     },
     surfboard: (pose) => {
       if (pose !== "board") return

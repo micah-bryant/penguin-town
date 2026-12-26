@@ -2,6 +2,7 @@ import { Cast, currentStep, keepRight, pick, PET_DISTANCE, type Rest, standingAt
 import { Crew, isBoatTrip } from "./crew"
 import { Match } from "./hockey"
 import type { Thing } from "./layout"
+import { LiftRides } from "./lift"
 import { PET_COLORS, petAt } from "./pets"
 import type { Hangout, Point3, Step } from "./plan"
 import type { Pose } from "./pose"
@@ -70,7 +71,7 @@ export class Walkers extends Cast {
     this.#crew = new Crew(rideSeconds)
     this.#match = new Match(rink)
     this.#tour = new Tour(tour)
-    this.together = [this.#crew, this.#match, this.#tour]
+    this.together = [this.#crew, this.#match, this.#tour, new LiftRides()]
     this.#hangouts = hangouts
     this.house(hangouts)
     for (const hangout of hangouts)
@@ -174,9 +175,11 @@ export class Walkers extends Cast {
   protected override onward(walker: Walker) {
     const { hangout, step } = walker.outing!
     const { steps, door } = hangout
+    const next = steps[step + 1]
     // Only the door itself has to be free. Two who are done at once by the same door would else wait for each other.
-    const isAtDoor = (other: Walker) => other !== walker && other.toX === door?.x && other.toZ === door.z
-    if (step + 1 === steps.length - 1 && this.all.some(isAtDoor))
+    const isDoor = door !== undefined && step + 1 === steps.length - 1
+    const isThere = (other: Walker) => other !== walker && other.toX === next!.x && other.toZ === next!.z
+    if ((isDoor || next?.alone) && this.all.some(isThere))
       walker.rest = { pose: "stand", time: 0, seconds: WAIT, distance: 0 }
     else super.onward(walker)
   }
@@ -341,9 +344,9 @@ export class Walkers extends Cast {
   }
 }
 
-/** The steps a new penguin can be busy at: not out of sight, nor halfway through making something. */
+/** The steps a new penguin can be busy at: not out of sight, halfway through making something, or in line for the lift. */
 const startsOf = ({ steps }: Hangout) =>
-  steps.flatMap(({ stay, ball }, i) => (stay && !stay.hidden && ball === undefined ? [i] : []))
+  steps.flatMap(({ stay, ball }, i) => (stay && !stay.hidden && !stay.lift && ball === undefined ? [i] : []))
 
 /** Whether a penguin at this step has done all it stops for. One that never stops, as in the half-pipe, is there to the end. */
 const isLeaving = (steps: readonly Step[], step: number) => {

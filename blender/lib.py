@@ -139,17 +139,6 @@ class Model:
         self.bm.from_mesh(mesh)
         bpy.data.meshes.remove(mesh)
 
-    def surface(self):
-        """How high what is built so far reaches over a point of the ground: a function of x and y."""
-        self.bm.normal_update()
-        tree = BVHTree.FromBMesh(self.bm)
-
-        def height(x, y):
-            hit, *_ = tree.ray_cast(Vector((x, y, 100)), Vector((0, 0, -1)))
-            return hit.z if hit else 0
-
-        return height
-
     def here(self):
         """Where the origin of what is being made is in the whole model."""
         return self._matrix.translation.copy()

@@ -1,4 +1,3 @@
-import { catalogEntry } from "../catalog"
 import type { Side } from "../hockey"
 import {
   glide,
@@ -85,29 +84,14 @@ function onRun(run: Run, up: number): Spot {
 }
 
 /**
- * Round the bottom wheel of the chairlift and up it, under the cable going up, low enough for the cable sloping down
- * behind to stay above the head. The cable's ends are those `lift_cables` in blender/models/sledMountain.py works out.
+ * In line for the chairlift, up it in the next chair, and off it on the summit. The first in line stands on the heap of snow
+ * there, GETTING_ON in blender/models/sledMountain.py, and watches the chairs come.
  */
-function chairlift(): Plan[] {
-  const [low, high] = [
-    [3.332, -2.17, 1.25],
-    [1.793, 1.028, 5.48],
-  ] as const
-  // A share of the way up the cable, and how far below it the penguin sits.
-  const below = (t: number, drop: number): Point => [
-    low[0] + (high[0] - low[0]) * t,
-    low[1] + (high[1] - low[1]) * t,
-    low[2] + (high[2] - low[2]) * t - drop,
-  ]
-  // The chair is as large as the penguin in it, DROP in blender/models/liftChair.py under the cable.
-  const DROP = 0.84 / catalogEntry("sledMountain").size
-  return [
-    walk(3.15, -2.85),
-    walk(3.3, -2.4),
-    walk(3.22, -1.98),
-    ...glide([below(0.17, DROP + 0.1), below(0.5, DROP), below(0.92, DROP)], "sit", 1.3, "chair"),
-  ]
-}
+const CHAIRLIFT: Plan[] = [
+  { ...walk(2.62, -3.1), alone: true },
+  { at: [3.05, -3.06, 0.14], alone: true, stay: { pose: "stand", seconds: Infinity, look: [2.4, -2.7], lift: true } },
+  walk(0.97, 0.5, SUMMIT),
+]
 
 /** A point on the snow round the foot of Sled Mountain, clear of its slope: an angle, as for `hill`. */
 function aroundFoot(degrees: number): Point {
@@ -169,15 +153,14 @@ function sledRuns(run: Run, atTheTop: Plan[]): Visit {
   const back: Plan[] = []
   for (let at = end + 15; at <= -60; at += 15) back.push(walk(...aroundFoot(at)))
   const ride = (stop: Plan[]) => [
-    ...chairlift(),
-    walk(0.95, 0.42, SUMMIT),
+    ...CHAIRLIFT,
     ...stop,
     walk(0.6, 0.4, SUMMIT), // behind the runs' signs
     { ...stayAt(start, "sit", 1.5, [x * 1.2, -3]), gear: "tube" as const },
     ...[lip, ...rings, foot].map(({ at, normal }): Plan => ({ at, normal, gait: "sit", speed: 3.2, gear: "tube" })),
     ...glide([aroundFoot(end)], "sit", 1.4, "tube"), // slowing down on level snow at the bottom
     ...back,
-    walk(2.3, -3.15),
+    walk(2.2, -3.1),
   ]
   return { doing: [...ride(atTheTop), ...ride([])], back: [] }
 }
@@ -251,7 +234,7 @@ export const SNOW: Plans = {
   sledMountain: {
     headcount: [2, 3],
     ways: [{ door: [3, -4], via: [] }],
-    hub: [2.75, -3.1],
+    hub: [2.62, -3.42],
     visits: [
       sledRuns(RUNS[0]!, ON_THE_BENCH),
       sledRuns(RUNS[1]!, [throwAt(LEFT_THROWER, RIGHT_THROWER, 2)]),

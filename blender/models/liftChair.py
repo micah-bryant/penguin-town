@@ -1,11 +1,11 @@
-"""A chair of Sled Mountain's lift, for a penguin going up. Its seat is at the origin."""
+"""A chair of Sled Mountain's lift. Its seat is at the origin."""
 
 from models.sledMountain import chair
 
-DROP = 0.84
-"""How far under the cable penguins ride: chairlift() in src/sim/plans/snow.ts."""
+DROP, OUT = 0.84, 0.165
+"""How far under the cable penguins ride, and how far out from it: the same in src/sim/lift.ts."""
 
 
 def build(m):
     with m.at(z=DROP):
-        chair(m, DROP)
+        chair(m, DROP, OUT)

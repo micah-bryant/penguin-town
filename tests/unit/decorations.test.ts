@@ -36,6 +36,7 @@ test.each(PLACES)("penguins at the %s never walk into its Christmas decorations"
     const path = pathOf(hangout)
     for (const [i, a] of path.slice(0, -1).entries()) {
       const b = path[i + 1]!
+      if (a.stay?.lift) continue
       expect(inTheWay(surface, a, b), `${type}: (${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`).toEqual([])
     }
   }

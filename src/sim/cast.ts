@@ -68,8 +68,8 @@ export const TRACE = { lasts: 50, melts: 3 }
 
 /** Something that several penguins do together, such as a ride in the boat or a match. */
 export interface Together {
-  /** Goes on for some seconds, before anyone moves. */
-  advance(seconds: number, all: readonly Walker[]): void
+  /** Goes on for some seconds, before anyone moves. `clock` says how late it is then. */
+  advance(seconds: number, all: readonly Walker[], clock: number): void
 }
 
 /**
@@ -109,7 +109,7 @@ export abstract class Cast {
       for (const { company, calls } of this.#lonely()) if (Math.random() < calls) this.call(company)
     }
     this.clock += seconds
-    for (const each of this.together) each.advance(seconds, this.all)
+    for (const each of this.together) each.advance(seconds, this.all, this.clock)
     this.#melt(seconds)
     const out = new Set(this.all.map(({ pet }) => pet))
     const called = new Set(this.all.map(({ outing }) => outing?.hangout.pet?.key))

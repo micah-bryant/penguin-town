@@ -1,11 +1,13 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { liftOf } from "../../src/sim/lift"
 import { type Hangout } from "../../src/sim/outdoors"
+import { TOWN } from "../../src/sim/town"
 import { seedChance } from "./luck"
 import { drawn, startLife } from "./stage"
 import { atTheMiddle, doingAt, hangoutsByEveryWay, sizeOn } from "./walks"
 
-// What penguins have with them out at a place: skateboards at the Skate Park, and the chairs of Sled Mountain's lift.
+// What penguins have with them out at a place, such as skateboards at the Skate Park.
 
 vi.mock("../../src/render/snowfall", () => ({ createSnowfall: () => ({ snow: new THREE.Group(), fall: () => {} }) }))
 beforeEach(seedChance)
@@ -43,30 +45,28 @@ test("some ride the half-pipe, some drop into it from the deck, and some ride th
   expect(Math.max(...along)).toBeGreaterThan(-0.5 * size) // and down the far side of the hump
 })
 
-test("penguins ride up Sled Mountain in a chair", () => {
-  for (const { steps } of hangoutsByEveryWay(atTheMiddle("sledMountain"))) {
-    const up = steps.filter(({ gait, y }, i) => gait === "sit" && y > steps[i - 1]!.y)
-    expect(up.length).toBeGreaterThan(3)
-    for (const { gear } of up) expect(gear).toBe("chair")
-    expect(steps.filter(({ gear }) => gear === "chair")).toHaveLength(up.length)
-  }
-})
-
-test("chairs, skateboards, tubes and pets are drawn by the penguins that use them", () => {
+test("skateboards, tubes and pets are drawn by the penguins that use them", () => {
   const { advance, penguins, gearMesh, pets } = startLife()
   expect(pets.count).toBeGreaterThanOrEqual(5) // those that live at the Pet Park, from the first picture on
   // How far each may be from the middle of a penguin's feet: a board leans against the bench's front at the most.
-  const reach = { tube: 0.05, chair: 0.05, skateboard: 0.45 }
-  const furthest = { tube: -1, chair: -1, skateboard: -1 }
+  const reach = { tube: 0.05, skateboard: 0.45 }
+  const furthest = { tube: -1, skateboard: -1 }
+  const { tubes } = liftOf(TOWN.find(({ type }) => type === "sledMountain")!)
+  const belt = Array.from({ length: Math.ceil(tubes.length * 10) + 1 }, (_, i) => {
+    const { x, y, z } = tubes.locate(i / 10, { x: 0, y: 0, z: 0, heading: 0, steep: 0 })
+    return new THREE.Vector3(x, y, z)
+  })
   for (let frame = 0; frame < 400; frame++) {
     advance(0.1)
     const feet = drawn(penguins)
-    for (const kind of ["tube", "chair", "skateboard"] as const)
-      // The first tube is the one behind the boat.
-      for (const each of drawn(gearMesh(kind === "chair" ? "liftChair" : kind)).slice(kind === "tube" ? 1 : 0))
+    for (const kind of ["tube", "skateboard"] as const)
+      // The first tube is the one behind the boat, and those on Sled Mountain's belt are nobody's either.
+      for (const each of drawn(gearMesh(kind))
+        .slice(kind === "tube" ? 1 : 0)
+        .filter((at) => kind !== "tube" || belt.every((point) => point.distanceTo(at) > 0.06)))
         furthest[kind] = Math.max(furthest[kind], Math.min(...feet.map((penguin) => penguin.distanceTo(each))))
   }
-  for (const kind of ["tube", "chair", "skateboard"] as const) {
+  for (const kind of ["tube", "skateboard"] as const) {
     expect(furthest[kind], `some ${kind} was drawn`).toBeGreaterThanOrEqual(0)
     expect(furthest[kind], `from a ${kind} to the nearest penguin`).toBeLessThan(reach[kind])
   }

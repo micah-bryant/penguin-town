@@ -7,12 +7,11 @@ import type { Pose } from "./pose"
 // How what penguins do, out on the island and in rooms, is written down, and the small steps it is put together from.
 
 /**
- * What a penguin has with it: a tube to slide on, a chair of the lift to sit in, a board under its feet, or something in
- * its flippers. It carries a skateboard while it walks, and puts it down in front of it to sit.
+ * What a penguin has with it: a tube to slide on, a board under its feet, or something in its flippers. It carries a
+ * skateboard while it walks, and puts it down in front of it to sit.
  */
 export type Gear =
   | "tube"
-  | "chair"
   | "skateboard"
   | "surfboard"
   | "pizza"
@@ -59,6 +58,8 @@ export interface Step extends Point3 {
   ball?: number | undefined
   /** How much of what it leaves behind there is from then on: see Trace. */
   mark?: number | undefined
+  /** Whoever goes there waits until nobody else is there or on the way. */
+  alone?: true | undefined
   stay?: Stay | undefined
 }
 
@@ -99,6 +100,8 @@ export interface Stay {
   puts?: Point3 | undefined
   /** Which part of the Dock's boat it is in, which takes it along: see Walkers.sailing. */
   aboard?: "wheel" | "stern" | "tube" | undefined
+  /** The mountain up whose chairlift it rides from there to the next step, in the next chair: see LiftRides. */
+  lift?: Thing | undefined
   /** Which goal it shoots at in the hockey match, which moves it about on the ice meanwhile: see Match. */
   shoots?: Side | undefined
 }
@@ -182,12 +185,13 @@ export type Point = readonly [x: number, y: number, up?: number]
 export type Plan = Omit<Step, "x" | "y" | "z" | "normal" | "stay"> & {
   at: Point
   normal?: Point
-  stay?: Omit<Stay, "heading" | "pet" | "partner" | "company"> & {
+  stay?: Omit<Stay, "heading" | "pet" | "partner" | "company" | "lift"> & {
     look: Point
     pet?: PetPlan[] | undefined
     /** The number of the other one's visit. */
     partner?: number
     company?: readonly number[]
+    lift?: true
   }
 }
 /** A point on a pet's way, and how fast it slides there if it doesn't hop. */

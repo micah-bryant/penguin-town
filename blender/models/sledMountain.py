@@ -32,13 +32,13 @@ BANK = 18
 """How wide the banks on the outside of the outer runs are, in degrees."""
 LIFT = ((Vector((2.92, -2.35, 0.0)), 1.2, 0.46), (Vector((1.5, 0.9, HEIGHT + 0.03)), 1.6, 0.33))
 """The chairlift's two wheels: where each stands, how tall it is, and how far out it reaches. They are tall enough for
-the chairs to clear the slope on both sides, which build() checks for those it hangs."""
-SIZE = 1.35
-"""How large it stands on the island beside this model: its size in src/sim/catalog.ts."""
-CHAIR_DROP = 0.62
-"""How far below the cable the seats of the chairs are, which are as large as those that penguins ride up in."""
-BELT = (Vector((3.12, -0.5, 0.1)), Vector((1.36, 1.93, HEIGHT + 0.14)))
-"""The two ends of the tow belt."""
+the chairs, which src/render/lift.ts hangs there, to clear the slope on both sides."""
+BELT = (Vector((3.12, -0.5, 0.1)), Vector((1.54, 2.04, HEIGHT + 0.16)))
+"""The two ends of the tow belt. src/render/lift.ts draws the tubes and bars that go up it, from one heap to the other."""
+HEAPS = ((2.9, -1.3, 0.0), (0.98, 1.62, HEIGHT + 0.06))
+"""Where the tubes for the belt lie at its foot, and those it has brought up."""
+GETTING_ON = (3.05, -3.06)
+"""Where penguins wait for a chair: CHAIRLIFT in src/sim/plans/snow.ts."""
 HUT, HUT_SCALE = (0.0, 1.9), 1.55
 PINES = ((-108, 0.25, 0.62), (-149, 0.16, 0.8), (128, 0.24, 0.95))
 """The pine trees down the slopes: the angle around the hill, how far up, and the scale of each."""
@@ -158,16 +158,13 @@ def cliff(m):
 
 
 def wheel(m, height, reach):
-    """The big pulley at each end of the lift, with spokes."""
+    """The big pulley at each end of the lift. Its spokes turn, so src/render/lift.ts draws them."""
     m.cyl(0.16, 0.3, "#d9a032", sides=m.q(16, 7))
     m.cyl(0.055, height + 0.08, STEEL, sides=m.q(12, 6))
     with m.at(z=height):
         rim = [(reach - 0.08, 0.0), (reach, 0.0), (reach - 0.03, 0.05), (reach, 0.1), (reach - 0.08, 0.1)]
         m.lathe(rim, IRON, sides=m.q(32, 14), smooth=False, open_ends=(True, True))
         m.cyl(0.1, 0.1, IRON_LIGHT, sides=m.q(16, 7))
-        for k in range(m.q(8, 6)):
-            with m.at(z=0.03, turn=360 * k / m.q(8, 6)), m.at(reach / 2):
-                m.box(reach - 0.1, 0.06, 0.045, IRON_LIGHT)
 
 
 def hut(m):
@@ -191,13 +188,19 @@ def hut(m):
     m.loft(rings, lambda f: SNOW_SHADE if f.normal.z < 0.1 else SNOW, smooth=True)
 
 
-def chair(m, drop=CHAIR_DROP):
-    """A chair hanging from the origin, which is on the cable, facing -Y, with its seat so far below."""
-    m.tube([(0, 0, 0), (0, 0.13, -0.12), (0, 0.13, 0.2 - drop)], 0.018, STEEL, sides=m.q(8, 4))
+def chair(m, drop, out):
+    """A chair facing -Y, with its seat so far under the origin, hanging from a cable that far to its left, so that it
+    clears the wheels."""
+    m.tube([(out, 0, 0), (out, 0.13, -0.12), (0, 0.13, 0.2 - drop)], 0.018, STEEL, sides=m.q(8, 4))
     with m.at(z=-drop - 0.05):
-        m.box(0.44, 0.26, 0.05, "#c2453f")
-        with m.at(y=0.13, z=0.05):
-            m.box(0.44, 0.04, 0.26, "#c2453f")
+        for k, (tint, thick) in enumerate((("#c2453f", 0.05), ("#a93731", 0.043), ("#c2453f", 0.05))):
+            with m.at(y=-0.0867 + 0.0867 * k, z=0.05 - thick):
+                m.box(0.44, 0.0867, thick, tint)
+            with m.at(y=0.13, z=0.05 + 0.0867 * k):
+                m.box(0.44, thick - 0.01, 0.0867, tint)
+        for side in (-0.13, 0.13):
+            with m.at(side, 0.155, -0.01):
+                m.box(0.035, 0.02, 0.3, STEEL)
 
 
 def run_sign(m, tint, mark):
@@ -220,10 +223,13 @@ def snow_tube(m, color):
     if m.full:
         across = [(r + t * math.cos(a), t + t * math.sin(a)) for a in (math.pi * (k / 10 * 1.3 - 0.15) for k in range(11))]
     m.lathe(across, color, sides=m.q(28, 8), open_ends=(True, True))
+    for side in (-1, 1):
+        with m.at(side * r, 0, 1.8 * t):
+            m.box(0.03, 0.09, 0.03, "#c9ced6")
 
 
 def tube_heap(m):
-    """Nine tubes dropped in a heap at the foot of the lift, in front of the tow belt."""
+    """Nine tubes dropped in a heap at either end of the tow belt."""
     for x, y, z, lean in (
         (-0.19, -0.17, 0, 0), (0.18, -0.2, 0, 0), (-0.17, 0.2, 0, 0), (0.2, 0.18, 0, 0),
         (-0.12, -0.06, 0.11, 6), (0.16, -0.05, 0.115, -7), (0.01, 0.17, 0.12, 4),
@@ -234,7 +240,7 @@ def tube_heap(m):
 
 
 def tow_belt(m):
-    """A belt on wooden trestles that carries tubes from the heap up to the summit."""
+    """A belt on wooden trestles that carries tubes from the heap at its foot to the one on the summit."""
     low, high = BELT
     way = high - low
     flat = math.hypot(way.x, way.y)
@@ -250,14 +256,7 @@ def tow_belt(m):
             with m.at(side, z=-0.06):
                 m.box(0.05, way.length + 0.1, 0.1, IRON_LIGHT)
         with m.at(z=-0.03):
-            m.box(0.36, way.length, 0.03, "#3b3f4b")
-        cleats = m.q(24, 9)
-        for k in range(cleats):
-            with m.at(y=way.length * ((k + 0.5) / cleats - 0.5)):
-                m.box(0.34, 0.03, 0.02, STEEL)
-        for k in range(5):
-            with m.at(y=way.length * (0.18 * k - 0.37), z=0.01):
-                snow_tube(m, TUBE)
+            m.box(0.36, way.length, 0.03, "#666870")
 
 
 def bench(m):
@@ -275,35 +274,35 @@ def bench(m):
 
 def build(m):
     hill(m)
-    snow = m.surface()
     cliff(m)
     top = HEIGHT + 0.05
 
     with m.at(*HUT, top - 0.02, turn=-8, scale=HUT_SCALE):
         hut(m)
-    # Chairlift from the village up to the top. The game draws the penguins riding up, so only the chairs coming down
-    # are modelled.
     for spot, height, reach in LIFT:
         with m.at(*spot):
             wheel(m, height, reach)
-    for k, (a, b) in enumerate(lift_cables()):
+    for a, b in lift_cables():
         m.tube([a, (a + b) / 2 - Vector((0, 0, 0.05)), b], 0.018, "#4a4d57", sides=m.q(8, 4))
-        for along in (0.11, 0.25, 0.39, 0.53) if k else ():
-            x, y, z = a.lerp(b, along) - Vector((0, 0, 0.1 * min(along, 1 - along)))
-            slope = max(snow(x + dx, y + dy) for dx in (-0.22, 0.22) for dy in (-0.22, 0.22))
-            if z - CHAIR_DROP - 0.05 < slope + 0.05:
-                raise ValueError(f"The chair {along:.0%} of the way up touches the snow")
-            with m.at(x, y, z, turn=math.degrees(math.atan2(a.x - b.x, b.y - a.y))), m.at(scale=1 / SIZE):
-                chair(m, CHAIR_DROP * SIZE)
+    # An uneven heap of snow to get on from, or it would be a leap twice as high as a penguin.
+    with m.at(*GETTING_ON):
+        n = m.q(36, 18)
+        uneven = [1 - 0.1 * math.sin(2 * a + 0.6) + 0.05 * math.sin(3 * a + 2) for a in (2 * math.pi * k / n for k in range(n))]
+        rings = [
+            [(r * u * math.cos(2 * math.pi * k / n), r * u * math.sin(2 * math.pi * k / n), z) for k, u in enumerate(uneven)]
+            for r, z in ((0.42, 0), (0.32, 0.022), (0.21, 0.065), (0.1, 0.12))
+        ]
+        m.loft([*rings, [(0, 0, 0.14)]], SNOW, smooth=True, open_ends=(True, False))
 
     tow_belt(m)
-    with m.at(2.9, -1.3, turn=20, scale=1.2):
-        tube_heap(m)
+    for spot, size in zip(HEAPS, (1.2, 1)):
+        with m.at(*spot, turn=20, scale=size):
+            tube_heap(m)
 
     # Starting posts between the tops of the runs, and a bench to look out from.
     gaps = [(left + right) / 2 for left, right in banks(1)]
-    for angle in gaps:
-        x, y, z = ground(math.radians(angle), 0.94)
+    for angle in (*gaps[:-1], gaps[-1] - 6):  # the last one clear of the chairs coming down
+        x, y, z = ground(math.radians(angle), 0.96)
         with m.at(x, y, z, turn=angle + 90, tilt=58):
             m.box(0.06, 0.42, 0.1, WOOD)
     with m.at(-0.98, 1.42, top, turn=-24):

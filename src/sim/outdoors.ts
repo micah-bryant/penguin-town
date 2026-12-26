@@ -56,7 +56,7 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
       const plans = way ? [...toHub, ...there, ...doing, ...back, ...toHub.toReversed()] : doing
       // Onto the ground of a place they walk; what they ride starts there.
       if (way?.edge.length) plans[0] = { at: way.points[0]! }
-      const inside = plans.map((each) => toStep(each, toIsland, keyOf, sizeOf(thing)))
+      const inside = plans.map((each) => toStep(each, toIsland, keyOf, thing))
       const steps = [
         ...turns.map(ground),
         ...inside,
@@ -126,15 +126,16 @@ function toStep(
   { at, normal, stay, ...how }: Plan,
   toIsland: ReturnType<typeof islandPoints>,
   keyOf: (visit: number) => string,
-  size: number,
+  thing: Thing | PlaySpot,
 ): Step {
+  const size = sizeOf(thing)
   const step: Step = { ...toIsland(at), ...how }
   if (normal) {
     const [from, to] = [toIsland([0, 0]), toIsland(normal)]
     step.normal = { x: (to.x - from.x) / size, y: (to.y - from.y) / size, z: (to.z - from.z) / size }
   }
   if (!stay) return step
-  const { look, pet, partner, company, aim, aimUp, ...rest } = stay
+  const { look, pet, partner, company, lift, aim, aimUp, ...rest } = stay
   const { heading } = facing(at, look, toIsland)
   const stops = pet?.map(([to, slide]) => Object.assign(toIsland(to), { slide }))
   return {
@@ -147,6 +148,7 @@ function toStep(
       pet: stops,
       partner: partner === undefined ? undefined : keyOf(partner),
       company: company?.map(keyOf),
+      lift: lift && "size" in thing ? thing : undefined,
     },
   }
 }
