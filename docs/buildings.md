@@ -73,6 +73,9 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)                          |
 | `stoke`, `gauge`         | One shovels coal into a fire, and a friend turns the valve once it is too hot (`boilerRoom.ts`) |
 | `rummage`, `oldNews`     | A guest finds an old paper in a drawer, and sits down to read it                                |
+| `coach`, `surf`          | A surfing lesson, in which one after another falls off (`surfing.ts`)                           |
+| `limbo`                  | Three go under a bar that gets lower (`limbo.ts`), which the game draws between two posts       |
+| `hammock`                | A guest sways in a hammock, a piece of the model (`hammocks.ts`)                                |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
@@ -83,6 +86,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `neonDancer`  | The Night Club's neon penguin                                            |
 | `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
 | `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
+| `juicer`      | Slices, ice and bubbles that go round in a tank of juice                 |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 

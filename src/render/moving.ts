@@ -355,7 +355,22 @@ function seaLife(bits: Bits, time: number, size: number) {
     }
 }
 
-const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife }
+/** What goes round in a tank of juice, seen from its foot in the sizes of its script: slices and ice, and bubbles that rise. */
+function juicer(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 5; k++) {
+    const [turn, up] = [time * 1.5 + k * 1.26, 0.045 + 0.028 * (k % 3) + Math.sin(time * 1.3 + k * 2) * 0.01]
+    const [x, z] = [Math.sin(turn) * 0.053 * size, Math.cos(turn) * 0.053 * size]
+    if (k % 2) bits.add("box", 0xe8f8fc, x, up * size, z, 0.022 * size, 0.022 * size, 0.022 * size, k, turn, 0.5)
+    else bits.add("stick", 0xffc23a, x, up * size, z, 0.042 * size, 0.006 * size, 0.042 * size, Math.PI / 2, turn)
+  }
+  for (let k = 0; k < 4; k++) {
+    const share = (time * 0.45 + k / 4) % 1
+    const [x, z] = [Math.sin(k * 2.4) * 0.03 * size, Math.cos(k * 2.4) * 0.03 * size]
+    bits.add("ball", 0xffffff, x, (0.01 + share * 0.105) * size, z, 0.011 * size * Math.sin(Math.PI * share) ** 0.5)
+  }
+}
+
+const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife, juicer }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

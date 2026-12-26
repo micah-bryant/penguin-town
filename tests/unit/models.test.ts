@@ -225,6 +225,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
         "boss",
         "editor",
         "tell",
+        "coach",
       ] satisfies Activity[]
     ).filter((each) => places.includes(each))
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])

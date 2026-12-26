@@ -44,7 +44,7 @@ test("outdoors, every penguin that stays somewhere has its feet or its seat on s
 
 test("in rooms, every mark for a penguin is on something, unless it swims or is up a ladder", () => {
   const off = (Object.keys(ROOMS) as RoomName[]).flatMap((room) => {
-    const surface = surfaceOf(trianglesOf(`rooms/${room}`, `rooms/${room}`))
+    const surface = surfaceOf(trianglesOf(`rooms/${room}`))
     return readGlb(`rooms/${room}`).gltf.nodes.flatMap(({ name, translation: [x, y, z] = [0, 0, 0] }) => {
       const kind = name.match(/^([a-zA-Z]+)-\d+$/)?.[1]
       if (!kind || kind in GAMES || isMoving(kind) || ["aisle", "swim", "petRound", "ladder"].includes(kind)) return []

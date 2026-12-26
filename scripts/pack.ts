@@ -91,8 +91,14 @@ function pack(file: Buffer): Buffer {
     unpackedEnd += numbers.length
   }
 
-  for (const { attributes, indices, material } of gltf.meshes.flatMap(({ primitives }) => primitives)) {
-    const order = gltf.accessors[indices]!
+  /** Parts that are alike can share their numbers, so each one gets a copy to pack. */
+  const accessors: Accessor[] = []
+  const copied = (i: number) => accessors.push({ ...gltf.accessors[i]! }) - 1
+
+  for (const primitive of gltf.meshes.flatMap(({ primitives }) => primitives)) {
+    const { attributes, material } = primitive
+    primitive.indices = copied(primitive.indices)
+    const order = accessors[primitive.indices]!
     const triangles = Uint32Array.from(new (order.componentType === SHORT ? Uint16Array : Uint32Array)(bytesOf(order)))
     const isInOrder = SEE_THROUGH.has(gltf.materials[material]!.name)
     // Neighbours beside each other pack better. This gives each corner another number, in `triangles` too.
@@ -100,7 +106,8 @@ function pack(file: Buffer): Buffer {
     order.componentType = LONG
     put(order, new Uint8Array(triangles.buffer), "indices")
     for (const [name, i] of Object.entries(attributes)) {
-      const accessor = gltf.accessors[i]!
+      attributes[name] = copied(i)
+      const accessor = accessors[attributes[name]]!
       const values = new Float32Array(bytesOf(accessor))
       if (name === "NORMAL") {
         const directions = new Int8Array(4 * count)
@@ -121,6 +128,7 @@ function pack(file: Buffer): Buffer {
   }
   const text = JSON.stringify({
     ...gltf,
+    accessors,
     extensionsUsed: [PACKED],
     extensionsRequired: [PACKED],
     bufferViews,

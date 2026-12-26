@@ -10,6 +10,7 @@ import {
   HOOPS,
   MOPPING,
   leverAt,
+  LIMBO,
   type Pose,
   RACE,
   RALLY,
@@ -1548,6 +1549,16 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
       stance.rightOut = 0.95 + Math.sin(time * 1.8) * 0.3
       stance.turn = Math.sin(time * 1.2) * 0.25
     }
+  },
+  /** Under a bar that is lower in each round: leaning back farther, flippers out, with little steps. */
+  limbo(time, stance) {
+    const { starts, through, lasts, turns, pause } = LIMBO
+    const round = lasts * turns + pause
+    const t = (time % round) % lasts
+    const under = between(t, starts, starts + 0.6) - between(t, through - 0.35, through)
+    waddle(time * 1.8, stance)
+    stance.bow = -under * (0.66 + Math.floor(time / round) * 0.18)
+    stance.leftOut = stance.rightOut = 0.3 + under * 0.8 + Math.sin(time * 8) * 0.08
   },
   /** Looking round to all sides. */
   peek(time, stance) {

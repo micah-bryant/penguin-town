@@ -280,6 +280,33 @@ class Model:
         bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
         self._commit(part, color, **kw)
 
+    def painted(self, outline, patches, color, place, step=0.08, **kw):
+        """A surface with patterns, whose edges stay sharp: an outline (x, z), counter-clockwise from the front, and `patches` in it, each
+        an outline and its color, later ones on top. `place` gives the point for each (x, z), so that it can be curved."""
+        shapes = [[Vector(p) for p in shape] for shape in (outline, *(shape for shape, _ in patches))]
+        points, edges = [], []
+        for shape in shapes:
+            start = len(points)
+            points += shape
+            edges += [(start + i, start + (i + 1) % len(shape)) for i in range(len(shape))]
+        xs, zs = ([p[i] for p in shapes[0]] for i in (0, 1))
+        for i, j in itertools.product(range(math.ceil((max(xs) - min(xs)) / step)), range(math.ceil((max(zs) - min(zs)) / step))):
+            point = Vector((min(xs) + (i + 0.5) * step, min(zs) + (j + 0.5) * step))
+            if _is_within(point, shapes[0]):
+                points.append(point)
+        points, _, faces, *_ = delaunay_2d_cdt(points, edges, [], 0, 1e-5)
+        part = bmesh.new()
+        corners = [part.verts.new(place(*p)) for p in points]
+        shades = []
+        for face in faces:
+            middle = sum((points[i] for i in face), Vector((0, 0))) / 3
+            if _is_within(middle, shapes[0]):
+                part.faces.new([corners[i] for i in face])
+                shades.append(next((shade for shape, (_, shade) in zip(shapes[:0:-1], patches[::-1]) if _is_within(middle, shape)), color))
+        bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
+        part.faces.index_update()
+        self._commit(part, lambda face: shades[face.index], **kw)
+
     def flakes(self, faces, **kw):
         """Many loose flat faces at once, such as leaves: each its corners, counter-clockwise as seen from outside, and its color."""
         part = bmesh.new()

@@ -46,7 +46,7 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   race: { calls: 0.1, both: { seconds: RACE.lasts, ahead: TURNS.race, alone: "pedal", waits: FOR_A_WHILE } },
   // The boiler, with one at the coal and one at the gauge and the valve: see boilerRoom.ts.
   stoke: AT_THE_BOILER,
-  decorate: AT_THE_BOILER,
+  peek: AT_THE_BOILER,
   // A snowball fight, for which somebody may have to come up a mountain.
   throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },
   // A game at an arcade machine, which goes on alone too, and whoever cheers at it.
@@ -55,6 +55,11 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   volley: { calls: 1 },
   // A story, for which some gather on the floor: see story.ts.
   tell: { calls: 0.15 },
+  // At a sandcastle, one with a spade and one who pats it into shape.
+  dig: { calls: 0.3, both: { seconds: 26, ahead: 0, alone: "dig", waits: FOR_A_WHILE } },
+  decorate: { calls: 0.3, both: { seconds: 26, ahead: 0, alone: "decorate", waits: FOR_A_WHILE } },
+  // One of those who go under the bar: see Limbo.
+  limbo: { calls: 0.3 },
   // The boat, which leaves with somebody at the wheel and somebody on the tube: see Crew.
   steer: { calls: 1 },
   tow: { calls: 1 },

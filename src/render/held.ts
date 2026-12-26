@@ -602,7 +602,8 @@ const HELD: Partial<
     bits.add("ball", color, 0.36, 0, 0.3, 0.3 * heap, 0.2 * heap, 0.3 * heap)
     bits.add("ball", 0x55463e, 0.02, 0, 0.42, 0.24, 0.012, 0.2)
   },
-  wash(bits, time) {
+  wash(bits, time, _, wax) {
+    if (wax !== undefined) return bits.add("box", wax, Math.sin(time * 4.5) * 0.12, 0.33, 0.36, 0.1, 0.05, 0.07)
     spray(bits, time, FOAM, 0, 0.27, 0.47, 0.07, 0.28)
     spray(bits, time * 0.7 + 0.3, DROP, 0, 0.26, 0.47, 0.04, 0.4)
   },

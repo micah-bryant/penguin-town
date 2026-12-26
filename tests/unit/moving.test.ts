@@ -227,3 +227,21 @@ test("the windows of the Underground Pool look into the sea, where a crab and a 
   expect(pictures[0]).toMatchObject({ who: "crab", isEmpty: false }) // for those who see only the first picture
   expect(Math.abs(pictures[0]!.x)).toBeLessThan(0.1)
 })
+
+test("in both tanks of the Surf Shop's juice machine, slices and ice go round and bubbles rise, and nothing leaves them", async () => {
+  const { marks, piecesAt } = await movingIn("surfShop", "juicer")
+  expect(marks).toHaveLength(2)
+  const seen = [0, 0.1].map(piecesAt) as [Piece[], Piece[]]
+  expect(seen[0].length).toBeGreaterThanOrEqual(2 * 6)
+  // Little by little, and most of them all the time.
+  const steps = seen[0].map(({ at }, i) => at.distanceTo(seen[1][i]!.at))
+  expect(steps.filter((step) => step > 0.004).length).toBeGreaterThan(seen[0].length * 0.8)
+  for (const { at, size } of during(20).flatMap(piecesAt)) {
+    const [{ x, y, z, size: scale }] = marks.toSorted((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x)) as [
+      (typeof marks)[number],
+    ]
+    expect(Math.hypot(at.x - x, at.z - z) + size.x / 2).toBeLessThan(0.08 * scale)
+    expect(at.y).toBeGreaterThan(y)
+    expect(at.y).toBeLessThan(y + 0.13 * scale)
+  }
+})

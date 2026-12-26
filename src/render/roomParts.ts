@@ -3,6 +3,7 @@ import { type Cast, currentStep, type Walker } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
+import { BAR, HEIGHTS } from "../sim/limbo"
 import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
@@ -13,14 +14,16 @@ import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
 import { boilerParts } from "./boilerRoom"
 import { launchPad, moveBeacon } from "./beacon"
+import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
 import { tileColor } from "./moving"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room and the pets that live there, the match in the Dance Lounge, and the newspapers of the Book Room. */
-type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents">>
+/** Those in a room and the pets that live there, the match in the Dance Lounge, the newspapers of the Book Room, and the limbo in the
+ * Surf Shop. */
+type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents" | "limbo">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 export const ENLARGED = 1.55
@@ -1060,6 +1063,12 @@ const PARTS: Partial<
     boilerParts(bits, time, all)
   },
   beacon: (bits, time, { all }) => launchPad(bits, time, all),
+  surfShop(bits, _, { limbo }) {
+    const { up, roll } = limbo?.bar ?? { up: HEIGHTS[0], roll: 0 }
+    bits.add("box", 0xe0564a, BAR.x, up, BAR.z, 0.035, 0.035, 0.76, 0, 0, roll)
+    for (const side of [-0.2, 0, 0.2])
+      bits.add("box", 0xffffff, BAR.x, up, BAR.z + side, 0.037, 0.037, 0.07, 0, 0, roll)
+  },
   sportShop(bits, time, { all }) {
     fittingRooms(bits, time, all)
     basketball(bits, time, all)
@@ -1082,6 +1091,7 @@ export function addRoomParts(
 
 const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: Inside) => void>> = {
   beacon: (pieces, time, { all }) => moveBeacon(pieces, time, all),
+  surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
 }
 
 /** Moves the pieces of a room's model that `m.piece` made. */

@@ -92,6 +92,7 @@ export type Pose =
   | "reach"
   | "type"
   | "tell"
+  | "limbo"
   | "steer"
   | "stoke"
   | "mop"
@@ -118,6 +119,37 @@ export const CAN = { pushes: [1.2, 2.3], bumps: 3.6, drops: 4.1, taken: 5.2, thr
 
 /** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
 export const DUEL = { round: 6, rounds: 5 }
+
+/** A surfing lesson, in seconds: when those who have listened paddle, jump up, ride, start to wobble, when one of them falls off,
+ * lies in the sand, gets up and shakes that off, climbs back on and is there, and when the next lesson begins. */
+export const SURFING = {
+  paddles: 5,
+  jumps: 11,
+  rides: 11.7,
+  wobbles: 15,
+  falls: 18.5,
+  lies: 19.1,
+  shakes: 21.6,
+  climbs: 23.4,
+  back: 24,
+  ends: 25.5,
+}
+/** Limbo, in seconds: when whoever's turn it is stands before the bar, is through, and is back in line on the other side, and
+ * how long a turn lasts. After three `turns` there is a `pause`, in which the bar goes lower, and after four `rounds` it goes
+ * up again. Whoever knocks it down `hits` it, bends down for it, and `lifts` it back up before it gets in line. */
+export const LIMBO = {
+  starts: 0.8,
+  through: 3.3,
+  back: 4.1,
+  lasts: 4.5,
+  turns: 3,
+  pause: 1.8,
+  rounds: 4,
+  hits: 2.2,
+  bends: 2.8,
+  lifts: 3.6,
+  lifted: 4.6,
+}
 
 /** Making a coffee, in seconds: when the barista has turned to the machine, when coffee runs into the cup and no longer does,
  * when the barista is back at the counter, when the cup stands there, and when the next one can be made. */

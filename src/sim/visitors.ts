@@ -10,6 +10,7 @@ import { changeClothes, putOnGifts } from "./fittingRooms"
 import { findPapers, IN_DRAWER, mindBoiler } from "./boilerRoom"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
+import { Limbo } from "./limbo"
 import { goFishing } from "./fishing"
 import { fly, openBeacon } from "./beacon"
 import { playFourInARow } from "./fourInARow"
@@ -21,6 +22,8 @@ import { bringing, fetching, hasGoodPage, Press } from "./press"
 import { attend } from "./salon"
 import { show } from "./show"
 import { openBook, tellStory } from "./story"
+import { surf } from "./surfing"
+import { sway } from "./hammocks"
 import { isSamePlace, type Floor, nearest, overMat, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -148,6 +151,8 @@ export class Visitors extends Cast {
   readonly #ahead = new Map<Walker, Walker>()
   /** The newspapers of the Book Room. */
   readonly press: Press | undefined
+  /** The bar in the Surf Shop that penguins go under. */
+  readonly limbo: Limbo | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert, in a lesson or at a boiler of which it is known how long they last. */
@@ -164,6 +169,7 @@ export class Visitors extends Cast {
     if (room.sellsPets) this.#petShop = new PetShop(plan)
     if (room.hasMatches) this.lounge = new Lounge()
     if (plan.paperBin) this.press = new Press()
+    if (plan.spots.some(({ activity }) => activity === "limbo")) this.limbo = new Limbo()
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, home.bounces ?? (first + i) % PET_COLORS, home))
@@ -201,7 +207,7 @@ export class Visitors extends Cast {
     }
     const starts = this.#room.visits.flatMap((visit) =>
       visit.flatMap((activity, k) => {
-        const spot = this.#freeSpot(activity)
+        const spot = this.#freeSpot(activity, undefined, visit[k + 1])
         return spot ? [{ spot, todo: visit.slice(k + 1) }] : []
       }),
     )
@@ -248,6 +254,9 @@ export class Visitors extends Cast {
     fly(spots)
     this.lounge?.advance(clock, spots)
     this.#tellStory()
+    surf(clock, spots, this.#knowsWhen)
+    this.limbo?.advance(clock, spots)
+    sway(spots)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -341,7 +350,7 @@ export class Visitors extends Cast {
     let spot = hasOrdered || bought ? undefined : this.#company(last)
     while (todo.length > 0 && !spot) {
       const activity = todo.shift()!
-      spot = this.#freeSpot(activity, last)
+      spot = this.#freeSpot(activity, last, todo[0])
       // With no free place to stay a while, it takes that home at once.
       if (!spot && hasOrdered && activityEntry(activity).takesHome) bought = activityEntry(activity).gear
       if (!spot && isOrder(activity)) todo.length = 0 // too long a queue, and nothing to eat without
@@ -372,7 +381,7 @@ export class Visitors extends Cast {
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false, paper?: Gear): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, forTwo, lap, hops, bubble, wears, gear = paper } = activityEntry(activity)
+    const { pose, seconds, inTime, forTwo, lap, hops, bubble, wears, color, gear = paper } = activityEntry(activity)
     const other = this.#opposite.get(spot)
     const stay: Stay = {
       pose: forTwo && !other ? MEETINGS[pose]!.both!.alone : pose,
@@ -382,7 +391,7 @@ export class Visitors extends Cast {
       offset: inTime ? 0 : undefined,
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
-      color: activity === "smoothie" ? pick(FLAVORS) : undefined,
+      color: activity === "smoothie" ? pick(FLAVORS) : color,
       takes: activity === "rummage" ? { ...ahead(spot, heading, IN_DRAWER.ahead), y: y + IN_DRAWER.up } : undefined,
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
@@ -636,16 +645,16 @@ export class Visitors extends Cast {
     }
   }
 
-  #freeSpot(activity: Activity, not?: Spot): Spot | undefined {
+  #freeSpot(activity: Activity, not?: Spot, next?: Activity): Spot | undefined {
     const taken = new Set(this.#spots.values())
     const free = this.#plan.spots.filter(
       (spot) => spot.activity === activity && !isAgain(spot, not) && !taken.has(spot),
     )
     if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
-    if (activity === "buyLunch") {
-      // It is only sold to as many as have a seat to eat it on.
-      const buyers = [...taken].filter((spot) => spot.activity === "buyLunch")
-      const seats = this.#plan.spots.filter((spot) => spot.activity === "lunch" && !taken.has(spot))
+    if (isOrder(activity) && (next === "drink" || next === "lunch")) {
+      // It is only sold to as many as have a seat for it.
+      const buyers = [...taken].filter((spot) => spot.activity === activity)
+      const seats = this.#plan.spots.filter((spot) => spot.activity === next && !taken.has(spot))
       if (seats.length <= buyers.length) return undefined
     }
     const isAccompanied = free.filter((spot) => this.#opposite.has(spot) && this.#at(this.#opposite.get(spot)!))

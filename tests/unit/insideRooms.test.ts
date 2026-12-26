@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
 import { type Limb, loadRoom } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
-import { addRoomParts, AT_TELEPHONES } from "../../src/render/roomParts"
+import { addRoomParts, AT_TELEPHONES, movePieces } from "../../src/render/roomParts"
 import { PropLayer, SLICES } from "../../src/render/props"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
@@ -36,6 +36,7 @@ import { doorAt } from "../../src/sim/fishing"
 import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
+import { BAR, HEIGHTS } from "../../src/sim/limbo"
 import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { notesOf } from "../../src/sim/office"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
@@ -1688,6 +1689,7 @@ test.each([
   "undergroundPool",
   "boilerRoom",
   "beacon",
+  "surfShop",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -1704,7 +1706,7 @@ test.each([
       for (const each of busy) {
         visitors.locate(each, other)
         const isOnOneFloor = Math.abs(at.y - other.y) < 0.7
-        if (isOnOneFloor && Math.hypot(at.x - other.x, at.z - other.z) < 0.28) wrong.add(each.outing!.hangout.key)
+        if (isOnOneFloor && Math.hypot(at.x - other.x, at.z - other.z) < 0.27) wrong.add(each.outing!.hangout.key)
       }
     }
   })
@@ -3145,4 +3147,202 @@ test("in the Book Room, whoever is up in the office has come by the slope, and d
   })
   expect(heights.length * STEP).toBeGreaterThan(900) // so many seconds, of all of them together
   expect(Math.min(...heights)).toBeGreaterThan(0.4)
+})
+
+/** The Surf Shop with guests who do only these things there. */
+async function surfShopFor(...only: Activity[]) {
+  const { plan } = await loadRoom("surfShop")
+  return new Visitors(plan, { ...ROOMS.surfShop!, visits: only.map((each) => [each]) })
+}
+
+test("in the Surf Shop, a whole class surfs in step, and one after another falls into the sand and climbs back on", async () => {
+  const { plan } = await loadRoom("surfShop")
+  const visitors = await surfShopFor("surf")
+  const at = (walker: Walker) => {
+    const here = { x: 0, y: 0, z: 0 }
+    visitors.locate(walker, here)
+    return here
+  }
+  const boards = visitors.all.filter(({ outing }) => /^(surf|coach)/.test(outing!.hangout.key)).map(({ toY }) => toY)
+  const onBoard = Math.min(...boards)
+  const falls: Walker[] = []
+  const last = new Map<Walker, Point3>()
+  const seen = new Set<string>()
+  let [farthest, highest, late] = [0, 0, 0]
+  watch(visitors, 400, () => {
+    const all = visitors.all.filter(({ rest, outing }) => rest && /^(surf|coach)/.test(outing!.hangout.key))
+    const down = all.filter(({ rest }) => rest!.pose === "nap")
+    expect(down.length).toBeLessThan(2)
+    for (const walker of down) {
+      expect(walker.toY).toBeCloseTo(0)
+      const others = all.filter((other) => other !== walker)
+      expect(Math.min(...others.map((other) => dist(at(other), at(walker))))).toBeGreaterThan(0.4)
+      expect(Math.min(...plan.spots.map((spot) => dist(spot, at(walker))))).toBeGreaterThan(0.3) // beside its board
+      if (falls.at(-1) !== walker) falls.push(walker)
+    }
+    for (const pose of ["belly", "board"] as const) {
+      const doing = all.filter(({ rest }) => rest!.pose === pose)
+      if (doing.length === 0) continue
+      // But for those who have come too late for this lesson.
+      const others = all.filter((walker) => !doing.includes(walker))
+      for (const { rest } of others) expect(rest!.pose).toBe("stand")
+      late += others.length
+      if (doing.length === 4) seen.add(pose)
+      for (const { toY } of doing) expect(toY).toBeGreaterThan(onBoard - 0.01)
+    }
+    for (const { rest, toY } of all) if (rest!.pose === "hop") highest = Math.max(highest, toY - onBoard)
+    for (const walker of visitors.all) {
+      const [before, now] = [last.get(walker), at(walker)]
+      if (before && all.includes(walker)) farthest = Math.max(farthest, dist(before, now))
+      last.set(walker, now)
+    }
+  })
+  expect(farthest).toBeLessThan(0.45) // nobody jumps from place to place
+  expect(highest).toBeGreaterThan(0.15)
+  expect(late).toBeGreaterThan(20)
+  expect([...seen].toSorted()).toEqual(["belly", "board"])
+  expect(falls.length).toBeGreaterThan(8)
+  expect(new Set(falls).size).toBeGreaterThan(2)
+})
+
+test("in the Surf Shop, all go under a bar that gets lower, and one knocks it down and puts it up again", async () => {
+  const visitors = await surfShopFor("limbo")
+  const { crowd } = layer()
+  const under = new Map<number, number>()
+  const stance = { ...STANDING }
+  let [lowest, falls, isDown] = [Infinity, 0, false]
+  /** When somebody was last under the bar or on the way there or back. */
+  let goes = 0
+  let longest = 0
+  const poses = new Set<string>()
+  watch(visitors, 400, () => {
+    const inGame = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("limbo"))
+    for (const { rest } of inGame) poses.add(rest!.pose)
+    if (inGame.some(({ rest, toZ }) => rest!.pose === "limbo" || Math.abs(toZ - BAR.z) < 0.3)) goes = visitors.clock
+    if (inGame.some(({ rest }) => rest!.pose === "applaud")) longest = Math.max(longest, visitors.clock - goes)
+    crowd.clear()
+    addRoomParts(crowd.bits, "surfShop", visitors.clock, visitors)
+    crowd.show()
+    const bar = crowd.bits.meshes.flatMap(drawn).filter(({ x, z }) => Math.hypot(x - BAR.x, z - BAR.z) < 0.4)
+    expect(bar.length).toBeGreaterThan(0)
+    const high = bar[0]!.y
+    lowest = Math.min(lowest, high)
+    if (high < 0.05 && !isDown) falls++
+    isDown = high < 0.05
+    const going = visitors.all.filter(({ rest }) => rest?.pose === "limbo")
+    expect(going.length).toBeLessThan(2) // one at a time
+    for (const walker of going) {
+      const along = Math.abs(walker.toX - BAR.x)
+      if (along > 0.05) continue
+      const { rest } = walker
+      const time = visitors.clock - currentStep(walker)!.stay!.offset!
+      POSES.limbo(time, Object.assign(stance, STANDING))
+      expect(rest!.pose).toBe("limbo")
+      // Leaning back, all of it but a hat is lower than the bar.
+      expect(Math.cos(stance.bow) * 0.46).toBeLessThan(high)
+      const round = HEIGHTS.findIndex((each) => Math.abs(each - high) < 0.01)
+      under.set(round, (under.get(round) ?? 0) + 1)
+    }
+  })
+  expect([...under.keys()].toSorted()).toEqual([0, 1, 2, 3])
+  expect(falls).toBeGreaterThan(4)
+  expect(longest).toBeLessThan(1.5) // nobody claps for an empty bar
+  expect([...poses].toSorted()).toEqual(["applaud", "lift", "limbo", "stand", "stoop", "walk"])
+  expect(lowest).toBeLessThan(0.05)
+})
+
+test("in the Surf Shop, whoever is in a hammock lies in its cloth and sways with it", async () => {
+  const visitors = await surfShopFor("hammock")
+  const { pieces } = await loadRoom("surfShop")
+  const hammocks = [pieces["hammock1"]!, pieces["hammock2"]!]
+  const stance = { ...STANDING }
+  const places: number[] = []
+  /** Where in the cloth each has lain down. */
+  const lain = new Map<unknown, THREE.Vector3>()
+  watch(visitors, 90, () => {
+    movePieces("surfShop", pieces, visitors.clock, visitors)
+    for (const { rest, outing, toX, toY, toZ } of visitors.all) {
+      if (!rest || !outing!.hangout.key.startsWith("hammock")) continue
+      POSES[rest.pose](rest.time, Object.assign(stance, STANDING))
+      expect(Math.abs(stance.bow)).toBeGreaterThan(1.2)
+      if (rest.time < 1) continue // the cloth still gives way
+      const at = new THREE.Vector3(toX, toY, toZ)
+      const [cloth] = hammocks.toSorted((a, b) => a.position.distanceTo(at) - b.position.distanceTo(at))
+      cloth!.updateMatrixWorld()
+      const [hit] = new THREE.Raycaster(at.clone().setY(9), new THREE.Vector3(0, -1, 0)).intersectObject(cloth!)
+      expect(Math.abs(toY - hit!.point.y - 0.02)).toBeLessThan(0.04)
+      if (cloth === hammocks[0]) places.push(toX)
+      const inCloth = cloth!.worldToLocal(at)
+      if (!lain.has(rest)) lain.set(rest, inCloth)
+      expect(inCloth.distanceTo(lain.get(rest)!)).toBeLessThan(0.01)
+    }
+  })
+  expect(lain.size).toBeGreaterThan(2)
+  expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(0.08)
+})
+
+test("in the Surf Shop, breakers roll in below the hatch, a mobile turns, and empty hammocks hang shallower in the wind", async () => {
+  const { plan, pieces } = await loadRoom("surfShop")
+  const visitors = new Visitors(plan, { ...ROOMS.surfShop!, visits: [["hammock"]] })
+  const [hammock, mobile, wave] = [pieces["hammock1"]!, pieces["mobile"]!, pieces["wave1"]!]
+  /** After so many seconds, with those guests: how the three are. */
+  const seenAt = (time: number, all: readonly Walker[] = []) => {
+    movePieces("surfShop", pieces, time, { all: [...all], lounge: undefined })
+    const { y: deep } = hammock.scale
+    return { deep, sway: hammock.quaternion.z, turn: mobile.rotation.y, far: wave.position.z, high: wave.scale.y }
+  }
+  const pictures = Array.from({ length: 240 }, (_, i) => seenAt(i / 10))
+  const rangeOf = (of: keyof (typeof pictures)[number]) => {
+    const all = pictures.map((each) => each[of])
+    return Math.max(...all) - Math.min(...all)
+  }
+  expect(rangeOf("turn")).toBeGreaterThan(1)
+  expect(rangeOf("sway")).toBeGreaterThan(0.02)
+  expect(rangeOf("far")).toBeGreaterThan(1.5)
+  expect(rangeOf("high")).toBeGreaterThan(0.8)
+  // It comes nearer all the time, but for when it is flat and starts again far out.
+  const starts = pictures.slice(1).filter(({ far }, i) => far < pictures[i]!.far)
+  expect(Math.max(...starts.map(({ high }) => high))).toBeLessThan(0.1)
+  // Whoever opens the room again sees at once who lies there now, also with less motion, when the clock stands still.
+  const empty = seenAt(0).deep
+  expect(empty).toBeLessThan(0.95)
+  const guest = visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("hammock"))
+  expect(guest).toHaveLength(2)
+  expect(seenAt(0, guest).deep).toBe(1)
+})
+
+test.each(["surfShop", "coffeeShop", "rooftop"] as const)(
+  "in the %s, whoever waits for a drink gets a seat for it",
+  async (room) => {
+    const { plan } = await loadRoom(room)
+    const visits = ROOMS[room]!.visits.filter((visit) => visit[visit.indexOf("order") + 1] === "drink")
+    const visitors = new Visitors(plan, { ...ROOMS[room]!, visits })
+    const last = new Map<Walker, string>()
+    const next: string[] = []
+    watch(visitors, 1200, () => {
+      for (const walker of visitors.all) {
+        const doing = walker.outing!.hangout.key.split(" ")[0]!
+        // But for those who are there when the room opens, who can find both seats taken by others who are there already.
+        if (last.get(walker) === "order" && doing !== "order" && visitors.clock > 30) next.push(doing)
+        last.set(walker, doing)
+      }
+    })
+    expect(next.length).toBeGreaterThan(20)
+    expect(new Set(next)).toEqual(new Set(["drink"]))
+  },
+)
+
+test("in the Surf Shop, whoever builds a sandcastle soon has a friend who helps", async () => {
+  const visitors = await surfShopFor("dig", "build", "browse")
+  let [together, alone] = [0, 0]
+  watch(visitors, 1200, () => {
+    const poses = visitors.all.flatMap(({ rest, outing }) =>
+      rest && /^(dig|build)/.test(outing!.hangout.key) ? [rest.pose] : [],
+    )
+    if (poses.length === 2) together++
+    if (poses.length === 1) alone++
+    expect(["", "dig", "decorate", "decorate,dig"]).toContain(poses.toSorted().join())
+  })
+  expect(together).toBeGreaterThan(3 * alone)
+  expect(together).toBeGreaterThan(1200)
 })

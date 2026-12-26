@@ -1,6 +1,6 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { DRESSING, FLIGHT, HOOPS, LID, MOPPING, type Pose, RACE, RUMMAGE, STOKING, SWITCH } from "./pose"
+import { DRESSING, FLIGHT, HOOPS, LID, MOPPING, type Pose, RACE, RUMMAGE, STOKING, SURFING, SWITCH } from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -20,6 +20,8 @@ interface ActivityEntry {
   lap?: true
   /** It hops into its seat and out again, over the side of that. */
   hops?: true
+  /** The color of what it has or stirs up. */
+  color?: number
   /** What it has on all the time. */
   wears?: Costume
   /** What it has with it, which it already carries on the way there. */
@@ -27,6 +29,8 @@ interface ActivityEntry {
   /** Whether it goes home with that. */
   takesHome?: true
 }
+
+const SAND = 0xd9b468
 
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
 const ACTIVITIES = {
@@ -61,6 +65,7 @@ const ACTIVITIES = {
   watch: { seconds: 35, pose: "sit", bubble: "👏", between: "clap" },
   lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
   sleep: { seconds: 30, pose: "doze", bubble: "💤" },
+  hammock: { seconds: 32, pose: "nap", bubble: "💤", hops: true },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
   /** A ball for a pet on the play floor, which brings it back: see ball.ts. */
   fetch: { seconds: 20, pose: "stand", bubble: "🎾", gear: "ball", takesHome: true },
@@ -108,7 +113,7 @@ const ACTIVITIES = {
   },
   gauge: {
     seconds: STOKING.rounds * STOKING.round,
-    pose: "decorate",
+    pose: "peek",
     bubble: "🌡️",
     forTwo: "beside",
     other: "stoke",
@@ -127,12 +132,20 @@ const ACTIVITIES = {
   fly: { seconds: FLIGHT.lasts, pose: "stand", bubble: "🚀" },
   /** Turning its great light off for a while. */
   switch: { seconds: SWITCH.lasts, pose: "switch", bubble: "💡" },
+  /** A surfing lesson on the sand: see surfing.ts. */
+  surf: { seconds: SURFING.ends, pose: "stand", bubble: "🌊", inTime: true, color: SAND },
+  /** Under a bar that goes lower and lower: see limbo.ts. */
+  limbo: { seconds: 60, pose: "limbo", bubble: "🎶", forTwo: "beside" },
+  dig: { seconds: 26, pose: "dig", bubble: "🏰", forTwo: "beside", other: "build", color: SAND },
+  build: { seconds: 26, pose: "decorate", forTwo: "beside", other: "dig" },
+  wax: { seconds: 14, pose: "wash", bubble: "✨", color: 0xf07ab8 },
   /** These belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "stand", inTime: true },
   snowman: { seconds: Infinity, pose: "stand", inTime: true, wears: "snowman" },
   guard: { seconds: Infinity, pose: "sit" },
   teach: { seconds: Infinity, pose: "lecture" },
+  coach: { seconds: Infinity, pose: "lecture", inTime: true },
   model: { seconds: Infinity, pose: "stand", inTime: true },
   style: { seconds: Infinity, pose: "stand" },
   shampoo: { seconds: Infinity, pose: "stand" },
@@ -248,11 +261,16 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   surfShop: {
-    headcount: [5, 9],
+    headcount: [6, 10],
     order: "🥤",
     visits: [
-      ["order", "drink"],
-      ["browse", "chat", "sleep"],
+      ["surf", "order", "drink"],
+      ["surf", "hammock"],
+      ["limbo", "order", "drink"],
+      ["browse", "chat", "limbo"],
+      ["wax", "surf"],
+      ["dig", "limbo"],
+      ["browse", "build", "hammock"],
     ],
   },
   giftShop: {
