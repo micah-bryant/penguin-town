@@ -287,5 +287,6 @@ test("the Night Club's floor changes color with the music", async ({ page }) => 
       if (Math.max(...color) > 230 && Math.max(...color) - Math.min(...color) > 150) seen[i]!.add(color.join())
     return seen.filter(({ size }) => size > 2).length
   }
-  await expect.poll(changing, { timeout: 50_000 }).toBeGreaterThan(15)
+  // It ends as soon as that is seen, but without a graphics card each look can take ten seconds, and it takes several.
+  await expect.poll(changing, { timeout: 150_000 }).toBeGreaterThan(15)
 })

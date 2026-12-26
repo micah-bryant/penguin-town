@@ -4,7 +4,7 @@ import { RIDE_SECONDS } from "../../src/sim/boat"
 import { currentStep, type Walker } from "../../src/sim/cast"
 import { PLAY_SPOTS, TOUR_STOPS } from "../../src/sim/layout"
 import { hangoutsAt } from "../../src/sim/outdoors"
-import { TOUR } from "../../src/sim/tour"
+import { Tour, TOUR } from "../../src/sim/tour"
 import { heightAt, isOpen, TOWN, wayTo } from "../../src/sim/town"
 import { Walkers } from "../../src/sim/walkers"
 import { seedChance } from "./luck"
@@ -70,6 +70,31 @@ test("a guide leads some guests along all of it in a line, and then all of them 
   expect(highest).toBe(0)
   expect(left).toBe(0) // nobody waits by the booth meanwhile
   expect(line.some(isOnTour)).toBe(false)
+})
+
+const standing = (z: number) => ({ fromX: 0, fromZ: z, toX: 0, toZ: z, progress: 0, walked: 0, heading: 0 })
+
+test("behind somebody slower the guide waits a while and goes on, and doesn't do both by turns all the time", () => {
+  const tiles = Array.from({ length: 60 }, (_, z) => ({ x: 0, y: 0, z }))
+  const slow = standing(3)
+  const line = ["guide", "guest", "guest", "guest"].map((tour, i) =>
+    Object.assign(standing(-i), {
+      outing: { step: 0, hangout: { steps: [{ stay: { tour } }] } },
+      rest: { pose: "stand", time: TOUR.waits, seconds: 60 },
+    }),
+  )
+  const all = [...line, slow] as unknown as Walker[]
+  const tour = new Tour({ tiles, stops: new Map() })
+  const poses: string[] = []
+  for (let time = 0; time < 30; time += 1 / 60) {
+    slow.fromZ = slow.toZ += TOUR.speed / 120
+    tour.advance(1 / 60, all)
+    poses.push(all[0]!.rest!.pose)
+  }
+  const changes = poses.filter((pose, i) => i > 0 && pose !== poses[i - 1]).length
+  expect(changes).toBeGreaterThan(2)
+  expect(changes).toBeLessThan(40)
+  expect(slow.toZ - all[0]!.toZ).toBeGreaterThan(TOUR.room - 0.05)
 })
 
 test("nobody is busy for long right where others come in", () => {

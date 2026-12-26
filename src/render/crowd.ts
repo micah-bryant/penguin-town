@@ -65,6 +65,8 @@ const IN_BOTH_FLIPPERS = new Set<Gear>([
   "newspaper",
   "page",
 ])
+/** And in its left one. */
+const IN_LEFT_FLIPPER = new Set<Gear>(["mug", "ball", "brush"])
 const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
 const NOTE_IN_FLIPPERS = { ahead: 0.27, up: 0.21 }
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
@@ -136,6 +138,8 @@ export class CrowdLayer {
   readonly #where: Place = { x: 0, y: 0, z: 0, heading: 0 }
   /** Where the body of one that wears something is drawn, filled in the same way. */
   readonly #body: Place = { x: 0, y: 0, z: 0, heading: 0, tilt: new THREE.Quaternion() }
+  /** The same for everybody's head, for hats, glasses and receivers, by its number. */
+  readonly heads: Place[] = []
   /** The way the surface under a penguin faces, and how it leans to stand square on it, filled in the same way. */
   readonly #normal = new THREE.Vector3()
   readonly #tilt = new THREE.Quaternion()
@@ -191,6 +195,8 @@ export class CrowdLayer {
       cast.locate(walker, where)
       where.heading = heading
       where.tilt = leaning(walker, this.#normal, this.#tilt)
+      where.toward =
+        stay && stay.company && LOOKS_AT_COMPANY.has(rest!.pose) ? towardCompany(cast, walker, stay) : undefined
       const isMoving = toX !== fromX || toZ !== fromZ || fromY !== toY
       const pose = rest?.pose ?? (isMoving ? (step?.gait ?? "walk") : "stand")
       if (stay?.aboard) carry?.(where, stay.aboard)
@@ -218,10 +224,13 @@ export class CrowdLayer {
       const held = heldAs(pose, step)
       const isSnowman = wears === "snowman" // which is never Santa
       this.#penguins.place(i, where, held, time, seconds, isSeen, isFar?.(where), isSnowman)
-      if (pose !== "read" || step?.gear !== "newspaper") addHeld(this.bits, pose, time, where, stay?.color, cast.water)
+      const head = (this.heads[i] ??= { x: 0, y: 0, z: 0, heading: 0, tilt: new THREE.Quaternion() })
+      if (isSeen) this.#penguins.bodyAt(head, true)
+      if (pose !== "read" || step?.gear !== "newspaper")
+        addHeld(this.bits, pose, time, where, stay?.color, cast.water, isSeen ? head : where)
       if (wears && isSeen && (isSnowman || !this.#penguins.isSanta(i))) {
         this.#penguins.bodyAt(this.#body)
-        addCostume(this.bits, this.#body, wears)
+        addCostume(this.bits, this.#body, head, wears)
       }
       if (stay?.discs) addDiscs(this.bits, where, stay.discs, stay.color!)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
@@ -284,13 +293,13 @@ export class CrowdLayer {
     cups: (_, time, { stay }) => addCups(this.bits, this.#where, time, stay!.cups!),
     parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
     papers: (_, time, { stay }) => {
-      const at = this.#passed(NEWS_IN_FLIPPERS, time, stay, reaching(stay))
+      const at = this.#passed(NEWS_IN_FLIPPERS, time, stay, reachSpan(stay))
       // The way round they lie in the bin and on the news desk, which face it.
       if (at) addNewspapers(this.bits.from(at), { ahead: 0, up: 0, turn: Math.PI }, PRINTS.stack)
     },
     newspaper: (pose) => addNewspaper(this.bits, this.#where, NEWS_IN_FLIPPERS, pose === "read"),
     page: (_, time, { stay }) => {
-      const at = this.#passed(PAGE_IN_FLIPPERS, time, stay, reaching(stay))
+      const at = this.#passed(PAGE_IN_FLIPPERS, time, stay, reachSpan(stay))
       if (at) addTypedPage(this.bits, at)
     },
     balloon: () => addBalloon(this.bits, this.#where, this.#clock),
@@ -299,8 +308,8 @@ export class CrowdLayer {
       if (pose === "throw") addBall(this.bits, this.#where, ballAt(time, stay!.aim!))
       if (pose === "walk" || pose === "stand") addBall(this.bits, this.#where, BALL_IN_FLIPPER)
     },
-    brush: (pose, time, { stay, y }) =>
-      addBrush(this.bits, this.#where, pose === "pet" ? time : undefined, stay && stay.pet![0]!.y - y),
+    brush: (pose, time, step) =>
+      addBrush(this.bits, this.#where, pose === "pet" ? time : undefined, heldAs(pose, step) === "groom"),
     catch: (_, time, { stay }) => addCatch(this.bits, this.#where, time, stay!.color!),
     // From the desk where it was written into its flippers, or out of them onto another one, where it is one of many.
     note: (_, time, { stay }) => {
@@ -352,16 +361,27 @@ export class CrowdLayer {
 }
 
 /** From when to when something is on its way while somebody reaches out for it, or to put it down. */
-const reaching = (stay: Stay | undefined) =>
-  (stay?.takes ? [REACH.there, REACH.ends] : [0, REACH.there]) as [number, number]
+const reachSpan = (stay: Stay | undefined): [number, number] =>
+  stay?.takes ? [REACH.there, REACH.ends] : [0, REACH.there]
 
 /** How a penguin holds itself in a pose with what it has with it at a step. */
 function heldAs(pose: Pose, step: Step | undefined): Pose {
   if (!step?.gear) return pose
   if (step.gear === "brush" && pose === "pet") return step.stay!.pet![0]!.y - step.y > HIGH_UP ? "groom" : pose
   if (step.gear === "catch" && pose === "walk") return "lead"
+  if (IN_LEFT_FLIPPER.has(step.gear)) return pose === "walk" ? "bring" : pose === "stand" ? "keep" : pose
   if (!IN_BOTH_FLIPPERS.has(step.gear)) return pose
   return pose === "walk" ? "carry" : pose === "stand" ? "hold" : pose
+}
+
+/** What two do who look at each other meanwhile. */
+const LOOKS_AT_COMPANY = new Set<Pose>(["chat", "fit", "share", "dress", "duel", "talk"])
+
+/** The direction to whoever somebody does something with, once that one is there. */
+function towardCompany({ all }: Cast, { toX, toZ }: Walker, { company }: Stay) {
+  for (const { outing, rest, toX: x, toZ: z } of all)
+    if (rest && outing?.hangout.key === company![0]) return Math.atan2(x - toX, z - toZ)
+  return undefined
 }
 
 /** The other one of a pair, if it is there too. */
