@@ -24,6 +24,12 @@ export async function arrivedIn(page: Page, name: string) {
   await expect(room(page, name).getByRole("status")).toBeHidden()
 }
 
+/**
+ * From now on things move, though the page was opened with less motion. Table games look at that each time, while the
+ * room behind them, which is slow to draw without a graphics chip, stays the still picture it was opened as.
+ */
+export const allowMotion = (page: Page) => page.emulateMedia({ reducedMotion: "no-preference" })
+
 /** The smallest a button may be for a finger: 44 pixels, but positions on the page aren't exact. */
 export const FINGER = 43.9
 

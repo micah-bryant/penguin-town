@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Full check, to run inside the container: the quick steps side by side, then browser tests on that build.
-# With --quick it stops before the browser tests, which GitHub runs on several machines at once.
+# With --fast it leaves out all tests, which GitHub runs on other machines.
 set -uo pipefail
-quick=false
-if [ "${1:-}" = --quick ]; then
-  quick=true
+steps="lint format:check typecheck:python build" # build also checks the TypeScript types
+fast=false
+if [ "${1:-}" = --fast ]; then
+  fast=true
   shift
+else
+  steps+=" test"
 fi
-steps="lint format:check typecheck:python test build" # build also checks the TypeScript types
 logs=$(mktemp -d)
 for step in $steps; do
   (npm run --silent "$step" >"$logs/$step" 2>&1; echo $? >"$logs/$step.code") &
@@ -21,6 +23,6 @@ for step in $steps; do
   [ "$code" = 0 ] || failed=1
 done
 [ "$failed" = 0 ] || exit 1
-[ "$quick" = false ] || exit 0
+[ "$fast" = false ] || exit 0
 echo "== e2e"
 npx playwright test "$@" # on the build made above

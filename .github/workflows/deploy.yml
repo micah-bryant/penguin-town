@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      browser:
+        description: Browser tests. Without them, a run is a quicker answer for work in progress and never goes live.
+        type: choice
+        options: [all, none]
+        default: all
   # Every browser test, once a week, in case a change reached further than the picked tests saw.
   schedule:
     - cron: "0 9 * * 1"
@@ -12,18 +18,20 @@ on:
 permissions:
   contents: read
 
-# A newer change to the same branch replaces one still being checked. The weekly run has a queue of its own.
+# A newer change to the same branch replaces one still being checked. Runs that never go live have queues of their own, so
+# they don't stop a release.
 concurrency:
-  group: ${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
+  group: ${{ github.ref }}${{ github.event_name == 'schedule' && '-weekly' || inputs.browser == 'none' && '-quick' || '' }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  # What takes seconds comes first, so that nothing slow starts for a typo.
+  fast:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read # to find the last run that passed
+      actions: read # to find runs that passed
     outputs:
       tests: ${{ steps.pick.outputs.tests }}
     steps:
@@ -31,48 +39,68 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: scripts/python.sh
-      - run: scripts/box.sh --net npm ci
-      - run: scripts/box.sh scripts/check.sh --quick
+      # Before any package is installed, as this step has the token.
       - id: pick
         name: Pick the browser tests the change needs
         shell: bash # so the step fails if any command in a pipe does
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          BROWSER: ${{ inputs.browser }}
           PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
-        # Compared with what last passed on main, so a change in a run that failed or was cancelled is still tested;
-        # for a pull request, with what it would join. With nothing to compare with, every test runs.
+        # A push whose files have already passed everything needs none. Otherwise it is compared with what last passed on
+        # main, so a change in a run that failed or was cancelled is still tested; a pull request, with what it would
+        # join. With nothing to compare with, every test runs.
         run: |
+          tests=tests/e2e
+          base=
           case "$EVENT" in
             pull_request) base=$PULL_REQUEST_BASE ;;
-            push) base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --event push \
-                  --status success --limit 1 --json headSha --jq '.[0].headSha // empty') ;;
-            *) base= ;;
+            push)
+              if run=$(scripts/passedBefore.sh); then
+                echo "Run $run has passed every test on the same files"
+                tests=
+              else
+                base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --event push \
+                  --status success --limit 1 --json headSha --jq '.[0].headSha // empty') || base=
+              fi ;;
+            workflow_dispatch) [ "$BROWSER" != none ] || tests= ;;
           esac
           if [ -n "$base" ] && git fetch --quiet --depth 1 origin "$base"; then
             tests=$(git diff --name-only --no-renames -z "$base" HEAD | xargs -0 scripts/box.sh node scripts/pickTests.ts)
-          else
-            tests=tests/e2e
           fi
           echo "tests=${tests//$'\n'/ }" >> "$GITHUB_OUTPUT"
           echo "Browser tests: ${tests:-none}"
+      - run: scripts/python.sh
+      - run: scripts/box.sh --net npm ci
+      - run: scripts/box.sh scripts/check.sh --fast
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist
           retention-days: 1
 
-  # The browser tests take most of the time, so they are split over four machines, each testing the same build.
+  unit:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: scripts/box.sh --net npm ci
+      - run: scripts/box.sh npm test
+
+  # The browser tests take most of the time, so they are split over six machines, each testing the same build.
   e2e:
-    needs: check
-    if: needs.check.outputs.tests != ''
+    needs: fast
+    if: needs.fast.outputs.tests != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,10 +112,10 @@ jobs:
           path: dist
       - env:
           SHARD: ${{ matrix.shard }}
-          PICKED: ${{ needs.check.outputs.tests }}
+          PICKED: ${{ needs.fast.outputs.tests }}
         run: |
           read -ra tests <<<"$PICKED"
-          scripts/box.sh npx playwright test --shard="$SHARD/4" --pass-with-no-tests "${tests[@]}"
+          scripts/box.sh npx playwright test --shard="$SHARD/6" --pass-with-no-tests "${tests[@]}"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -96,11 +124,12 @@ jobs:
 
   # Separate job, so package code never runs with permission to publish.
   deploy:
-    needs: [check, e2e]
-    # Also when no browser test was needed, so e2e was skipped, but not once a newer change has replaced this one.
+    needs: [fast, unit, e2e]
+    # Also when a push needed no browser test, so e2e was skipped, but not once a newer change has replaced this one.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' &&
-      needs.check.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+      needs.fast.result == 'success' && needs.unit.result == 'success' &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && github.event_name == 'push'))
     runs-on: ubuntu-latest
     permissions:
       actions: read # to see that the upload is listed

@@ -66,7 +66,8 @@ const UNSEEN = [
   /^docs\//,
   /^\.gitignore$/,
   /^LICENSE$/,
-  /^scripts\/(python\.sh|phone\.ts)$/,
+  /^pyproject\.toml$/,
+  /^scripts\/(python\.sh|phone\.ts|pack\.ts)$/,
 ]
 
 /**
@@ -109,7 +110,8 @@ export function pickTests(changed: string[], read: (file: string) => string | un
     if (spec) tests.add(spec)
     else if (UNSEEN.some((pattern) => pattern.test(file))) continue
     // Models are found by a pattern in render/files.ts, not imported, and a room's model only shows inside it.
-    else if (file.startsWith("src/models/rooms/")) ROOM_TESTS.forEach((test) => tests.add(test))
+    // The same goes for a room's decorations at Christmas.
+    else if (/^src\/models\/(holiday\/)?rooms\//.test(file)) ROOM_TESTS.forEach((test) => tests.add(test))
     // Anything else that isn't the game's code: settings, the pages, the tests' helpers, other models, the styles.
     else if (!file.startsWith("src/") || !file.endsWith(".ts") || shared.has(file)) return undefined
     else {

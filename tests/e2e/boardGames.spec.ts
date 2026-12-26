@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expectInReach, goInside, MOON_COLOR, room, STAR_COLOR } from "./parts"
+import { allowMotion, expectInReach, goInside, MOON_COLOR, room, STAR_COLOR } from "./parts"
 
 // Chess and checkers, on the tables in the Coffee Shop.
 
@@ -54,18 +54,15 @@ test("New game puts down a piece that was picked up", async ({ page }) => {
   await expect(squareOf(page, "Chess", "c6")).toBeDisabled()
 })
 
-test.describe("with movement", () => {
-  test.use({ contextOptions: { reducedMotion: "no-preference" } })
-
-  test("a piece slides to its new square", async ({ page }) => {
-    await openBoard(page, "Chess")
-    await squareOf(page, "Chess", "e2").click()
-    const sliding = await squareOf(page, "Chess", "e4").evaluate((button: HTMLButtonElement) => {
-      button.click()
-      return button.firstElementChild!.getAnimations().length
-    })
-    expect(sliding).toBe(1)
+test("a piece slides to its new square", async ({ page }) => {
+  await openBoard(page, "Chess")
+  await allowMotion(page)
+  await squareOf(page, "Chess", "e2").click()
+  const sliding = await squareOf(page, "Chess", "e4").evaluate((button: HTMLButtonElement) => {
+    button.click()
+    return button.firstElementChild!.getAnimations().length
   })
+  expect(sliding).toBe(1)
 })
 
 test("in checkers, a capture is a choice, and a piece that has captured may go on or stop", async ({ page }) => {
