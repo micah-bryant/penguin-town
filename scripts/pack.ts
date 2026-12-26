@@ -9,8 +9,8 @@ import { MeshoptEncoder } from "meshoptimizer/encoder"
 const PACKED = "KHR_meshopt_compression"
 /** How often a whole number is halved to give those in a model: blender/compact.py rounds them to 1/4096 and so on. */
 const HALVINGS: Record<string, number> = { POSITION: 12, COLOR_0: 8 }
-/** Things shine through this, so its triangles stay in order. */
-const GLASS = "glass"
+/** Things shine through these, so their triangles stay in order. */
+const SEE_THROUGH = new Set(["glass", "lampglass"])
 const [BYTE, SHORT, LONG] = [5120, 5123, 5125] // glTF's names for whole numbers of 8 (with a sign), 16 and 32 bits
 /** How a kind of numbers is packed, and how many bytes belong to one triangle's corner. */
 const WAYS = {
@@ -94,7 +94,7 @@ function pack(file: Buffer): Buffer {
   for (const { attributes, indices, material } of gltf.meshes.flatMap(({ primitives }) => primitives)) {
     const order = gltf.accessors[indices]!
     const triangles = Uint32Array.from(new (order.componentType === SHORT ? Uint16Array : Uint32Array)(bytesOf(order)))
-    const isInOrder = gltf.materials[material]!.name === GLASS
+    const isInOrder = SEE_THROUGH.has(gltf.materials[material]!.name)
     // Neighbours beside each other pack better. This gives each corner another number, in `triangles` too.
     const [renumbered, count] = MeshoptEncoder.reorderMesh(triangles, !isInOrder, true)
     order.componentType = LONG

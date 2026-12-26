@@ -195,7 +195,8 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     const { triangles, materials, reachX } = describeModel(`rooms/${room}`)
     expect(reachX).toBeGreaterThan(3.9) // rooms are enlarged, so that penguins look small in them
     expect(triangles).toBeLessThanOrEqual(MOST_TRIANGLES[room] ?? 150_000)
-    for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
+    for (const material of materials)
+      expect(["body", "glow", "glass", "lamplight", "lampglass", "lampshine"]).toContain(material)
 
     const places = markedIn(room).filter((place) => !isOther(place)) // tested above, and in insideRooms and moving.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!

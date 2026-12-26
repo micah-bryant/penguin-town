@@ -4,7 +4,7 @@ import { BALL } from "../sim/ball"
 import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
 import { HANDS_OVER } from "../sim/office"
-import { between, type Pose, REACH } from "../sim/pose"
+import { FLIGHT, between, type Pose, REACH } from "../sim/pose"
 import { PRINTS } from "../sim/press"
 import type { Limb, Model } from "./assets"
 import {
@@ -18,6 +18,7 @@ import {
   addDrumsticks,
   addHeld,
   addJackhammer,
+  addJetpack,
   addNote,
   addNewspaper,
   addNewspapers,
@@ -312,6 +313,8 @@ export class CrowdLayer {
       const at = this.#passed(NOTE_IN_FLIPPERS, time, stay, [0, HANDS_OVER])
       if (at) addNote(this.bits, at)
     },
+    jetpack: (_, time) =>
+      addJetpack(this.bits, this.#where, true, time > FLIGHT.fires && time < FLIGHT.lands ? time : undefined),
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
     },

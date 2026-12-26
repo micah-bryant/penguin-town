@@ -36,6 +36,7 @@ export type Gear =
   | "papers"
   | "newspaper"
   | "page"
+  | "jetpack"
 
 /** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {

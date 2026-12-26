@@ -1016,6 +1016,26 @@ export function addDrumsticks(bits: Bits, drummer: Place, time: number) {
     bits.add("stick", 0xd9b98a, side, up, ahead, 0.014, 0.19, 0.014, 1.25)
 }
 
+/** Adds a jet pack: two tanks of steel with golden caps, on the back of whoever is there, or of nobody. With a belt it is worn, and
+ * with a time flames come out below. */
+export function addJetpack(bits: Bits, place: Place, isWorn = false, time?: number) {
+  bits.from(place)
+  bits.add("box", 0x7a5230, 0, 0.26, -0.21, 0.09, 0.16, 0.1)
+  for (const side of [-0.095, 0.095]) {
+    bits.add("stick", 0x7f9bb0, side, 0.13, -0.28, 0.17, 0.27)
+    for (const up of [0.17, 0.34]) bits.add("stick", IRON, side, up, -0.28, 0.177, 0.03)
+    bits.add("ball", 0xf0c02e, side, 0.4, -0.28, 0.165, 0.2)
+    bits.add("cone", HOLE, side, 0.075, -0.28, 0.14, 0.12)
+    if (time === undefined) continue
+    const long = 0.28 + Math.sin(time * 31 + side * 40) * 0.06
+    bits.add("cone", FLAME, side, 0.09, -0.28, 0.13, long, 0.13, Math.PI)
+    bits.add("cone", GLOW, side, 0.09, -0.28, 0.08, long * 0.6, 0.08, Math.PI)
+  }
+  if (!isWorn) return
+  bits.add("stick", 0x7a5230, 0, 0.17, 0, 0.39, 0.03, 0.385)
+  bits.add("box", GLOW, 0, 0.185, 0.195, 0.06, 0.045, 0.02)
+}
+
 /** Adds a jackhammer that shakes in front of a penguin, down on the rock. */
 export function addJackhammer(bits: Bits, place: Place, time: number) {
   const up = Math.abs(Math.sin(time * 22)) * 0.025

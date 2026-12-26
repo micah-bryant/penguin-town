@@ -10,6 +10,7 @@ import { changeClothes, putOnGifts } from "./fittingRooms"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
 import { goFishing } from "./fishing"
+import { fly, openBeacon } from "./beacon"
 import { playFourInARow } from "./fourInARow"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
@@ -180,6 +181,7 @@ export class Visitors extends Cast {
     openBar(this.#spots)
     openOffice(this.#spots)
     openBook(this.#spots)
+    openBeacon(this.#spots)
     this.press?.open(this.#spots)
     this.meet()
     this.#goOn()
@@ -236,6 +238,7 @@ export class Visitors extends Cast {
     putOnGifts(spots)
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
+    fly(spots)
     this.lounge?.advance(clock, spots)
     this.#tellStory()
   }

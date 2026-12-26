@@ -123,6 +123,22 @@ test.each(Object.keys(ROOMS) as RoomName[])("whatever goes on in the %s can be d
   expect(() => watch(visitors, 120, () => draw(visitors))).not.toThrow()
 })
 
+test("on the Beacon, whoever flies has the jet pack on its back", async () => {
+  const visitors = new Visitors((await loadRoom("beacon")).plan, { visits: [["fly"]], headcount: [0, 1] })
+  const { crowd, draw } = layer()
+  let flown = 0
+  watch(visitors, 60, () => {
+    draw(visitors)
+    const flyer = visitors.all.find(({ rest }) => rest?.pose === "fly")
+    if (!flyer) return
+    flown += STEP
+    const pack = crowd.bits.meshes.flatMap(drawn)
+    expect(pack.length).toBeGreaterThan(5)
+    for (const { x, z } of pack) expect(Math.hypot(x - flyer.toX, z - flyer.toZ)).toBeLessThan(0.5)
+  })
+  expect(flown).toBeGreaterThan(10)
+})
+
 test("Santa puts nothing on over his suit, but whoever plays the snowman is one, and no Santa", async () => {
   vi.spyOn(Math, "random").mockReturnValue(0) // everybody would be Santa
   const { crowd, draw } = layer(true)
@@ -622,6 +638,7 @@ test.each([
   "sportShop",
   "school",
   "skiLodge",
+  "beacon",
 ] as const)("in the %s, two who had company don't walk away inside each other", async (name) => {
   const { plan } = await loadRoom(name)
   const visitors = new Visitors(plan, ROOMS[name]!)
@@ -1669,6 +1686,7 @@ test.each([
   "lighthouse",
   "giftShop",
   "undergroundPool",
+  "beacon",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)

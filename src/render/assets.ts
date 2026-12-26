@@ -53,8 +53,36 @@ const MATERIALS: Record<string, THREE.Material> = {
     depthWrite: false,
     side: THREE.DoubleSide,
   }),
+  /** What a lamp that goes off shines with, panes in its light, and what it throws on things and into the air. */
+  lamplight: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  lampglass: new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  }),
+  lampshine: new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }),
   /** Feathers: each penguin brings its own color. */
   tint: new THREE.MeshLambertMaterial(),
+}
+
+/** The colors of the lamp's things and of its panes when it is off, and how much one sees of those then and when it shines. */
+const [OFF, OFF_GLASS, WHITE] = [new THREE.Color(0xbcbcc4), new THREE.Color(0x8fa6d8), new THREE.Color(0xffffff)]
+const PANES = { off: 0.24, on: 0.4 }
+const colorOf = (name: string) => (MATERIALS[name] as THREE.MeshBasicMaterial).color
+
+/** Has the lamp shine so brightly, 0 to 1. */
+export function setLamp(shine: number) {
+  colorOf("lamplight").lerpColors(OFF, WHITE, shine)
+  colorOf("lampglass").lerpColors(OFF_GLASS, WHITE, shine)
+  MATERIALS.lampglass!.opacity = THREE.MathUtils.lerp(PANES.off, PANES.on, shine)
+  colorOf("lampshine").setScalar(shine)
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder) // for the rooms, which scripts/pack.ts packs
@@ -99,7 +127,7 @@ function byMaterial(parts: ReturnType<typeof partsOf>): ReturnType<typeof partsO
   return [...shapes].map(([material, list]) => ({ material, geometry: mergeGeometries(list) }))
 }
 
-function toModel(scene: THREE.Group): Model {
+function toModel(scene: THREE.Object3D): Model {
   const parts = byMaterial(partsOf(scene))
   const shapes = parts.map(({ geometry }) => geometry)
   const model: Model = { geometry: mergeGeometries(shapes, true), materials: parts.map(({ material }) => material) }
@@ -127,8 +155,12 @@ export async function loadPenguin(model: "penguin" | "penguinFar" = "penguin"): 
   )
 }
 
+/** Parts of a room's model that the game moves, each around its joint, by their names in the script. */
+export type Pieces = Record<string, THREE.Mesh>
+
 export interface Room {
   model: Model
+  pieces: Pieces
   /** The places the model marks for penguins and pets. */
   plan: RoomPlan
   /** What moves there by itself. */
@@ -162,6 +194,14 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const lanes: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
   const round: PetStop[] = []
+  const pieces: Pieces = {}
+  for (const node of scene.children.filter(({ name }) => name.startsWith("piece_"))) {
+    scene.remove(node)
+    const { geometry, materials } = toModel(node)
+    const piece = (pieces[node.name.slice("piece_".length)] = new THREE.Mesh(geometry, materials))
+    piece.position.copy(node.position)
+    piece.castShadow = piece.receiveShadow = true
+  }
   const forward = new THREE.Vector3()
   for (const { name, position, quaternion, scale } of scene.children) {
     const [, kind, to] = name.match(/^([a-zA-Z]+)(?:_([a-zA-Z]+))?-\d+$/) ?? []
@@ -194,7 +234,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   }
   plan.stairs = Object.values(stairs)
   plan.lanes = Object.values(lanes) as Lane[]
-  return { model: toModel(scene), plan, moving, doors, entrance: entranceOf(plan), games }
+  return { model: toModel(scene), pieces, plan, moving, doors, entrance: entranceOf(plan), games }
 }
 
 /** Several models, by their names. Rejects if any file can't be fetched. */

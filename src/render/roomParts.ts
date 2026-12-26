@@ -7,9 +7,11 @@ import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
+import type { Pieces } from "./assets"
 import { between, CALL, LID, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
+import { launchPad, moveBeacon } from "./beacon"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
 import { tileColor } from "./moving"
@@ -20,7 +22,7 @@ import type { Place } from "./penguins"
 type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
-const ENLARGED = 1.55
+export const ENLARGED = 1.55
 /** The Night Club's floor: how many tiles across and deep, the middle of the first, and how far apart they are, as in blender/rooms/nightClub.py. */
 const FLOOR = { across: 6, deep: 4, x: -1.475, z: 1.55, apartX: 0.53, apartZ: 0.513, y: 0.057 }
 /** How large each light is: a little more than the tile it covers, on all sides. */
@@ -1041,6 +1043,7 @@ const PARTS: Partial<
     if (receivers) telephones(receivers, all, heads)
   },
   skiLodge: lodge,
+  beacon: (bits, time, { all }) => launchPad(bits, time, all),
   sportShop(bits, time, { all }) {
     fittingRooms(bits, time, all)
     basketball(bits, time, all)
@@ -1059,4 +1062,13 @@ export function addRoomParts(
   heads?: readonly Place[],
 ) {
   PARTS[room]?.(bits.from({ x: 0, y: 0, z: 0, heading: 0 }), time, inside, receivers, heads)
+}
+
+const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: Inside) => void>> = {
+  beacon: (pieces, time, { all }) => moveBeacon(pieces, time, all),
+}
+
+/** Moves the pieces of a room's model that `m.piece` made. */
+export function movePieces(room: RoomName, pieces: Pieces, time: number, inside: Inside) {
+  PIECES[room]?.(pieces, time, inside)
 }

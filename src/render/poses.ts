@@ -8,11 +8,13 @@ import {
   DRESSING,
   DUEL,
   HOOPS,
+  leverAt,
   type Pose,
   RACE,
   RALLY,
   REACH,
   STORY,
+  SWITCH,
   THROW,
   turnOf,
   TURNS,
@@ -1243,6 +1245,31 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     waddle(time * 1.7, stance)
     stance.leftForward = stance.rightForward = 1.15
     stance.bow = 0.14
+  },
+  /** Before a lever, both flippers on its bar: up with it, a rest, and down again. */
+  switch(time, stance) {
+    const { off, on } = SWITCH
+    const holds = [off, on].reduce(
+      (sum, { reaches, throws, lets }) => sum + between(time, reaches, throws) - between(time, throws + 0.6, lets),
+      0,
+    )
+    const up = leverAt(time)
+    const past = 4 * up * (1 - up) // the bar comes toward it on its way
+    stance.bow = holds * (0.35 - up * 0.15 - past * 0.28)
+    stance.leftForward = stance.rightForward = holds * (1.15 + up * 1.03 - past * 0.36)
+    stance.leftOut = stance.rightOut = holds * -0.2
+    // It looks up at the lamp meanwhile.
+    stance.turn = (between(time, off.lets, off.lets + 0.7) - between(time, on.reaches - 0.9, on.reaches - 0.2)) * 0.5
+  },
+  /** Hanging from a jet pack, flippers out to steer. */
+  fly(time, stance) {
+    const steers = Math.sin(time * 2.1) * 0.22
+    stance.leftOut = 0.75 + steers
+    stance.rightOut = 0.75 - steers
+    stance.leftForward = stance.rightForward = 0.15
+    stance.leftToes = -0.5 + Math.sin(time * 7) * 0.12
+    stance.rightToes = -0.5 - Math.sin(time * 7) * 0.12
+    stance.lean = steers * 0.25
   },
   /** Startled in its seat, flippers before its eyes. */
   gasp(time, stance) {

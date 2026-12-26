@@ -93,6 +93,8 @@ export type Pose =
   | "type"
   | "tell"
   | "steer"
+  | "fly"
+  | "switch"
   | "tow"
   // In the hockey match.
   | "hockey"
@@ -156,6 +158,47 @@ export const STORY = { begins: 6, scares: 34, ends: 43, over: 49 }
 
 /** A race on two bikes, in seconds: how long they pedal, and how long all of it takes. One is so far `ahead`, and wins. */
 export const RACE = { ends: 19, lasts: 25, ahead: 30 }
+
+/** A flight with a jet pack, in seconds: when that is on, when one walks out onto the pad and is there, when that starts to tip up and
+ * has, when the flames start, when it lifts off, is up and goes round the tower, when the pad is level again, when it is over that and
+ * down, when it walks back and is there, when the pack hangs in its place again, and how long all that takes. */
+export const FLIGHT = {
+  worn: 1.2,
+  goes: 2,
+  there: 3.4,
+  tips: 3.9,
+  tipped: 5.4,
+  fires: 5.8,
+  lifts: 6.6,
+  up: 8.2,
+  levels: 9.2,
+  level: 10.7,
+  arrives: 22.7,
+  lands: 24.6,
+  returns: 25.6,
+  back: 27.2,
+  hangs: 28,
+  lasts: 29,
+}
+
+/** Turning the Beacon's light off and on again, in seconds: when somebody reaches for the lever, throws it and has let go, both times,
+ * and how long all that takes. The light takes `fades` to go. */
+export const SWITCH = {
+  off: { reaches: 0.4, throws: 1, lets: 2.2 },
+  on: { reaches: 9, throws: 9.6, lets: 10.8 },
+  fades: 0.9,
+  lasts: 11.6,
+}
+
+/** How far up the lever is after so many seconds of that, 0 to 1. The light is off then. */
+export const leverAt = (time: number) =>
+  between(time, SWITCH.off.throws, SWITCH.off.throws + 0.5) - between(time, SWITCH.on.throws, SWITCH.on.throws + 0.5)
+
+/** How brightly the light shines meanwhile, 0 to 1. */
+export const shineAt = (time: number) =>
+  1 -
+  between(time, SWITCH.off.throws + 0.3, SWITCH.off.throws + 0.3 + SWITCH.fades) +
+  between(time, SWITCH.on.throws + 0.3, SWITCH.on.throws + 0.3 + SWITCH.fades)
 
 /**
  * Which turn it is that two take, from 0, and for how long already, given an even number of `turns`. One of the two is a round

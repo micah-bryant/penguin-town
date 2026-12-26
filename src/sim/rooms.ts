@@ -1,6 +1,6 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { DRESSING, HOOPS, LID, type Pose, RACE } from "./pose"
+import { DRESSING, FLIGHT, HOOPS, LID, type Pose, RACE, SWITCH } from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -102,6 +102,12 @@ const ACTIVITIES = {
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
   lengths: { seconds: 12, pose: "stand", bubble: "🏊" },
+  /** Through a telescope that one has to step up to. */
+  stargaze: { seconds: 20, pose: "stand", bubble: "🔭", hops: true },
+  /** Round the Beacon with a jet pack: see beacon.ts. */
+  fly: { seconds: FLIGHT.lasts, pose: "stand", bubble: "🚀" },
+  /** Turning its great light off for a while. */
+  switch: { seconds: SWITCH.lasts, pose: "switch", bubble: "💡" },
   /** These belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "stand", inTime: true },
@@ -187,6 +193,9 @@ export interface RoomEntry {
   hasMatches?: true
   /** Whoever has been at the counter leaves with a pet, and the others are looked after: see petShop.ts. */
   sellsPets?: true
+  /** In the open air there is something to see all around, so the room's model is larger than the room itself: how far that goes to the
+   * side and to the front, in tiles, for the view to fit it. And the color of the sky, high up. */
+  outdoors?: { side: number; front: number; sky: number }
   /** Each visit follows one of these lists. */
   visits: Activity[][]
   /** The ways to other rooms, and the words on their buttons. The room's model marks each by the other room's name. */
@@ -387,10 +396,15 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   beacon: {
     headcount: [4, 8],
     doors: [{ to: "lighthouse", label: "Go back down" }],
+    outdoors: { side: 5.5, front: 3.5, sky: 0x004b90 },
     visits: [
-      ["lookout", "browse"],
-      ["browse", "sit", "lookout"],
+      ["fly", "lookout"],
+      ["stargaze", "browse"],
+      ["lookout", "fly"],
       ["chat", "lookout"],
+      ["switch", "lookout"],
+      ["browse", "stargaze"],
+      ["chat", "browse"],
     ],
   },
   bookRoom: {

@@ -68,6 +68,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                |
 | `tryOn`                  | A guest changes behind the curtain of a changing room (`fittingRooms.ts`)      |
 | `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)              |
+| `fly`                    | A guest flies around the tower with a jet pack (`beacon.ts`)                   |
+| `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)         |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
@@ -78,6 +80,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `neonDancer`  | The Night Club's neon penguin                                            |
 | `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
 | `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
+
+`with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 
 ### What goes on
 

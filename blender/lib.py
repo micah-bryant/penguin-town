@@ -2,8 +2,8 @@
 
 Units: 1 = one tile. Z is up and the front faces -Y, which becomes +Z in the game.
 Most models are one mesh; the penguin also has limbs, and rooms have marked places.
-Colors are stored on the faces, with up to four materials: "body" (plain), "glow" (lit
-windows and lamps), "glass" (see-through) and "tint" (recolored by the game).
+Colors are stored on the faces, with a few materials: "body" (plain), "glow" (lit
+windows and lamps), "glass" (see-through) and "tint" (recolored by the game), and three for a lamp that goes off.
 A model is built at one of two qualities from the same script: "full" to judge its
 likeness, and "web" for the game.
 """
@@ -19,7 +19,9 @@ from mathutils import Euler, Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
-MATERIALS = ("body", "glow", "tint", "glass")
+MATERIALS = ("body", "glow", "tint", "glass", "lamplight", "lampglass", "lampshine")
+"""The last three belong to a lamp that the game turns off and on: what shines, panes in its light, and the light that it throws on
+things or into the air, which is added to what is behind it."""
 
 SNOW = "#f6faff"
 SNOW_SHADE = "#cfdcf2"
@@ -58,6 +60,8 @@ class Model:
         """Keeps the faces that point down, which the web version leaves out of what stands on the ground."""
         self.stretch = 1
         """Scales the finished height."""
+        self.is_outdoors = False
+        """A room in the open air has a sky and a sea around it, which glow, and aren't cut up to be shaded as rooms are."""
         self.is_room = False
         """Rooms are seen from near: small bevels stay, and where things meet they are shaded softly."""
         self.is_glass_clear = False
@@ -124,6 +128,10 @@ class Model:
         finally:
             self.limbs.append((name, self.bm, self._matrix @ Vector((x, y, z))))
             self.bm = body
+
+    def piece(self, name, x=0, y=0, z=0):
+        """The same in a room: see src/render/beacon.ts for how the game moves one."""
+        return self.limb(f"piece_{name}", x, y, z)
 
     def _commit(self, part, color, material="body", smooth=False, blend=False):
         """Colors a finished part and adds it. `color` is a hex string or a function of a face, or with `blend` a
@@ -487,9 +495,10 @@ class Model:
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
         if self.is_room:
-            shade_corners(self.bm, self.is_glass_clear, self.wall_at)
+            shade_corners(self.bm, self.is_outdoors, self.is_glass_clear, self.wall_at)
             shine(self.bm, self.lamps)
-            round_off(self.bm)
+            for shape in (self.bm, *(shape for _, shape, _ in self.limbs)):
+                round_off(shape)
         for v in self.bm.verts:
             v.co.x *= 1 + self.flare * v.co.z
             v.co.y *= 1 + self.flare * v.co.z
@@ -534,8 +543,9 @@ def round_off(shape):
         face.smooth = True
 
 
-def _cut_wide(shape):
+def _cut_wide(shape, but_glowing):
     """Cuts wide faces along a grid."""
+    whole = [i for i, name in enumerate(MATERIALS) if name.startswith("lamp") or (but_glowing and name == "glow")]
     step = SHADE["grid"]
     for axis in range(3):
         normal = Vector([float(i == axis) for i in range(3)])
@@ -546,6 +556,7 @@ def _cut_wide(shape):
                 f
                 for f in shape.faces
                 if f.calc_area() > SHADE["wide"]
+                and f.material_index not in whole
                 and min(v.co[axis] for v in f.verts) < at - 0.02
                 and max(v.co[axis] for v in f.verts) > at + 0.02
             ]
@@ -554,7 +565,7 @@ def _cut_wide(shape):
                 bmesh.ops.bisect_plane(shape, geom=list(geometry), plane_co=normal * at, plane_no=normal, dist=0.0001)
 
 
-def shade_corners(shape, is_glass_clear=False, wall_at=None):
+def shade_corners(shape, is_outdoors=False, is_glass_clear=False, wall_at=None):
     """Darkens the colors where little light gets to: in corners, under things and where they stand on something. It is
     worked out here once, so it costs nothing in the game."""
     shape.normal_update()
@@ -562,7 +573,7 @@ def shade_corners(shape, is_glass_clear=False, wall_at=None):
     for face in shape.faces:
         is_there = wall_at is not None and all(abs(v.co.y - wall_at) < 0.002 for v in face.verts)
         face[is_wall] = is_there or (abs(face.normal.z) < 0.1 and face.calc_area() > SHADE["wall"])
-    _cut_wide(shape)
+    _cut_wide(shape, is_outdoors)
     shape.normal_update()
     tree = BVHTree.FromBMesh(shape)
     if is_glass_clear:

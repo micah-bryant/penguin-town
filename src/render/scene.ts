@@ -67,6 +67,8 @@ export interface View {
   renderer: THREE.WebGLRenderer
   /** Calls `update` before drawing each frame, with the seconds since the last one. */
   start(update: (seconds: number) => void): void
+  /** Colors the sky, or gives it its usual color back. */
+  setSky(color?: number): void
   /** Whether only lamps shine, and hardly any sun. */
   setDark(isDark: boolean): void
   /** Draws again soon, even when nothing moves. Call when something changed that isn't from the player's input. */
@@ -124,7 +126,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
   renderer.shadowMap.enabled = true
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(SKY)
+  const background = (scene.background = new THREE.Color(SKY))
   scene.fog = new THREE.Fog(SKY, 160, 360)
   const sun = createSun(options.shadows)
   const sky = new THREE.HemisphereLight()
@@ -180,6 +182,7 @@ export function createView(canvas: HTMLCanvasElement, options: ViewOptions): Vie
     controls,
     renderer,
     refresh: noteInput,
+    setSky: (color = SKY) => void background.set(color),
     setDark,
     start(update) {
       isRunning = true

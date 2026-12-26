@@ -510,6 +510,29 @@ def crate(m, size, color=WOOD_LIGHT):
             m.box(size * 1.04, size * 0.84, size * 0.13, WOOD)
 
 
+def braced_crate(m, w, deep, h):
+    """Of planks between two thick ends, with crossed laths before and behind. Its lid can be stood on."""
+    m.box(w - 0.04, deep - 0.05, h - 0.02, "#9c7040")
+    for side in (-1, 1):
+        for k, color in enumerate(("#c49a5e", "#b98d52", "#cda468")):
+            with m.at(0, side * (deep / 2 - 0.01), 0.02 + k * (h - 0.03) / 3):
+                m.box(w - 0.1, 0.03, (h - 0.03) / 3 - 0.01, color, bevel=0.006)
+        for lean in (-52, 52):
+            with m.at(lean / 52 * w / 5, side * (deep / 2 + 0.008), h / 2, lean=lean), m.at(z=-h * 0.5):
+                m.box(0.045, 0.02, h, "#d9b378", bevel=0.005)
+        with m.at(side * (w / 2 - 0.03)):
+            m.box(0.07, deep + 0.05, h + 0.008, "#d6a66c", bevel=0.014)
+            with m.at(side * 0.03, 0, 0.05):
+                m.box(0.02, deep - 0.07, h - 0.1, "#a97e4c")
+            for y in (-0.43 * deep, 0.43 * deep):
+                for z in (0.03, h - 0.03):
+                    with m.at(side * 0.037, y, z):
+                        m.ball(0.01, "#6e5a44", sides=6)
+    for k, color in enumerate(("#d3ab6e", "#c79d60", "#d9b378")):
+        with m.at(0, (k - 1) * deep / 3, h - 0.035):
+            m.box(w - 0.1, deep / 3 - 0.012, 0.03, color, bevel=0.006)
+
+
 def sack(m, size=0.2, color="#b3885a", mark="#6b452a"):
     m.lathe(
         [
@@ -557,6 +580,18 @@ def rail(m, points, color, h=0.26, r=0.014):
     for x, y, z in points:
         with m.at(x, y, z):
             m.cyl(r * 1.3, h, color, sides=6)
+
+
+def railing(m, points, h, apart, color, light):
+    """A round rail along a line of points on the floor, on thin posts so far apart."""
+    m.tube([(x, y, z + h) for x, y, z in points], 0.028, color, sides=10)
+    m.tube([(x, y, z + h + 0.021) for x, y, z in points], 0.014, light, sides=6)
+    for i, (a, b) in enumerate(itertools.pairwise(points)):
+        count = max(1, round(math.dist(a, b) / apart))
+        for k in range(1 if i else 0, count + 1):
+            with m.at(*(p + (q - p) * k / count for p, q in zip(a, b, strict=True))):
+                m.cyl(0.03, 0.02, color, sides=10)
+                m.lathe([(0.019, z * h) for z in (0, 0.15, 0.85, 1)], light, sides=8)
 
 
 def sign(m, text, w, h, board, ink, border=None, size=None, glow=False):

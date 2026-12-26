@@ -73,9 +73,12 @@ const INDEX_READERS: Record<number, ((data: Buffer, at: number) => number) & { s
   5125: Object.assign((data: Buffer, at: number) => data.readUInt32LE(at), { size: 4 }),
 }
 
+/** A piece of a room that opens for whoever goes there. */
+const OPENS = /^piece_hatch$/
+
 /**
  * A model's triangles, each as its three corners, from every node or only the one named. Only for nodes that are drawn
- * where they were made, with nothing moving them.
+ * where they were made, or pieces of a room, which are here as they are before the game moves them.
  */
 export function trianglesOf(name: string, only?: string): Point[][] {
   const { gltf, data } = readGlb(name)
@@ -84,13 +87,16 @@ export function trianglesOf(name: string, only?: string): Point[][] {
   const triangles: Point[][] = []
   for (const node of gltf.nodes) {
     if (node.mesh === undefined || (only !== undefined && node.name !== only)) continue
-    if (node.translation || node.rotation || node.scale) throw new Error(`${name}: ${node.name} is moved`)
+    if (OPENS.test(node.name) && only === undefined) continue
+    const [x, y, z] = node.translation && node.name.startsWith("piece_") ? node.translation : [0, 0, 0]
+    if (node.rotation || node.scale || (node.translation && !x && !y && !z))
+      throw new Error(`${name}: ${node.name} is moved`)
     for (const { attributes, indices } of gltf.meshes[node.mesh]!.primitives) {
       const positions = gltf.accessors[attributes.POSITION]!
       const at = start(positions)
       const stride = gltf.bufferViews[positions.bufferView!]!.byteStride ?? 12
       const corner = (i: number): Point =>
-        [0, 4, 8].map((offset) => data.readFloatLE(at + i * stride + offset)) as Point
+        [x!, y!, z!].map((from, k) => from + data.readFloatLE(at + i * stride + 4 * k)) as Point
       const order = gltf.accessors[indices]!
       const read = INDEX_READERS[order.componentType]!
       const index = (i: number) => read(data, start(order) + i * read.size)

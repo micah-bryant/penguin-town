@@ -4,6 +4,8 @@ import { arrivedIn, goInside, room, settledPicture, stopTime } from "./parts"
 
 /** The middle of the room, without the panel. */
 const picture = (page: Page) => page.screenshot({ clip: { x: 340, y: 120, width: 600, height: 560 } })
+/** Behind the room, at the top right, where a room indoors leaves the plain sky. */
+const sky = (page: Page) => page.screenshot({ clip: { x: 1270, y: 4, width: 6, height: 6 } })
 
 /** Starts the game, goes into a building and waits for its room. */
 async function visit(page: Page, building: string) {
@@ -149,6 +151,7 @@ for (const [name, way, beyond, back] of [
   test(`the ${beyond} is reached from inside, and leads back`, async ({ page }) => {
     await visit(page, name)
     const before = await settledPicture(() => picture(page))
+    const skyBefore = await sky(page)
     await page.screenshot({ path: `test-results/door-${name.replaceAll(" ", "")}.png` })
 
     await room(page, name).getByRole("button", { name: way }).click()
@@ -159,6 +162,7 @@ for (const [name, way, beyond, back] of [
     await expect(room(page, beyond).getByRole("button", { name: back })).toBeFocused()
     await page.keyboard.press("Enter")
     await expect(room(page, name).getByRole("button", { name: way })).toBeVisible()
+    await expect.poll(async () => (await sky(page)).equals(skyBefore)).toBe(true)
     await page.keyboard.press("Escape")
     await expect(room(page, name)).toBeHidden()
   })
