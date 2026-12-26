@@ -156,7 +156,8 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     status.textContent = `${news && `${news} `}${draw(game)}${you}`
     if (me !== undefined && game.turn !== me)
       for (const button of board.querySelectorAll("button")) button.disabled = true
-    undo.hidden = me !== undefined // a move can't be taken back on two phones
+    again.hidden = isPairing
+    undo.hidden = isPairing || me !== undefined // a move can't be taken back on two phones
     undo.disabled = !game.canUndo
     again.classList.toggle("primary", game.isOver)
     again.disabled = channel !== undefined && round === 0 // until the first game together begins
@@ -184,8 +185,8 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     show,
     /** Opens the game to play with the phone that sent an invitation. */
     join(code: string, secret?: string) {
-      dialog.showModal()
-      pair(startJoin(code, secret), 1)
+      pair(startJoin(parts.game, code, secret), 1)
+      dialog.showModal() // after that, so that the keyboard is on Play
     },
   }
 }

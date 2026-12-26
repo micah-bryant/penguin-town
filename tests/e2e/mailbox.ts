@@ -15,15 +15,15 @@ export function createMailbox() {
       },
     },
   }
-  /** Every address that was asked for. */
-  const asked: string[] = []
+  /** Every request, in order. */
+  const asked: { method: string; url: string }[] = []
   return {
     asked,
     /** Answers these pages' requests to the mailbox. */
     serve: (context: BrowserContext) =>
       context.route(`${MAILBOX}/**`, async (route) => {
         const asking = route.request()
-        asked.push(asking.url())
+        asked.push({ method: asking.method(), url: asking.url() })
         // It only answers the game's own site, and here the game is at another address.
         const headers = { origin: "https://micah-bryant.github.io" }
         const request = new Request(asking.url(), { method: asking.method(), headers, body: asking.postData() })

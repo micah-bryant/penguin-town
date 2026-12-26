@@ -12,13 +12,18 @@ const env = {
     idFromName: (name: string) => name,
     get(id: unknown) {
       if (!meetings.has(id)) meetings.set(id, new Meeting())
-      return { fetch: (request: Request, init: RequestInit) => meetings.get(id)!.fetch(new Request(request, init)) }
+      // As at Cloudflare, the signal is only passed on if named.
+      return {
+        fetch: (request: Request, init: RequestInit) =>
+          meetings.get(id)!.fetch(new Request(request, { signal: null, ...init })),
+      }
     },
   },
 }
 const ask = (init: RequestInit = {}, path = `/${NAME}`, origin = ORIGIN) =>
   worker.fetch(new Request(`${MAILBOX}${path}`, { headers: { origin }, ...init }), env)
 const offer = (body: string, signal?: AbortSignal) => ask({ method: "POST", body, ...(signal && { signal }) })
+const isLost = () => Promise.reject(new TypeError("offline"))
 const read = async (response: Promise<Response>) => [(await response).status, await (await response).text()]
 
 beforeEach(() => {
@@ -38,6 +43,7 @@ test("a reply is handed over whichever phone comes first, and only once", async 
   const offering = offer("two")
   expect(await read(ask())).toEqual([200, "two"])
   expect(await read(offering)).toEqual([200, ""])
+  expect(vi.getTimerCount()).toBe(0) // a meeting that waits for nothing costs nothing
 
   const again = ask()
   await vi.advanceTimersByTimeAsync(25_000)
@@ -56,15 +62,16 @@ test("when nobody comes, or the phone goes away, nothing is kept", async () => {
   const waiting = ask()
   await vi.advanceTimersByTimeAsync(25_000)
   expect(await read(waiting)).toEqual([204, ""])
-  expect(vi.getTimerCount()).toBe(0) // a meeting that waits for nothing costs nothing
 })
 
 test("a second reply doesn't push out the first, but a phone that asks again takes its own place", async () => {
-  const first = offer("one")
+  const phone = new AbortController()
+  const first = offer("one", phone.signal)
   await vi.advanceTimersByTimeAsync(0)
   expect(await read(offer("other"))).toEqual([409, ""])
   const again = offer("one")
   expect(await read(first)).toEqual([204, ""])
+  phone.abort() // the end of the earlier request leaves the later one alone
   expect(await read(ask())).toEqual([200, "one"])
   expect(await read(again)).toEqual([200, ""])
 
@@ -74,6 +81,13 @@ test("a second reply doesn't push out the first, but a phone that asks again tak
   expect(await read(cutOff)).toEqual([204, ""])
   await offer("two")
   expect(await read(back)).toEqual([200, "two"])
+})
+
+test("the game may read every answer, refusals too", async () => {
+  for (const path of ["/", `/${NAME}`]) {
+    const { headers } = await ask({ method: "PUT", body: "one" }, path)
+    expect(headers.get("access-control-allow-origin")).toBe(ORIGIN)
+  }
 })
 
 test("anything but a short reply from the game to a proper name is refused", async () => {
@@ -91,6 +105,7 @@ test("only the invitation's secret unlocks a reply, and not one that was changed
   expect(mine!.address).not.toBe(other!.address)
   const locked = await lock(mine!.key, "reply")
   expect(await unlock(same!.key, locked)).toBe("reply")
+  expect((await lock(mine!.key, "reply")).slice(0, 16)).not.toBe(locked.slice(0, 16)) // AES-GCM needs a new start each time
   await expect(unlock(other!.key, locked)).rejects.toMatchObject({ name: "OperationError" })
   const changed = locked.slice(0, 20) + (locked[20] === "A" ? "B" : "A") + locked.slice(21)
   await expect(unlock(mine!.key, changed)).rejects.toMatchObject({ name: "OperationError" })
@@ -99,12 +114,17 @@ test("only the invitation's secret unlocks a reply, and not one that was changed
 test("the first phone goes on past errors and what it can't unlock, and the second offers until it is stopped", async () => {
   vi.useRealTimers() // locking doesn't wait for made-up time
   const { address } = await openMailbox("secret")
-  const answers = [() => Promise.reject(new TypeError("offline")), () => Promise.resolve(new Response("rubbish"))]
+  const answers = [
+    isLost,
+    () => Promise.resolve(new Response("rubbish")),
+    () => ask({}, new URL(address).pathname).then(isLost), // handed over, but the first phone was paused
+  ]
   vi.stubGlobal("document", new EventTarget())
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     expect(url).toBe(address)
     return (init.method !== "POST" && answers.shift()?.()) || ask(init, new URL(url).pathname)
   })
+  const start = performance.now()
   const done = new AbortController()
   const taken: string[] = []
   await Promise.all([
@@ -116,4 +136,5 @@ test("the first phone goes on past errors and what it can't unlock, and the seco
   ])
   expect(taken).toEqual(["reply"])
   expect(answers).toEqual([])
+  expect(performance.now() - start).toBeGreaterThan(5000) // it paused after each
 })

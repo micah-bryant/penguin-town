@@ -27,12 +27,14 @@ A change runs only the browser tests it can affect, split over four machines. `s
 
 Cloudflare deploys it from GitHub when that folder changes on `main`. The Worker there is called `penguin-town-mailbox`, with these build settings:
 
-| Setting           | Value                 |
-| ----------------- | --------------------- |
-| Root directory    | `mailbox`             |
-| Build command     | leave empty           |
-| Deploy command    | `npx wrangler deploy` |
-| Build watch paths | `mailbox/*`           |
-| Preview builds    | off                   |
+| Setting           | Value                         |
+| ----------------- | ----------------------------- |
+| Root directory    | `mailbox`                     |
+| Build command     | leave empty                   |
+| Deploy command    | `npx wrangler@4.177.0 deploy` |
+| Build watch paths | `mailbox/*`                   |
+| Preview builds    | off                           |
 
 Its address stands in `src/pair/mailboxAddress.ts`. An empty one turns it off.
+
+Wrangler is Cloudflare's tool for deploying. To raise its version, look up the newest on [npm](https://www.npmjs.com/package/wrangler), and change it in Cloudflare's build settings and in the table above.

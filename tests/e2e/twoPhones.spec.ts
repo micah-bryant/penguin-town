@@ -23,6 +23,9 @@ async function otherPhone(browser: Browser, baseURL: string) {
   return { page, problems, close: () => context.close() }
 }
 
+/** What the invited phone presses first. */
+const playButton = (page: Page, game: string) => room(page, game).getByRole("button", { name: "Play", exact: true })
+
 /**
  * Invites the other phone from a game that is open on the first, and answers as the second. The reply comes back as
  * the first phone's camera brings it, in a new tab, or pasted, because the mailbox can't be reached.
@@ -36,6 +39,7 @@ async function pair(host: Page, guest: Page, game: string, how: "camera" | "past
   await guest.goto(invitation)
   await waitForGame(guest)
   expect(new URL(guest.url()).hash).toBe("") // taken off, so that reloading doesn't answer it again
+  await playButton(guest, game).click()
   const reply = await room(guest, game).getByRole("textbox", { name: "reply", includeHidden: true }).inputValue()
 
   if (how === "camera") {
@@ -185,10 +189,16 @@ test("one scan connects two phones, and somebody else who opens the invitation d
     const invitation = await link.inputValue()
     await expect.poll(() => mailbox.asked.length).toBeGreaterThan(0)
     await guest.goto(invitation)
+    await expect(room(guest, "Chess").getByText("Another phone invites you to play Chess.")).toBeVisible()
+    await expect(playButton(guest, "Chess")).toBeFocused()
+    await waitForGame(guest)
+    expect(mailbox.asked.filter(({ method }) => method === "POST")).toEqual([]) // opening the link answers nothing
+    await playButton(guest, "Chess").click()
     await expect(room(host, "Chess").getByRole("status")).toContainText("You play Star, so it's your turn!")
     await expect(room(guest, "Chess").getByRole("status")).toContainText("You play Moon.")
 
     await late.page.goto(invitation)
+    await playButton(late.page, "Chess").click()
     await expect(room(late.page, "Chess").getByRole("img", { name: "QR code" })).toBeVisible() // its reply isn't taken
     await square(host, "e2").click()
     await square(host, "e4").click()
@@ -196,8 +206,8 @@ test("one scan connects two phones, and somebody else who opens the invitation d
 
     // The mailbox only ever learns one name, which says nothing.
     const secret = new URLSearchParams(new URL(invitation).hash.slice(1)).get("key")!
-    expect(new Set(mailbox.asked).size).toBe(1)
-    expect(mailbox.asked[0]).not.toContain(secret)
+    expect(new Set(mailbox.asked.map(({ url }) => url)).size).toBe(1)
+    expect(mailbox.asked[0]!.url).not.toContain(secret)
     expect([...phone.problems, ...late.problems]).toEqual([])
   } finally {
     await phone.close()
@@ -205,7 +215,7 @@ test("one scan connects two phones, and somebody else who opens the invitation d
   }
 })
 
-test("closing the game ends the invitation, and nothing goes on asking the mailbox", async ({ page }) => {
+test("an invitation ends when the game is closed, and when a reply is taken", async ({ page }) => {
   const mailbox = createMailbox()
   await mailbox.serve(page.context())
   await goIntoCoffeeShop(page)
@@ -215,12 +225,24 @@ test("closing the game ends the invitation, and nothing goes on asking the mailb
   // Coming back to the page makes it ask anew at once, if it is still asking.
   const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
   await comeBack()
-  await expect.poll(() => mailbox.asked.length).toBe(2)
+  await expect.poll(() => mailbox.asked.length, { timeout: 15_000 }).toBe(2) // before the mailbox's 25 seconds are over
   await room(page, "Chess").getByRole("button", { name: "Close" }).click()
-  await comeBack()
   await page.getByRole("button", { name: "Play Chess" }).click()
   await expect(square(page, "e2")).toBeEnabled()
-  expect(mailbox.asked).toHaveLength(2)
+  await comeBack()
+  // The next to ask is a new invitation, with a name of its own.
+  await room(page, "Chess").getByRole("button", { name: "Play on two phones" }).click()
+  await expect.poll(() => mailbox.asked.length).toBe(3)
+  expect(new Set(mailbox.asked.map(({ url }) => url)).size).toBe(2)
+
+  // An invitation takes one reply, and then there is nothing left to scan. This reply is from nobody.
+  const link = await room(page, "Chess").getByRole("textbox", { name: "link", includeHidden: true }).inputValue()
+  await room(page, "Chess").getByText("No camera? Paste the reply").click()
+  const nobody = new URLSearchParams(new URL(link).hash.slice(1)).get("join")!
+  await room(page, "Chess").getByRole("textbox", { name: "Reply" }).fill(nobody)
+  await room(page, "Chess").getByRole("button", { name: "Connect" }).click()
+  await expect(room(page, "Chess").getByText("Connecting…")).toBeVisible()
+  await expect(room(page, "Chess").getByRole("img", { name: "QR code" })).toHaveCount(0)
 })
 
 test("the page for a reply says what to do when the game doesn't take it, or the code is broken", async ({ page }) => {

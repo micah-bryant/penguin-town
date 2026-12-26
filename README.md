@@ -26,7 +26,7 @@ A snowy penguin island in your browser. Look around, watch the penguins, and ste
 | Dance Lounge, above the Night Club |                 | Snow Invaders, Star Run, Cold Feet, Nuts & Gears      |
 | Boiler Room, below the Night Club  |                 | A Dark Room, a text adventure (best on a wide screen) |
 
-Two players share one device, or use two phones on the same Wi-Fi: scan the code on the first phone with the second.
+Two players share one device, or use two phones on the same Wi-Fi: scan the code on the first with the second, and press Play.
 
 ## Christmas
 
@@ -36,7 +36,7 @@ From 1 to 30 December the whole island is decorated, everybody wears a Santa hat
 
 I built this purely for my own entertainment. It is a fan project, not for profit, and not connected to Disney or Club Penguin. All models are made from scratch, and no original files are included.
 
-There is no tracking, and no server runs the game. Only when two phones connect, a small mailbox at Cloudflare passes one locked message between them, which it can't read and doesn't keep. Your browser keeps your music settings, your game of A Dark Room, and copies of the models so that they load quickly.
+There is no tracking, and no server runs the game. Only when you invite or join another phone, a small mailbox at Cloudflare passes on one locked message, which it can't read and doesn't keep. Like any website, Cloudflare sees your internet address. Your browser keeps your music settings, your game of A Dark Room, and copies of the models so that they load quickly.
 
 **Credits**
 

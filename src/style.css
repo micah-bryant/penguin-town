@@ -141,6 +141,7 @@ body {
 .pairing {
   display: grid;
   gap: 0.5rem;
+  min-width: min(14rem, 60vw); /* also while there is only a line of text */
   margin-top: 0.6rem;
 }
 
@@ -166,6 +167,16 @@ body {
     grid-column: 1;
     width: min(12rem, 45dvh);
   }
+}
+
+/* It only has the keyboard between two steps, and there is nothing to press. */
+.pairing:focus {
+  outline: none;
+}
+
+.pairing .primary {
+  min-height: 3.5rem;
+  font-size: 1.3rem;
 }
 
 .pairing .aside {
