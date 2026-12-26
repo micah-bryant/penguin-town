@@ -110,6 +110,30 @@ function fire(bits: Bits, time: number, size: number) {
   }
 }
 
+/** Where coals lie in a bed of embers: how far to the right of its middle and behind its front edge each is, and how large. */
+const COALS = Array.from({ length: 34 }, (_, k) => ({
+  side: Math.sin(k * 12.9) * 0.93,
+  back: 0.1 + ((k * 0.618) % 1) * 1.25,
+  wide: 0.13 + ((k * 0.37) % 1) * 0.07,
+  starts: (k * 2.4) % (Math.PI * 2),
+}))
+const [EMBER, GLOWING, spark] = [new THREE.Color(0x7a1d10), new THREE.Color(0xffc04a), new THREE.Color()]
+
+/** Coals that glow up and fade, each in its own time, in waves that run over all of them, and sparks that rise. */
+function embers(bits: Bits, time: number, size: number) {
+  for (const { side, back, wide, starts } of COALS) {
+    const heat = 0.5 + 0.3 * Math.sin(time * 1.7 + starts) + 0.2 * Math.sin(time * 0.9 - side * 3 + back * 2)
+    const color = spark.lerpColors(EMBER, GLOWING, heat).getHex()
+    bits.add("light", color, side * size, 0.1 * size, -back * size, wide * size, 0.1 * size, wide * size, 0, starts)
+  }
+  for (const i of [0, 1, 2, 3]) {
+    const t = (time * 0.45 + i / 4) % 1
+    const each = 0.05 * size * Math.sin(Math.PI * t)
+    const side = Math.sin(i * 2.3 + Math.floor(time * 0.45 + i / 4) * 1.9) * 0.7 + Math.sin(time * 2 + i) * 0.05
+    bits.add("light", 0xffd070, side * size, (0.12 + t * 0.6) * size, -0.5 * size, each)
+  }
+}
+
 /** How the neon penguin dances: how far it leans, how high it holds its left and right flippers, and where its feet are. */
 const STEPS = [
   { leans: 0, flippers: [-0.03, 0.15], feet: [-0.06, -0.15, 0.07, -0.14] },
@@ -382,7 +406,7 @@ function steam(bits: Bits, time: number, size: number) {
   }
 }
 
-const MOVING = { loudspeaker, fire, neonDancer, danceFloor, seaLife, juicer, steam }
+const MOVING = { loudspeaker, fire, embers, neonDancer, danceFloor, seaLife, juicer, steam }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

@@ -42,7 +42,7 @@ test("a guest walks in, orders, carries a pizza to a table, eats it and leaves",
   const visitors = opened([["order", "eat"]], 1)
   const guest = visitors.all.find((walker) => !isStaff(walker))!
   const diary: string[] = []
-  watch(visitors, 60, () => {
+  watch(visitors, 120, () => {
     const gear = currentStep(guest)?.gear
     const entry = busyWith(guest) ?? `walks${gear ? ` with ${gear}` : ""}`
     if (diary.at(-1) !== entry) diary.push(entry)
@@ -111,7 +111,7 @@ test("nobody eats who couldn't order, and nobody orders again who has already ea
       .slice(1, -1)
       .map((visit) => visit.trim()),
   )
-  expect(new Set(visits)).toEqual(new Set(["order eat", "order"]))
+  expect(new Set(visits)).toEqual(new Set(["order eat"])) // nobody orders without a seat to eat
   // Those who were there from the start only had the rest of their visit before them.
   for (const [first, second] of diaries.values()) expect(`${first} ${second}`).not.toBe("eat order")
 })

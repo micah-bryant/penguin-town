@@ -17,7 +17,9 @@ import { playFourInARow } from "./fourInARow"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
 import { HANDS_OVER, notesOf, openOffice, runOffice, TURNS_AROUND } from "./office"
+import { bake, openPizzeria, takePizza } from "./pizzaParlor"
 import { play } from "./play"
+import { REACH } from "./pose"
 import { bringing, fetching, hasGoodPage, Press } from "./press"
 import { attend } from "./salon"
 import { show } from "./show"
@@ -42,6 +44,8 @@ export interface RoomPlan extends Floor {
   lanes?: Lane[]
   /** Out of sight behind a second door that guests come and go by. */
   backDoor?: Point3
+  /** Out of sight behind the door by which the waiter fetches what guests eat. */
+  kitchen?: Point3 & { heading: number }
   /** Where the bellhop takes luggage. */
   lift?: Point3 & { heading: number }
   /** Where the bin for the newspapers and the press itself are reached from, where papers are printed. */
@@ -90,12 +94,15 @@ export const OTHER_MARKS = [
   "lift",
   "mat",
   "backDoor",
+  "kitchen",
   "ladder",
   "paperBin",
   "paperFeed",
 ]
 
 const WALKING_SPEED = 1.7
+/** How fast a waiter walks who has a kitchen to go to as well. */
+const BRISK = 2.4
 /** How far behind the start of a lane penguins step up onto the edge of the pool. */
 const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
@@ -105,8 +112,8 @@ export const APPLAUSE = 9
 const AT_TABLE = 0.95
 /** How near to somebody at a desk the messenger comes, and how fast. */
 const [AT_DESK, RUNS] = [0.4, 2.7]
-/** How long the waiter is at the counter between two guests, at least. */
-const AT_COUNTER = 1
+/** How long the waiter is at the counter between two guests, at least, and in the kitchen. */
+const [AT_COUNTER, IN_KITCHEN] = [1, 0.8]
 /** From how near a pet hops straight to somebody, and from how high up on it is in the hutch of the Pet Shop. */
 const [NEARBY, IN_HUTCH] = [1, 0.15]
 /** How long the bellhop waits at the door for the next luggage, in seconds. */
@@ -141,8 +148,8 @@ export class Visitors extends Cast {
   override readonly water: number
   /** The spot that somebody at another one faces, and is faced from: for chats, board games and duels. */
   readonly #opposite = new Map<Spot, Spot>()
-  /** Whom the waiter is on the way to. */
-  #served: Walker | undefined
+  /** Whom the waiter is on the way to, and where it will stand then. */
+  #served: { guest: Walker; there: Step } | undefined
   /** Who sells pets, where they are for sale. */
   readonly #petShop: PetShop | undefined
   /** What goes on in the Dance Lounge. */
@@ -190,6 +197,7 @@ export class Visitors extends Cast {
     this.#visit(newcomer)
     // For the first picture, which is the only one with less motion.
     openBar(this.#spots)
+    openPizzeria(this.#spots)
     openOffice(this.#spots)
     openBook(this.#spots)
     openBeacon(this.#spots)
@@ -225,6 +233,7 @@ export class Visitors extends Cast {
     const { hasLessons, program } = this.#room
     if (program === "play") play(this.clock, this.#spots, this.#knowsWhen)
     tendBar(this.#spots, seconds)
+    bake(this.#spots)
     if (hasLessons) teach(this.clock, this.#spots, this.#knowsWhen, hasLessons === "class")
     this.#race()
     this.#serve()
@@ -456,7 +465,8 @@ export class Visitors extends Cast {
     }
   }
 
-  /** The waiter takes a pizza or a coffee from the counter to whoever has waited longest at a table, and goes back. */
+  /** The waiter takes a pizza or a coffee from the counter to whoever has waited longest at a table, and goes back. When no pizza is
+   * ready there, it fetches one from the kitchen. */
   #serve() {
     if (!this.#room.hasWaiter) return
     const found = [...this.#spots].find(([, { activity }]) => activity === "wait")
@@ -470,8 +480,11 @@ export class Visitors extends Cast {
       const isCoffee = table.activity === "drink"
       if (isCoffee && !takeCoffee(this.#spots)) return
       const [full, empty]: Gear[] = isCoffee ? ["coffee", "emptyTray"] : ["pizza"]
-      this.#served = guest
-      const way = wayThrough(this.#plan, post, table)
+      const { kitchen } = this.#plan
+      const speed = kitchen && BRISK
+      const pizza = !isCoffee && kitchen ? takePizza(this.#spots) : undefined
+      const start = !isCoffee && kitchen && !pizza ? kitchen : post
+      const way = wayThrough(this.#plan, start, table)
       const last = way.at(-1) ?? post
       const far = Math.hypot(table.x - last.x, table.z - last.z)
       const share = Math.max(0, 1 - AT_TABLE / far)
@@ -479,17 +492,37 @@ export class Visitors extends Cast {
         ? { ...ahead(table, table.heading, AT_TABLE), y: last.y }
         : { x: last.x + (table.x - last.x) * share, y: last.y, z: last.z + (table.z - last.z) * share }
       const heading = Math.atan2(table.x - beside.x, table.z - beside.z)
-      // The guest has it by the time it stands there.
-      const there: Step = { ...beside, gear: empty, stay: { pose: "stand", seconds: 1.4, heading } }
+      // The guest has a coffee by the time it stands there, and a pizza once that is on the table.
+      const { ahead: before, up } = currentStep(guest)!.stay!.table!
+      const puts = isCoffee ? undefined : { ...ahead(table, table.heading, before), y: table.y + up }
+      const there: Step = { ...beside, gear: puts ? full : empty, stay: { pose: "stand", seconds: 1.4, heading, puts } }
       const home: Step = { ...at(post), gear: empty, stay: { pose: "stand", seconds: Infinity, heading: post.heading } }
+      this.#served = { guest, there }
+      const fetches: Step[] = pizza
+        ? [
+            {
+              ...at(post),
+              gear: full,
+              stay: { pose: "stand", seconds: REACH.ends, heading: post.heading, takes: pizza },
+            },
+          ]
+        : start === post
+          ? []
+          : [
+              ...wayThrough(this.#plan, post, start).map(carrying(undefined, speed)),
+              { ...at(start), stay: { pose: "stand", seconds: IN_KITCHEN, heading: 0 } },
+            ]
       this.#errand(waiter, [
-        ...[...way, ...(isSamePlace(last, beside) ? [] : [beside])].map(carrying(full)),
+        ...fetches,
+        ...[...way, ...(isSamePlace(last, beside) ? [] : [beside])].map(carrying(full, speed)),
         there,
-        ...way.toReversed().map(carrying(empty)),
+        ...(start === post ? way : wayThrough(this.#plan, post, table)).toReversed().map(carrying(empty, speed)),
         home,
       ])
-    } else if (waiter.rest && this.#served) {
-      give(this.#served, this.#spots.get(this.#served)!.activity)
+    } else if (waiter.rest && this.#served && currentStep(waiter) === this.#served.there) {
+      const { guest, there } = this.#served
+      if (there.stay!.puts && waiter.rest.time < REACH.there) return
+      give(guest, this.#spots.get(guest)!.activity)
       this.#served = undefined
     }
   }
@@ -632,10 +665,16 @@ export class Visitors extends Cast {
   #perform() {
     if (!this.#room.hasConcerts) return
     const now = this.clock % (SONG + APPLAUSE)
+    const isOver = now >= SONG
+    const hasPlayed = [...this.#spots].some(
+      ([{ rest }, { activity }]) => rest && activityEntry(activity).between === "bow",
+    )
     for (const [{ rest }, { activity }] of this.#spots) {
       const { pose, between } = activityEntry(activity)
+      // Whoever waits for its food claps too.
+      if (activity === "eat" && rest?.seconds === Infinity) rest.pose = isOver && hasPlayed ? "clap" : "sit"
       if (!rest || !between) continue
-      rest.pose = now < SONG ? pose : between
+      rest.pose = isOver && hasPlayed ? between : pose
       if (this.#knowsWhen.has(rest)) continue
       this.#knowsWhen.add(rest)
       // Whoever comes in the second half of a song and its applause stays for the next one too.
@@ -651,7 +690,7 @@ export class Visitors extends Cast {
       (spot) => spot.activity === activity && !isAgain(spot, not) && !taken.has(spot),
     )
     if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
-    if (isOrder(activity) && (next === "drink" || next === "lunch")) {
+    if (isOrder(activity) && (next === "drink" || next === "lunch" || next === "eat")) {
       // It is only sold to as many as have a seat for it.
       const buyers = [...taken].filter((spot) => spot.activity === activity)
       const seats = this.#plan.spots.filter((spot) => spot.activity === next && !taken.has(spot))
@@ -732,8 +771,8 @@ const climbing = (to: Point3): Step => ({ ...to, gait: "climb", speed: LADDER.sp
 const at = ({ x, y, z }: Point3): Point3 => ({ x, y, z })
 
 const carrying =
-  (gear?: Gear) =>
-  ({ x, y, z }: Point3): Step => ({ x, y, z, gear })
+  (gear?: Gear, speed?: number) =>
+  ({ x, y, z }: Point3): Step => ({ x, y, z, gear, speed })
 
 /** How much of the way before and after a corner is cut off, in tiles. */
 const CUTS = 0.25

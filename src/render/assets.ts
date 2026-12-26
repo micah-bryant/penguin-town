@@ -223,6 +223,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       else if (kind === "lift") plan.lift = place
       else if (kind === "mat") plan.mat = place
       else if (kind === "backDoor") plan.backDoor = place
+      else if (kind === "kitchen") plan.kitchen = place
       else if (kind === "paperBin" || kind === "paperFeed") plan[kind] = place
       else if (kind === "petFloor") plan.pets.push({ ...place, roams: PLAY_FLOOR, isForSale: true })
       else if (kind === "petForSale") plan.pets.push({ ...place, isForSale: true })

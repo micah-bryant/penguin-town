@@ -54,9 +54,9 @@ test("in a duel, one of the two wins each round, by the element that beats the o
 })
 
 test("the chef has turned all the way around to the oven whenever the pizza is on its way in or out", () => {
-  const reaching = Array.from({ length: 101 }, (_, k) => baking(k / 100)).filter(({ reach }) => reach > 0)
-  for (const { turn } of reaching) expect(turn).toBeCloseTo(Math.PI)
-  expect(Math.max(...reaching.map(({ reach }) => reach))).toBeCloseTo(1)
+  const reaching = Array.from({ length: 400 }, (_, k) => k / 10).filter((time) => baking(time).reach > 0)
+  for (const time of reaching) expect([baking(time).turn, stanceOf("cook", time).turn]).toEqual([Math.PI, Math.PI])
+  expect(Math.max(...reaching.map((time) => baking(time).reach))).toBeCloseTo(1)
   expect(baking(0).turn).toBe(0)
 })
 

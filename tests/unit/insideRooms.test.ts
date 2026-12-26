@@ -970,7 +970,8 @@ test.each([
   watch(visitors, 1800, () => {
     for (const guest of visitors.all) {
       const isAtTable = guest.rest && guest.outing!.hangout.key.startsWith(does)
-      const [before, now] = [last.get(guest), isAtTable ? guest.rest!.pose : ""]
+      const pose = isAtTable ? guest.rest!.pose : ""
+      const [before, now] = [last.get(guest), pose === "clap" ? "sit" : pose] // for the music, while it waits
       last.set(guest, now)
       if (now === "sit" && before !== "sit") satDown.set(guest, visitors.clock)
       if (before === "sit" && now === does) {
@@ -1202,7 +1203,10 @@ test("a pizza is whole while the waiter carries it, and gets less on the table w
       const { rest, outing } = walker
       // It has yet to stay twice: at the table, and then at the counter.
       const stays = outing!.hangout.steps.slice(outing!.step + 1).filter(({ stay }) => stay)
-      if (outing!.hangout.key.startsWith("wait") && !rest && stays.length === 2) {
+      const { takes, puts } = currentStep(walker)?.stay ?? {}
+      const isTaking = takes !== undefined || (puts !== undefined && (rest?.time ?? 0) < REACH.there) // from the counter, or onto the table
+      const isBringing = !rest && !currentStep(walker)!.stay && stays.length === 2 // not on the way into the kitchen
+      if (outing!.hangout.key.startsWith("wait") && (isTaking || isBringing)) {
         slices += SLICES
         carried++
       }
@@ -1771,6 +1775,7 @@ test.each([
   "undergroundPool",
   "boilerRoom",
   "beacon",
+  "pizzaParlor",
   "surfShop",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)

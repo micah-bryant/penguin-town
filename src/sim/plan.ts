@@ -22,6 +22,7 @@ export type Gear =
   | "coffee"
   | "emptyTray"
   | "cups"
+  | "peel"
   | "parcels"
   | "balloon"
   | "ball"
@@ -96,6 +97,8 @@ export interface Stay {
   discs?: Disc[] | undefined
   /** How many coffees a barista has on the counter, the one being made included. */
   cups?: number | undefined
+  /** How many pizzas a cook has on the counter, the one being made included. */
+  pizzas?: number | undefined
   /** Where what it carries comes from, or where it puts that down. */
   takes?: Point3 | undefined
   puts?: Point3 | undefined

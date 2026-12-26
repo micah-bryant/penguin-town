@@ -177,7 +177,17 @@ export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
         ? [[post, paperFeed!] as const]
         : [],
   )
+  // The waiter only goes to the kitchen from its post and to the tables from there.
+  const { kitchen } = plan
+  const fetches = plan.spots.flatMap((spot): [Point3, Point3][] =>
+    kitchen && spot.activity === "wait"
+      ? [[spot, kitchen]]
+      : kitchen && spot.activity === "eat"
+        ? [[kitchen, spot]]
+        : [],
+  )
   const trips = [
+    ...fetches,
     ...errands.flatMap(([post, to]) => [[post, to] as const, [to, post] as const]),
     ...places.flatMap((from) => places.map((to) => [from, to] as const)),
     ...keeper.flatMap((post) => pets.flatMap((pet) => [[post, pet] as const, [pet, post] as const])),

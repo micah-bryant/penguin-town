@@ -88,6 +88,17 @@ test("the Ski Lodge's fire never holds still, never jumps, and stays in its fire
   }
 })
 
+test("the coals in the Pizza Parlor's ovens glow up and fade, each in its own time, and sparks rise from them", async () => {
+  const { marks, piecesAt } = await movingIn("pizzaParlor", "embers")
+  expect(marks).toHaveLength(2)
+  const pictures = during(8).map(piecesAt)
+  const coals = pictures[0]!.flatMap(({ at }, i) => (pictures.every((all) => all[i]!.at.equals(at)) ? [i] : []))
+  expect(coals.length).toBeGreaterThan(20)
+  for (const i of coals) expect(new Set(pictures.map((all) => all[i]!.color)).size).toBeGreaterThan(10)
+  const { y, size } = marks.toSorted((a, b) => b.y - a.y)[0]!
+  expect(Math.max(...pictures.flat().map(({ at }) => at.y))).toBeGreaterThan(y + 0.6 * size)
+})
+
 test("steam rises from the Coffee Shop's machine all the time, never jumps, and is gone at the top", async () => {
   const { marks, piecesAt } = await movingIn("coffeeShop", "steam")
   const { x, y, z, size } = marks[0]!

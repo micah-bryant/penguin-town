@@ -53,6 +53,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | ------------------------ | ----------------------------------------------------------------------------------------------- |
 | `mat`                    | Those who come in shake off the snow; beside the way in from the front door                     |
 | `backDoor`               | Half of the guests come and go by a second door; out of sight behind it                         |
+| `kitchen`                | Where the waiter fetches a pizza when the `cook` has none ready; out of sight behind a door     |
 | `lift`                   | Where the `bellhop` takes the luggage                                                           |
 | `barista`, `mixer`       | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)                          |
 | `fisher`                 | Comes and goes by a door behind it (`fishing.ts`)                                               |
@@ -85,6 +86,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `fire`        | Flames so high                                                           |
 | `neonDancer`  | The Night Club's neon penguin                                            |
 | `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
+| `embers`      | Coals that glow up and fade, with sparks; as wide as twice its size      |
 | `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
 | `juicer`      | Slices, ice and bubbles that go round in a tank of juice                 |
 | `steam`       | Thin steam that rises so high                                            |

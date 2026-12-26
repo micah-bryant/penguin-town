@@ -1,50 +1,50 @@
-"""The pizza parlor at Christmas, after the original's Christmas Parties of 2008 and 2012: garland with red bows
-behind the bulbs along the top of the walls, a wreath over the door, garland wound round the steel columns of the
-entrance and along the edge of the stage, a decorated tree on the stage by the curtain and a Santa hat on the
-kitchen's sign."""
+"""The Pizza Parlor at Christmas: garland with red bows along the top of the walls, a wreath over the door, garland wound around the grey
+pillars, along the arch of the kitchen and the edge of the stage, a tree between the door and the second oven, and Santa hats on the
+kitchen's sign and the sauce tank."""
 
 import math
 
 from furniture import D, H, W
 from holiday.kit import GREEN, christmas_tree, room_bow, sag, santa_hat, swag, wreath
-from rooms.pizzaParlor import DOOR
+from rooms.pizzaParlor import DOOR, STAGE
 
-SILVER = ("#dfe6ee", "#c9d3de")
+SILVER = ("#dfe6ee", "#d8a93a")
 
 
 def build(m):
-    side = W / 2 - 0.07
-    top = H - 0.08
-    # Behind the string of bulbs the parlor already has, hung from the same points.
-    swag(m, (-side, D / 2 - 0.06, 1.86), (side, D / 2 - 0.06, 1.86), 4, bows=(1, 2, 3), droop=0.15, baubles=SILVER)
+    side, top = W / 2 - 0.12, H - 0.06
+    swag(m, (-1.25, D / 2 - 0.16, top), (2.1, D / 2 - 0.16, top), 4, bows=(1, 2, 3), droop=0.1, baubles=SILVER, is_twisted=True)
+    # No bow in the middle, where the sauce tank is.
+    swag(m, (-side, D / 2 - 0.4, top), (-side, -D / 2 + 0.1, top), 4, bows=(1, 3), droop=0.12, baubles=SILVER)
+    swag(m, (side, 0.1, top), (side, -D / 2 + 0.1, top), 3, bows=(1, 2), droop=0.12, baubles=SILVER)
+
+    with m.at(DOOR, D / 2 - 0.28, 1.47):
+        wreath(m, 0.16, ribbon=False, baubles=False, twisted=True)
+        with m.at(0, -0.09, -0.14):
+            room_bow(m, 0.24)
+
+    turns, steps = 2.5, 26
     for s in (-1, 1):
-        swag(m, (s * side, D / 2 - 0.12, top), (s * side, -D / 2 + 0.1, top), 3, droop=0.12, baubles=SILVER)
+        x, y = DOOR + s * 0.63, D / 2 - 0.14
+        around = [(math.tau * turns * k / steps, 0.24 + 0.64 * k / steps) for k in range(steps + 1)]
+        m.tube([(x + 0.12 * math.sin(a) * s, y - 0.12 * math.cos(a), z) for a, z in around], 0.03, GREEN, sides=5)
 
-    with m.at(DOOR, D / 2 - 0.03, 1.5):
-        wreath(m, 0.17, ribbon=False, baubles=False)
-        with m.at(0, -0.08, -0.17):
-            room_bow(m, 0.29)
+    # Along the front of the kitchen's arch.
+    middle, half = -2.27, 0.86
+    arch = [(middle - half * math.cos(a), D / 2 - 0.3, 0.92 + 0.85 * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
+    m.tube(arch, 0.045, GREEN, sides=6)
+    for k, (x, y, z) in enumerate(arch[1:-1]):
+        with m.at(x, y - 0.045, z):
+            m.ball(0.026, ("#d42a2a", "#d8a93a", "#2f6fd0")[k % 3], sides=6)
 
-    # Garland wound round the two steel columns of the entrance, below their red rings.
-    turns, steps = 2.5, m.q(40, 12)
-    for s in (-1, 1):
-        x, y = DOOR + s * 0.62, 2.08
-        helix = [
-            (x + 0.11 * math.cos(s * math.tau * turns * t), y + 0.11 * math.sin(s * math.tau * turns * t), 0.12 + 0.82 * t)
-            for t in (k / steps for k in range(steps + 1))
-        ]
-        m.tube(helix, 0.035, GREEN, sides=m.q(8, 4))
+    # Along the edge of the stage, but for where its step is.
+    r = STAGE[2] + 0.03
+    edge = [math.radians(a) for a in range(120, 227, 15)]
+    m.tube(sag([(STAGE[0] + r * math.cos(a), STAGE[1] + r * math.sin(a), 0.115) for a in edge], 0.05, per_span=4), 0.03, GREEN, sides=5)
 
-    # Garland along the front edge of the stage, hooked to its rim, with a gap where penguins step up to play.
-    center, r = (2.65, 0.95), 0.985
-    for run in ((150, 180, 205, 225, 239), (267, 282)):
-        hooks = [(center[0] + r * math.cos(math.radians(d)), center[1] + r * math.sin(math.radians(d)), 0.125) for d in run]
-        m.tube(sag(hooks, 0.06, per_span=m.q(8, 3)), 0.035, GREEN, sides=m.q(8, 4))
-
-    # The tree on the stage by the curtain, clear of the piano and of the way up to its stool.
-    with m.at(2.9, 0.38, 0.135):
-        christmas_tree(m, 0.8)
-
-    # A Santa hat on the top left corner of the kitchen's sign.
-    with m.at(-2.1 - 0.36, D / 2 - 0.06, 1.4 + 0.1, lean=-25):
+    with m.at(1.19, 1.86):
+        christmas_tree(m, 0.85)
+    with m.at(-2.13 - 0.35, D / 2 - 0.06, 1.35, lean=-25):
         santa_hat(m, 0.1)
+    with m.at(-2.93, 0.12, 1.72, lean=8):
+        santa_hat(m, 0.2)

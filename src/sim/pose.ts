@@ -154,6 +154,32 @@ export const LIMBO = {
 /** Making a coffee, in seconds: when the barista has turned to the machine, when coffee runs into the cup and no longer does,
  * when the barista is back at the counter, when the cup stands there, and when the next one can be made. */
 export const BREW = { turned: 1.7, pours: 2.4, poured: 5.4, back: 6.6, ready: 7.2, ends: 7.8 }
+/** Making a pizza, in seconds: when the dough is out of its bowl, when it is flat and tossed for the first of three times, when sauce goes
+ * on it, and then cheese, when the peel is lifted with it, before the oven, in there, and out again without it, when the peel goes in
+ * for the pizza, has it, is out and back over the counter, when the pizza slides off it and lies there, and when the next one can be
+ * made. */
+export const COOKING = {
+  kneads: 1.4,
+  tosses: 3.4,
+  sauces: 9.4,
+  tops: 13.4,
+  lifts: 16,
+  turned: 17.4,
+  bakes: 18.4,
+  waits: 19.4,
+  fetches: 24.4,
+  has: 25.4,
+  out: 26.4,
+  back: 27.8,
+  slides: 28.4,
+  served: 29.6,
+  ends: 30.4,
+}
+/** Where the pizzas that are ready lie on the counter, seen from the cook: how far to its left and ahead, and how high up, in tiles. */
+export const READY = [
+  { side: 0.635, ahead: 0.295, up: 0.3 },
+  { side: 0.32, ahead: 0.52, up: 0.3 },
+] as const
 /** Mixing a smoothie, in seconds: when the fruit is in and the blender starts, when it runs out into the glass, when that is
  * full, when it starts to slide over to a guest and has done so, and when the next one can be mixed. */
 export const BLEND = { whirls: 3.9, pours: 7, filled: 9, slides: 16, served: 17.2, ends: 17.7 }

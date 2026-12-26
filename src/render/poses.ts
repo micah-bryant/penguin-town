@@ -5,6 +5,7 @@ import {
   BREW,
   CALL,
   CAN,
+  COOKING,
   DRESSING,
   DUEL,
   HOOPS,
@@ -382,20 +383,26 @@ export const flying = (time: number) => ({
   flown: clamp((time - 0.95) / 2.3),
 })
 
-/**
- * What a pizza chef is at, and how far it is with that, 0 to 1: tossing dough, spreading sauce on it, or baking it. All
- * three make a round of 24 seconds.
- */
-export function cooking(time: number): { toss?: number; sauce?: number; oven?: number } {
-  const t = time % 24
-  if (t < 9) return { toss: (t % 3) / 3 }
-  return t < 15 ? { sauce: (t - 9) / 6 } : { oven: (t - 15) / 9 }
+/** How long each of three tosses takes, in seconds. */
+export const TOSS = (COOKING.sauces - COOKING.tosses) / 3
+/** How far a pizza chef has turned to the oven right behind, with the peel before it, how far that is in there, and how high it is over
+ * the counter on its way, 0 to 1 but for the first. */
+export function baking(time: number) {
+  const { lifts, turned, bakes, waits, fetches, has, out, back, slides } = COOKING
+  return {
+    turn: (between(time, lifts + 0.3, turned) - between(time, out, back)) * Math.PI,
+    reach:
+      between(time, turned, bakes) -
+      between(time, bakes, waits) +
+      between(time, fetches, has) -
+      between(time, has, out),
+    up:
+      between(time, lifts, lifts + 0.4) -
+      between(time, turned - 0.3, turned) +
+      between(time, out, out + 0.4) -
+      between(time, back, slides),
+  }
 }
-/** How far around toward the oven the chef has turned, with the peel before it, and how far in that is, 0 to 1. */
-export const baking = (oven: number) => ({
-  turn: clamp(Math.min(oven, 1 - oven) / 0.12) * Math.PI,
-  reach: during(oven, 0.15, 0.85),
-})
 
 /** How far around toward the machine a barista has turned, with the cup before it, how far out that is held, 0 to 1, and
  * whether coffee runs into it. */
@@ -1023,20 +1030,30 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.nod = (1 - apart) * 0.05
     stance.cock = Math.sin(time * 0.9) * 0.1
   },
-  /** A pizza chef: tossing dough three times, spreading the sauce, and baking it in the oven behind. */
+  /** A pizza chef: taking dough, kneading and tossing it, spreading sauce, and baking it in the oven behind. */
   cook(time, stance) {
-    const { toss, sauce, oven } = cooking(time)
-    if (oven !== undefined) {
-      const { turn, reach } = baking(oven)
-      stance.turn = turn
-      stance.bow = reach * 0.2
-      stance.leftForward = stance.rightForward = 0.8 + reach * 0.4
-      return
-    }
-    stance.bow = sauce === undefined ? -0.06 : 0.12
-    const up = toss === undefined ? 0 : during(toss, 0, 0.35) + during(toss, 0.7, 1) * 0.6
-    stance.leftForward = stance.rightForward = 0.85 + up * 1.1
-    if (sauce !== undefined) stance.leftOut = Math.sin(sauce * FULL_TURN * 3) * 0.25
+    const { kneads, tosses, sauces, tops, lifts, slides, served, ends, waits, fetches } = COOKING
+    const takes = during(time, 0, kneads)
+    const presses = during(time, kneads, tosses)
+    const spreads = during(time, sauces, tops)
+    const tossed = time > tosses && time < sauces ? ((time - tosses) % TOSS) / TOSS : undefined
+    const up = tossed === undefined ? 0 : during(tossed, -0.3, 0.3) + during(tossed, 0.7, 1.3)
+    const { turn, reach } = baking(time)
+    const holds = between(time, lifts - 0.6, lifts) - between(time, slides, ends)
+    const pushes = during(time, slides, served + 0.3)
+    stance.turn = turn - takes * 0.5 + pushes * 0.45
+    stance.bow = 0.03 + takes * 0.12 + presses * 0.14 + spreads * 0.1 - up * 0.08 + reach * 0.2 + pushes * 0.12
+    const busy = between(time, 0.5, kneads) - between(time, tops + 1.8, lifts - 0.4)
+    const kneading = presses * Math.sin(time * 7) * 0.2
+    stance.leftForward = stance.rightForward = Math.max(busy, holds) * 0.85 + up * 1.0 + reach * 0.4 + pushes * 0.3
+    stance.leftForward += kneading
+    stance.rightForward += takes * 0.5 - kneading + spreads * 0.25
+    stance.leftOut = stance.rightOut = -0.2 * (busy + holds)
+    stance.rightOut += spreads * Math.sin(time * 5) * 0.2
+    // It looks after the dough, into the oven while that bakes, and at its guests when there is nothing to do.
+    stance.nod = -up * 0.25 + presses * 0.15 + spreads * 0.15 + reach * 0.1
+    stance.cock = during(time, waits, fetches) * Math.sin(time * 1.3) * 0.12
+    stance.look = between(time, ends, ends + 1) * Math.sin((time - ends) * 0.8) * 0.5
   },
   /** A barista: taking a cup, letting coffee run into it at the machine behind, and putting it on the counter. */
   brew(time, stance) {

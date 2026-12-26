@@ -20,7 +20,7 @@ export const FLAVORS = [0xf06a86, 0xf7a32a, 0x9a5fd0, 0x86c440]
 /** Those who sit before nothing until it is brought, whoever has waited longest first. */
 export const waiting = (spots: Spots, ...activities: Activity[]) =>
   [...spots]
-    .filter(([{ rest }, { activity }]) => activities.includes(activity) && rest?.pose === "sit")
+    .filter(([{ rest }, { activity }]) => activities.includes(activity) && rest?.seconds === Infinity)
     .map(([guest]) => guest)
     .toSorted((a, b) => b.rest!.time - a.rest!.time)
 

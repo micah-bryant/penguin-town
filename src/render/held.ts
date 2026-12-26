@@ -5,7 +5,7 @@ import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import { BOARD } from "../sim/fourInARow"
 import type { Disc, Point3, Trace } from "../sim/plan"
-import { BLEND, BREW, CAN, type Pose, RALLY, TURNS, TYPING } from "../sim/pose"
+import { between, BLEND, BREW, CAN, COOKING, type Pose, RALLY, READY, TURNS, TYPING } from "../sim/pose"
 import { NEWSPAPER } from "../sim/press"
 import { hasRoom, send } from "./instances"
 import { flameTongue, speakerCone } from "./moving"
@@ -14,7 +14,6 @@ import {
   baking,
   biting,
   brewing,
-  cooking,
   digging,
   drinkingCan,
   drying,
@@ -36,6 +35,7 @@ import {
   snacking,
   stroking,
   TO_BASKET,
+  TOSS,
   TOSSES,
   typing,
   wiping,
@@ -246,7 +246,9 @@ export const OPPONENT = 0.87
 const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
 const [BRASS, TENNIS] = [0xd9a514, 0xd2ee3c]
-const [DOUGH, CRUST, CHEESE] = [0xf3dfb2, 0xd9a355, 0xf2c443]
+const [DOUGH, CHEESE, SAUSAGE] = [0xf3dfb2, 0xf2c443, 0xb5301c]
+/** How the crust of a pizza looks before and after it is baked. */
+const [RAW, BAKED, paint] = [new THREE.Color(DOUGH), new THREE.Color(0xd99a4a), new THREE.Color()]
 
 const HATS = [0xf07ab8, 0x5fd0e8, 0xe9c22f, 0x8a5ac0]
 const [BUN, MEAT, LETTUCE] = [0xdb9a4c, 0x6b3a22, 0x6fbf45]
@@ -435,59 +437,11 @@ const HELD: Partial<
     bits.add("cone", STRAW, 0, 0.42, -0.02, 0.5, 0.17)
     bits.add("stick", BAND, 0, 0.42, -0.02, 0.45, 0.012)
   },
-  cook(bits, time, place, _, __, head) {
-    if (!CHRISTMAS) {
-      bits.from(head)
-      bits.add("stick", PAPER, 0, 0.43, -0.01, 0.2, 0.09, 0.2)
-      bits.add("ball", PAPER, 0, 0.54, -0.01, 0.27, 0.15, 0.27)
-      bits.from(place)
-    }
-    const { toss, sauce, oven } = cooking(time)
-    if (toss !== undefined) {
-      const high = 4 * toss * (1 - toss)
-      bits.add(
-        "stick",
-        DOUGH,
-        0,
-        0.36 + high * 0.62,
-        0.24,
-        0.24 + high * 0.12,
-        0.022,
-        0.24 + high * 0.12,
-        high * 0.35,
-        time * 9,
-      )
-    }
-    if (sauce !== undefined) {
-      const spin = sauce * Math.PI * 6
-      bits.add("stick", DOUGH, 0, 0.3, 0.34, 0.36, 0.022, 0.36)
-      bits.add("stick", RED, 0, 0.32, 0.34, 0.3 * sauce, 0.006, 0.3 * sauce)
-      bits.add(
-        "stick",
-        WOOD,
-        Math.cos(spin) * 0.13 * sauce,
-        0.32,
-        0.34 + Math.sin(spin) * 0.13 * sauce,
-        0.022,
-        0.24,
-        0.022,
-        0.5,
-      )
-    }
-    if (oven !== undefined) {
-      // On a peel, which it turns around with, into the oven behind and out again.
-      const { turn, reach } = baking(oven)
-      const [side, ahead, far] = [Math.sin(turn), Math.cos(turn), 0.34 + reach * 0.53]
-      bits.add("stick", WOOD, side * 0.12, 0.3, ahead * 0.12, 0.026, far - 0.12, 0.026, Math.PI / 2, turn)
-      bits.add("box", WOOD, side * far, 0.3, ahead * far, 0.3, 0.014, 0.3, 0, turn)
-      bits.add("stick", oven < 0.5 ? DOUGH : CRUST, side * far, 0.307, ahead * far, 0.28, 0.02, 0.28)
-      bits.add("stick", oven < 0.5 ? RED : CHEESE, side * far, 0.327, ahead * far, 0.23, 0.005, 0.23)
-      if (oven >= 0.5)
-        for (const k of [0, 1, 2, 3, 4]) {
-          const [x, z] = [side * far + Math.sin(k * 1.257) * 0.07, ahead * far + Math.cos(k * 1.257) * 0.07]
-          bits.add("stick", RED, x, 0.331, z, 0.045, 0.004, 0.045)
-        }
-    }
+  cook(bits, _, __, ___, ____, head) {
+    if (CHRISTMAS) return
+    bits.from(head)
+    bits.add("stick", PAPER, 0, 0.43, -0.01, 0.2, 0.09, 0.2)
+    bits.add("ball", PAPER, 0, 0.54, -0.01, 0.27, 0.15, 0.27)
   },
   // Fruit that flies into the blender, where it lies in layers until all of it has the color of the smoothie, which then runs
   // into a glass that slides over the counter.
@@ -843,6 +797,156 @@ function addSteam(bits: Bits, time: number, side: number, up: number, ahead: num
     const t = (time * 0.7 + k / 3) % 1
     bits.add("ball", FOAM, side + Math.sin(t * 7 + k) * size * 0.3, up + t * size * 4.5, ahead, size * (1 - t * 0.8))
   }
+}
+
+/** Adds a pizza with its middle there, as large as those that are eaten: how much sauce and cheese is on it, how many slices of sausage, and
+ * how far it is baked, 0 to 1. */
+export function addWholePizza(
+  bits: Bits,
+  { side = 0, up, ahead }: Offset,
+  sauce = 1,
+  cheese = 1,
+  sausage = 7,
+  baked = 1,
+) {
+  for (const [color, over, wide, high] of [
+    [paint.lerpColors(RAW, BAKED, baked).getHex(), 0.008, 0.29, 0.016],
+    [RED, 0.018, 0.25 * sauce, 0.004],
+    [CHEESE, 0.022, 0.23 * cheese, 0.004],
+  ] as const)
+    if (wide > 0) bits.add("disc", color, side, up + over, ahead, wide, wide, high, Math.PI / 2)
+  for (let k = 0; k < sausage; k++) {
+    const far = k === 0 ? 0 : 0.078
+    bits.add(
+      "stick",
+      SAUSAGE,
+      side + Math.sin(k * 1.047) * far,
+      up + 0.024,
+      ahead + Math.cos(k * 1.047) * far,
+      0.042,
+      0.004,
+      0.042,
+    )
+  }
+}
+
+/** Where a cook's things are, seen from it: the bowl with dough, the pot of sauce, the pizza on the peel over the counter, as it turns
+ * with that, and in the oven. As in blender/rooms/pizzaParlor.py. */
+const BOWL = { side: -0.543, ahead: 0.45, up: 0.36 }
+const POT = { side: -0.31, ahead: 0.543, up: 0.33 }
+const PEEL = { up: 0.302, ahead: 0.5, turning: 0.42, in: 1.02, long: 0.8, wood: 0xc79a5c }
+
+/** Adds what a cook makes a pizza with, how that comes about, and those that are ready. */
+export function addCooking(bits: Bits, place: Place, time: number, pizzas: number) {
+  const { kneads, tosses, sauces, tops, bakes, has, slides, served } = COOKING
+  bits.from(place)
+  const isMaking = time < served
+  for (let k = 0; k < pizzas - Number(isMaking); k++) addWholePizza(bits, READY[k]!)
+  const { turn, reach, up } = baking(time)
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+  const far = PEEL.ahead + (PEEL.turning - PEEL.ahead) * between(up + reach, 0, 0.5)
+  const middle = far + (PEEL.in - far) * reach
+  /** So far ahead of the cook as it is turned now, and so far to its left. */
+  const at = (ahead: number, side = 0) => ({ side: sin * ahead + cos * side, ahead: cos * ahead - sin * side })
+  const high = PEEL.up + up * 0.1 + reach * 0.02
+  const blade = at(middle)
+  const handle = at(middle - PEEL.long, -0.2 * (1 - reach * 0.4))
+  bits.add("box", PEEL.wood, blade.side, high, blade.ahead, 0.3, 0.014, 0.3, 0, turn)
+  const [dx, dz] = [blade.side - handle.side, blade.ahead - handle.ahead]
+  bits.add(
+    "stick",
+    PEEL.wood,
+    handle.side,
+    high,
+    handle.ahead,
+    0.026,
+    Math.hypot(dx, dz) - 0.12,
+    0.026,
+    Math.PI / 2,
+    Math.atan2(dx, dz),
+  )
+
+  // The ladle stands in its pot but for spreading the sauce in rounds that get wider.
+  const sauce = between(time, sauces + 0.6, tops - 0.6)
+  const spreads = between(time, sauces, sauces + 0.6) - between(time, tops - 0.6, tops)
+  const [round, wide] = [sauce * Math.PI * 7, 0.105 * sauce]
+  const mix = (from: number, to: number) => from + (to - from) * spreads
+  const ladle = {
+    side: mix(POT.side, Math.sin(round) * wide),
+    ahead: mix(POT.ahead, PEEL.ahead + Math.cos(round) * wide),
+    up: mix(POT.up, high + 0.03) + spreads * (1 - spreads) * 0.5,
+  }
+  bits.add("ball", STEEL, ladle.side, ladle.up, ladle.ahead, 0.06, 0.035, 0.06)
+  bits.add("stick", STEEL, ladle.side, ladle.up, ladle.ahead, 0.014, 0.2, 0.014, -0.55, -0.4)
+  if (!isMaking) return
+
+  if (time < sauces) {
+    // A ball out of the bowl, pressed flat, and tossed.
+    const taken = between(time, 0.4, kneads)
+    const flat = between(time, kneads, tosses)
+    const t = time > tosses ? ((time - tosses) % TOSS) / TOSS : 0
+    const thrown = 4 * t * (1 - t)
+    const wider = 0.12 + flat * 0.13 + thrown * 0.05 + between(time, tosses, sauces) * 0.04
+    const [side, ahead] = [BOWL.side * (1 - taken), BOWL.ahead + (PEEL.ahead - BOWL.ahead) * taken - thrown * 0.16]
+    const over = high + 0.05 - flat * 0.036
+    const lies = BOWL.up + (over - BOWL.up) * taken + 0.6 * taken * (1 - taken) + thrown * 0.7
+    if (flat < 1) bits.add("ball", DOUGH, side, lies, ahead, wider, 0.1 - flat * 0.075, wider)
+    else
+      bits.add(
+        "disc",
+        DOUGH,
+        side,
+        lies + 0.009,
+        ahead,
+        wider,
+        wider,
+        0.018,
+        Math.PI / 2 + Math.sin(t * Math.PI * 2) * 0.35,
+      )
+    return
+  }
+  // On the peel, but for the time that it lies in the oven without that, and in the end slid off to where it is ready.
+  const alone = at(PEEL.in)
+  const slid = between(time, slides, served)
+  const ready = READY[pizzas - 1]!
+  const isIn = time > bakes && time < has
+  const [from, bed] = isIn ? [alone, PEEL.up + 0.027] : [blade, high + 0.007]
+  const lies = {
+    side: from.side + (ready.side - from.side) * slid,
+    ahead: from.ahead + (ready.ahead - from.ahead) * slid,
+    up: bed + (ready.up - bed) * slid,
+  }
+  const falls = Array.from({ length: 7 }, (_, k) => between(time, tops + 0.9 + k * 0.17, tops + 1.25 + k * 0.17))
+  const landed = falls.filter((share) => share === 1).length
+  addWholePizza(bits, lies, sauce, between(time, tops, tops + 1), landed, between(time, bakes, has))
+  // Cheese and sausage that fall onto it.
+  for (const [k, share] of falls.entries())
+    if (share > 0 && share < 1)
+      bits.add(
+        "stick",
+        SAUSAGE,
+        (k ? Math.sin(k * 1.047) : 0) * 0.078,
+        high + 0.03 + (1 - share) * 0.16,
+        PEEL.ahead + (k ? Math.cos(k * 1.047) : 0) * 0.078,
+        0.042,
+        0.004,
+      )
+  if (time > tops && time < tops + 1.1)
+    for (let k = 0; k < 9; k++) {
+      const share = (time * 2.2 + k / 9) % 1
+      bits.add(
+        "box",
+        CHEESE,
+        Math.sin(k * 2.4) * 0.09,
+        high + 0.03 + (1 - share) * 0.15,
+        PEEL.ahead + Math.cos(k * 2.4) * 0.09,
+        0.012,
+        0.012,
+        0.022,
+        0,
+        k,
+      )
+    }
 }
 
 /** Adds the coffees before a barista, and the one it is making, which it takes to the machine behind it and back. */

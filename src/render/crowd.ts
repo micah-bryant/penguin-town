@@ -11,6 +11,7 @@ import {
   addBall,
   addBalloon,
   addCoffeeTray,
+  addCooking,
   addCatch,
   addCups,
   addDiscs,
@@ -274,6 +275,9 @@ export class CrowdLayer {
       const slices = this.prop("pizzaSlice")
       if (pose === "walk") addPizza(slices, this.#where, PIZZA_IN_FLIPPER, 0)
       if (pose === "eat") addPizza(slices, this.#where, stay!.table!, time / stay!.seconds)
+      const span = [0, stay?.takes ? REACH.ends * 0.8 : REACH.there] as const
+      const at = (stay?.takes ?? stay?.puts) && this.#passed(PIZZA_IN_FLIPPER, time, stay, span, 0.2)
+      if (at) addPizza(slices, at, { ahead: 0, up: 0 }, 0)
     },
     trolley: () => addTrolley(this.bits, this.#where, false),
     luggage: () => addTrolley(this.bits, this.#where, true),
@@ -287,6 +291,7 @@ export class CrowdLayer {
     },
     coffee: () => addCoffeeTray(this.bits, this.#where, COFFEE_IN_FLIPPERS, true, this.#clock),
     emptyTray: () => addCoffeeTray(this.bits, this.#where, COFFEE_IN_FLIPPERS, false, this.#clock),
+    peel: (_, time, { stay }) => addCooking(this.bits, this.#where, time, stay!.pizzas!),
     cups: (_, time, { stay }) => addCups(this.bits, this.#where, time, stay!.cups!),
     parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
     papers: (_, time, { stay }) => {
@@ -344,12 +349,13 @@ export class CrowdLayer {
   }
 
   /** Where something is that somebody holds, or takes from somewhere or puts down there from one time to another, unless it hasn't got that
-   * yet or any more. */
+   * yet or any more. What is wide only goes down or up in the last share of the way before the body, clear of the edge. */
   #passed(
     held: Offset,
     time: number,
     stay: Stay | undefined,
     [from, to]: readonly [number, number],
+    clears = 1,
   ): Place | undefined {
     const { y, heading } = this.#where
     const own = { ...aheadOf(this.#where, heading, held.ahead), y: y + held.up, heading }
@@ -358,7 +364,7 @@ export class CrowdLayer {
     if (stay!.takes ? time < from : time >= to) return undefined
     const share = between(time, from, to)
     const off = stay!.takes ? 1 - share : share
-    const high = own.y + (other.y - own.y) * off + 0.5 * off * (1 - off) // over the edge
+    const high = own.y + (other.y - own.y) * Math.min(1, off / clears) + 0.5 * off * (1 - off) // over the edge
     return { x: own.x + (other.x - own.x) * off, y: high, z: own.z + (other.z - own.z) * off, heading }
   }
 }

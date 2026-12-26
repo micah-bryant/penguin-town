@@ -18,6 +18,7 @@ import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
 import { tileColor } from "./moving"
+import { conveyor, frontDoors, swingDoors } from "./pizzaParlor"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
@@ -69,7 +70,7 @@ function danceFloor(lights: Bits, time: number) {
  * A door on a hinge: the middle of its foot, which way it faces when it is closed, how large it is, whether the hinge is on
  * its left (-1) or on its right (1), and how far it turns, in the sizes of the scripts in blender/rooms.
  */
-interface Door extends Place {
+export interface Door extends Place {
   wide: number
   high: number
   hinge: -1 | 1
@@ -81,7 +82,7 @@ const OPENED = { near: 0.9, far: 1.35 }
 type Passing = Pick<Walker, "rest" | "fromX" | "fromY" | "fromZ" | "toX" | "toY" | "toZ" | "progress">
 
 /** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
-function openFor(all: readonly Passing[], { x, y, z }: Point3, { near, far: farthest } = OPENED): number {
+export function openFor(all: readonly Passing[], { x, y, z }: Point3, { near, far: farthest } = OPENED): number {
   const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
     rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
@@ -91,7 +92,7 @@ function openFor(all: readonly Passing[], { x, y, z }: Point3, { near, far: fart
 }
 
 /** Has what is added next go with a door that is so far open, seen from the middle of its foot. */
-function onDoor(bits: Bits, { x, y, z, heading, wide, hinge, turns }: Door, open: number) {
+export function onDoor(bits: Bits, { x, y, z, heading, wide, hinge, turns }: Door, open: number) {
   const [half, turned] = [(hinge * wide) / 2, heading - open * turns]
   bits.from({
     x: (x + (Math.cos(heading) - Math.cos(turned)) * half) * ENLARGED,
@@ -210,7 +211,7 @@ const CLOCK = { x: 2.95, y: 1.52, z: 0.98, heading: (8 * Math.PI) / 180 }
 const CUCKOO = { every: 30, first: 12, lasts: 4.5, calls: 3 }
 
 /** Adds pieces of a door in the sizes of the scripts in blender/rooms: how far to its right and how high up their middles are, how large they are, and their color. */
-const piecesOf =
+export const piecesOf =
   (bits: Bits) =>
   (
     side: number,
@@ -219,7 +220,7 @@ const piecesOf =
     tall: number,
     deep: number,
     color: number,
-    form: "box" | "ball" | "disc" = "box",
+    form: "box" | "ball" | "disc" | "light" = "box",
   ) =>
     bits.add(form, color, side * ENLARGED, up * ENLARGED, 0, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
 
@@ -1089,6 +1090,11 @@ const PARTS: Partial<
     boilerParts(bits, time, all)
   },
   beacon: (bits, time, { all }) => launchPad(bits, time, all),
+  pizzaParlor(bits, time, { all }) {
+    frontDoors(bits, all)
+    swingDoors(bits, all)
+    conveyor(bits, time)
+  },
   surfShop(bits, _, { limbo }) {
     const { up, roll } = limbo?.bar ?? { up: HEIGHTS[0], roll: 0 }
     bits.add("box", 0xe0564a, BAR.x, up, BAR.z, 0.035, 0.035, 0.76, 0, 0, roll)

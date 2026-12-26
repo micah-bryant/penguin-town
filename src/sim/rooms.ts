@@ -35,7 +35,7 @@ const SAND = 0xd9b468
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
 const ACTIVITIES = {
   order: { seconds: 4, pose: "stand" },
-  eat: { seconds: 30, pose: "eat", gear: "pizza" },
+  eat: { seconds: 60, pose: "eat", gear: "pizza" },
   drink: { seconds: 20, pose: "drink", gear: "mug" },
   smoothie: { seconds: 20, pose: "drink", bubble: "🥤" },
   buyLunch: { seconds: 4, pose: "stand", bubble: "🍔" },
@@ -157,7 +157,7 @@ const ACTIVITIES = {
   typist: { seconds: Infinity, pose: "phone" },
   boss: { seconds: Infinity, pose: "doze", bubble: "☎️" },
   messenger: { seconds: Infinity, pose: "stand", wears: "bellhop" },
-  cook: { seconds: Infinity, pose: "cook" },
+  cook: { seconds: Infinity, pose: "cook", gear: "peel" },
   barista: { seconds: Infinity, pose: "brew", gear: "cups", wears: "coffeeApron" },
   mixer: { seconds: Infinity, pose: "blend", wears: "coffeeApron" },
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
@@ -254,10 +254,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     headcount: [8, 13],
     order: "🍕",
     hasWaiter: true,
+    hasConcerts: true,
     visits: [
       ["order", "eat"],
-      ["order", "eat"],
-      ["chat", "order", "eat", "play"],
+      ["order", "eat", "watch"],
+      ["sing", "order", "eat"],
+      ["chat", "play"],
+      ["play", "watch"],
+      ["watch", "chat", "sing"],
     ],
   },
   surfShop: {
