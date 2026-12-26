@@ -75,10 +75,10 @@ interface Door extends Place {
 /** From how near somebody has a door wide open, and from how far off it starts to open, in tiles. */
 const OPENED = { near: 0.9, far: 1.35 }
 
-/** How far a door is open for whoever is nearest on the way through it, 0 to 1. */
-function openFor(all: Cast["all"], { x, z }: Door): number {
-  const far = all.map(({ rest, fromX, fromZ, toX, toZ, progress }) =>
-    rest
+/** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
+function openFor(all: Cast["all"], { x, y, z }: Point3): number {
+  const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
+    rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
       : Math.hypot(fromX + (toX - fromX) * progress - x * ENLARGED, fromZ + (toZ - fromZ) * progress - z * ENLARGED),
   )
@@ -146,9 +146,9 @@ function curtain(bits: Bits, time: number) {
 }
 
 /** The Mall's escalators: how far to either side, where they start and end, how high they go and how wide a step is, as in blender/rooms/mall.py, and how much that is enlarged. */
-const ESCALATORS = { x: 0.75, foot: 0.42, head: -0.74, up: 0.62, wide: 0.5, enlarged: 1.7 }
+const ESCALATORS = { x: 0.82, foot: 0.5, head: -0.84, up: 0.82, wide: 0.5, enlarged: 1.7 }
 
-/** The steps go up on the left and down on the right, each with a yellow edge. */
+/** The steps go up on the left and down on the right, each with a yellow edge in front and at both sides. */
 function escalators(bits: Bits, time: number) {
   const { x, foot, head, up, wide, enlarged } = ESCALATORS
   const half = 0.5 / ESCALATOR.steps
@@ -160,10 +160,39 @@ function escalators(bits: Bits, time: number) {
       if (back <= front) continue
       const top = up * Math.min(1, middle) * enlarged - 0.006
       const [z, deep] = [foot + ((head - foot) * (front + back)) / 2, (foot - head) * (back - front)]
-      bits.add("box", 0x5a626e, side * x * enlarged, top - 0.08, z * enlarged, wide * enlarged, 0.16, deep * enlarged)
+      bits.add("box", 0x4d4f55, side * x * enlarged, top - 0.08, z * enlarged, wide * enlarged, 0.16, deep * enlarged)
       const edge = (z + deep / 2) * enlarged - 0.012
       bits.add("box", 0xd0b03a, side * x * enlarged, top - 0.01, edge, wide * enlarged, 0.026, 0.03)
+      for (const end of [-1, 1]) {
+        const aside = (side * x + (end * wide) / 2) * enlarged - end * 0.02
+        bits.add("box", 0xb89a2e, aside, top - 0.078, z * enlarged + 0.003, 0.04, 0.16, deep * enlarged)
+      }
     }
+}
+
+/** The Mall's doors under its gallery, as in blender/rooms/mall.py, where rooms are enlarged a little more. */
+const MALL_DOORS = { x: -2.59, y: 0, z: -0.542, heading: 0.626, wide: 0.79, high: 0.757 }
+
+/** Two leaves of glass in metal frames, each with a golden bar and a plate to push, which slide apart for whoever comes or goes. */
+function slidingDoors(bits: Bits, all: Cast["all"]) {
+  const { x, y, z, heading, wide, high } = MALL_DOORS
+  const [leaf, tall] = [(wide / 2) * ENLARGED, high * ENLARGED]
+  const slid = openFor(all, MALL_DOORS) * 0.95
+  bits.from({ x: x * ENLARGED, y: y * ENLARGED, z: z * ENLARGED, heading })
+  for (const side of [-1, 1]) {
+    /** `along` is 0 where the leaves meet and 1 at the frame, and `up` 0 at the bottom and 1 at the top. */
+    const part = (form: Form, color: number, along: number, up: number, w: number, h: number, deep: number, tip = 0) =>
+      bits.add(form, color, side * (along + slid) * leaf, up * tall, 0, w * leaf, h * tall, deep, 0, 0, tip)
+    part("box", 0xc4c4d4, 0.5, 0.5, 1, 1, 0.03)
+    part("light", 0x9ddcff, 0.5, 0.5, 0.88, 0.94, 0.036)
+    part("light", 0x6fb4d0, 0.5, 0.855, 0.88, 0.23, 0.038)
+    // Light on the glass.
+    part("light", 0xd8f3ff, 0.7, 0.68, 0.09, 0.34, 0.04, -0.42)
+    part("light", 0xd8f3ff, 0.5, 0.68, 0.035, 0.34, 0.04, -0.42)
+    part("light", 0xd8f3ff, 0.34, 0.2, 0.07, 0.26, 0.04, -0.42)
+    part("box", 0xc9ae4a, 0.5, 0.42, 0.98, 0.1, 0.05)
+    part("box", 0xdcdce8, 0.34, 0.42, 0.4, 0.36, 0.08)
+  }
 }
 
 /** The Ski Lodge's fishing door and its cuckoo clock, by the middle of that, as in blender/rooms/skiLodge.py. */
@@ -646,7 +675,10 @@ const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside,
     clubDoor(bits, all)
   },
   theater: curtain,
-  mall: escalators,
+  mall(bits, time, { all }) {
+    escalators(bits, time)
+    slidingDoors(bits, all)
+  },
   phoneOffice(bits, time, { all }, receivers) {
     glassDoors(bits, all)
     ringingLamp(bits, all)

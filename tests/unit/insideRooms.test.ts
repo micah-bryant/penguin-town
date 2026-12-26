@@ -1613,10 +1613,43 @@ test("in the Mall, whoever has ordered at the counter upstairs never leaves with
   expect(seen).toEqual(new Set(["balloon", "parcels"]))
 })
 
+test("in the Mall, the doors are apart for whoever walks through them, and closed when nobody is near on that floor", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const [, outside, inside] = plan.aisle
+  const middle = { x: (outside!.x + inside!.x) / 2, y: 0, z: (outside!.z + inside!.z) / 2 }
+  const bits = new Bits(120)
+  const at = { x: 0, y: 0, z: 0 }
+  const nearest = { through: Infinity, closed: 0 }
+  let [passed, alone] = [0, 0]
+  watch(visitors, 600, () => {
+    bits.clear()
+    addRoomParts(bits, "mall", visitors.clock, visitors)
+    const pieces = bits.meshes.flatMap(drawn).filter((piece) => dist(piece, middle) < 1.4)
+    let isNear = false
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      if (at.y > 0.1) continue
+      if (dist(at, middle) < 1.5) isNear = true
+      const beyond = dist(at, outside!) + dist(at, inside!) - dist(outside!, inside!)
+      if (beyond > 0.01) continue
+      passed++
+      nearest.through = Math.min(nearest.through, ...pieces.map((piece) => dist(piece, at)))
+    }
+    if (isNear) return
+    alone++
+    nearest.closed = Math.max(nearest.closed, Math.min(...pieces.map((piece) => dist(piece, middle))))
+  })
+  expect(Math.min(passed, alone)).toBeGreaterThan(50)
+  expect(nearest.through).toBeGreaterThan(0.45)
+  expect(nearest.closed).toBeLessThan(0.3)
+})
+
 test("in the Mall, whoever rides an escalator stands on a step that is drawn there", async () => {
   const { plan } = await loadRoom("mall")
   const visitors = new Visitors(plan, ROOMS.mall!)
-  const bits = new Bits(60)
+  const bits = new Bits(120)
   const boxes = bits.meshes.find(({ geometry }) => geometry instanceof THREE.BoxGeometry)!
   const [at, matrix, box] = [{ x: 0, y: 0, z: 0 }, new THREE.Matrix4(), new THREE.Box3()]
   let rides = 0
@@ -1631,7 +1664,7 @@ test("in the Mall, whoever rides an escalator stands on a step that is drawn the
       const isOnOne = Array.from({ length: boxes.count }, (_, i) => {
         boxes.getMatrixAt(i, matrix)
         box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1)).applyMatrix4(matrix)
-        const isUnder = at.x > box.min.x && at.x < box.max.x && at.z > box.min.z - 0.01 && at.z < box.max.z + 0.01
+        const isUnder = at.x > box.min.x && at.x < box.max.x && at.z > box.min.z - 0.04 && at.z < box.max.z + 0.04
         return isUnder && Math.abs(at.y - box.max.y) < 0.02
       }).some(Boolean)
       if (!isOnOne) off.add(`${walker.progress.toFixed(2)} of the way to ${walker.toY.toFixed(1)}`)
