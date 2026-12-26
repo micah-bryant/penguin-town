@@ -2209,27 +2209,16 @@ test("in the Dance Lounge, a friend cheers beside whoever plays at a machine, an
   expect(ends).toEqual(new Set(["rejoice rejoice", "stoop talk", "rejoice alone", "stoop alone"]))
 })
 
-test("in the Dance Lounge, dancers bob under the window in the floor, and those who look down on them wave now and then", async () => {
-  const { visitors, busy, parts } = await lounge()
-  const surface = surfaceOf(trianglesOf("rooms/danceLounge"))
+test("in the Dance Lounge, those who look down through the window in the floor wave now and then", async () => {
+  const { visitors, busy } = await lounge()
   const seen = new Set<string>()
-  const places = new Set<string>()
   watch(visitors, 60, () => {
     for (const { rest, toX, toZ, heading } of busy("lookDown")) {
       seen.add(rest!.pose)
       expect(Math.cos(heading - Math.atan2(-toX, 0.85 * 1.55 - toZ))).toBeCloseTo(1)
     }
-    const dancers = drawn(parts(1))
-    expect(dancers.length).toBeGreaterThan(5)
-    places.add(dancers.map(({ z }) => z.toFixed(2)).join())
   })
   expect(seen).toEqual(new Set(["stoop", "wave"]))
-  expect(places.size).toBeGreaterThan(10)
-  for (const { x, y, z } of drawn(parts(1))) {
-    const over = y - surface([x, y, z], 0)
-    expect(over).toBeGreaterThan(0)
-    expect(over).toBeLessThan(0.02)
-  }
 })
 
 test("in the Dance Lounge, a can drops in the machine after a push, is drunk up, and flies into the bin without a jump", async () => {

@@ -247,18 +247,21 @@ test("doors show their names only when pointed at, and when out of view become m
   await page.screenshot({ path: "test-results/inside-doors.png" })
 })
 
-/** What a picture of the middle of the room shows at 20 by 20 points spread evenly over it, each as red, green and blue. */
-async function colors(page: Page): Promise<number[][]> {
+/** What a picture of the middle of the room shows at 20 by 20 points spread evenly over it, or more, each as red, green and blue. */
+async function colors(page: Page, across = 20, down = 20): Promise<number[][]> {
   const bytes = (await picture(page)).toString("base64")
-  return page.evaluate(async (base64) => {
-    const file = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
-    const image = await createImageBitmap(new Blob([file]))
-    const context = new OffscreenCanvas(20, 20).getContext("2d")!
-    context.imageSmoothingEnabled = false
-    context.drawImage(image, 0, 0, 20, 20)
-    const { data } = context.getImageData(0, 0, 20, 20)
-    return Array.from({ length: 400 }, (_, i) => Array.from(data.slice(i * 4, i * 4 + 3)))
-  }, bytes)
+  return page.evaluate(
+    async ({ base64, wide, high }) => {
+      const file = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([file]))
+      const context = new OffscreenCanvas(wide, high).getContext("2d")!
+      context.imageSmoothingEnabled = false
+      context.drawImage(image, 0, 0, wide, high)
+      const { data } = context.getImageData(0, 0, wide, high)
+      return Array.from({ length: wide * high }, (_, i) => Array.from(data.slice(i * 4, i * 4 + 3)))
+    },
+    { base64: bytes, wide: across, high: down },
+  )
 }
 
 const brightness = (points: number[][]) => points.flat().reduce((sum, value) => sum + value, 0) / (points.length * 3)
@@ -289,4 +292,12 @@ test("the Night Club's floor changes color with the music", async ({ page }) => 
   }
   // It ends as soon as that is seen, but without a graphics card each look can take ten seconds, and it takes several.
   await expect.poll(changing, { timeout: 150_000 }).toBeGreaterThan(15)
+})
+
+test("the dance floor below shows through the window in the Dance Lounge's floor", async ({ page }) => {
+  await visit(page, "Night Club")
+  await page.getByRole("button", { name: "Go upstairs" }).click()
+  await arrivedIn(page, "Dance Lounge")
+  const tiles = async () => (await colors(page, 300, 280)).filter((color) => color.join() === "192,24,72").length
+  await expect.poll(tiles).toBeGreaterThan(20)
 })

@@ -709,7 +709,7 @@ def joystick(m):
 
 
 def neon_dancer(m):
-    """A penguin that dances, in neon on a round dark sign that faces -Y."""
+    """A round dark sign that faces -Y, on which the game draws a penguin that dances, in neon."""
     with m.at(tilt=90):
         m.lathe(
             [(0.26, 0), (0.27, 0.03), (0.26, 0.06), (0.235, 0.065), (0.23, 0.045), (0, 0.045)],
@@ -718,16 +718,8 @@ def neon_dancer(m):
         )
         with m.at(z=0.046):
             m.cyl(0.17, 0.002, "#3d6080", sides=28)
-    body = [(0.085 * math.cos(a) + 0.02 * math.sin(a), 0.135 * math.sin(a)) for a in (math.tau * k / 24 for k in range(25))]
-    wings = [
-        curve([(s * 0.08, 0.05), (s * 0.13, up * 0.7 + 0.04), (s * 0.17, up), (s * 0.12, up * 0.55 - 0.02), (s * 0.085, -0.01)], 9)
-        for s, up in ((-1, -0.03), (1, 0.15))
-    ]
-    feet = [[(x + a, z + b) for a, b in oval(0.035, 0.018, count=10)] for x, z in ((-0.06, -0.15), (0.07, -0.14))]
-    neon(m, (body, *wings, *feet), "#4fffb4", r=0.01, y=-0.07)
-    for x, z, ink in ((-0.015, 0.075, "#ffffff"), (0.05, 0.075, "#ffffff"), (0.018, 0.035, "#ffb52e")):
-        with m.at(x, -0.07, z):
-            m.box(0.028, 0.014, 0.022, ink, bevel=0.005, material="glow")
+    with m.at(0, -0.07):
+        m.moving("neonDancer")
 
 
 def poster(m):
@@ -1052,6 +1044,8 @@ def build(m):
     for s in (-1, 1):
         with m.at(MIDDLE + s * 1.51, 1.2, turn=-s * 12):
             loudspeaker(m, 0.8)
+            if s > 0:
+                m.spot("petBouncer", z=0.805)
         with m.at(MIDDLE + s * 1.62, 2.03, 1.3, turn=-s * 15):
             loudspeaker(m, 0.48)
     m.way_to("boilerRoom", MIDDLE + 1.51, 1.15, 0.5)  # this one hides a ladder, and is far enough from both doors to tap

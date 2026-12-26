@@ -59,8 +59,8 @@ def lattice(m, x, y1, y2, light):
 
 
 def loudspeaker(m, h, cones=((0.63, 0.2), (0.21, 0.12))):
-    """A black cabinet facing -Y, with a large cone over a small one or others: how high up and how large each is, for its height. Its
-    sides bulge."""
+    """A black cabinet facing -Y, with a large cone over a small one or others: how high up and how large each is, for its height. The
+    game draws those, as they move. Its sides bulge."""
     w = h * 0.56
     front, back = -w * 0.42, w * 0.42
 
@@ -93,22 +93,8 @@ def loudspeaker(m, h, cones=((0.63, 0.2), (0.21, 0.12))):
     with m.at(0, front - 0.004, h * 0.05):
         m.box(w * 0.78, 0.01, h * 0.88, "#1f2126")
     for z, r in cones:
-        r *= h
         with m.at(0, front - 0.009, h * z, tilt=90):
-
-            def cone(face, r=r):
-                x, y, _ = face.calc_center_median()
-                far = math.hypot(x, y) / r
-                if far > 0.8:
-                    return "#7d828a" if far > 0.93 else "#aab0b8"
-                if far > 0.7:
-                    return "#2c2e34"
-                if far > 0.36:  # the light falls into it from above
-                    return mixed("#b9bec5", "#5c6068", 0.5 + 0.5 * y / math.hypot(x, y))
-                return "#565a62" if far > 0.2 else "#33363d"
-
-            dish = [(1, 0), (1, 0.1), (0.86, 0.13), (0.8, 0.1), (0.7, 0.07), (0.38, 0.01), (0.34, 0.07), (0.18, 0.11), (0, 0.11)]
-            m.lathe([(a * r, b * r) for a, b in dish], cone, sides=20)
+            m.moving("loudspeaker", r * h)
     for x in (-0.33, 0.33):
         for z in (0.09, 0.88):
             with m.at(x * w, front - 0.01, z * h, tilt=90):

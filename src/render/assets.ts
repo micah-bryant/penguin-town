@@ -4,9 +4,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CHRISTMAS } from "../christmas"
 import { type Activity, type GameName, GAMES, type RoomName } from "../sim/rooms"
-import { type PetStop, PLAY_FLOOR, RACING } from "../sim/pets"
+import { GREEN, type PetStop, PLAY_FLOOR, RACING } from "../sim/pets"
 import type { Point3 } from "../sim/plan"
 import type { RoomPlan, Lane } from "../sim/visitors"
+import { isMoving, type Moving } from "./moving"
 import { download, downloadAhead, hasModel } from "./files"
 
 /** The parts of the penguin that move. Santa's suit is in parts too, which move with the body and the flippers. */
@@ -130,6 +131,8 @@ export interface Room {
   model: Model
   /** The places the model marks for penguins and pets. */
   plan: RoomPlan
+  /** What moves there by itself. */
+  moving: Moving[]
   /** Where the ways to other rooms are, for the player. */
   doors: Partial<Record<RoomName, Point3>>
   /** The doorway that penguins come in by. */
@@ -154,6 +157,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   const doors: Room["doors"] = {}
   const games: Room["games"] = []
   const plan: RoomPlan = { spots: [], aisle: [], tables: [], pets: [], petCare: [] }
+  const moving: Moving[] = []
   const stairs: Record<string, Point3[]> = {}
   const lanes: Record<string, Point3[]> = {}
   /** The round that some pets race along, such as through the tube in the Pet Shop. */
@@ -165,6 +169,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     const { x, y, z } = position
     if (kind === "door") doors[to as RoomName] = { x, y, z }
     else if (kind in GAMES) games.push({ x, y, z, game: kind as GameName })
+    else if (isMoving(kind)) moving.push({ what: kind, x, y, z, heading: 0, tilt: quaternion, size: scale.x })
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "table") plan.tables!.push({ x, y, z, radius: scale.x })
     else if (kind === "stairs") (stairs[to!] ??= []).push({ x, y, z })
@@ -173,6 +178,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       forward.set(0, 0, 1).applyQuaternion(quaternion)
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
       if (kind === "petHome") plan.pets.push(place)
+      else if (kind === "petBouncer") plan.pets.push({ ...place, bounces: GREEN })
       else if (kind === "lift") plan.lift = place
       else if (kind === "mat") plan.mat = place
       else if (kind === "paperBin" || kind === "paperFeed") plan[kind] = place
@@ -187,7 +193,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
   }
   plan.stairs = Object.values(stairs)
   plan.lanes = Object.values(lanes) as Lane[]
-  return { model: toModel(scene), plan, doors, entrance: entranceOf(plan), games }
+  return { model: toModel(scene), plan, moving, doors, entrance: entranceOf(plan), games }
 }
 
 /** Several models, by their names. Rejects if any file can't be fetched. */

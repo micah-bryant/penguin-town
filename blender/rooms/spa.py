@@ -194,7 +194,7 @@ def build(m):
                 m.lamp(z=-0.05, color=color, strength=0.8, reach=1.6)
     for s in (-1, 1):
         with m.at(-1.75 + s * 0.92, D / 2 - 0.2, 1.22, turn=-s * 10):
-            f.speaker(m, 0.5)
+            f.speaker(m, 0.5, moves=True)
     with m.at(-0.95, 1.9, 0.16):
         for z, color in ((0, STEEL), (0.1, "#2f333c")):
             with m.at(z=z):

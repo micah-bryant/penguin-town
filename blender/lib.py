@@ -159,6 +159,11 @@ class Model:
         with self.at(x, y, z, turn=turn):
             self.places.append((kind, self._matrix.copy()))
 
+    def moving(self, what, size=1.0):
+        """Marks where the game draws something that moves by itself, so large and turned as here: see src/render/moving.ts."""
+        with self.at(scale=size):
+            self.spot(what)
+
     def way_to(self, room, x=0, y=0, z=0):
         """Marks the middle of a way to another room, by that room's name."""
         self.spot(f"door_{room}", x, y, z)

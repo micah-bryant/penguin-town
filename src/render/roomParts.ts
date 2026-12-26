@@ -11,7 +11,8 @@ import { between, CALL, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
-import { BEAT, calling, onThePhone } from "./poses"
+import { calling, onThePhone } from "./poses"
+import { tileColor } from "./moving"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
@@ -37,15 +38,11 @@ const PALER = [
 
 type Point = [x: number, y: number, z: number]
 
-/** So many beats a second: slow enough that nothing ever flashes more than twice in one. */
-const BEATS = BEAT / Math.PI
-
 /** Lights up the floor in time with the dancers. On each beat every tile changes, and the stripes of color move on over it. */
 function danceFloor(lights: Bits, time: number) {
-  const beat = Math.floor(time * BEATS)
   for (let i = 0; i < FLOOR.across; i++)
     for (let k = 0; k < FLOOR.deep; k++) {
-      const color = (i * 2 + k * 3 + beat * 3) % TILE_COLORS.length
+      const color = tileColor(i, k, time)
       const [x, y, z] = [FLOOR.x + i * FLOOR.apartX, FLOOR.y, FLOOR.z - k * FLOOR.apartZ].map(
         (at) => at * ENLARGED,
       ) as Point
@@ -377,19 +374,8 @@ const RINGS = [0.34, 0.26, 0.18, 0.09]
 /** How long one that is hit takes to tip, lies there, and stands up again, in seconds. */
 const TIPS = { down: 0.15, stays: 0.8, up: 0.5 }
 
-/** Six of the dancers below, by where each is under the glass, and its color. */
-const DANCERS = [
-  { x: -0.3, z: 0.8, color: 0x2f55c8 },
-  { x: -0.06, z: 0.68, color: 0xd23b36 },
-  { x: 0.24, z: 0.74, color: 0x2f9a48 },
-  { x: -0.2, z: 1.02, color: 0xf08a28 },
-  { x: 0.1, z: 0.96, color: 0xe870ad },
-  { x: 0.34, z: 0.98, color: 0x2aa6b8 },
-]
-
 /**
- * The targets of the Dance Lounge with the score and the seconds that are left, and the dancers under the window in its
- * floor.
+ * The targets of the Dance Lounge with the score and the seconds that are left.
  */
 function lounge(bits: Bits, time: number, match?: Match) {
   for (const [side, { x, up, z }] of TARGETS.entries()) {
@@ -412,14 +398,6 @@ function lounge(bits: Bits, time: number, match?: Match) {
   addNumber(bits, left, COUNTDOWN)
   for (const up of [-0.05, 0.05])
     bits.add("light", 0xe8f0f4, 0, (COUNTDOWN.y + up) * ENLARGED, COUNTDOWN.z * ENLARGED, 0.05, 0.05, 0.008)
-
-  const beat = time * BEAT
-  for (const [i, { x, z, color }] of DANCERS.entries()) {
-    const [side, ahead] = [x + Math.sin(beat / 2 + i) * 0.025, z + Math.abs(Math.sin(beat)) * 0.02]
-    const wide = (0.085 + Math.abs(Math.sin(beat)) * 0.02) * ENLARGED
-    bits.add("stick", color, side * ENLARGED, 0.055 * ENLARGED, ahead * ENLARGED, wide, 0.003, wide)
-    bits.add("stick", 0xf5a623, side * ENLARGED, 0.055 * ENLARGED, (ahead + 0.035) * ENLARGED, 0.05, 0.005, 0.05)
-  }
 }
 
 /** The two leaves of the Phone Office's doors in its left wall, the front one first, as in

@@ -213,7 +213,7 @@ def hearth(m):
                 with m.at(s * 0.18, lean=s * 90):
                     m.cyl(0.03, 0.004, "#ff7a2a", sides=8, material="glow")
     with m.at(0, -0.15, 0.12):
-        r.flame(m, 0.34)
+        m.moving("fire", 0.34)
         m.lamp(0, -0.12, 0.12, "#ffb46a", strength=0.9, reach=1.9)
     with m.at(0, -0.2, 0.92):
         log(m, 1.34, 0.1, "#7d5638", seed=8, knots=2, lines=5)

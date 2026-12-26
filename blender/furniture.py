@@ -638,12 +638,16 @@ def clothes_rail(m, w, colors, h=0.75):
             garment(m, colors[i % len(colors)], h=0.34)
 
 
-def speaker(m, h=0.7):
+def speaker(m, h=0.7, moves=False):
+    """The game draws its cones if it `moves`."""
     body = "#3a3a46"
     w = h * 0.5
     m.box(w, w * 0.9, h, body, bevel=0.015)
     for z, r in ((0.3, 0.2), (0.74, 0.13)):
         with m.at(0, -w * 0.45, h * z, tilt=90):
+            if moves:
+                m.moving("loudspeaker", h * r)
+                continue
             m.cyl(h * r, 0.015, "#8a8f9c", sides=14)
             with m.at(z=0.015):
                 m.cyl(h * r * 0.45, 0.012, body, sides=10)

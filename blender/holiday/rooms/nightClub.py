@@ -62,6 +62,8 @@ def build(m):
         with m.at(s * (W / 2 + WALL_THICK / 2), -0.02, H, turn=s * 90 - 180):
             snowy_top(m, D, m.q(26, 13), s)
     for x, y, turn, z, h in SPEAKERS:
+        if x > MIDDLE and h == 0.8:  # a pet bounces on this one
+            continue
         with m.at(x, y, z + h, turn=turn):
             m.snow(h * 0.5, h * 0.45, 0.05, drip=0.04, seed=x + z, detail=0.5)
 

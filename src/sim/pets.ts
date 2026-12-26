@@ -12,6 +12,8 @@ export interface PetHome extends Point3 {
   roams?: number | undefined
   /** A round that it goes on now and then, back to its place in the end. */
   round?: readonly PetStop[] | undefined
+  /** The color of one that bounces there all the time, if it does. */
+  bounces?: number | undefined
   /** Whether the one that lives there is for sale. */
   isForSale?: true | undefined
 }
@@ -57,6 +59,7 @@ export const RACING = 3.2
 
 /** How many colors of pets there are. */
 export const PET_COLORS = 10
+export const GREEN = 2
 
 export const petAt = ({ x, y, z, heading }: PetHome, color: number, home?: PetHome): Pet => ({
   x,
@@ -137,7 +140,8 @@ export function playOn(pet: Pet, seconds: number): boolean {
 export function waitAtHome(pet: Pet, seconds: number) {
   if (playOn(pet, seconds)) return
   if (movePet(pet, seconds)) return
-  const { x, y, z, heading, roams, round } = pet.home!
+  const { x, y, z, heading, roams, round, bounces } = pet.home!
+  if (bounces !== undefined) return hop(pet, seconds)
   if (roams && Math.random() < ROAM_CHANCE * seconds) {
     const [angle, far] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * roams]
     pet.route = [{ x: x + Math.cos(angle) * far, y, z: z + Math.sin(angle) * far }]

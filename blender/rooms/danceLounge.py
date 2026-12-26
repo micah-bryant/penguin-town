@@ -5,31 +5,50 @@ import math
 import decor as d
 import furniture as f
 from furniture import D, H, W
+from rough import mixed
 
 WALL, SIDE, TRIM = "#5d74a6", "#46647f", "#2f4560"
 FLOOR, RINGS = "#b5584a", ("#f0b483", "#f88e70", "#f3cfa0")
 BLUE, PINK, YELLOW = "#4f8cff", "#f04ae8", "#ffe23f"
 WOOD, WOOD_LIGHT = "#8f5238", "#b98350"
-TILES = ("#b0203a", "#3fae4a", "#c8c03a", "#8a3fc8", "#5fc0b0")
+GLASS = (0.57, 0.38)
+"""The window in the floor: how far it reaches to the sides, and to the front and the back."""
+BELOW = 0.17
+"""How deep under it the dance floor is."""
 
 
-def disc(m, rx, ry, color, z):
-    m.loft([[(rx * math.cos(a), ry * math.sin(a), h) for a in (math.tau * k / 40 for k in range(40))] for h in (0, z)], color)
+def ellipse(rx, ry, z=0.0, count=48, x=0.0, y=0.0):
+    return [(x + rx * math.cos(a), y + ry * math.sin(a), z) for a in (math.tau * k / count for k in range(count))]
+
+
+def ring(m, outlines, color, **kw):
+    """Between outlines, from the outer or upper one to the inner or lower one."""
+    m.sheet([[*line, line[0]] for line in outlines], color, **kw)
 
 
 def window_in_floor(m):
-    """Steel around glass, with the tiles of the dance floor below. The game draws the dancers: see src/render/roomParts.ts."""
-    disc(m, 0.66, 0.46, "#7d879c", 0.05)
-    disc(m, 0.57, 0.38, "#23232e", 0.052)
-    for i in range(6):
-        for j in range(4):
-            x, y = -0.42 + i * 0.168, -0.26 + j * 0.175
-            if (x / 0.52) ** 2 + (y / 0.36) ** 2 < 0.95:
-                with m.at(x, y, 0.054):
-                    m.sheet([[(-0.075, v, 0), (0.075, v, 0)] for v in (-0.078, 0.078)], TILES[(i * 2 + j * 3) % 5], material="glow")
-    for x, wide in ((-0.16, 0.05), (-0.05, 0.025)):
-        with m.at(x, 0.02, 0.061):
-            m.sheet([[(v * 0.25 - wide, v, 0), (v * 0.25 + wide, v, 0)] for v in (-0.2, 0.2)], "#eef4ff", material="glow")
+    """A steel rim around glass, and a dark wall down to the dance floor, whose lights and dancers the game draws."""
+    rx, ry = GLASS
+    m.loft(
+        [ellipse(rx + a, ry + a, z) for a, z in ((0.09, 0), (0.085, 0.022), (0.07, 0.03), (0.02, 0.03), (0, 0.022), (0, 0))],
+        lambda face: "#8d97ab" if face.normal.z > 0.9 else "#69738a",
+        open_ends=(True, True),
+    )
+    ring(m, [ellipse(rx, ry), ellipse(rx, ry, -BELOW)], lambda at: mixed("#1d1d27", "#3d3e4b", 1 + at.z / BELOW), blend=True)
+    m.sheet([[(x, y, -BELOW) for x in (-rx - 0.05, rx + 0.05)] for y in (-ry - 0.05, ry + 0.05)], "#1b1b2b")
+    with m.at(z=-BELOW):
+        m.moving("danceFloor")
+    # Light on the glass: pale spots, and a bright line along the front and the back.
+    spots = ((-0.12, 0.12, 0.16, 0.09), (0, -0.04, 0.23, 0.14), (-0.19, 0.28, 0.1, 0.045), (0.19, 0.28, 0.15, 0.05))
+    for k, (x, y, wide, deep) in enumerate(spots):
+        up = 0.012 + k * 0.002
+        m.loft([ellipse(wide, deep, up, x=x, y=y), [(x, y, up)]], "#dfe6f4", open_ends=(True, False), material="glass")
+    for start, wide in ((200, 0.022), (20, 0.014)):
+        arc = [(math.radians(start + 140 * k / 24), wide * math.sin(math.pi * k / 24)) for k in range(25)]
+        edges = [
+            [((rx - by) * math.cos(a), (ry - by) * math.sin(a), 0.02) for a, by in ((a, 0.035 + w * k) for a, w in arc)] for k in (0, 1)
+        ]
+        m.sheet(edges, "#ffffff", material="glass")
 
 
 def stool(m, color):
@@ -204,7 +223,10 @@ def table(m, seats):
 
 
 def build(m):
-    f.floor(m, (FLOOR,), tile=W)
+    opening = [(x, y - 0.85) for x, y, _ in ellipse(GLASS[0] + 0.03, GLASS[1] + 0.03)]
+    edge = [(-W / 2, -D / 2), (W / 2, -D / 2), (W / 2, D / 2), (-W / 2, D / 2)]
+    m.loft([[(x, y, z) for x, y in edge] for z in (-0.1, -0.002)], FLOOR, open_ends=(True, True))
+    m.pierced([[(-W / 2 + W * i / 40, -D / 2 + D * k / 28, -0.002) for i in range(41)] for k in range(29)], [opening], FLOOR)
     f.walls(m, WALL, TRIM, side=SIDE)
     m.aisle((2.86, 0.3, -0.6), (2.86, -0.85), (2.35, -0.95), (1.15, -0.2), (0.0, 0.05), (-1.15, -0.1), (-2.0, 0.1))
     # Past those who chat, and in between the chairs of the two tables.
@@ -217,8 +239,12 @@ def build(m):
     m.side_way("rightc", (1.2, -1.2), (1.2, -1.95), (1.62, -2.05))
 
     with m.at(0, -0.85):
-        for (rx, ry), color, z in zip(((2.15, 1.3), (1.65, 1.0), (1.15, 0.7)), RINGS, (0.006, 0.01, 0.014), strict=True):
-            disc(m, rx, ry, color, z)
+        sizes = ((2.15, 1.3), (1.65, 1.0), (1.15, 0.7), (GLASS[0] + 0.03, GLASS[1] + 0.03))
+        for (rx, ry), inner, color, z in zip(sizes, sizes[1:], RINGS, (0.006, 0.01, 0.014)):
+            # Close together at the edge, so that the shade by the lights stays there.
+            shares = (1, 0.98, 0.9, 0.6, 0.4, 0.2, 0.1, 0)
+            steps = [ellipse(inner[0] + (rx - inner[0]) * k, inner[1] + (ry - inner[1]) * k, z) for k in shares]
+            ring(m, [ellipse(rx, ry), *steps], color)
             for k in range(0, 26):
                 a = math.tau * (k + 0.5) / 26
                 with m.at(rx * math.cos(a), ry * math.sin(a), z):
@@ -299,7 +325,7 @@ def build(m):
                 shape(m, size)
             m.tube([(s * (W / 2 - 0.02), y, z + size), (s * (W / 2 - 0.02), y + 0.05, H)], 0.01, "#1c2c44", sides=3)
         with m.at(s * 2.3, D / 2 - 0.2, 1.32, turn=-s * 12):
-            f.speaker(m, 0.55)
+            f.speaker(m, 0.55, moves=True)
         m.tube([(s * 2.35, 2.15, 1.35), (s * 2.3, 2.16, 1.0), (s * 2.4, 2.16, 0.0)], 0.014, "#8a1f28", sides=4)
         for x, turn in ((1.35, -25), (1.85, -5)):
             with m.at(s * x, D / 2 - 0.32, H - 0.02 + (x - 1.35) * 0.2):

@@ -8,6 +8,7 @@ import type { Disc, Point3, Trace } from "../sim/plan"
 import { BLEND, BREW, CAN, type Pose, RALLY, TURNS, TYPING } from "../sim/pose"
 import { NEWSPAPER } from "../sim/press"
 import { hasRoom, send } from "./instances"
+import { flameTongue, speakerCone } from "./moving"
 import { type Place, ROBE } from "./penguins"
 import {
   baking,
@@ -61,6 +62,8 @@ const FORMS = {
   wedge: () => new THREE.SphereGeometry(0.5, 2, 7, 0, Math.PI / 3).rotateX(Math.PI / 2),
   // Upright and round, as a window is.
   disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
+  speaker: speakerCone,
+  flame: flameTongue,
   flare: () => {
     const round = new THREE.CircleGeometry(0.5, 28)
     const shades = Array.from({ length: round.getAttribute("position").count }, (_, i) => Array(3).fill(i ? 0 : 1))
@@ -68,10 +71,11 @@ const FORMS = {
   },
 }
 export type Form = keyof typeof FORMS
-const SHINES = new Set<Form>(["light", "glow", "halfLight", "flare"])
+const SHINES = new Set<Form>(["light", "glow", "halfLight", "flare", "flame"])
 /** What some forms are made of besides. */
 const LOOKS: Partial<Record<Form, THREE.MeshBasicMaterialParameters>> = {
   glass: { transparent: true, opacity: 0.55, depthWrite: false },
+  speaker: { vertexColors: true },
   flare: { transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending },
 }
 
@@ -100,7 +104,7 @@ export class Bits {
         most,
       )
       made.setColorAt(0, tint) // makes room for the colors
-      made.castShadow = !SHINES.has(form) && form !== "glass"
+      made.castShadow = !SHINES.has(form) && form !== "glass" && form !== "speaker"
       made.frustumCulled = false
       made.count = 0
       return made
@@ -117,6 +121,8 @@ export class Bits {
       glass: mesh("glass"),
       disc: mesh("disc"),
       flare: mesh("flare"),
+      speaker: mesh("speaker"),
+      flame: mesh("flame"),
     }
   }
 

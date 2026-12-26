@@ -5,6 +5,7 @@ import { catalogEntry, THING_TYPES, type ThingType } from "../../src/sim/catalog
 import { SEA_LEVEL } from "../../src/sim/coast"
 import { type Activity, activityEntry, GAMES, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { type Point, readGlb, trianglesOf } from "./glb"
+import { isMoving } from "../../src/render/moving"
 import { OTHER_MARKS } from "../../src/sim/visitors"
 
 /** Reads the description at the start of a .glb file. */
@@ -185,6 +186,9 @@ test("every door has a way back", () => {
 /** The large rooms, each close above what it has. A phone draws them all twice, for the shadows. */
 const MOST_TRIANGLES: Partial<Record<RoomName, number>> = { phoneOffice: 190_000, bookRoom: 226_000 }
 
+/** Marks for something else than an activity: a game, something that moves by itself, and what visitors.ts lists. */
+const isOther = (mark: string) => mark in GAMES || isMoving(mark) || OTHER_MARKS.includes(mark.split("_")[0]!)
+
 test.each(Object.keys(ROOMS) as RoomName[])(
   "the %s room is light and has a place for everything that happens there",
   (room) => {
@@ -193,7 +197,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
     expect(triangles).toBeLessThanOrEqual(MOST_TRIANGLES[room] ?? 150_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
-    const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
+    const places = markedIn(room).filter((place) => !isOther(place)) // tested above, and in insideRooms and moving.test.ts
     const { order, visits, doors = [] } = ROOMS[room]!
     const planned = visits.flat().flatMap((each) => [each, activityEntry(each).other ?? each])
     const residents = (

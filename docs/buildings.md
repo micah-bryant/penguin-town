@@ -57,6 +57,7 @@ Plants are in `blender/plants.py`, clothes, hats, tills and food for shops in `g
 | `operator`, `messenger`  | Notes down a call, and runs with the note to a guest at a `desk` (`office.ts`) |
 | `boss`, `typist`, `vend` | Naps until its telephone rings; types; gets a coffee out of a machine          |
 | `petHome`                | A pet that stays there                                                         |
+| `petBouncer`             | A green pet that bounces there all the time                                    |
 | `petFloor`               | A pet that wanders about, and is for sale in a shop                            |
 | `petRacer`, `petRound`   | A pet that races, and each point of its round, in order: it hops on the floor  |
 | `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it  |
@@ -64,6 +65,15 @@ Plants are in `blender/plants.py`, clothes, hats, tills and food for shops in `g
 | `paper`                  | A guest gets a newspaper from the `staff` at the news desk                     |
 | `editor`                 | Types pages, and takes the good ones to the press                              |
 | `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                |
+
+`m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
+
+| Name          | What it is                                                               |
+| ------------- | ------------------------------------------------------------------------ |
+| `loudspeaker` | The cone of a loudspeaker, facing up, so far from its middle to its edge |
+| `fire`        | Flames so high                                                           |
+| `neonDancer`  | The Night Club's neon penguin                                            |
+| `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
 
 ### What goes on
 

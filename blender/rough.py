@@ -194,7 +194,7 @@ def paving(m, w, d, count, colors, seed=0, gap=0.026):
             stone(m, piece, 0.006, luck.choice(colors), rounds=((1, 0), (0.94, 1)))
 
 
-# --- small things from the woods, and fire ---
+# --- small things from the woods ---
 
 
 def pine_cone(m, size):
@@ -212,26 +212,6 @@ def pine_cone(m, size):
                 ]
             )
     m.loft([*rings, [(0, 0, size)]], lambda face: "#8a5a36" if face.normal.z > 0.1 else "#4e2e1a")
-
-
-def flame(m, h, lean: float = 0.0, seed=0.0):
-    """A fire's tongues, curling up from the origin and facing -Y: orange with yellow and nearly white in them."""
-    for color, share, ahead in (("#ff8420", 1, 0), ("#ffb52e", 0.72, 0.03), ("#fff0a8", 0.42, 0.055)):
-        for x, tall, wide, bend in ((0, 1, 0.24, 0.1), (-0.17, 0.62, 0.15, -0.09), (0.18, 0.7, 0.16, 0.12)):
-            top = h * tall * share
-            rings = []
-            for k in range(9):
-                t = k / 8
-                r = h * wide * share * (math.sin(math.pi * min(1, 0.18 + 0.82 * t)) ** 0.9) * (1 - 0.45 * t)
-                middle = h * x * share + h * (bend + lean) * math.sin(t * 4.4 + seed) * t
-                rings.append(
-                    [
-                        (middle + r * math.cos(a), -ahead * h * 2 + 0.45 * r * math.sin(a), top * t)
-                        for a in (math.tau * i / 10 for i in range(10))
-                    ]
-                )
-            x_top = sum(p[0] for p in rings[-1]) / 10
-            m.loft([*rings[:-1], [(x_top, -ahead * h * 2, top)]], color, smooth=True, material="glow")
 
 
 # --- soft and small ---

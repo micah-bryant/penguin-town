@@ -65,11 +65,12 @@ type Rules = Pick<
   | "hasMatches"
 >
 
-/** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
- * for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
+/** What a room's model marks besides the spots of penguins: the homes of pets that stay there, bounce, wander about and race, the
+ * round for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
  * bellhop goes, the mat by the front door, and where newspapers are fetched and printed. */
 export const OTHER_MARKS = [
   "petHome",
+  "petBouncer",
   "petForSale",
   "petFloor",
   "petRacer",
@@ -156,7 +157,7 @@ export class Visitors extends Cast {
     if (plan.paperBin) this.press = new Press()
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
-      this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
+      this.residents.set(`pet ${i}`, petAt(home, home.bounces ?? (first + i) % PET_COLORS, home))
     for (const spot of plan.spots) {
       const other = opposite(spot, plan.spots)
       if (other) this.#opposite.set(spot, other)

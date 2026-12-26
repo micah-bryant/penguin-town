@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { expectBehindDoors } from "./foresight"
 import { type Limb, loadModels, loadRoom, type Room } from "./render/assets"
 import { CrowdLayer } from "./render/crowd"
+import { addMoving, type Moving } from "./render/moving"
 import { addRoomParts } from "./render/roomParts"
 import { createView, LONGEST_STEP, ROOMLIGHT, START_VIEW, type View } from "./render/scene"
 import { ROOM_SHADOWS } from "./render/shadows"
@@ -138,11 +139,12 @@ export function createVisits(
     for (const [i, place] of places.entries()) drawDoor(on, i, place)
   }
 
-  function draw(on: Stage, name: RoomName, visitors: Visitors, seconds: number) {
+  function draw(on: Stage, name: RoomName, visitors: Visitors, moving: readonly Moving[], seconds: number) {
     const { crowd } = on
     crowd.clear()
     crowd.draw(visitors, seconds)
     addRoomParts(crowd.bits, name, visitors.clock, visitors, crowd.prop("receiver"), crowd.heads)
+    addMoving(crowd.bits, moving, visitors.clock)
     crowd.show()
     for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
   }
@@ -172,7 +174,7 @@ export function createVisits(
       const [arrived, ready] = await Promise.all([loading, stage ?? setStage()])
       if (visit !== thisVisit) return
       onArrive(name)
-      const { model, plan, doors: doorways, entrance, games } = arrived
+      const { model, plan, moving, doors: doorways, entrance, games } = arrived
       const { view } = ready
       clearStage()
       if (kept && kept.room !== arrived) kept.room.model.geometry.dispose()
@@ -201,7 +203,7 @@ export function createVisits(
       view.start((seconds) => {
         const step = Math.min(seconds, LONGEST_STEP)
         if (!still) visitors.advance(step)
-        draw(ready, name, visitors, still ? 0 : step)
+        draw(ready, name, visitors, moving, still ? 0 : step)
         drawDoors(ready, places)
       })
       expectBehindDoors(name)
