@@ -29,9 +29,9 @@ def tree_lights(m, seed):
 def build(m):
     for line in (BENDS, mirrored(BENDS)):
         for (x1, y1), (x2, y2) in itertools.pairwise(line):
-            swag(m, (x1, y1 - 0.03, RAIL), (x2, y2 - 0.03, RAIL), 2, bows=(1,) if abs(x1 + x2) > 5 else (), droop=0.07)
+            swag(m, (x1, y1 - 0.07, RAIL), (x2, y2 - 0.07, RAIL), 2, bows=(1,) if abs(x1 + x2) > 5 else (), droop=0.03, is_twisted=True)
     for (x1, y1), (x2, y2) in itertools.pairwise(ROUND[::4]):
-        swag(m, (x1, y1 - 0.03, RAIL), (x2, y2 - 0.03, RAIL), 1, droop=0.04)
+        swag(m, (x1, y1 - 0.07, RAIL), (x2, y2 - 0.07, RAIL), 1, droop=0.03, is_twisted=True)
 
     for k, x in enumerate(TREES):
         with m.at(x, 0.6):
@@ -48,9 +48,9 @@ def build(m):
 
     # Garland along the beam over the middle shops, and high on the wall in the two at the sides.
     for (x1, y1), (x2, y2) in itertools.pairwise(BAY[1:5]):
-        swag(m, (x1, y1 - 0.03, H + 0.02), (x2, y2 - 0.03, H + 0.02), 2, bows=(1,) if x1 < 0 < x2 else (), droop=0.05)
+        swag(m, (x1, y1 - 0.03, H + 0.02), (x2, y2 - 0.03, H + 0.02), 2, bows=(1,) if x1 < 0 < x2 else (), droop=0.05, is_twisted=True)
     for x1, x2 in ((-3.14, -2.0), (2.0, 3.14)):
-        swag(m, (x1, D / 2 - 0.06, H - 0.02), (x2, D / 2 - 0.06, H - 0.02), 2, droop=0.05)
+        swag(m, (x1, D / 2 - 0.06, H - 0.02), (x2, D / 2 - 0.06, H - 0.02), 2, droop=0.05, is_twisted=True)
 
     # A wreath over the doors, on the gallery.
     with between(m, BENDS[1], BENDS[2]), m.at(0, -0.02, UP + 0.12):

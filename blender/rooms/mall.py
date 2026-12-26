@@ -50,7 +50,7 @@ FOOT, HEAD, SIDE = -0.5, 0.84, 0.82
 """Where the escalators start and end, and how far to either side they are. Their steps move, so the game draws them:
 ESCALATORS in src/render/roomParts.ts."""
 DOOR = 0.36
-"""Half as wide as the entrance. The game draws its two leaves too: ENTRANCE there."""
+"""Half as wide as the entrance. The game draws its two leaves too: MALL_DOORS there."""
 
 TERRAZZO = "#86b6b8"
 BLOTCHES = ("#7daeb1", "#8fbfc0", "#76a6aa")
@@ -69,11 +69,11 @@ WOOD, WOOD_RED = "#b06a36", "#d8734a"
 # --- lines the room is built along ---
 
 
-def softened(points, reach=0.16):
+def softened(points):
     """The same line with its corners rounded."""
     line = [points[0]]
     for a, b, c in zip(points, points[1:], points[2:]):
-        before, after = ([b[i] + (p[i] - b[i]) * reach / math.dist(p, b) for i in (0, 1)] for p in (a, c))
+        before, after = ([b[i] + (p[i] - b[i]) * 0.16 / math.dist(p, b) for i in (0, 1)] for p in (a, c))
         for t in (0, 0.25, 0.5, 0.75, 1):
             line.append(tuple((1 - t) ** 2 * before[i] + 2 * t * (1 - t) * b[i] + t * t * after[i] for i in (0, 1)))
     return [*line, points[-1]]
@@ -298,8 +298,9 @@ BASIN = 0.25
 """How far back the middle of the fountain's round front is."""
 
 
-def trough(r, back=0.79):
+def trough(r):
     """Round in front, with straight sides that go back to the tiles, from left to right."""
+    back = 0.79
     return [(-r, back), *[(r * math.sin(a), BASIN - r * math.cos(a)) for a in (math.radians(t) for t in range(-90, 91, 9))], (r, back)]
 
 
@@ -412,17 +413,17 @@ def entrance(m):
             with m.at(s * (DOOR + 0.009), 0.2):
                 m.box(0.022, 0.12, UP - 0.12, "#c4c4d4")
             m.sheet(
-                [[(s * 0.55, y, z) for y in ((0.2, 0.95) if s < 0 else (0.95, 0.2))] for z in (0, UP - 0.03)], "#dcebf5", material="glow"
+                [[(s * 0.55, y, z) for y in ((0.2, 0.95) if s < 0 else (0.95, 0.2))] for z in (0, UP - 0.03)], "#b5def5", material="glow"
             )
         with m.at(0, 0.2, UP - 0.14):
             m.box(2 * DOOR + 0.1, 0.14, 0.12, "#c4c4d4")
         with m.at(0, 0.95):
-            m.box(1.2, 0.03, UP - 0.02, f.OUTSIDE, material="glow")
-            for x, r in ((-0.3, 0.3), (0.32, 0.36)):
+            m.box(1.2, 0.03, UP - 0.02, "#9ddcff", material="glow")
+            for x, r in ((-0.3, 0.18), (0.32, 0.22)):
                 with m.at(x, -0.05):
                     m.ball(r, "#ffffff", scale=(1.2, 0.1, 0.9), sides=16, material="glow")
         with m.at(0, 0.6, 0.002):
-            m.sheet([[(x, y, 0) for x in (-0.55, 0.55)] for y in (-0.375, 0.375)], "#eef5fb", material="glow")
+            m.sheet([[(x, y, 0) for x in (-0.55, 0.55)] for y in (-0.375, 0.375)], "#dcebf5", material="glow")
         with m.at(0, 0.18, 0.003):
             f.flat(m, 2 * DOOR + 0.1, 0.14, "#b9bccb")
         # The dark mat, with a rim, and light on the floor beside it.
@@ -663,7 +664,7 @@ def food_case(m):
 TABLES = (
     ((0.56, -1.6), (90, -90), 165, ((-0.06, 0.19, saucer), (0.05, 0.2, mug), (0.0, -0.19, soup))),
     ((1.86, -1.62), (90, -90), 200, ((-0.06, 0.19, burger), (0.05, -0.18, salad), (0.08, 0.2, mug), (-0.07, -0.19, mug))),
-    ((2.7, -1.0), (62, -10), None, ((0.13, -0.1, burger), (-0.02, -0.15, mug), (0.17, 0.02, mug))),
+    ((2.7, -1.0), (62,), -10, ((0.13, -0.1, burger), (-0.02, -0.15, mug), (0.17, 0.02, mug))),
 )
 """Where they are, which way from the back the seats are turned, that of an empty chair, and what is on them."""
 
@@ -778,12 +779,13 @@ def clothes_shop(m):
     shop_walls(m, -1, ORANGE)
 
     def glow_behind(r):
-        for k, y, color in ((1, -0.01, "#e78c60"), (0.8, -0.013, "#eba380")):
+        for k, y, color in ((1, -0.01, "#c98a68"), (0.8, -0.013, "#e5a88c")):
             with m.at(y=y):
                 m.slab(
                     [(k * r * math.cos(a), k * r * math.sin(a)) for a in (math.pi * i / 14 for i in range(15))],
                     0.002,
                     color,
+                    material="glow",
                 )
 
     def rack(w, seed):
@@ -819,7 +821,7 @@ def clothes_shop(m):
                 ("#d94b5a", "#ffffff", "leaves"),
             )[(i + seed) % 4]
             with m.at(-w / 2 + (i + 0.5) * w / count, 0, h + 0.04):
-                glow_behind(0.22)
+                glow_behind(0.3)
                 with m.at(0, -0.09, 0.3):
                     shirt(m, color, trim, 0.27, style)
                     with m.at(0, 0.02, 0.05):

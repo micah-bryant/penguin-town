@@ -76,13 +76,13 @@ interface Door extends Place {
 const OPENED = { near: 0.9, far: 1.35 }
 
 /** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
-function openFor(all: Cast["all"], { x, y, z }: Point3): number {
+function openFor(all: Cast["all"], { x, y, z }: Point3, { near, far: farthest } = OPENED): number {
   const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
     rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
       : Math.hypot(fromX + (toX - fromX) * progress - x * ENLARGED, fromZ + (toZ - fromZ) * progress - z * ENLARGED),
   )
-  return Math.min(1, Math.max(0, (OPENED.far - Math.min(...far)) / (OPENED.far - OPENED.near)))
+  return Math.min(1, Math.max(0, (farthest - Math.min(...far)) / (farthest - near)))
 }
 
 /** Has what is added next go with a door that is so far open, seen from the middle of its foot. */
@@ -153,7 +153,8 @@ function escalators(bits: Bits, time: number) {
   const { x, foot, head, up, wide, enlarged } = ESCALATORS
   const half = 0.5 / ESCALATOR.steps
   for (const side of [-1, 1])
-    for (const share of stepsAt(time)) {
+    // The first one is still under the floor where they come out.
+    for (const share of [stepsAt(time)[0]! - 1 / ESCALATOR.steps, ...stepsAt(time)]) {
       const middle = side < 0 ? share : 1 - share
       // Those at the ends are partly under the floor already.
       const [front, back] = [Math.max(0, middle - half), Math.min(1, middle + half)]
@@ -172,12 +173,14 @@ function escalators(bits: Bits, time: number) {
 
 /** The Mall's doors under its gallery, as in blender/rooms/mall.py, where rooms are enlarged a little more. */
 const MALL_DOORS = { x: -2.59, y: 0, z: -0.542, heading: 0.626, wide: 0.79, high: 0.757 }
+/** The same as OPENED for them. Guests come and go 1.03 off, out of sight, where the doors have to be closed. */
+const SLID = { near: 0.6, far: 1 }
 
 /** Two leaves of glass in metal frames, each with a golden bar and a plate to push, which slide apart for whoever comes or goes. */
 function slidingDoors(bits: Bits, all: Cast["all"]) {
   const { x, y, z, heading, wide, high } = MALL_DOORS
   const [leaf, tall] = [(wide / 2) * ENLARGED, high * ENLARGED]
-  const slid = openFor(all, MALL_DOORS) * 0.95
+  const slid = openFor(all, MALL_DOORS, SLID) * 0.95
   bits.from({ x: x * ENLARGED, y: y * ENLARGED, z: z * ENLARGED, heading })
   for (const side of [-1, 1]) {
     /** `along` is 0 where the leaves meet and 1 at the frame, and `up` 0 at the bottom and 1 at the top. */

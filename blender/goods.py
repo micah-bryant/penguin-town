@@ -66,10 +66,10 @@ def shirt(m, color, trim, h=0.24, style="buttons"):
         hanger(m)
 
 
-def folded(m, color, count=4, w=0.17, turn=0.0):
+def folded(m, color, count, w):
     """A pile of folded clothes."""
     for i in range(count):
-        with m.at(0.006 * (-1) ** i, 0.004 * (i % 3), i * 0.034, turn=turn + 4 * math.sin(i * 2.1)):
+        with m.at(0.006 * (-1) ** i, 0.004 * (i % 3), i * 0.034, turn=4 * math.sin(i * 2.1)):
             fold = ((-0.055, 0), (0.06, 0), (0.06, 0.03), (-0.055, 0.03), (-0.068, 0.022), (-0.068, 0.008))
             m.loft([[(x, y, z) for y, z in fold] for x in (-w / 2, w / 2)], mixed(color, "#ffffff" if i % 2 else "#000000", 0.12))
 
@@ -311,8 +311,9 @@ def till(m, color="#80868c"):
         m.box(0.07, 0.045, 0.03, "#eef0ee", bevel=0.006)
 
 
-def desk(m, w, dark, light, foot, deep=0.22, h=0.25):
+def desk(m, w, dark, light, foot):
     """A small counter with panels, a plinth and a till on it."""
+    deep, h = 0.22, 0.25
     m.box(w - 0.05, deep - 0.04, 0.05, foot)
     with m.at(z=0.045):
         m.box(w, deep, h - 0.045, dark, bevel=0.012)
@@ -324,9 +325,9 @@ def desk(m, w, dark, light, foot, deep=0.22, h=0.25):
         till(m)
 
 
-def glass_case(m, w, h, frame, dark, back, shelves, foot=0.2):
+def glass_case(m, w, h, frame, dark, back, shelves):
     """A cabinet with a glass front. What is in it goes on the shelves, whose heights it gives back."""
-    deep = 0.24
+    deep, foot = 0.24, 0.2
     with m.at(0, deep):
         m.box(w, 0.02, h, back)
         with m.at(0, -0.011, foot):  # lit from behind
@@ -362,7 +363,8 @@ def burger(m, size=1.0):
             m.box(0.03, 0.03, 0.006, "#f5c62e")
 
 
-def saucer(m, r=0.068):
+def saucer(m):
+    r = 0.068
     m.lathe([(r * 0.6, 0), (r, 0.01), (r * 0.95, 0.012), (r * 0.6, 0.006), (0, 0.006)], "#f7f7f4", sides=16)
 
 

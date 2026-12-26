@@ -1635,11 +1635,14 @@ test("in the Mall, the doors are apart for whoever walks through them, and close
   const bits = new Bits(120)
   const at = { x: 0, y: 0, z: 0 }
   const nearest = { through: Infinity, closed: 0 }
-  let [passed, alone] = [0, 0]
+  let [passed, alone, moved, last] = [0, 0, 0, NaN]
   watch(visitors, 600, () => {
     bits.clear()
     addRoomParts(bits, "mall", visitors.clock, visitors)
     const pieces = bits.meshes.flatMap(drawn).filter((piece) => dist(piece, middle) < 1.4)
+    const apart = Math.min(...pieces.map((piece) => dist(piece, middle)))
+    if (last >= 0) moved = Math.max(moved, Math.abs(apart - last))
+    last = apart
     let isNear = false
     for (const walker of visitors.all) {
       if (walker.rest) continue
@@ -1653,11 +1656,12 @@ test("in the Mall, the doors are apart for whoever walks through them, and close
     }
     if (isNear) return
     alone++
-    nearest.closed = Math.max(nearest.closed, Math.min(...pieces.map((piece) => dist(piece, middle))))
+    nearest.closed = Math.max(nearest.closed, apart)
   })
   expect(Math.min(passed, alone)).toBeGreaterThan(50)
   expect(nearest.through).toBeGreaterThan(0.45)
   expect(nearest.closed).toBeLessThan(0.3)
+  expect(moved / STEP).toBeLessThan(3) // tiles a second: they never jump
 })
 
 test("in the Mall, whoever rides an escalator stands on a step that is drawn there", async () => {
