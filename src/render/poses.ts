@@ -11,9 +11,12 @@ import {
   type Pose,
   RACE,
   RALLY,
+  REACH,
+  STORY,
   THROW,
   turnOf,
   TURNS,
+  TYPING,
   WIPE,
 } from "../sim/pose"
 
@@ -348,6 +351,30 @@ export const calling = (time: number) => (time < 2 ? Math.sin(time * Math.PI) **
 /** When whoever mixes throws each piece of fruit into the blender, and how long that flies, in seconds. */
 export const TOSSES = [0.6, 1.6, 2.6]
 export const FLIES = 0.8
+
+/** How far somebody has reached out for something, 0 to 1. */
+const reaching = (time: number) => between(time, 0, REACH.there) - between(time, REACH.there, REACH.ends)
+
+/** From when on a new page is in the typewriter, in seconds. */
+const TYPES = TYPING.torn - TYPING.line * TYPING.lines
+
+/**
+ * What an editor is at, and since when: how much of the page there is, in lines, how far the line has got, 0 to 1, and whether
+ * the page is good. It throws away every other one.
+ */
+export function typing(time: number) {
+  const t = time % TYPING.ends
+  const lines = Math.min(TYPING.lines, Math.max(0, (t - TYPES) / TYPING.line))
+  return { t, lines, along: Math.min(1, (lines % 1) / 0.8), isGood: time % (2 * TYPING.ends) >= TYPING.ends }
+}
+/** How far to the right an editor turns to the basket. */
+export const TO_BASKET = 1.2
+
+/** How long whoever tells a story speaks with a high voice, and then as long with a deep one, in seconds. */
+const VOICE = 4
+/** When the pages of the book of stories are turned: how far over the one in the air is, 0 to 1. */
+export const leafing = (time: number) =>
+  Math.min(1, (time < STORY.begins ? time : (time - STORY.begins) % (2 * VOICE)) / 0.7)
 
 /** The two maracas, shaken in turn. */
 export function maracasAt(time: number): Offset[] {
@@ -1131,6 +1158,74 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = mix(stance.leftOut, 1.35) + reach * 0.25
     stance.rightForward = mix(stance.rightForward, 0.6 + Math.sin(time * 3) * 0.6)
     stance.rightOut = mix(stance.rightOut, 0.25 + Math.max(0, Math.sin(time * 1.3)) * 0.7)
+  },
+  /** Bending over to take something in both flippers, or to put it down there. */
+  reach(time, stance) {
+    const share = reaching(time)
+    stance.bow = share * 0.4
+    stance.leftForward = stance.rightForward = 1.05 + share * 0.3
+    stance.leftOut = stance.rightOut = -0.12
+  },
+  /** At a typewriter: typing line by line, tearing the page out and reading it through, and then crumpling it up and throwing it away. */
+  type(time, stance) {
+    sit(stance)
+    const { t, lines, along, isGood } = typing(time)
+    const { torn, decides, thrown, lands } = TYPING
+    tapKeys(time, stance, t < torn && lines > 0 && along < 1 ? 1 : 0)
+    stance.bow = 0.12
+    if (t < torn) {
+      if (lines > 0 && along === 1) stance.leftOut = 0.3 // on to the next line
+    } else if (t < decides) {
+      const thinks = during(t, torn + 1.4, decides)
+      stance.rightForward += during(t, torn, torn + 0.7) * 0.9
+      stance.bow = 0.02 + (isGood ? Math.abs(Math.sin(t * 5)) * 0.2 * thinks : 0)
+      stance.turn = isGood ? 0 : Math.sin(t * 7) * 0.35 * thinks
+    } else if (t < thrown) {
+      const swings = between(t, thrown - 0.7, thrown - 0.1)
+      stance.turn = -TO_BASKET * swings
+      stance.leftForward = 1 - swings * 0.5
+      stance.rightForward = 1 + swings * 1.05
+      stance.leftOut = stance.rightOut = -0.7 * (1 - swings) + Math.sin(t * 17) * 0.12 * (1 - swings)
+    } else {
+      const looks = 1 - between(t, lands + 0.5, lands + 1.2)
+      stance.turn = -TO_BASKET * looks
+      stance.rightForward = t < lands ? 1.2 : 0.5
+      stance.leftForward = 0.5
+      stance.bow = 0.1 * looks
+    }
+  },
+  /** Telling a story from a big book: with a high voice and with a deep one in turn, creeping up on those who listen, and in the end
+   * they clap. In between it reads to itself. */
+  tell(time, stance) {
+    sit(stance)
+    const { begins, scares, ends } = STORY
+    stance.bow = 0.12
+    stance.leftForward = 0.85 + during(leafing(time), 0, 1) * 0.5
+    stance.rightForward = 0.85
+    stance.leftOut = stance.rightOut = -0.3
+    if (time < begins) return
+    if (time >= ends) return void (stance.bow = 0.12 + during(time, ends + 0.8, ends + 3.2) * 0.35)
+    if (time > scares - 2 && time < scares + 1.6) {
+      const isOut = time >= scares
+      stance.bow = isOut ? -0.05 : 0.36
+      stance.stretch = isOut ? 0.12 : -0.06
+      stance.lift += isOut ? during(time, scares, scares + 0.6) * 0.07 : 0
+      stance.rightForward = isOut ? 2.2 : 1.2
+      return
+    }
+    const isHigh = (time - begins) % (2 * VOICE) < VOICE
+    if (isHigh) {
+      stance.bow = -0.04
+      stance.stretch = 0.07 + Math.sin(time * 11) * 0.015
+      stance.rightForward = 1.75 + Math.sin(time * 9) * 0.25
+      stance.lean = Math.sin(time * 3.3) * 0.08
+    } else {
+      stance.bow = 0.2 + Math.sin(time * 2.4) * 0.04
+      stance.stretch = -0.06
+      stance.rightForward = 0.7
+      stance.rightOut = 0.95 + Math.sin(time * 1.8) * 0.3
+      stance.turn = Math.sin(time * 1.2) * 0.25
+    }
   },
   /** Looking round to all sides. */
   peek(time, stance) {

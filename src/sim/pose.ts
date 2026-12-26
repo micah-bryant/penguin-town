@@ -87,6 +87,9 @@ export type Pose =
   | "stoop"
   | "getCan"
   | "phone"
+  | "reach"
+  | "type"
+  | "tell"
   | "steer"
   | "tow"
   // In the hockey match.
@@ -138,6 +141,15 @@ export const HOOPS = {
 /** A turn at the fitting rooms, in seconds: when one goes and is behind the curtain, when it comes out and is back, when it has
  * turned around, and how long all that takes with what the other one thinks of it; and how many turns there are. */
 export const DRESSING = { goes: 0.4, gone: 1.5, comes: 3.1, back: 4.2, turned: 5.8, lasts: 7.6, turns: 4 }
+/** Reaching out for something or to put it down, in seconds: when it is there, and when that is over. */
+export const REACH = { there: 0.8, ends: 1.6 }
+/** Typing a page, in seconds: how long a line takes and how many there are, when the page is torn out and read through, when it is
+ * crumpled up, thrown and in the basket, and when the next one begins. Every other one is good, and taken to the press at `decides`. */
+export const TYPING = { line: 1.9, lines: 8, torn: 16, decides: 19.6, thrown: 21.6, lands: 22.3, ends: 24.5 }
+/** Telling a story, in seconds: for how long whoever does so reads to itself between two of them, when all are startled, when they
+ * clap, and when that is over. */
+export const STORY = { begins: 6, scares: 34, ends: 43, over: 49 }
+
 /** A race on two bikes, in seconds: how long they pedal, and how long all of it takes. One is so far `ahead`, and wins. */
 export const RACE = { ends: 19, lasts: 25, ahead: 30 }
 

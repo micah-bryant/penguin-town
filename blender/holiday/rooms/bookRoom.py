@@ -1,12 +1,12 @@
 """The book room at Christmas, after the original's Christmas Party of 2008: garland with red bows and pale baubles
 along the top of the walls, a tall candy cane beside the door, advent candles on the news desk, lights along
-the bookcase and a Santa hat on the corner of the newspaper's sign."""
+the bookcase, a Santa hat on the penguin that holds the newspaper's sign, and presents."""
 
 import math
 
 from furniture import D, H, W
-from holiday.kit import DARK_GREEN, RED, candy_cane, light_string, santa_hat, swag
-from rooms.bookRoom import OFFICE
+from holiday.kit import DARK_GREEN, FUR, GOLD, RED, candy_cane, gift, light_string, santa_hat, swag
+from rooms.bookRoom import BOOKCASE, NEWS_DESK, NEWS_TOP, OFFICE, SIGN
 
 PALE = ("#bfe6f2", "#e8f4fa")
 
@@ -30,26 +30,33 @@ def build(m):
     side = W / 2 - 0.09
     # Garland on the back wall: the hooks keep clear of the art's sign, the partition and the newspaper's sign, and
     # one hangs on each fan's beam.
-    swag(m, (-side, back, top), (-1.97, back, top), 2, bows=(1,), baubles=PALE)
-    swag(m, (-1.02, back, top), (-0.02, back, top), 1, baubles=PALE)
-    swag(m, (1.55, back, top), (side, back, top), 2, bows=(1,), baubles=PALE)
+    swag(m, (-side, back, top), (-1.97, back, top), 2, bows=(1,), baubles=PALE, is_twisted=True)
+    swag(m, (-1.02, back, top), (-0.02, back, top), 1, baubles=PALE, is_twisted=True)
+    swag(m, (1.46, back, top), (side, back, top), 2, bows=(1,), baubles=PALE, is_twisted=True)
     for s in (-1, 1):
-        swag(m, (s * side, back - 0.06, top), (s * side, -D / 2 + 0.1, top), 4, bows=(1, 3), droop=0.06, baubles=PALE)
+        swag(m, (s * side, back - 0.06, top), (s * side, -D / 2 + 0.1, top), 4, bows=(1, 3), droop=0.06, baubles=PALE, is_twisted=True)
 
     # A tall candy cane against the wall right of the door, hooked toward it.
     with m.at(2.62, D / 2 - 0.1):
         candy_cane(m, 0.8, r=0.04)
 
-    # Advent candles on the free end of the news desk, beside the reporter.
-    with m.at(0.95 + 0.557, 1.05 + 0.096, 0.36, scale=1.4):
+    # Advent candles on the free end of the news desk.
+    with m.at(NEWS_DESK[0] + 0.585, NEWS_DESK[1] + 0.15, NEWS_TOP):
         candles(m)
 
     # Bulbs along the front of the bookcase's top in the writers' corner.
-    edge = D / 2 - 0.31
-    light_string(
-        m, [(-3.0, edge, OFFICE + 0.95), (-2.55, edge, OFFICE + 0.95), (-2.1, edge, OFFICE + 0.95)], droop=0.05, spacing=0.13, bulb=0.026
-    )
+    along, long, high = BOOKCASE
+    edge, top = -W / 2 + 0.405, OFFICE + high - 0.012
+    light_string(m, [(edge, along + s * (long / 2 - 0.05), top) for s in (-1, 0, 1)], droop=0.05, spacing=0.13, bulb=0.026)
 
-    # A Santa hat on the top left corner of the newspaper's sign.
-    with m.at(1.0 - 0.4, D / 2 - 0.07, 1.42 + 0.17, lean=-20):
-        santa_hat(m, 0.1)
+    with m.at(**SIGN), m.at(0.025, -0.06, 0.385, lean=10):
+        santa_hat(m, 0.12)
+
+    # Presents beside the candy cane and by the coat rack in the writers' corner.
+    for x, y, z, turn, size, color, ribbon in (
+        (2.98, 1.98, 0, -20, 0.19, "#2f7fe6", GOLD),
+        (2.8, 1.86, 0, 25, 0.13, RED, FUR),
+        (-0.82, 2.0, OFFICE, 15, 0.17, "#2f9a48", GOLD),
+    ):
+        with m.at(x, y, z, turn=turn):
+            gift(m, size, size, size * 0.8, color, ribbon)

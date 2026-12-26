@@ -5,7 +5,8 @@ import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import { BOARD } from "../sim/fourInARow"
 import type { Disc, Point3, Trace } from "../sim/plan"
-import { BLEND, BREW, CAN, type Pose, RALLY, TURNS } from "../sim/pose"
+import { BLEND, BREW, CAN, type Pose, RALLY, TURNS, TYPING } from "../sim/pose"
+import { NEWSPAPER } from "../sim/press"
 import { hasRoom, send } from "./instances"
 import { type Place, ROBE } from "./penguins"
 import {
@@ -21,6 +22,7 @@ import {
   FLIES,
   flying,
   HIT,
+  leafing,
   maracasAt,
   mixing,
   munching,
@@ -30,7 +32,9 @@ import {
   shaking,
   sinceMixed,
   sipping,
+  TO_BASKET,
   TOSSES,
+  typing,
   wiping,
 } from "./poses"
 
@@ -505,26 +509,7 @@ const HELD: Partial<
     const t = time % (2 * TURNS.share)
     if (t > TURNS.share) return
     const away = Math.max(0, 1 - t / 0.4, 1 - (TURNS.share - t) / 0.4) * 0.12
-    const [up, ahead, tipped] = [0.25, 0.25 + away, -0.85]
-    for (const side of [-1, 1]) {
-      bits.add("box", PAPER, side * 0.1, up, ahead, 0.2, 0.01, 0.25, tipped, 0, side * 0.2)
-      // The back of it, which others see.
-      bits.add("box", STEEL, side * 0.1, up + 0.046, ahead + 0.054, 0.15, 0.018, 0.05, tipped, 0, side * 0.2)
-      for (const k of [0, 1])
-        bits.add(
-          "box",
-          IRON,
-          side * 0.1,
-          up - 0.014 - k * 0.037,
-          ahead - 0.002 - k * 0.032,
-          0.15,
-          0.016,
-          0.012,
-          tipped,
-          0,
-          side * 0.2,
-        )
-    }
+    addOpenNewspaper(bits, 0.25 + away)
   },
   shiver(bits, time, _, color = DROP) {
     spray(bits, time, color, 0, 0.3, 0, 0.045, 0.25)
@@ -534,16 +519,48 @@ const HELD: Partial<
     bits.add("stick", WOOD, 0.1, 0.18, 0.12, 0.022, 0.36, 0.022, 1.35)
     bits.add("ball", time % 12 < 8 ? PAPER : 0xd9a05a, 0.1, 0.27, 0.5, 0.075, 0.075, 0.1)
   },
-  read(bits, time, _, color = 0x3a70b5) {
-    // Open toward its face: the far edge is higher than the near one, and the outer edges are higher than the spine.
-    const tipped = -0.75
-    for (const side of [-1, 1]) {
-      bits.add("box", color, side * 0.075, 0.2, 0.25, 0.15, 0.012, 0.2, tipped, 0, side * 0.25)
-      bits.add("box", PAPER, side * 0.072, 0.212, 0.242, 0.135, 0.012, 0.18, tipped, 0, side * 0.25)
+  read: (bits, time, _, color = 0x3a70b5) => addBook(bits, color, Math.min(1, (time % 6) / 0.7), 1),
+  // The big book of stories.
+  tell: (bits, time) => addBook(bits, RED, leafing(time), 1.4),
+  // The page that comes up out of the typewriter line by line, and is thrown into the basket as a ball.
+  type(bits, time) {
+    const { torn, decides, thrown, lands } = TYPING
+    const { t, lines, along } = typing(time)
+    const share = (from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
+    if (t < decides) {
+      const [out, side] = [share(torn, torn + 0.6), t < torn ? (along - 0.5) * 0.06 : 0]
+      const tall = 0.03 + lines * 0.015
+      const [ahead, up] = [
+        TYPEWRITER.ahead + (PAGE.ahead - TYPEWRITER.ahead) * out,
+        TYPEWRITER.up + tall / 2 + (PAGE.up - TYPEWRITER.up - tall / 2) * out + Math.sin(out * Math.PI) * 0.08,
+      ]
+      return addPage(bits, side, up, ahead, 0.15 - out * 0.9, tall + (PAGE.tall - tall) * out, Math.floor(lines))
     }
-    const turning = Math.min(1, (time % 6) / 0.7) * Math.PI
-    if (turning < Math.PI)
-      bits.add("box", PAPER, Math.cos(turning) * 0.06, 0.262, 0.25, 0.13, 0.006, 0.12, tipped, 0, turning) // clear of the bill
+    const crumpled = share(decides, thrown - 0.7)
+    if (crumpled < 1) {
+      const shakes = Math.sin(t * 17) * 0.012
+      const wide = 0.15 - crumpled * 0.075
+      bits.add("ball", PAPER, shakes, CRUMPLED, PAGE.ahead, wide, wide, 0.075)
+      return
+    }
+    if (t >= lands) return
+    // Back over its right flipper, which has turned with it, and in a bow into the basket.
+    const [lifted, flown] = [share(thrown - 0.7, thrown), share(thrown, lands)]
+    const turned = -TO_BASKET * lifted
+    const [far, right] = [PAGE.ahead - lifted * 0.17, lifted * 0.17]
+    const [side, ahead] = [
+      far * Math.sin(turned) - right * Math.cos(turned),
+      far * Math.cos(turned) + right * Math.sin(turned),
+    ]
+    const up = CRUMPLED + lifted * 0.14
+    bits.add(
+      "ball",
+      PAPER,
+      side + (BASKET.side - side) * flown,
+      up + (BASKET.up - up) * flown + flown * (1 - flown) * 1.1,
+      ahead + (BASKET.ahead - ahead) * flown,
+      0.075,
+    )
   },
   dig(bits, time, _, color = SHADE) {
     const load = digging(time)
@@ -617,6 +634,123 @@ const HELD: Partial<
     bits.add("stick", 0x4a4b45, 0, LID + 0.029, 0, 0.62, 0.006, 0.62, 0.08)
     bits.add("ball", 0x8d907f, 0, LID + 0.037, 0, 0.34, 0.012, 0.18, 0.08, 0.4)
   },
+}
+
+/** A book that lies open toward whoever reads it, so large, with a page so far over. */
+function addBook(bits: Bits, color: number, turned: number, size: number) {
+  // The far edge is higher than the near one, and the outer edges are higher than the spine.
+  const [tipped, ahead] = [-0.75, 0.14 + size * 0.11]
+  const add = (
+    what: number,
+    side: number,
+    up: number,
+    far: number,
+    wide: number,
+    thick: number,
+    long: number,
+    turn: number,
+  ) => bits.add("box", what, side * size, up, far, wide * size, thick, long * size, tipped, 0, turn)
+  for (const side of [-1, 1]) {
+    add(color, side * 0.075, 0.2, ahead, 0.15, 0.012, 0.2, side * 0.25)
+    add(PAPER, side * 0.072, 0.212, ahead - 0.008, 0.135, 0.012, 0.18, side * 0.25)
+  }
+  const turning = turned * Math.PI
+  if (turned < 1) add(PAPER, Math.cos(turning) * 0.06, 0.262, ahead, 0.13, 0.006, 0.12, turning) // clear of the bill
+}
+
+/** Two wide sheets that somebody reads, so far before it. */
+function addOpenNewspaper(bits: Bits, ahead: number) {
+  const [up, tipped] = [0.25, -0.85]
+  for (const side of [-1, 1]) {
+    bits.add("box", PAPER, side * 0.1, up, ahead, 0.2, 0.01, 0.25, tipped, 0, side * 0.2)
+    // The back of it, which others see.
+    bits.add("box", STEEL, side * 0.1, up + 0.046, ahead + 0.054, 0.15, 0.018, 0.05, tipped, 0, side * 0.2)
+    for (const k of [0, 1])
+      bits.add(
+        "box",
+        IRON,
+        side * 0.1,
+        up - 0.014 - k * 0.037,
+        ahead - 0.002 - k * 0.032,
+        0.15,
+        0.016,
+        0.012,
+        tipped,
+        0,
+        side * 0.2,
+      )
+  }
+}
+
+/** Where somebody holds a folded newspaper. */
+export const NEWS_IN_FLIPPERS = { ahead: 0.31, up: 0.17 }
+/** Adds so many newspapers, one on the other, the title of each at its far end. They lie a little crooked. */
+export function addNewspapers(bits: Bits, { side = 0, up, ahead, turn = 0 }: Offset, count = 1) {
+  for (let k = 0; k < count; k++) {
+    const crooked = turn + (count > 1 ? Math.sin(k * 2.4) * 0.12 : 0)
+    bits.add("box", PAPER, side, up + (k + 0.5) * NEWSPAPER, ahead, 0.27, NEWSPAPER * 0.8, 0.33, 0, crooked)
+    if (k < count - 1) continue
+    const [sin, cos, top] = [Math.sin(crooked), Math.cos(crooked), up + count * NEWSPAPER]
+    const print = (color: number, left: number, far: number, wide: number, long: number, thick = 0.004) =>
+      bits.add(
+        "box",
+        color,
+        side + left * cos + far * sin,
+        top,
+        ahead + far * cos - left * sin,
+        wide,
+        thick,
+        long,
+        0,
+        crooked,
+      )
+    // Its name, with gaps between the letters, a picture, and lines beside and below that.
+    print(HOLE, 0, 0.12, 0.22, 0.04)
+    for (const gap of [-0.07, -0.035, 0.012, 0.05]) print(PAPER, gap, 0.12, 0.008, 0.042, 0.006)
+    print(STEEL, 0.05, 0.02, 0.12, 0.11)
+    print(IRON, 0.05, -0.012, 0.12, 0.045, 0.006)
+    for (const line of [0.066, 0.036, 0.006, -0.024]) print(IRON, -0.065, line, 0.08, 0.012)
+    for (const line of [-0.065, -0.095, -0.125]) print(IRON, 0, line, 0.22, 0.012)
+  }
+}
+
+/** Where an editor holds a page, how tall that is, and how high up it crumples it up. */
+const PAGE = { ahead: 0.25, up: 0.29, tall: 0.15 }
+const CRUMPLED = 0.33
+/** Where the page comes out of the typewriter and where the basket is, seen from its chair, as in blender/rooms/bookRoom.py. */
+const TYPEWRITER = { ahead: 0.45, up: 0.35 }
+const BASKET = { side: -0.98, ahead: 0.37, up: -0.08 }
+
+/** Adds a page with so many lines on it, which can be seen from both sides. */
+function addPage(bits: Bits, side: number, up: number, ahead: number, tip: number, tall: number, lines: number) {
+  bits.add("box", PAPER, side, up, ahead, 0.15, tall, 0.006, tip)
+  for (let k = 0; k < lines; k++) {
+    const down = tall / 2 - 0.018 - k * 0.015
+    bits.add(
+      "box",
+      IRON,
+      side + (k % 3) * 0.006,
+      up + down * Math.cos(tip),
+      ahead + down * Math.sin(tip),
+      0.11 - (k % 3) * 0.012,
+      0.005,
+      0.01,
+      tip,
+    )
+  }
+}
+
+/** Adds the page that an editor has typed, tipped toward it. */
+export function addTypedPage(bits: Bits, place: Place) {
+  addPage(bits.from(place), 0, 0, 0, -0.75, PAGE.tall, TYPING.lines)
+}
+export const PAGE_IN_FLIPPERS = { ahead: PAGE.ahead, up: PAGE.up }
+
+/** Adds what somebody has got at the news desk, folded, or open before it while it reads. */
+export function addNewspaper(bits: Bits, place: Place, at: Offset, isOpen: boolean) {
+  bits.from(place)
+  if (isOpen) addOpenNewspaper(bits, 0.25)
+  else addNewspapers(bits, at)
 }
 
 /**

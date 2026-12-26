@@ -51,6 +51,41 @@ def grain(m, line, color):
     m.sheet(rows, mixed(color, "#2c1a10", 0.24))
 
 
+def grained(m, long, wide, color, seed=0, lines=3, knots=0):
+    """Wavy lines of grain along X, and knots, on a board that lies around the origin and faces up. Tilt it by 90 for one that faces -Y."""
+    luck, dark = Random(seed * 7 + lines), mixed(color, "#2c1a10", 0.3)
+    for i in range(lines):
+        length = long * luck.uniform(0.3, 0.75)
+        start, wave = -long / 2 + luck.uniform(0.03, 0.97) * (long - length), luck.uniform(0, 6)
+        y, bend = wide * ((i + luck.uniform(0.25, 0.75)) / lines - 0.5), min(0.006, wide / lines * 0.18)
+        grain(m, [(start + length * k / 8, y + bend * math.sin(k * 0.9 + wave), 0.0013) for k in range(9)], color)
+    for i in range(knots):
+        r = min(0.022, wide * 0.2) * luck.uniform(0.8, 1.1)
+        with m.at(long * ((i + luck.uniform(0.2, 0.8)) / knots - 0.5), wide * luck.uniform(-0.2, 0.2), 0.0012):
+            m.lathe(
+                [(r, 0), (r * 0.55, 0.002), (0, 0.002)],
+                lambda face: dark if face.normal.z < 0.99 else mixed(dark, "#1c100a", 0.35),
+                sides=10,
+                squash=0.7,
+            )
+
+
+def beam(m, w, d, h, color, seed=0, bevel=0.01, lines=3, knots=0, sides=("top", "front")):
+    """A block of wood with its grain along its longest side, on those of its sides that are seen: "top", "front", "left" or "right"."""
+    m.box(w, d, h, color, bevel=bevel)
+    long = max(w, d, h)
+    faces = {
+        "top": (w, d, 0, 0, h, 0, 0),
+        "front": (w, h, 0, -d / 2, h / 2, 0, 90),
+        "left": (d, h, -w / 2, 0, h / 2, -90, 90),
+        "right": (d, h, w / 2, 0, h / 2, 90, 90),
+    }
+    for k, (side, (across, up, x, y, z, turn, tilt)) in enumerate(faces.items()):
+        if side in sides:
+            with m.at(x, y, z, turn=turn, tilt=tilt), m.at(turn=0 if across == long else 90):
+                grained(m, max(across, up) - 2 * bevel, min(across, up) - 2 * bevel, color, seed * 4 + k, lines, knots)
+
+
 def wood_panels(m, x1, x2, h=0.46, planks=("#80664a", "#8a6f50", "#775e43")):
     """Upright planks with seams along the foot of a wall that faces -Y, between a skirting and a rail."""
     count = max(1, round((x2 - x1) / 0.16))

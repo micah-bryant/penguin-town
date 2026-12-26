@@ -15,8 +15,10 @@ import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
 import { HANDS_OVER, notesOf, openOffice, runOffice, TURNS_AROUND } from "./office"
 import { play } from "./play"
+import { bringing, fetching, hasGoodPage, Press } from "./press"
 import { attend } from "./salon"
 import { show } from "./show"
+import { openBook, tellStory } from "./story"
 import { isSamePlace, type Floor, nearest, overMat, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -35,6 +37,9 @@ export interface RoomPlan extends Floor {
   lanes?: Lane[]
   /** Where the bellhop takes luggage. */
   lift?: Point3 & { heading: number }
+  /** Where the bin for the newspapers and the press itself are reached from, where papers are printed. */
+  paperBin?: Point3 & { heading: number }
+  paperFeed?: Point3 & { heading: number }
   /** Where pets live. */
   pets: PetHome[]
   /** Where the keeper of a shop looks after pets: where the pet is then, facing the keeper. */
@@ -62,7 +67,7 @@ type Rules = Pick<
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, wander about and race, the round
  * for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
- * bellhop goes, and the mat by the front door. */
+ * bellhop goes, the mat by the front door, and where newspapers are fetched and printed. */
 export const OTHER_MARKS = [
   "petHome",
   "petForSale",
@@ -75,6 +80,8 @@ export const OTHER_MARKS = [
   "table",
   "lift",
   "mat",
+  "paperBin",
+  "paperFeed",
 ]
 
 const WALKING_SPEED = 1.7
@@ -127,6 +134,8 @@ export class Visitors extends Cast {
   readonly lounge: Lounge | undefined
   /** Whom each who waits lets go ahead. */
   readonly #ahead = new Map<Walker, Walker>()
+  /** The newspapers of the Book Room. */
+  readonly press: Press | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert or in a lesson of which it is known how long they last. */
@@ -142,6 +151,7 @@ export class Visitors extends Cast {
     this.#room = room
     if (room.sellsPets) this.#petShop = new PetShop(plan)
     if (room.hasMatches) this.lounge = new Lounge()
+    if (plan.paperBin) this.press = new Press()
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, (first + i) % PET_COLORS, home))
@@ -150,6 +160,7 @@ export class Visitors extends Cast {
       if (other) this.#opposite.set(spot, other)
     }
     for (const spot of plan.spots) if (activityEntry(spot.activity).seconds === Infinity) this.#settle(spot)
+    this.#tellStory()
     const [least, most] = room.headcount
     const inside = least + Math.floor(Math.random() * (most - least + 1))
     for (let i = 1; i < most; i++) {
@@ -162,6 +173,8 @@ export class Visitors extends Cast {
     // For the first picture, which is the only one with less motion.
     openBar(this.#spots)
     openOffice(this.#spots)
+    openBook(this.#spots)
+    this.press?.open(this.#spots)
     this.meet()
     this.#goOn()
   }
@@ -198,6 +211,7 @@ export class Visitors extends Cast {
     this.#serve()
     this.#carry()
     this.#bringNote()
+    this.#print(seconds)
     this.#petShop?.advance(this.clock, this.#spots, this)
     this.#tend()
     this.#goOn()
@@ -216,6 +230,7 @@ export class Visitors extends Cast {
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
     this.lounge?.advance(clock, spots)
+    this.#tellStory()
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -227,7 +242,7 @@ export class Visitors extends Cast {
   #company(not?: Spot): Spot | undefined {
     const wanted = this.wanted()
     if (not && this.#opposite.has(not)) wanted.delete(this.#keyOf(this.#opposite.get(not)!)) // it was the one who was alone
-    const spots = this.#plan.spots.filter((spot) => spot !== not && wanted.has(this.#keyOf(spot)))
+    const spots = this.#plan.spots.filter((spot) => !isAgain(spot, not) && wanted.has(this.#keyOf(spot)))
     return spots.length > 0 ? pick(spots) : undefined
   }
 
@@ -295,7 +310,9 @@ export class Visitors extends Cast {
     const todo = this.#todo.get(walker) ?? []
     this.#spots.delete(walker)
     const hasOrdered = last !== undefined && isOrder(last.activity)
-    let bought = last && activityEntry(last.activity).takesHome ? activityEntry(last.activity).gear : undefined
+    const takesHome = last && activityEntry(last.activity).takesHome
+    const paper = currentStep(walker)?.gear === "newspaper" ? "newspaper" : undefined
+    let bought = takesHome ? activityEntry(last.activity).gear : paper
     // Whoever is alone somewhere gets company first, but nobody lets the food get cold, or puts down what it has bought.
     let spot = hasOrdered || bought ? undefined : this.#company(last)
     while (todo.length > 0 && !spot) {
@@ -307,7 +324,7 @@ export class Visitors extends Cast {
     }
     const from = { x: walker.toX, y: walker.toY, z: walker.toZ }
     if (spot) this.#spots.set(walker, spot)
-    const hangout = spot ? this.#doing(spot, from, hasOrdered) : this.#away(this.#way(from), bought)
+    const hangout = spot ? this.#doing(spot, from, hasOrdered, paper) : this.#away(this.#way(from), bought)
     if (last && activityEntry(last.activity).hops) hangout.steps.splice(0, 1, ...hopOver(from, hangout.steps[0]!, 0.25))
     if (last) hangout.wears = walker.outing!.hangout.wears // it keeps on what it has tried on until it has left
     walker.outing = { hangout, step: -1 }
@@ -329,13 +346,14 @@ export class Visitors extends Cast {
    * What a penguin does at a spot, with the way there from wherever it is. It carries what it needs all the way, but food
    * only if it has just got that at the counter; else that is waiting for it.
    */
-  #doing(spot: Spot, from?: Point3, isFromCounter = false): Hangout {
+  #doing(spot: Spot, from?: Point3, isFromCounter = false, paper?: Gear): Hangout {
     const { x, y, z, heading, scale, activity } = spot
-    const { pose, seconds, inTime, forTwo, gear, lap, hops, bubble, wears } = activityEntry(activity)
+    const { pose, seconds, inTime, forTwo, lap, hops, bubble, wears, gear = paper } = activityEntry(activity)
     const other = this.#opposite.get(spot)
     const stay: Stay = {
       pose: forTwo && !other ? MEETINGS[pose]!.both!.alone : pose,
-      seconds: activity === "order" && this.#room.sellsPets ? Infinity : seconds, // until it has its pet
+      // Until it has its pet, or its newspaper.
+      seconds: (activity === "order" && this.#room.sellsPets) || activity === "paper" ? Infinity : seconds,
       company: other && [this.#keyOf(other)],
       offset: inTime ? 0 : undefined,
       heading,
@@ -478,6 +496,24 @@ export class Visitors extends Cast {
     ])
   }
 
+  /** Whoever hands out newspapers fetches a stack of them from the press when few are left, and the editor takes a good page there. */
+  #print(seconds: number) {
+    const { paperBin, paperFeed } = this.#plan
+    if (!this.press || !paperBin || !paperFeed) return
+    this.press.advance(seconds, this.#spots)
+    for (const [walker, post] of this.#spots) {
+      if (post.activity === "staff" && this.press.isShort(walker))
+        this.#errand(walker, fetching(post, paperBin, wayThrough(this.#plan, post, paperBin), this.press.onDesk))
+      if (post.activity === "editor" && hasGoodPage(walker))
+        this.#errand(walker, bringing(post, paperFeed, wayThrough(this.#plan, post, paperFeed)))
+    }
+  }
+
+  #tellStory() {
+    const places = this.#plan.spots.filter(({ activity }) => activity === "listen").map((spot) => this.#keyOf(spot))
+    tellStory(this.#spots, places)
+  }
+
   /** The keeper of the Pet Shop goes to brush one of the pets now and then, but not while somebody wants to buy one. */
   #tend() {
     const { petCare = [], pets } = this.#plan
@@ -557,7 +593,9 @@ export class Visitors extends Cast {
 
   #freeSpot(activity: Activity, not?: Spot): Spot | undefined {
     const taken = new Set(this.#spots.values())
-    const free = this.#plan.spots.filter((spot) => spot.activity === activity && spot !== not && !taken.has(spot))
+    const free = this.#plan.spots.filter(
+      (spot) => spot.activity === activity && !isAgain(spot, not) && !taken.has(spot),
+    )
     if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
     const isAccompanied = free.filter((spot) => this.#opposite.has(spot) && this.#at(this.#opposite.get(spot)!))
     return free.length > 0 ? pick(isAccompanied.length > 0 ? isAccompanied : free) : undefined
@@ -610,6 +648,10 @@ function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
     .filter((other) => forTwo === "beside" || (looksAt(spot, other) && looksAt(other, spot)))
     .toSorted((a, b) => far(a) - far(b))[0]
 }
+
+/** Whether a spot is the one that somebody leaves, or beside it before the same storyteller. */
+const isAgain = (spot: Spot, last?: Spot) =>
+  spot === last || (spot.activity === "listen" && last?.activity === "listen")
 
 const isOrder = (activity: Activity) => activity === "order" || activity === "buyLunch" || activity === "vend"
 

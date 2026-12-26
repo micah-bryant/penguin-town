@@ -182,12 +182,15 @@ test("every door has a way back", () => {
     for (const next of beyond(room)) expect(beyond(next), `${next} from ${room}`).toContain(room)
 })
 
+/** The large rooms, each close above what it has. A phone draws them all twice, for the shadows. */
+const MOST_TRIANGLES: Partial<Record<RoomName, number>> = { phoneOffice: 190_000, bookRoom: 226_000 }
+
 test.each(Object.keys(ROOMS) as RoomName[])(
   "the %s room is light and has a place for everything that happens there",
   (room) => {
     const { triangles, materials, reachX } = describeModel(`rooms/${room}`)
     expect(reachX).toBeGreaterThan(3.9) // rooms are enlarged, so that penguins look small in them
-    expect(triangles).toBeLessThanOrEqual(room === "phoneOffice" ? 190_000 : 150_000) // a phone draws them all twice, for the shadows
+    expect(triangles).toBeLessThanOrEqual(MOST_TRIANGLES[room] ?? 150_000)
     for (const material of materials) expect(["body", "glow", "glass"]).toContain(material)
 
     const places = markedIn(room).filter((place) => !(place in GAMES || OTHER_MARKS.includes(place.split("_")[0]!))) // tested above, and in insideRooms.test.ts
@@ -215,6 +218,8 @@ test.each(Object.keys(ROOMS) as RoomName[])(
         "typist",
         "messenger",
         "boss",
+        "editor",
+        "tell",
       ] satisfies Activity[]
     ).filter((each) => places.includes(each))
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])

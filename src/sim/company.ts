@@ -45,6 +45,8 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   play: { calls: 0.05, both: { ...GAME, alone: "play" } },
   talk: { calls: 1, both: { ...GAME, alone: "stand" } },
   volley: { calls: 1 },
+  // A story, for which some gather on the floor: see story.ts.
+  tell: { calls: 0.15 },
   // The boat, which leaves with somebody at the wheel and somebody on the tube: see Crew.
   steer: { calls: 1 },
   tow: { calls: 1 },

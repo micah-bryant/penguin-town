@@ -58,6 +58,10 @@ Rooms are enlarged after they are built, so that penguins look as small in them 
 | `petFloor`               | A pet that wanders about, and is for sale in a shop                            |
 | `petRacer`, `petRound`   | A pet that races, and each point of its round, in order                        |
 | `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it  |
+| `paperBin`, `paperFeed`  | The bin of a printing press, and the press itself (`press.ts`)                 |
+| `paper`                  | A guest gets a newspaper from the `staff` at the news desk                     |
+| `editor`                 | Types pages, and takes the good ones to the press                              |
+| `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                |
 
 ### What goes on
 

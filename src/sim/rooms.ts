@@ -42,6 +42,10 @@ const ACTIVITIES = {
   parcels: { seconds: 24, pose: "sit", gear: "parcels", takesHome: true },
   sit: { seconds: 16, pose: "sit" },
   read: { seconds: 25, pose: "read" },
+  /** Gets a newspaper at the news desk: see press.ts. */
+  paper: { seconds: 20, pose: "stand", bubble: "📰" },
+  /** Listens to a story: see story.ts. */
+  listen: { seconds: 60, pose: "sit", bubble: "📖" },
   news: { seconds: 30, pose: "share", bubble: "📰", forTwo: true },
   game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
   toast: { seconds: 36, pose: "toast", bubble: "🔥", forTwo: "beside" },
@@ -115,6 +119,8 @@ const ACTIVITIES = {
   barista: { seconds: Infinity, pose: "brew", gear: "cups", wears: "coffeeApron" },
   mixer: { seconds: Infinity, pose: "blend", wears: "coffeeApron" },
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
+  editor: { seconds: Infinity, pose: "type" },
+  tell: { seconds: Infinity, pose: "tell" },
   bellhop: { seconds: Infinity, pose: "stand", gear: "luggage", wears: "bellhop" },
 } satisfies Record<string, ActivityEntry>
 
@@ -382,12 +388,15 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   bookRoom: {
-    headcount: [7, 12],
+    headcount: [8, 12],
     doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
-      ["browse", "read"],
-      ["study", "chat"],
-      ["game", "read"],
+      ["paper", "read"],
+      ["browse", "paper", "read"],
+      ["study", "listen"],
+      ["game", "paper", "read"],
+      ["game", "browse", "read"],
+      ["chat", "paper", "read"],
     ],
   },
   attic: {

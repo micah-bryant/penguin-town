@@ -417,11 +417,14 @@ def room_bow(m, size, color=RED, shade=DARK_RED):
         m.slab([(-0.08 * s, -0.08 * s), (0.08 * s, -0.08 * s), (0.08 * s, 0.08 * s), (-0.08 * s, 0.08 * s)], depth, shade)
 
 
-def swag(m, start, end, spans, bows=(), droop=0.13, baubles=SWAG_BAUBLES):
+def swag(m, start, end, spans, bows=(), droop=0.13, baubles=SWAG_BAUBLES, is_twisted=False):
     """Garland hung along a wall from `start` to `end`, with a bauble below each hook and a big red bow at the hooks
-    listed, facing the middle of the room."""
+    listed, facing the middle of the room. `is_twisted` winds lighter strands around it."""
     hooks = [tuple(a + (b - a) * k / spans for a, b in zip(start, end, strict=True)) for k in range(spans + 1)]
-    m.tube(sag(hooks, droop, per_span=m.q(8, 3)), 0.09, GREEN, sides=m.q(8, 4))
+    if is_twisted:
+        garland(m, hooks, r=0.065, droop=droop, baubles=False)
+    else:
+        m.tube(sag(hooks, droop, per_span=m.q(8, 3)), 0.09, GREEN, sides=m.q(8, 4))
     along = Vector(end) - Vector(start)
     inward = Vector((along.y, -along.x, 0)).normalized()
     if inward.dot(Vector(start) + Vector(end)) > 0:

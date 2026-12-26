@@ -186,10 +186,14 @@ def keyboard(m, color="#8d9aa4", keys="#cdd6dc"):
                 m.box(0.022 if j else 0.042, 0.018, 0.006, keys, top=(0.8, 0.8))
 
 
-def telephone(m, has_receiver=True, label="", worn=False):
+PHONE_REDS = ("#cf5a5e", "#9c3f44", "#dd6f72")
+"""What a telephone is made of, its dark parts, and its receiver."""
+
+
+def telephone(m, has_receiver=True, label="", worn=False, colors=PHONE_REDS):
     """Large and red, with a pad of keys on its slanted front, its receiver across the back and a coiled cord beside it. Without the
     receiver, which the game may move, there are the forks that it lies in. It can have a paper label in some color, or `worn` keys."""
-    red, dark = "#cf5a5e", "#9c3f44"
+    red, dark, light = colors
 
     def ring(w, y1, y2, z, r=0.012):
         """Around it at some height, with round corners."""
@@ -221,7 +225,7 @@ def telephone(m, has_receiver=True, label="", worn=False):
         m.tube([(x, 0.02, 0.112), (x, 0.026, 0.094), (x, 0.05, 0.09), (x, 0.074, 0.094), (x, 0.08, 0.112)], 0.0065, dark, sides=6)
     if has_receiver:
         with m.at(0, 0.05, 0.1):
-            telephone_receiver(m)
+            telephone_receiver(m, light)
     # The cord hangs from the left end of the receiver, and lies beside the telephone in a coil.
     coil, way = [], [(-0.118, 0.05, 0.07), (-0.135, 0.045, 0.02), (-0.14, 0.0, 0.013), (-0.135, -0.045, 0.013), (-0.1, -0.06, 0.013)]
     for k in range(49):
@@ -233,10 +237,10 @@ def telephone(m, has_receiver=True, label="", worn=False):
     m.tube(coil, 0.0035, "#8f3a3e", sides=4)
 
 
-def telephone_receiver(m):
+def telephone_receiver(m, red=PHONE_REDS[2]):
     """Lying across a telephone, the middle of its cups on the origin: a grip that bends up, with a line of light along it, and two cups
     with dark faces down."""
-    red, dark = "#dd6f72", "#8f3a3e"
+    dark = "#8f3a3e"
     steps = [k / 6 - 1 for k in range(13)]
     spine = [(0.13 * t, 0.024 * (1 - t * t), 0.0185 + 0.006 * t * t) for t in steps]
     turns = [math.tau * k / 10 for k in range(10)]

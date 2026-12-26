@@ -167,7 +167,17 @@ export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
   // The keeper of the Pet Shop only goes from the counter to beside those pets that it looks after, and back.
   const keeper = plan.spots.filter(({ activity }) => activity === "staff")
   const pets = (plan.petCare ?? []).map(({ x, z, heading }) => ahead({ x, y: 0, z }, heading, PET_DISTANCE))
+  // Whoever sells newspapers only goes to the bin, and an editor to the press.
+  const { paperBin, paperFeed } = plan
+  const errands = plan.spots.flatMap((post) =>
+    post.activity === "staff" && paperBin
+      ? [[post, paperBin] as const]
+      : post.activity === "editor"
+        ? [[post, paperFeed!] as const]
+        : [],
+  )
   const trips = [
+    ...errands.flatMap(([post, to]) => [[post, to] as const, [to, post] as const]),
     ...places.flatMap((from) => places.map((to) => [from, to] as const)),
     ...keeper.flatMap((post) => pets.flatMap((pet) => [[post, pet] as const, [pet, post] as const])),
   ]

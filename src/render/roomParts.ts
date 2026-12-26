@@ -1,3 +1,4 @@
+import * as THREE from "three"
 import { type Cast, currentStep } from "../sim/cast"
 import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { doorAt } from "../sim/fishing"
@@ -6,15 +7,16 @@ import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
-import { CALL } from "../sim/pose"
+import { between, CALL, REACH } from "../sim/pose"
+import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
-import type { Bits, Form } from "./held"
+import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { BEAT, calling, onThePhone } from "./poses"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room, and the match in the Dance Lounge. */
-type Inside = Pick<Visitors, "all" | "lounge">
+/** Those in a room, the match in the Dance Lounge, and the newspapers of the Book Room. */
+type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 const ENLARGED = 1.55
@@ -541,7 +543,103 @@ function clockHands(bits: Bits, now: Date) {
 }
 
 type Receivers = Pick<PropLayer, "add">
+/** Where newspapers lie in the Book Room, with the title away from the viewer: at the bottom of the bin, right at the end of the belt
+ * to it, and on the news desk, as in blender/rooms/bookRoom.py. */
+const lying = (x: number, y: number, z: number) => ({
+  side: x * ENLARGED,
+  up: y * ENLARGED,
+  ahead: z * ENLARGED,
+  turn: Math.PI,
+})
+const [BIN, EDGE, NEWS_DESK] = [lying(-0.18, 0.03, 1.7), lying(-0.4, 0.33, 1.7), lying(1.12, 0.22, -0.99)]
+/** The belts into the press and out of it: where they begin, which way they go, how steeply down, and how long they are. */
+const beltAt = (x: number, y: number, z: number, heading: number, slope: number, long: number) => ({
+  x: x * ENLARGED,
+  y: y * ENLARGED,
+  z: z * ENLARGED,
+  heading,
+  long: long * ENLARGED,
+  tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading)), slope),
+})
+const INTO = beltAt(-3.05, 0.64, 0.55, (48 * Math.PI) / 180, (10 * Math.PI) / 180, 1.6)
+const OUT_OF = beltAt(-1.55, 0.26, 1.7, Math.PI / 2, 0, 1.15)
+const BELT = { top: 0.07 * ENLARGED, wide: 0.36 * ENLARGED, wheels: [0.4, 0.85, 1.3], side: -0.225 * ENLARGED }
+/** The middle of the roller between them. */
+const ROLLER = {
+  x: -1.72 * ENLARGED,
+  y: 0.55 * ENLARGED,
+  z: 1.68 * ENLARGED,
+  r: 0.13 * ENLARGED,
+  long: 0.66 * ENLARGED,
+}
+/** How far apart the papers on the belts are, and for which share of the time between two of them one falls into the bin. */
+const [APART, FALLS] = [0.5 * ENLARGED, 0.05]
+/** They come out from under a cover, and go into the press: so far beyond the ends of a belt they are out of sight. */
+const COVERED = 0.14 * ENLARGED
+
+/** Adds a belt, on which one of the papers is so far along. */
+function belt(bits: Bits, on: typeof INTO, along: number) {
+  bits.from(on)
+  for (let at = along % APART; at < on.long + COVERED + APART; at += APART) {
+    const [paper, seam] = [at - COVERED, at - COVERED - APART / 2]
+    if (paper < on.long + (on === INTO ? COVERED : 0))
+      addNewspapers(bits, { up: BELT.top, ahead: paper, turn: Math.PI / 2 })
+    if (seam > 0 && seam < on.long) bits.add("box", 0x3c3d4c, 0, BELT.top, seam, BELT.wide, 0.008, 0.02)
+  }
+}
+
+/** Something on its way from one place to another, so far, 0 to 1, across and up or down. */
+const onTheWay = (from: typeof BIN, to: typeof BIN, across: number, up = across) => ({
+  side: from.side + (to.side - from.side) * across,
+  up: from.up + (to.up - from.up) * up,
+  ahead: from.ahead + (to.ahead - from.ahead) * across,
+  turn: from.turn + (to.turn - from.turn) * across,
+})
+
+/** Papers go into the press and come out of it, fall into the bin, lie on the news desk, and are handed to whoever wants one. */
+function newspapers(bits: Bits, { printed, inBin, onDesk, sale }: Press) {
+  const [share, moved] = [printed % 1, printed * APART]
+  belt(bits, INTO, moved)
+  // Its little wheels, with a spoke each.
+  for (const wheel of BELT.wheels)
+    bits.add("box", 0x9fa3b4, BELT.side, 0, wheel * ENLARGED, 0.02, 0.16, 0.03, moved / 0.09)
+  // The first of them falls off the end as soon as its middle is over that.
+  belt(bits, OUT_OF, OUT_OF.long + COVERED + moved + FALLS * APART)
+
+  bits.from({ x: 0, y: 0, z: 0, heading: 0 })
+  for (let k = 0; k < 4; k++) {
+    const angle = (k * Math.PI) / 2 - moved / ROLLER.r
+    const [x, y] = [ROLLER.x + Math.cos(angle) * ROLLER.r, ROLLER.y + Math.sin(angle) * ROLLER.r]
+    bits.add("box", 0x8a837a, x, y, ROLLER.z, 0.03, 0.03, ROLLER.long, 0, 0, angle)
+  }
+  const fallen = Math.max(0, (share - 1 + FALLS) / FALLS)
+  if (fallen > 0) addNewspapers(bits, onTheWay(EDGE, { ...BIN, up: BIN.up + inBin * NEWSPAPER }, fallen, fallen ** 2))
+  addNewspapers(bits, BIN, inBin)
+
+  const guest = sale && !currentStep(sale.guest)!.gear ? sale.guest : undefined
+  addNewspapers(bits, NEWS_DESK, onDesk - Number(guest !== undefined))
+  if (!guest) return
+  // In a bow over the desk, from the pile into the flippers of a guest.
+  const away = between(sale!.seller.rest!.time, 0.1, REACH.there)
+  const { toX, toY, toZ, heading } = guest
+  const { ahead, up } = NEWS_IN_FLIPPERS
+  const paper = onTheWay(
+    { ...NEWS_DESK, up: NEWS_DESK.up + (onDesk - 1) * NEWSPAPER },
+    {
+      side: toX + Math.sin(heading) * ahead,
+      up: toY + up,
+      ahead: toZ + Math.cos(heading) * ahead,
+      turn: Math.PI + Math.atan2(-Math.sin(heading), -Math.cos(heading)),
+    },
+    away,
+  )
+  addNewspapers(bits, { ...paper, up: paper.up + away * (1 - away) * 0.9 })
+}
+
 const PARTS: Partial<Record<RoomName, (bits: Bits, time: number, inside: Inside, receivers?: Receivers) => void>> = {
+  bookRoom(bits, _, { press }) {
+    if (press) newspapers(bits, press)
+  },
   danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
   nightClub(bits, time, { all }) {
     danceFloor(bits, time)

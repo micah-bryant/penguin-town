@@ -1,4 +1,5 @@
-"""Plants with leaves of their own, for every room: a bush, a hedge, a tall bush cut to a point, a fern, and a painted pot.
+"""Plants with leaves of their own, for every room: a bush, a hedge, a tall bush cut to a point, a fern, a plant with broad leaves,
+earth and a painted pot.
 
 Where they stand is up to `m.at`. What grows by chance comes from `seed`: plants with different ones differ.
 """
@@ -8,7 +9,7 @@ from random import Random
 
 from drawn import dot
 from mathutils import Matrix, Vector, noise
-from rough import mixed
+from rough import mixed, patchy
 
 # Each a dark and a light color.
 LEAVES = ("#4a773f", "#a8d882")
@@ -109,6 +110,67 @@ def fern(m, size, angles=tuple(range(0, 360, 36)), colors=FERN, seed=0):
             for i, color in ((0, light), (1, dark), (2, light)):
                 m.sheet([[row[i], row[i + 1]] for row in rows], color)
                 m.sheet([[row[i + 1], row[i]] for row in rows], mixed(color, dark, 0.6))  # seen from below
+
+
+def broad_leaves(m, size, angles, seed=0):
+    """Broad leaves on stalks that arch over from the origin, each toward its angle, split along their edges as they grow: one half in the
+    light and one in the shade of a pale rib, with veins. The later ones are younger, and stand up more."""
+    dark, light = "#4a5d3c", "#8b9c6e"
+    luck, rows, half = Random(seed), 18, 4
+    for k, angle in enumerate(angles):
+        young = k / max(1, len(angles) - 1)
+        reach, rise = size * (1.18 - 0.62 * young) * luck.uniform(0.92, 1.08), size * (0.95 + 0.42 * young) * luck.uniform(0.92, 1.08)
+        wide, tone, wave = size * (0.25 - 0.05 * young) * luck.uniform(0.92, 1.08), luck.uniform(-0.14, 0.14), luck.uniform(0, 6)
+        splits = {(luck.randint(6, 8), s) for s in (-1, 1)} | {(luck.randint(11, 13), luck.choice((-1, 1)))}
+        fall = 1.02 + 0.6 * (1 - young)
+
+        def spine(t, reach=reach, rise=rise, fall=fall):
+            return reach * t**0.85, rise * (1.75 * t - fall * t * t)
+
+        def place(i, j, s, lift=0.0, wide=wide, wave=wave, splits=splits, spine=spine):
+            """So many rows along the blade, and so many of `half` out from its rib on one side."""
+            t = i / rows
+            out, up = spine(0.2 + 0.8 * t)
+            over = j / half
+            shape = math.sin(math.pi * min(1, 0.05 + 0.95 * t) ** 0.8) ** 0.75
+            shape *= 0.55 if (i, s) in splits and j == half else 0.8 if (i, s) in splits and j == half - 1 else 1
+            across = wide * shape * over
+            drop = 0.5 * across * over - 0.15 * wide * shape * math.sin(math.pi * over * 0.7)
+            return out - 0.12 * across * over, s * across, up - drop + 0.012 * size * over * math.sin(i * 1.3 + wave) + lift
+
+        with m.at(turn=angle):
+            m.tube([(x, 0, z) for x, z in map(spine, (0, 0.07, 0.14, 0.21))], 0.016 * size, mixed(dark, light, 0.45), sides=6)
+            for s in (-1, 1):
+                share = 0.74 + tone if s == (1 if k % 2 else -1) else 0.36 + tone
+
+                def shade(at, share=share, wide=wide):
+                    return mixed(dark, light, share + 0.3 * (abs(at.y) / wide - 0.4) + 0.12 * math.sin(at.x * 18 / size))
+
+                js = range(half + 1) if s > 0 else range(half, -1, -1)
+                blade = [[place(i, j, s) for i in range(rows + 1)] for j in js]
+                m.sheet(blade, shade, blend=True)
+                m.sheet([[(x, y, z - 0.003) for x, y, z in row] for row in reversed(blade)], mixed(dark, "#1c2414", 0.3))
+                for i in range(2, rows - 3, 3):  # veins, forward from the rib
+                    line = [place(i + (j > 1), j, s, 0.0016) for j in range(half)]
+                    a, b = ([(x + add, y, z) for x, y, z in line] for add in (-0.0022, 0.0022))
+                    m.sheet(
+                        [[p, q] for p, q in zip(a, b)] if s > 0 else [[p, q] for p, q in zip(a[::-1], b[::-1])],
+                        mixed(dark, light, share + 0.32),
+                    )
+            m.tube([place(i, 0, 1, 0.002) for i in range(rows)], 0.0075 * size, mixed(light, "#dce4bc", 0.35), sides=5)
+
+
+def soil(m, w, d, seed=0):
+    """Earth with crumbs and a few pebbles on it."""
+    luck = Random(seed)
+    m.sheet(
+        [[(-w / 2 + w * i / 8, -d / 2 + d * j / 8, 0.012 * patchy(i, j, 1.7, seed)) for i in range(9)] for j in range(9)],
+        lambda at: mixed("#2c1e18", "#54392c", at.z / 0.012),
+        blend=True,
+    )
+    for k in range(26):
+        with m.at(luck.uniform(-0.45, 0.45) * w, luck.uniform(-0.45, 0.45) * d, 0.012):
+            m.ball(luck.uniform(0.005, 0.011), ("#4a3226", "#6b4c3a", "#9a8a76")[k % 7 // 3], scale=(1, 1, 0.7), sides=6)
 
 
 def pot(m, size, color="#3a78bd", rim="#5a97d4", bands="#9cc8ea"):

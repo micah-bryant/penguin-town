@@ -9,7 +9,8 @@ import { currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
 import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
-import { BLEND, BREW, CAN, DRESSING, DUEL, HOOPS, RACE, THROW, TURNS } from "../../src/sim/pose"
+import { BLEND, BREW, CAN, DRESSING, DUEL, HOOPS, RACE, REACH, STORY, THROW, TURNS, TYPING } from "../../src/sim/pose"
+import { PRINTS } from "../../src/sim/press"
 import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
@@ -1338,6 +1339,7 @@ test.each([
   "skiLodge",
   "phoneOffice",
   "nightClub",
+  "bookRoom",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2464,4 +2466,203 @@ test("in the Phone Office, the doors open outward for whoever goes through them"
   expect(passing.length).toBeGreaterThan(10)
   expect(Math.min(...passing)).toBeGreaterThan(0.2)
   expect(Math.min(...others)).toBeLessThan(0.02)
+})
+
+const hasNewspaper = (guest: Walker) => currentStep(guest)?.gear === "newspaper"
+
+/** The Book Room, how to find who does what there, and how to draw all of it. */
+async function bookRoom() {
+  const { plan } = await loadRoom("bookRoom")
+  const visitors = new Visitors(plan, ROOMS.bookRoom)
+  const { crowd } = layer()
+  const bits = new Bits(300)
+  return {
+    plan,
+    visitors,
+    doing: (what: string) => visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith(`${what} `)),
+    /** How many boxes somebody has before it, of which newspapers and books are made. */
+    boxesAt(who: Walker) {
+      const boxes = crowd.bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!
+      return drawn(boxes).filter(({ x, z }) => Math.hypot(x - who.toX, z - who.toZ) < 0.45).length
+    },
+    /** Where all folded newspapers are. */
+    papers() {
+      crowd.clear()
+      crowd.draw(visitors, STEP)
+      bits.clear()
+      addRoomParts(bits, "bookRoom", visitors.clock, visitors)
+      const [matrix, size] = [new THREE.Matrix4(), new THREE.Vector3()]
+      return [crowd.bits, bits].flatMap(({ meshes }) => {
+        const boxes = meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!
+        return drawn(boxes).filter((_, i) => {
+          boxes.getMatrixAt(i, matrix)
+          size.setFromMatrixScale(matrix)
+          return Math.abs(size.x - 0.27) + Math.abs(size.z - 0.33) < 0.001
+        })
+      })
+    },
+  }
+}
+
+test("in the Book Room, a paper goes from the press to a guest who has waited for it, which reads it and leaves with it", async () => {
+  const { visitors, doing } = await bookRoom()
+  const press = visitors.press!
+  const [seller] = doing("staff") as [Walker]
+  const count = () => {
+    const { gear, stay } = currentStep(seller)!
+    // A stack is in the flippers of whoever fetches it, from when it has reached into the bin until it does so to the desk.
+    const isWalking = seller.toX !== seller.fromX || seller.toZ !== seller.fromZ
+    const hasStack = seller.rest ? seller.rest.time >= REACH.there !== !!stay?.puts : isWalking
+    return press.inBin + press.onDesk + (gear === "papers" && hasStack ? PRINTS.stack : 0)
+  }
+  const first = count() - Math.floor(press.printed)
+  const [waited, sold, readers, left] = [new Set<Walker>(), new Set<object>(), new Set<object>(), new Set<object>()]
+  let [longest, isFull, without, deserted] = [0, 0, 0, 0]
+  let wasThere = true
+  watch(visitors, 1800, () => {
+    const isWaited = doing("paper").some((guest) => (guest.rest?.time ?? 0) > STEP && !hasNewspaper(guest))
+    if (wasThere && !seller.rest && isWaited && press.onDesk > 0) deserted++
+    wasThere = seller.rest?.seconds === Infinity
+    for (const guest of doing("paper")) {
+      if (guest.rest) waited.add(guest)
+      if (guest.rest && hasNewspaper(guest)) sold.add(guest.outing!)
+      longest = Math.max(longest, guest.rest?.time ?? 0)
+    }
+    for (const guest of waited) {
+      if (guest.outing!.hangout.key.startsWith("paper")) continue
+      if (!hasNewspaper(guest)) without++
+      if (guest.rest?.pose === "read") readers.add(guest.outing!)
+      if (guest.outing!.hangout.key !== AWAY) continue
+      left.add(guest.outing!)
+      waited.delete(guest)
+    }
+    expect(press.inBin).toBeGreaterThanOrEqual(0)
+    expect(press.inBin).toBeLessThanOrEqual(PRINTS.most)
+    if (press.inBin === PRINTS.most) isFull += STEP
+    expect(count()).toBe(first + Math.floor(press.printed) - sold.size) // none is lost or comes from nowhere
+  })
+  expect({ without, deserted }).toEqual({ without: 0, deserted: 0 })
+  expect(Math.min(sold.size, left.size)).toBeGreaterThan(30)
+  expect(readers.size).toBeGreaterThan(20)
+  expect(longest).toBeLessThan(60)
+  expect(isFull).toBeLessThan(700) // the press hardly ever stands still
+})
+
+test("in the Book Room, no newspaper vanishes or leaps, and they lie on the belts, in the bin and on the news desk", async () => {
+  const { plan, visitors, papers, boxesAt } = await bookRoom()
+  const seats = plan.spots.filter(({ activity }) => activity === "read")
+  const surface = surfaceOf(trianglesOf("rooms/bookRoom"))
+  /** Out of sight: under the cover, in the press, at the door, and open before whoever sits down with it or gets up. */
+  const isHidden = ({ x, z }: THREE.Vector3) => {
+    const isAt = (toX: number, toZ: number) => Math.hypot(x / 1.55 - toX, z / 1.55 - toZ) < 0.36
+    const isRead = seats.some((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.6)
+    return isAt(-3.05, 0.55) || isAt(-1.8, 1.65) || z < -3.4 || isRead
+  }
+  const isCarried = ({ x, z }: THREE.Vector3) =>
+    visitors.all.some((each) => {
+      visitors.locate(each, at)
+      return currentStep(each)?.gear && Math.hypot(at.x - x, at.z - z) < 0.4
+    })
+  const at = { x: 0, y: 0, z: 0 }
+  /** How far one may get in a step: whoever carries it may turn around with it, and what changes hands does so at once. */
+  const reach = (paper: THREE.Vector3) => (isCarried(paper) ? 0.6 + 2.2 * STEP : 0.08 + 1.7 * STEP)
+  const jumps = (from: THREE.Vector3[], to: THREE.Vector3[]) =>
+    from.filter((paper) => !isHidden(paper) && !to.some((each) => each.distanceTo(paper) < reach(paper)))
+  let before = papers()
+  const read: number[] = []
+  const gaps = before.filter((paper) => !isHidden(paper)).map(({ x, y, z }) => y - surface([x, y, z], 0))
+  expect(gaps.length).toBeGreaterThan(9)
+  expect(Math.min(...gaps)).toBeGreaterThan(0)
+  expect(Math.max(...gaps)).toBeLessThan(0.11) // the fifth of a pile
+  watch(visitors, 600, () => {
+    const now = papers()
+    expect([...jumps(before, now), ...jumps(now, before)]).toEqual([])
+    expect(Math.abs(now.length - before.length)).toBeLessThan(PRINTS.stack - 1) // no stack is in two places at once
+    for (const each of visitors.all) if (hasNewspaper(each) && each.rest?.pose === "read") read.push(boxesAt(each))
+    before = now
+  })
+  expect(Math.min(...read)).toBe(8) // both halves of an open newspaper, and no book as well
+})
+
+test("in the Book Room, the editor types one page after another, throws one into the basket and takes the next one to the press", async () => {
+  const { plan, visitors, doing } = await bookRoom()
+  const [editor] = doing("editor") as [Walker]
+  const did: string[] = []
+  watch(visitors, 300, () => {
+    const { rest } = editor
+    const now = rest?.pose === "reach" ? "brings it" : rest && rest.time % TYPING.ends > TYPING.lands ? "throws it" : ""
+    if (now && did.at(-1) !== now) did.push(now)
+  })
+  expect(did.length).toBeGreaterThan(6)
+  for (const [i, what] of did.entries()) expect(what).toBe(i % 2 ? "brings it" : "throws it")
+
+  // The page grows on the typewriter, and the ball ends between the sides of the basket.
+  const chair = plan.spots.find(({ activity }) => activity === "editor")!
+  const surface = surfaceOf(trianglesOf("rooms/bookRoom"))
+  const seen = (time: number, form: string) => {
+    const bits = new Bits(30)
+    addHeld(bits, "type", time, chair)
+    return drawn(bits.meshes.find(({ geometry }) => geometry.type === form)!)
+  }
+  expect(seen(TYPING.torn - 1, "BoxGeometry").length).toBeGreaterThan(seen(TYPING.torn - 8, "BoxGeometry").length + 2)
+  const [{ x, y, z }] = seen(1, "BoxGeometry") as [THREE.Vector3]
+  expect(Math.abs(y - surface([x, y, z], 0.05))).toBeLessThan(0.08)
+  const [ball] = seen(TYPING.lands - 0.001, "SphereGeometry") as [THREE.Vector3]
+  for (const side of [-0.144, 0.144]) {
+    const rim = surface([ball.x + side, 1, ball.z], 0)
+    expect(rim).toBeGreaterThan(ball.y)
+    expect(rim).toBeLessThan(ball.y + 0.3)
+  }
+})
+
+test("in the Book Room, a story is told to two or three, who are startled at the same moment, clap, and stay until it is over", async () => {
+  const { visitors, doing } = await bookRoom()
+  const [teller] = doing("tell") as [Walker]
+  const listeners = () => doing("listen").filter(({ rest }) => rest)
+  let [stories, before, fewest, early, again] = [0, listeners(), 3, 0, 0]
+  let seats = new Map<Walker, string>()
+  const poses = new Set<string>()
+  expect(teller.rest!.time).toBeGreaterThan(STORY.begins) // from the first picture on
+  watch(visitors, 1800, () => {
+    const { time } = teller.rest!
+    const now = listeners()
+    if (time > STORY.begins + STEP && time < STORY.over - STEP) {
+      fewest = Math.min(fewest, now.length)
+      early += before.filter((each) => !now.includes(each)).length
+      poses.add([...new Set(now.map(({ rest }) => rest!.pose))].join(" and "))
+    }
+    if (time < STEP / 2 && before.length > 1) stories++
+    before = now
+    for (const each of doing("listen")) if (seats.has(each) && seats.get(each) !== each.outing!.hangout.key) again++
+    seats = new Map(doing("listen").map((each) => [each, each.outing!.hangout.key]))
+  })
+  expect({ fewest, early, again }).toEqual({ fewest: 2, early: 0, again: 0 }) // nobody only changes places
+  expect(poses).toEqual(new Set(["sit", "gasp", "clap"])) // never one thing and another
+  expect(stories).toBeGreaterThan(15)
+})
+
+test("in the Book Room, every board for Mancala has two seats, across from each other", async () => {
+  const { plan, games } = await loadRoom("bookRoom")
+  const seats = plan.spots.filter(({ activity }) => activity === "game")
+  expect(games).toHaveLength(4)
+  for (const board of games) {
+    const near = seats.filter((seat) => dist(seat, board) < 0.56)
+    expect(near).toHaveLength(2)
+    for (const { x, z, heading } of near)
+      expect(Math.cos(heading - Math.atan2(board.x - x, board.z - z))).toBeCloseTo(1)
+  }
+})
+
+test("in the Book Room, whoever is up in the office has come by the slope, and doesn't wade through its floor", async () => {
+  const { visitors } = await bookRoom()
+  const at = { x: 0, y: 0, z: 0 }
+  const heights: number[] = []
+  watch(visitors, 900, () => {
+    for (const walker of visitors.all) {
+      visitors.locate(walker, at)
+      if (at.x < 0 && at.z < -1.3) heights.push(at.y)
+    }
+  })
+  expect(heights.length * STEP).toBeGreaterThan(900) // so many seconds, of all of them together
+  expect(Math.min(...heights)).toBeGreaterThan(0.4)
 })

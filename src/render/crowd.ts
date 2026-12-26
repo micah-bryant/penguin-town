@@ -4,7 +4,8 @@ import { BALL } from "../sim/ball"
 import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
 import { HANDS_OVER } from "../sim/office"
-import { between, type Pose } from "../sim/pose"
+import { between, type Pose, REACH } from "../sim/pose"
+import { PRINTS } from "../sim/press"
 import type { Limb, Model } from "./assets"
 import {
   addBall,
@@ -18,6 +19,8 @@ import {
   addHeld,
   addJackhammer,
   addNote,
+  addNewspaper,
+  addNewspapers,
   addParcels,
   addRolled,
   addSnowball,
@@ -25,8 +28,11 @@ import {
   addTray,
   addTrolley,
   addTrace,
+  addTypedPage,
   addVolleyball,
   Bits,
+  NEWS_IN_FLIPPERS,
+  PAGE_IN_FLIPPERS,
 } from "./held"
 import { addCostume } from "./costumes"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
@@ -48,7 +54,17 @@ const SLIDE = { back: 1.12, edge: 0.86, down: 0.17 }
 /** A whole pizza reaches 0.15 around its middle, so it goes further out than a mug, or it is in the belly. */
 const PIZZA_IN_FLIPPER = { ahead: 0.3, up: 0.17 }
 /** What a penguin carries before it, in both flippers. */
-const IN_BOTH_FLIPPERS = new Set<Gear>(["pizza", "tray", "coffee", "emptyTray", "parcels", "note"])
+const IN_BOTH_FLIPPERS = new Set<Gear>([
+  "pizza",
+  "tray",
+  "coffee",
+  "emptyTray",
+  "parcels",
+  "note",
+  "papers",
+  "newspaper",
+  "page",
+])
 const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
 const NOTE_IN_FLIPPERS = { ahead: 0.27, up: 0.21 }
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
@@ -202,7 +218,7 @@ export class CrowdLayer {
       const held = heldAs(pose, step)
       const isSnowman = wears === "snowman" // which is never Santa
       this.#penguins.place(i, where, held, time, seconds, isSeen, isFar?.(where), isSnowman)
-      addHeld(this.bits, pose, time, where, stay?.color, cast.water)
+      if (pose !== "read" || step?.gear !== "newspaper") addHeld(this.bits, pose, time, where, stay?.color, cast.water)
       if (wears && isSeen && (isSnowman || !this.#penguins.isSanta(i))) {
         this.#penguins.bodyAt(this.#body)
         addCostume(this.bits, this.#body, wears)
@@ -267,6 +283,16 @@ export class CrowdLayer {
     emptyTray: () => addCoffeeTray(this.bits, this.#where, COFFEE_IN_FLIPPERS, false, this.#clock),
     cups: (_, time, { stay }) => addCups(this.bits, this.#where, time, stay!.cups!),
     parcels: (pose) => addParcels(this.bits, this.#where, pose === "sit" ? undefined : this.#clock),
+    papers: (_, time, { stay }) => {
+      const at = this.#passed(NEWS_IN_FLIPPERS, time, stay, reaching(stay))
+      // The way round they lie in the bin and on the news desk, which face it.
+      if (at) addNewspapers(this.bits.from(at), { ahead: 0, up: 0, turn: Math.PI }, PRINTS.stack)
+    },
+    newspaper: (pose) => addNewspaper(this.bits, this.#where, NEWS_IN_FLIPPERS, pose === "read"),
+    page: (_, time, { stay }) => {
+      const at = this.#passed(PAGE_IN_FLIPPERS, time, stay, reaching(stay))
+      if (at) addTypedPage(this.bits, at)
+    },
     balloon: () => addBalloon(this.bits, this.#where, this.#clock),
     // Its pet has it when it does anything else.
     ball: (pose, time, { stay }) => {
@@ -278,16 +304,8 @@ export class CrowdLayer {
     catch: (_, time, { stay }) => addCatch(this.bits, this.#where, time, stay!.color!),
     // From the desk where it was written into its flippers, or out of them onto another one, where it is one of many.
     note: (_, time, { stay }) => {
-      const { y, heading } = this.#where
-      const held = { ...aheadOf(this.#where, heading, NOTE_IN_FLIPPERS.ahead), y: y + NOTE_IN_FLIPPERS.up }
-      const other = stay?.takes ?? stay?.puts
-      const share = between(time, 0, HANDS_OVER)
-      if (!other) return addNote(this.bits, { ...held, heading })
-      if (stay!.puts && time >= HANDS_OVER) return
-      const off = stay!.takes ? 1 - share : share
-      const high = held.y + (other.y - held.y) * off + 0.5 * off * (1 - off)
-      const place = { x: held.x + (other.x - held.x) * off, y: high, z: held.z + (other.z - held.z) * off, heading }
-      addNote(this.bits, place)
+      const at = this.#passed(NOTE_IN_FLIPPERS, time, stay, [0, HANDS_OVER])
+      if (at) addNote(this.bits, at)
     },
     jackhammer: (pose, time) => {
       if (pose !== "walk") addJackhammer(this.bits, this.#where, time)
@@ -312,7 +330,30 @@ export class CrowdLayer {
   #add(name: GearModel, at: Offset) {
     this.prop(name).add(this.#where, at)
   }
+
+  /** Where something is that somebody holds, or takes from somewhere or puts down there from one time to another, unless it hasn't got that
+   * yet or any more. */
+  #passed(
+    held: Offset,
+    time: number,
+    stay: Stay | undefined,
+    [from, to]: readonly [number, number],
+  ): Place | undefined {
+    const { y, heading } = this.#where
+    const own = { ...aheadOf(this.#where, heading, held.ahead), y: y + held.up, heading }
+    const other = stay?.takes ?? stay?.puts
+    if (!other) return own
+    if (stay!.takes ? time < from : time >= to) return undefined
+    const share = between(time, from, to)
+    const off = stay!.takes ? 1 - share : share
+    const high = own.y + (other.y - own.y) * off + 0.5 * off * (1 - off) // over the edge
+    return { x: own.x + (other.x - own.x) * off, y: high, z: own.z + (other.z - own.z) * off, heading }
+  }
 }
+
+/** From when to when something is on its way while somebody reaches out for it, or to put it down. */
+const reaching = (stay: Stay | undefined) =>
+  (stay?.takes ? [REACH.there, REACH.ends] : [0, REACH.there]) as [number, number]
 
 /** How a penguin holds itself in a pose with what it has with it at a step. */
 function heldAs(pose: Pose, step: Step | undefined): Pose {
