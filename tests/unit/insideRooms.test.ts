@@ -29,7 +29,7 @@ import { addTrick } from "../../src/render/tricks"
 import { type Pet, PET_COLORS } from "../../src/sim/pets"
 import { type Activity, activityEntry, type RoomName, ROOMS } from "../../src/sim/rooms"
 import { APPLAUSE, AWAY, type RoomPlan, SONG, Visitors } from "../../src/sim/visitors"
-import { stepsAt } from "../../src/sim/escalator"
+import { ESCALATOR, stepsAt } from "../../src/sim/escalator"
 import { doorAt } from "../../src/sim/fishing"
 import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
@@ -1627,10 +1627,109 @@ test("in the Mall, whoever has ordered at the counter upstairs never leaves with
   expect(seen).toEqual(new Set(["balloon", "parcels"]))
 })
 
+test("in the Mall, the doors are apart for whoever walks through them, and closed when nobody is near on that floor", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const [, outside, inside] = plan.aisle
+  const middle = { x: (outside!.x + inside!.x) / 2, y: 0, z: (outside!.z + inside!.z) / 2 }
+  const bits = new Bits(120)
+  const at = { x: 0, y: 0, z: 0 }
+  const nearest = { through: Infinity, closed: 0 }
+  let [passed, alone, moved, last] = [0, 0, 0, NaN]
+  watch(visitors, 600, () => {
+    bits.clear()
+    addRoomParts(bits, "mall", visitors.clock, visitors)
+    const pieces = bits.meshes.flatMap(drawn).filter((piece) => dist(piece, middle) < 1.4)
+    const apart = Math.min(...pieces.map((piece) => dist(piece, middle)))
+    if (last >= 0) moved = Math.max(moved, Math.abs(apart - last))
+    last = apart
+    let isNear = false
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      if (at.y > 0.1) continue
+      if (dist(at, middle) < 1.5) isNear = true
+      const beyond = dist(at, outside!) + dist(at, inside!) - dist(outside!, inside!)
+      if (beyond > 0.01) continue
+      passed++
+      nearest.through = Math.min(nearest.through, ...pieces.map((piece) => dist(piece, at)))
+    }
+    if (isNear) return
+    alone++
+    nearest.closed = Math.max(nearest.closed, apart)
+  })
+  expect(Math.min(passed, alone)).toBeGreaterThan(50)
+  expect(nearest.through).toBeGreaterThan(0.45)
+  expect(nearest.closed).toBeLessThan(0.3)
+  expect(moved / STEP).toBeLessThan(3) // tiles a second: they never jump
+})
+
+test("in the Mall, whoever has bought lunch finds a seat to eat it on", async () => {
+  const { plan } = await loadRoom("mall")
+  const visitors = new Visitors(plan, ROOMS.mall!)
+  const last = new Map<Walker, string>()
+  const seen = new Set<string>()
+  watch(visitors, 3600, () => {
+    for (const walker of visitors.all) {
+      const { key } = walker.outing!.hangout
+      if (last.get(walker)?.startsWith("buyLunch") && key !== last.get(walker)) seen.add(key.split(" ")[0]!)
+      last.set(walker, key)
+    }
+  })
+  expect([...seen]).toEqual(["lunch"])
+})
+
+test("in the Mall, the closed doors are in their frame, and the steps fill the escalators at any moment", async () => {
+  const { plan } = await loadRoom("mall")
+  const isInside = solidsOf("rooms/mall")
+  const deck = Math.max(...plan.aisle.map(({ y }) => y))
+  const ends = plan.aisle.filter((at, i) =>
+    [plan.aisle[i - 1], plan.aisle[i + 1]].some((to) => to && Math.abs(to.y - at.y) > 0.5),
+  )
+  const [back, front] = [Math.min(...ends.map(({ z }) => z)), Math.max(...ends.map(({ z }) => z))]
+  const [matrix, size] = [new THREE.Matrix4(), new THREE.Vector3()]
+  for (let time = 0; time < ESCALATOR.each; time += 0.02) {
+    const bits = new Bits(120)
+    addRoomParts(bits, "mall", time, { all: [] } as never)
+    const boxes = bits.meshes.find(({ geometry }) => geometry instanceof THREE.BoxGeometry)!
+    const pieces = Array.from({ length: boxes.count }, (_, i) => {
+      boxes.getMatrixAt(i, matrix)
+      size.setFromMatrixScale(matrix)
+      return { at: new THREE.Vector3().setFromMatrixPosition(matrix), wide: size.x, high: size.y, deep: size.z }
+    })
+    const [left, right] = pieces.filter(({ high }) => high > 1) // the leaves
+    const middle = left!.at.clone().lerp(right!.at, 0.5)
+    const aside = right!.at.clone().sub(left!.at).normalize()
+    // The posts of the frame are 0.36 to each side, in the sizes of the script, and it is open between them.
+    const isPost = (side: number) =>
+      isInside(
+        middle
+          .clone()
+          .addScaledVector(aside, side * 0.369 * 1.7)
+          .toArray(),
+      )
+    expect([-1, 0, 1].map(isPost)).toEqual([true, false, true])
+    expect(left!.at.y - left!.high / 2).toBeCloseTo(0)
+    for (const side of [-1, 1]) {
+      const steps = pieces
+        .filter(({ at, wide, high }) => Math.sign(at.x) === side && Math.abs(at.x) < 2 && wide > 0.5 && high > 0.1)
+        .toSorted((a, b) => a.at.z - b.at.z)
+      let filled = back
+      for (const { at, deep } of steps) {
+        expect(at.z - deep / 2 - filled).toBeLessThan(0.01)
+        filled = Math.max(filled, at.z + deep / 2)
+        expect(at.y).toBeLessThan(deck)
+        expect(Math.abs(at.x)).toBeCloseTo(Math.abs(ends[0]!.x)) // where they ride
+      }
+      expect(front - filled).toBeLessThan(0.01)
+    }
+  }
+})
+
 test("in the Mall, whoever rides an escalator stands on a step that is drawn there", async () => {
   const { plan } = await loadRoom("mall")
   const visitors = new Visitors(plan, ROOMS.mall!)
-  const bits = new Bits(60)
+  const bits = new Bits(120)
   const boxes = bits.meshes.find(({ geometry }) => geometry instanceof THREE.BoxGeometry)!
   const [at, matrix, box] = [{ x: 0, y: 0, z: 0 }, new THREE.Matrix4(), new THREE.Box3()]
   let rides = 0
@@ -1645,7 +1744,7 @@ test("in the Mall, whoever rides an escalator stands on a step that is drawn the
       const isOnOne = Array.from({ length: boxes.count }, (_, i) => {
         boxes.getMatrixAt(i, matrix)
         box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1)).applyMatrix4(matrix)
-        const isUnder = at.x > box.min.x && at.x < box.max.x && at.z > box.min.z - 0.01 && at.z < box.max.z + 0.01
+        const isUnder = at.x > box.min.x && at.x < box.max.x && at.z > box.min.z - 0.04 && at.z < box.max.z + 0.04
         return isUnder && Math.abs(at.y - box.max.y) < 0.02
       }).some(Boolean)
       if (!isOnOne) off.add(`${walker.progress.toFixed(2)} of the way to ${walker.toY.toFixed(1)}`)

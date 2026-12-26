@@ -597,6 +597,12 @@ export class Visitors extends Cast {
       (spot) => spot.activity === activity && !isAgain(spot, not) && !taken.has(spot),
     )
     if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
+    if (activity === "buyLunch") {
+      // It is only sold to as many as have a seat to eat it on.
+      const buyers = [...taken].filter((spot) => spot.activity === "buyLunch")
+      const seats = this.#plan.spots.filter((spot) => spot.activity === "lunch" && !taken.has(spot))
+      if (seats.length <= buyers.length) return undefined
+    }
     const isAccompanied = free.filter((spot) => this.#opposite.has(spot) && this.#at(this.#opposite.get(spot)!))
     return free.length > 0 ? pick(isAccompanied.length > 0 ? isAccompanied : free) : undefined
   }
