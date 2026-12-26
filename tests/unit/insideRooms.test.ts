@@ -1354,6 +1354,7 @@ test.each([
   "phoneOffice",
   "nightClub",
   "bookRoom",
+  "lighthouse",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2303,37 +2304,46 @@ test("in the Ski Lodge, those who come in shake off the snow on the mat, one at 
   expect(shaken.size / cameIn.size).toBeGreaterThan(0.6)
 })
 
-test("in the Night Club, the door is out of the way of whoever comes and goes, and closed for nobody", async () => {
-  const { plan } = await loadRoom("nightClub")
-  const visitors = new Visitors(plan, ROOMS.nightClub!)
-  const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
-  const doorway = new THREE.Vector3((outside.x + inside.x) / 2, 0, (outside.z + inside.z) / 2)
-  const at = { x: 0, y: 0, z: 0 }
-  const cameBy = new Set<object>()
-  const [alone, swings]: [number[], number[]] = [[], []]
-  let closest = Infinity
-  let before: THREE.Vector3 | undefined
-  watch(visitors, 600, () => {
-    const door = doorOf("nightClub", visitors)
-    let far = Infinity
-    for (const walker of visitors.all) {
-      if (walker.rest) continue
-      visitors.locate(walker, at)
-      far = Math.min(far, dist(at, doorway))
-      if (dist(at, doorway) < 0.3) cameBy.add(walker.outing!)
-      closest = Math.min(closest, fromDoor(at, door))
-    }
-    const middle = door.getCenter(new THREE.Vector3())
-    if (far > 1.5) alone.push(middle.distanceTo(doorway))
-    swings.push(middle.distanceTo(before ?? middle))
-    before = middle
-  })
-  expect(cameBy.size).toBeGreaterThan(20)
-  expect(closest).toBeGreaterThan(0.17)
-  expect(alone.length * STEP).toBeGreaterThan(100)
-  expect(Math.max(...alone)).toBeLessThan(0.1)
-  expect(Math.max(...swings)).toBeLessThan(4 * STEP) // it never jumps
-})
+/** Where the door is between the first two points inside its room, from 0 to 1. */
+test.each([
+  ["nightClub", 0.5],
+  ["lighthouse", 0.82],
+] as const)(
+  "in the %s, the door is out of the way of whoever comes and goes, and closed for nobody",
+  async (room, share) => {
+    const { plan } = await loadRoom(room)
+    const visitors = new Visitors(plan, ROOMS[room]!)
+    const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
+    const [first, second] = [outside, inside].map(({ x, z }) => new THREE.Vector3(x, 0, z))
+    const doorway = first!.lerp(second!, share)
+    const at = { x: 0, y: 0, z: 0 }
+    const cameBy = new Set<object>()
+    const [alone, swings]: [number[], number[]] = [[], []]
+    let closest = Infinity
+    let before: THREE.Vector3 | undefined
+    watch(visitors, 600, () => {
+      const door = doorOf(room, visitors)
+      let far = Infinity
+      for (const walker of visitors.all) {
+        if (walker.rest) continue
+        visitors.locate(walker, at)
+        if (at.y > 1) continue // on a gallery over it
+        far = Math.min(far, dist(at, doorway))
+        if (dist(at, doorway) < 0.3) cameBy.add(walker.outing!)
+        closest = Math.min(closest, fromDoor(at, door))
+      }
+      const middle = door.getCenter(new THREE.Vector3())
+      if (far > 1.5) alone.push(middle.distanceTo(doorway))
+      swings.push(middle.distanceTo(before ?? middle))
+      before = middle
+    })
+    expect(cameBy.size).toBeGreaterThan(20)
+    expect(closest).toBeGreaterThan(0.17)
+    expect(alone.length * STEP).toBeGreaterThan(100)
+    expect(Math.max(...alone)).toBeLessThan(0.1)
+    expect(Math.max(...swings)).toBeLessThan(4 * STEP) // it never jumps
+  },
+)
 
 test("in the Ski Lodge, two toast marshmallows by the fire together", async () => {
   const { plan } = await loadRoom("skiLodge")

@@ -94,11 +94,15 @@ def bunting(m, start, end, colors):
 
 
 def life_ring(m):
+    """White with four red bands, and a rope around it."""
     with m.at(0, -0.04, tilt=90):
-        m.ring(0.2, 0.06, "#f4f4f4")
+        m.ring(0.2, 0.06, "#f2f1ec")
         for k in range(4):
-            with m.at(0.2 * math.cos(k * math.pi / 2), 0.2 * math.sin(k * math.pi / 2), 0.02, turn=k * 90):
-                m.box(0.14, 0.12, 0.1, "#d9382c")
+            around = [math.radians(k * 90 + t) for t in range(-20, 21, 8)]
+            over = [(0.2 + 0.064 * math.cos(b), 0.06 + 0.064 * math.sin(b)) for b in (math.radians(v) for v in range(-30, 211, 30))]
+            m.sheet([[(r * math.cos(a), r * math.sin(a), z) for a in around] for r, z in over], "#c8242a")
+    line = [(0.285 * math.cos(a), -0.075 - 0.02 * math.cos(4 * a), 0.285 * math.sin(a)) for a in (math.tau * k / 24 for k in range(25))]
+    m.tube(line, 0.011, "#d8b45a", sides=6)
 
 
 # --- standing on the origin ---

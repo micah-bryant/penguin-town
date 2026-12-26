@@ -75,10 +75,10 @@ interface Door extends Place {
 /** From how near somebody has a door wide open, and from how far off it starts to open, in tiles. */
 const OPENED = { near: 0.9, far: 1.35 }
 
-/** How far a door is open for whoever is nearest on the way through it, 0 to 1. */
-function openFor(all: Cast["all"], { x, z }: Door): number {
-  const far = all.map(({ rest, fromX, fromZ, toX, toZ, progress }) =>
-    rest
+/** How far a door is open for whoever is nearest on the way through it, 0 to 1. Those on another floor don't count. */
+function openFor(all: Cast["all"], { x, y, z }: Point3): number {
+  const far = all.map(({ rest, fromX, fromY, fromZ, toX, toY, toZ, progress }) =>
+    rest || Math.abs(fromY + (toY - fromY) * progress - y * ENLARGED) > 0.5
       ? Infinity
       : Math.hypot(fromX + (toX - fromX) * progress - x * ENLARGED, fromZ + (toZ - fromZ) * progress - z * ENLARGED),
   )
@@ -172,6 +172,20 @@ const CLOCK = { x: 2.95, y: 1.52, z: 0.98, heading: (8 * Math.PI) / 180 }
 /** How often the cuckoo comes out, how long for, and how often it calls. */
 const CUCKOO = { every: 30, first: 12, lasts: 4.5, calls: 3 }
 
+/** Adds pieces of a door in the sizes of the scripts in blender/rooms: how far to its right and how high up their middles are, how large they are, and their color. */
+const piecesOf =
+  (bits: Bits) =>
+  (
+    side: number,
+    up: number,
+    w: number,
+    tall: number,
+    deep: number,
+    color: number,
+    form: "box" | "ball" | "disc" = "box",
+  ) =>
+    bits.add(form, color, side * ENLARGED, up * ENLARGED, 0, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
+
 /** Its colors: the edges of its window and its panel are darker than the rest, and the panel is paler. */
 const GREEN = { leaf: 0x8a9f58, edge: 0x55683a, panel: 0x9cb06e }
 
@@ -180,15 +194,7 @@ const GREEN = { leaf: 0x8a9f58, edge: 0x55683a, panel: 0x9cb06e }
  * on the left. It is added where `onDoor` says.
  */
 function windowedDoor(bits: Bits, { wide, high }: Door, { leaf, edge, panel }: typeof GREEN) {
-  const at = (
-    side: number,
-    up: number,
-    w: number,
-    tall: number,
-    deep: number,
-    color: number,
-    form: "box" | "ball" | "disc" = "box",
-  ) => bits.add(form, color, side * ENLARGED, up * ENLARGED, 0, w * ENLARGED, tall * ENLARGED, deep * ENLARGED)
+  const at = piecesOf(bits)
   const [sill, pane, knob] = [high * 0.71, wide * 0.49, wide * 0.37]
   at(0, high / 2, wide + 0.01, high + 0.01, 0.04, leaf)
   // A round window through it, whose lower half is behind a board, with a hill in the snow.
@@ -220,6 +226,31 @@ function lodge(bits: Bits, time: number) {
   const ahead = (0.05 + out * 0.12) * ENLARGED
   bits.add("ball", 0x3f8fd0, 0, (0.15 - nod) * ENLARGED, ahead, 0.11, 0.11, 0.15)
   bits.add("cone", 0xf0a02e, 0, (0.15 - nod) * ENLARGED, ahead + 0.06, 0.04, 0.07, 0.04, Math.PI / 2)
+}
+
+/** The Lighthouse's door, in the arch under its gallery, as in blender/rooms/lighthouse.py. */
+const ARCHED: Door = { x: -0.85, y: 0, z: -1.9, heading: 0, wide: 0.54, high: 0.96, hinge: -1, turns: 1.9 }
+
+/** Of planks, with a round top, a round window and a knob. It swings into the room for whoever comes or goes. */
+function archedDoor(bits: Bits, all: Cast["all"]) {
+  onDoor(bits, ARCHED, openFor(all, ARCHED))
+  const at = piecesOf(bits)
+  const half = ARCHED.wide / 2
+  const top = ARCHED.high - half
+  at(0, top / 2, half * 2, top, 0.05, 0xc99d5c)
+  at(0, top, half * 2, half * 2, 0.05, 0xc99d5c, "disc")
+  for (const side of [-0.6, -0.2, 0.2, 0.6]) {
+    const high = top + half * Math.sqrt(1 - side * side)
+    at(side * half, high / 2, 0.007, high, 0.053, 0x7c5a2a)
+  }
+  for (const up of [0.17, 0.52]) at(-0.16, up, 0.2, 0.034, 0.062, 0x77797e)
+  at(0, top, 0.27, 0.27, 0.08, 0x8e9196, "disc")
+  at(0, top, 0.2, 0.2, 0.084, 0x6f8792, "disc")
+  at(0, top, 0.185, 0.185, 0.086, 0xbcd6e2, "disc")
+  at(0.03, top + 0.03, 0.07, 0.07, 0.088, 0xf2f8fb, "disc")
+  at(0.19, 0.42, 0.07, 0.07, 0.15, 0x9fa3a8, "ball")
+  at(0.19, 0.29, 0.055, 0.11, 0.06, 0x77797e)
+  at(0.19, 0.29, 0.014, 0.045, 0.064, 0x1c1a1e)
 }
 
 /** The three fitting rooms of the Sport Shop: the middle of their front and which way that faces, how far apart they are, how
@@ -661,6 +692,7 @@ const PARTS: Partial<
     danceFloor(bits, time)
     clubDoor(bits, all)
   },
+  lighthouse: (bits, _, { all }) => archedDoor(bits, all),
   theater: curtain,
   mall: escalators,
   phoneOffice(bits, time, { all }, receivers, heads = []) {

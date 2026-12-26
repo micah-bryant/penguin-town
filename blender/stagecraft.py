@@ -58,8 +58,9 @@ def lattice(m, x, y1, y2, light):
             m.tube([(x, a + (b - a) * t, 0.18 + 0.27 * (k + t)) for t in (0, 0.5, 1)], 0.012, color, sides=6, blend=True)
 
 
-def loudspeaker(m, h):
-    """A black cabinet with a large cone over a small one, facing -Y. Its sides bulge."""
+def loudspeaker(m, h, cones=((0.63, 0.2), (0.21, 0.12))):
+    """A black cabinet facing -Y, with a large cone over a small one or others: how high up and how large each is, for its height. Its
+    sides bulge."""
     w = h * 0.56
     front, back = -w * 0.42, w * 0.42
 
@@ -91,7 +92,7 @@ def loudspeaker(m, h):
             m.box(half(0.05 if s < 0 else 0.95) * 1.97, 0.034, h * (0.045 if s < 0 else 0.075), "#62656b", bevel=0.008)
     with m.at(0, front - 0.004, h * 0.05):
         m.box(w * 0.78, 0.01, h * 0.88, "#1f2126")
-    for z, r in ((0.63, 0.2), (0.21, 0.12)):
+    for z, r in cones:
         r *= h
         with m.at(0, front - 0.009, h * z, tilt=90):
 
