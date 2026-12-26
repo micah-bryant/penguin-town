@@ -10,7 +10,7 @@ from furniture import D, W
 from ice import SNOW, IceWall, drip, drips, rim, spire, tunnel, wave
 from lib import curve
 from mathutils import Vector
-from rough import mixed
+from rough import mixed, rough_beam
 from shapes import bent, lying
 
 H = 2.2
@@ -575,36 +575,16 @@ def brick_wall(m):
             x, i = x + long, i + 1
 
 
-def beam(m, x1, z1, x2, z2, wide, color, deep=0.1):
-    """A rough board from one point (x, z) to another, facing -Y, a little crooked."""
-    a, b = Vector((x1, 0, z1)), Vector((x2, 0, z2))
-    way = (b - a).normalized()
-    side = Vector((-way.z, 0, way.x)) * wide / 2
-    rings = []
-    for k in range(5):
-        p = a.lerp(b, k / 4)
-        size = 1 + 0.07 * math.sin(k * 2.1 + x1 * 9)
-        edge = [(1, 0.0), (1, -0.82), (0.86, -1), (-0.86, -1), (-1, -0.82), (-1, 0.0)]
-        rings.append([tuple(p + side * u * size + Vector((0, v * deep, 0))) for u, v in edge])
-    m.loft(rings, lambda face: mixed(color, "#ffffff", 0.16) if face.normal.y < -0.6 else color)
-    for k in (0.3, -0.35):  # grain
-        line = [
-            a.lerp(b, 0.06 + 0.88 * t / 8) + side * (k + 0.12 * math.sin(t * 0.9 + z1)) + Vector((0, -deep * 1.012 - 0.001, 0))
-            for t in range(9)
-        ]
-        m.tube([tuple(p) for p in line], 0.0028, mixed(color, "#1c3a28", 0.45), sides=3)
-
-
 def green_doorway(m):
     """Crooked green beams around the door, and behind it a short way to the boiler room. The door itself opens: roomParts.ts."""
     _, _, wide, high = DOOR
     half = wide / 2
     for s in (-1, 1):
-        beam(m, s * (half + 0.075), 0.0, s * (half + 0.045), high + 0.08, 0.13, GREEN, 0.13)
+        rough_beam(m, s * (half + 0.075), 0.0, s * (half + 0.045), high + 0.08, 0.13, GREEN, 0.13)
         with m.at(s * (half + 0.004), 0.06):
             m.box(0.012, 0.18, high, GREEN_DARK)
     with m.at(z=0.01):
-        beam(m, -half - 0.15, high + 0.07, half + 0.15, high + 0.09, 0.15, GREEN_LIGHT, 0.15)
+        rough_beam(m, -half - 0.15, high + 0.07, half + 0.15, high + 0.09, 0.15, GREEN_LIGHT, 0.15)
     with m.at(0, 0.06, high - 0.005):
         m.box(wide, 0.18, 0.012, GREEN_DARK)
     with m.at(0, 0.02):

@@ -191,6 +191,8 @@ export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
         if (dist(way[i]!, b) > 0.01) all.set(named([way[i]!, b]), [way[i]!, b])
     }
   }
+  const [before, foot] = plan.ladder ?? []
+  if (before && foot) all.set(named([before, foot]), [before, foot])
   return [...all.values()]
 }
 

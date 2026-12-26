@@ -1,27 +1,32 @@
 """The boiler room at Christmas, after the original's Christmas Party of 2008: a big decorated tree with presents
-against the back wall between the door and the cabinet, the crates tied up with ribbon like presents, a fir collar with baubles round the boiler's chimney and
-bulbs hung along the pipe on the back wall."""
+against the back wall between the door and the cabinets, boxes tied up with ribbon like presents, a fir collar with baubles round the
+boiler's chimney and bulbs hung along the pipe on the back wall."""
 
 import math
 
 from furniture import D
-from holiday.kit import DARK_GREEN, GOLD, GREEN, RED, WHITE, bow, christmas_tree, light_string, present
+from holiday.kit import GOLD, GREEN, RED, WHITE, bow, christmas_tree, light_string, present
 
-# The crates that get a ribbon, as (x, y, z, turn, size, ribbon), from blender/rooms/boilerRoom.py.
-CRATES = (
-    (-1.82, 0.62, 0, 14, 0.5, RED),
-    (-2.45, 0.95, 0.5, -3, 0.52, "#2f56c8"),
-    (1.1, D / 2 - 0.22, 0.91, -8, 0.36, "#d94fb0"),
+# What gets a ribbon, as (x, y, z, turn, how wide, deep and high, how far its lid reaches over its sides, ribbon), from
+# blender/rooms/boilerRoom.py.
+BOXES = (
+    (-2.28, 1.25, 0.535, -5, 0.56, 0.5, 0.468, 0.036, "#2f56c8"),
+    (-1.64, 1.08, 0, -16, 0.36, 0.34, 0.387, 0, RED),
+    (1.0, D / 2 - 0.306, 0.992, -9, 0.35, 0.32, 0.307, 0, "#d94fb0"),
 )
 
 
-def ribbon(m, size, color):
-    """Tied round a crate of blender/rooms/boilerRoom.py standing on the origin, with a bow on top."""
-    top = size * 0.9
-    m.box(size * 1.08, size * 0.14, top + 0.006, color)
-    m.box(size * 0.14, size * 0.98, top + 0.006, color)
-    with m.at(0, 0, top + size * 0.08, tilt=-60):
-        bow(m, size * 0.55, color, color)
+def ribbon(m, w, deep, h, lid, color):
+    """Tied round a box that stands on the origin, over its lid, with a bow on top."""
+    wide = 0.07
+    for turn, long in ((0, w), (90, deep)):
+        with m.at(turn=turn):
+            m.box(long + 0.05, wide, h - 0.07 if lid else h + 0.004, color)
+            if lid:
+                with m.at(z=h - 0.055):
+                    m.box(long + 2 * lid + 0.012, wide, 0.062, color, bevel=0.004)
+    with m.at(0, 0, h + 0.045, tilt=-60):
+        bow(m, 0.26, color, color)
 
 
 def build(m):
@@ -32,27 +37,25 @@ def build(m):
         with m.at(x, y, turn=turn):
             present(m, w, w, h, color, tie)
 
-    for x, y, z, turn, size, color in CRATES:
+    for x, y, z, turn, w, deep, h, lid, color in BOXES:
         with m.at(x, y, z, turn=turn):
-            ribbon(m, size, color)
+            ribbon(m, w, deep, h, lid, color)
 
-    # A collar of fir with baubles round the boiler's chimney, above the gauge and the brass pipe, leaning with it.
-    with m.at(-2.4 - 0.1, -0.45 + 0.035, 1.55, lean=-20):
-        m.ring(0.2, 0.055, GREEN)
-        for k in range(m.q(8, 5)):
-            a = math.tau * (k + 0.5) / m.q(8, 5)
-            with m.at(0.24 * math.cos(a), 0.24 * math.sin(a), 0.03):
-                m.ball(0.035, (GOLD, "#2f7fe6", WHITE)[k % 3], sides=m.q(10, 4))
-        with m.at(0.02, -0.27, 0.06, turn=-10):
-            bow(m, 0.16)
-        if m.full:
-            for k in range(14):
-                a = math.tau * k / 14
-                with m.at(0.2 * math.cos(a), 0.2 * math.sin(a), 0.09):
-                    m.ball(0.04, DARK_GREEN, scale=(1, 1, 0.6), sides=6)
+    # A collar of fir with baubles round the boiler's chimney, above the brass valve, leaning with it.
+    with m.at(-2.42 - 0.171, -0.45, 1.82, lean=-20):
+        for k in range(26):
+            a = math.tau * k / 26
+            with m.at(0.2 * math.cos(a), 0.2 * math.sin(a), 0.03 * (k % 2), turn=math.degrees(a), lean=30 + 40 * (k % 3)):
+                m.lathe([(0, -0.05), (0.055, -0.045), (0.035, 0.02), (0, 0.1)], GREEN if k % 2 else "#3f8f4c", sides=7)
+        for k in range(8):
+            a = math.tau * (k + 0.5) / 8
+            with m.at(0.265 * math.cos(a), 0.265 * math.sin(a), 0.03):
+                m.ball(0.036, (GOLD, "#2f7fe6", WHITE)[k % 3], sides=10)
+        with m.at(0.02, -0.29, 0.02, turn=-10):
+            bow(m, 0.2)
 
     # Bulbs hung from the pipe that runs along the back wall to the switch.
     pipe = D / 2 - 0.05
     light_string(
-        m, [(-1.72, pipe - 0.03, 1.47), (-1.06, pipe - 0.03, 1.47), (-0.43, pipe - 0.03, 1.47)], droop=0.06, spacing=0.12, bulb=0.026
+        m, [(-1.72, pipe - 0.03, 1.54), (-1.06, pipe - 0.03, 1.55), (-0.45, pipe - 0.03, 1.56)], droop=0.06, spacing=0.12, bulb=0.026
     )

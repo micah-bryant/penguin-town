@@ -7,6 +7,7 @@ import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
 import { changeClothes, putOnGifts } from "./fittingRooms"
+import { findPapers, IN_DRAWER, mindBoiler } from "./boilerRoom"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
 import { goFishing } from "./fishing"
@@ -70,7 +71,8 @@ type Rules = Pick<
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, bounce, wander about and race, the
  * round for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
- * bellhop goes, the mat by the front door, a second door, and where newspapers are fetched and printed. */
+ * bellhop goes, the mat by the front door, a second door or a ladder, and where newspapers are fetched and
+ * printed. */
 export const OTHER_MARKS = [
   "petHome",
   "petBouncer",
@@ -85,6 +87,7 @@ export const OTHER_MARKS = [
   "lift",
   "mat",
   "backDoor",
+  "ladder",
   "paperBin",
   "paperFeed",
 ]
@@ -121,6 +124,8 @@ const TO_TABLE = { ahead: 0.3, up: 0.17 }
 const APART = 0.36
 /** The same where one of them has a tuba around it. */
 const AROUND_TUBA = 0.62
+/** How fast penguins climb a ladder, and how many of them take it rather than the door. */
+const LADDER = { speed: 0.75, share: 0.5 }
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
 const ASIDE = 0.13
 
@@ -145,7 +150,7 @@ export class Visitors extends Cast {
   readonly press: Press | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
-  /** The stays at a concert or in a lesson of which it is known how long they last. */
+  /** The stays at a concert, in a lesson or at a boiler of which it is known how long they last. */
   readonly #knowsWhen = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
@@ -236,6 +241,8 @@ export class Visitors extends Cast {
     shootHoops(clock, spots)
     changeClothes(clock, spots)
     putOnGifts(spots)
+    mindBoiler(clock, spots, this.#knowsWhen)
+    findPapers(spots.keys())
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
     fly(spots)
@@ -312,6 +319,12 @@ export class Visitors extends Cast {
   }
 
   #visit(walker: Walker) {
+    const { aisle, ladder } = this.#plan
+    if (ladder) {
+      // Out of sight, it can be at the other way in by now, but there is room for only one on a ladder.
+      const { x, y, z } = this.#takesLadder() ? ladder[2]! : aisle[0]!
+      Object.assign(walker, { fromX: x, toX: x, fromY: y, toY: y, fromZ: z, toZ: z, heading: Math.PI })
+    }
     this.#todo.set(walker, [...pick(this.#room.visits)])
     this.#next(walker)
   }
@@ -354,8 +367,8 @@ export class Visitors extends Cast {
   }
 
   /**
-   * What a penguin does at a spot, with the way there from wherever it is. It carries what it needs all the way, but food
-   * only if it has just got that at the counter; else that is waiting for it.
+   * What a penguin does at a spot, with the way there from wherever it is. It carries what it needs all the way, but food or a
+   * paper only if it has just got that at the counter or a cabinet; else that is waiting for it.
    */
   #doing(spot: Spot, from?: Point3, isFromCounter = false, paper?: Gear): Hangout {
     const { x, y, z, heading, scale, activity } = spot
@@ -370,12 +383,13 @@ export class Visitors extends Cast {
       heading,
       bubble: activity === "order" ? this.#room.order : bubble,
       color: activity === "smoothie" ? pick(FLAVORS) : undefined,
+      takes: activity === "rummage" ? { ...ahead(spot, heading, IN_DRAWER.ahead), y: y + IN_DRAWER.up } : undefined,
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
     const here = { x, y, z }
     const isServed = activity === "smoothie" || (this.#room.hasWaiter === true && (gear === "pizza" || gear === "mug"))
-    const carried =
-      (gear === "pizza" || gear === "mug" || gear === "tray") && (isServed || !isFromCounter) ? undefined : gear
+    const isFetched = gear === "pizza" || gear === "mug" || gear === "tray" || activity === "rummage"
+    const carried = isFetched && (isServed || !isFromCounter) ? undefined : gear
     if (isServed && from) Object.assign(stay, { pose: "sit", seconds: Infinity }) // until it is brought
     const way: Step[] = (from ? this.#way(from, spot) : []).map((point) => Object.assign({ gear: carried }, point))
     const isFetch = activity === "fetch"
@@ -567,20 +581,33 @@ export class Visitors extends Cast {
   }
 
   #way(from: Point3, to?: Point3): Step[] {
+    const { aisle, mat, ladder } = this.#plan
+    if (ladder) {
+      const [before, foot, top] = ladder as [Point3, Point3, Point3]
+      if (isSamePlace(from, top)) return [climbing(foot), before, ...this.#way(before, to)]
+      if (to && isSamePlace(to, top)) return [...this.#way(from, before), before, foot, climbing(top)]
+    }
     const way = wayThrough(this.#plan, from, to)
-    const { aisle, mat } = this.#plan
     // Whoever comes in from the snow shakes it off, unless somebody else is at that.
     if (mat && to && isSamePlace(from, aisle[0]!) && !this.all.some((walker) => isYetToShake(walker, mat)))
       return overMat(this.#plan, way).map((point): Step => (point === mat ? shaking(mat) : point))
     return this.#room.hasEscalators ? ridden(from, way) : way
   }
 
-  /** The way out by either door, or none for somebody who found nothing to do and is still behind the second one. */
+  /** The way out by either door or up a ladder, or none for somebody who found nothing to do and is still out of sight there. Nobody
+   * climbs with something in its flippers. */
   #leaving(from: Point3, hasJustCome: boolean, bought?: Gear): Hangout {
-    const { backDoor } = this.#plan
-    if (hasJustCome && backDoor && isSamePlace(from, backDoor)) return this.#away([], bought, backDoor)
-    const out = !hasJustCome && backDoor && Math.random() < 0.5 ? backDoor : undefined
+    const { backDoor, ladder } = this.#plan
+    const other = backDoor ?? ladder?.[2]
+    if (hasJustCome && other && isSamePlace(from, other)) return this.#away([], bought, other)
+    const takesOther = ladder ? !bought && this.#takesLadder() : Math.random() < 0.5
+    const out = !hasJustCome && takesOther ? other : undefined
     return this.#away(this.#way(from, out), bought, out)
+  }
+
+  /** Whether the next one to come or go does so by the ladder, on which there is room for one. */
+  #takesLadder(): boolean {
+    return !this.all.some(isClimber) && Math.random() < LADDER.share
   }
 
   /** The way out, with what it takes home, and a break out of sight. */
@@ -677,13 +704,21 @@ function opposite(spot: Spot, spots: readonly Spot[]): Spot | undefined {
 const isAgain = (spot: Spot, last?: Spot) =>
   spot === last || (spot.activity === "listen" && last?.activity === "listen")
 
-const isOrder = (activity: Activity) => activity === "order" || activity === "buyLunch" || activity === "vend"
+/** Whether one gets something there to take to where it is eaten or read. */
+const isOrder = (activity: Activity) =>
+  activity === "order" || activity === "buyLunch" || activity === "vend" || activity === "rummage"
 
 /** A hop from one place to another, so high over the higher one. */
 const hopOver = (from: Point3, to: Point3, high: number): Step[] => [
   { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + high, z: (from.z + to.z) / 2, gait: "hop", speed: 2 },
   { ...to, gait: "hop", speed: 2 },
 ]
+
+/** Whether somebody is on a ladder or on the way to one. */
+const isClimber = ({ outing }: Walker) =>
+  outing?.hangout.steps.slice(Math.max(0, outing.step)).some(({ gait }) => gait === "climb")
+
+const climbing = (to: Point3): Step => ({ ...to, gait: "climb", speed: LADDER.speed })
 
 const at = ({ x, y, z }: Point3): Point3 => ({ x, y, z })
 

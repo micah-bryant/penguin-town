@@ -42,12 +42,12 @@ test("outdoors, every penguin that stays somewhere has its feet or its seat on s
   expect([...new Set(off)]).toEqual([])
 })
 
-test("in rooms, every mark for a penguin is on something, unless it swims", () => {
+test("in rooms, every mark for a penguin is on something, unless it swims or is up a ladder", () => {
   const off = (Object.keys(ROOMS) as RoomName[]).flatMap((room) => {
     const surface = surfaceOf(trianglesOf(`rooms/${room}`, `rooms/${room}`))
     return readGlb(`rooms/${room}`).gltf.nodes.flatMap(({ name, translation: [x, y, z] = [0, 0, 0] }) => {
       const kind = name.match(/^([a-zA-Z]+)-\d+$/)?.[1]
-      if (!kind || kind in GAMES || isMoving(kind) || ["aisle", "swim", "petRound"].includes(kind)) return []
+      if (!kind || kind in GAMES || isMoving(kind) || ["aisle", "swim", "petRound", "ladder"].includes(kind)) return []
       const gap = y! - support(surface, [x!, y!, z!], CLOSE)
       return Math.abs(gap) > CLOSE ? [`${room} ${kind}`] : []
     })

@@ -8,12 +8,14 @@ import {
   DRESSING,
   DUEL,
   HOOPS,
+  MOPPING,
   leverAt,
   type Pose,
   RACE,
   RALLY,
   REACH,
   STORY,
+  STOKING,
   SWITCH,
   THROW,
   turnOf,
@@ -473,6 +475,40 @@ const VOICE = 4
 /** When the pages of the book of stories are turned: how far over the one in the air is, 0 to 1. */
 export const leafing = (time: number) =>
   Math.min(1, (time < STORY.begins ? time : (time - STORY.begins) % (2 * VOICE)) / 0.7)
+/** How far it is around from the heap of coal to the fire, how far apart the rungs of a ladder are. */
+const [TO_FIRE, RUNG] = [2.7, 0.372]
+
+/**
+ * A load of coal, over and over: how far the shovel is pushed into the heap, taken out of it and swung at the fire, each 0 to 1,
+ * how far around toward the fire that is, whether there is coal on it, and for how long that has been flying or burning.
+ */
+export function shoveling(time: number) {
+  const { pushed, lifted, aims, throws, lands, back, stands, load } = STOKING
+  const t = ((time % load) + load) % load
+  return {
+    push: during(t, 0, lifted),
+    held: between(t, pushed, lifted) - between(t, back - 0.1, stands),
+    swing: between(t, aims - 0.05, throws + 0.1) - between(t, throws + 0.2, back - 0.2),
+    turn: (between(t, lifted, aims) - between(t, throws + 0.25, back)) * TO_FIRE,
+    isLoaded: t > pushed && t < throws,
+    flown: t > throws && t < lands ? (t - throws) / (lands - throws) : undefined,
+    burns: t > lands ? (t - lands) / (load - lands) : undefined,
+  }
+}
+
+/**
+ * Mopping: how far the mop is out of its bucket, how hard it is at work, and how far whoever has it leans on it, each 0 to 1; how far
+ * to the left it is, and how much of the puddle is there, which grows again in each rest.
+ */
+export function mopping(time: number) {
+  const { takes, mops, leans, times, lasts } = MOPPING
+  const out = between(time, 0, takes) - between(time, lasts - takes, lasts)
+  const t = Math.min(Math.max(0, time - takes), times * (mops + leans) - 0.001) % (mops + leans)
+  const busy = between(t, 0, 0.6) - between(t, mops - 0.6, mops)
+  const leaning = between(t, mops, mops + 0.6) - between(t, mops + leans - 0.6, mops + leans)
+  const puddle = 1 - 0.65 * (between(t, 0.5, mops) - between(t, mops + 0.5, mops + leans))
+  return { out, busy, leaning, puddle, side: Math.sin(t * 3.2) * 0.17 * busy }
+}
 
 /** The two maracas, shaken in turn. */
 export function maracasAt(time: number): Offset[] {
@@ -1245,6 +1281,38 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     waddle(time * 1.7, stance)
     stance.leftForward = stance.rightForward = 1.15
     stance.bow = 0.14
+  },
+  /** Shoveling coal from a heap before it into the fire behind it. */
+  stoke(time, stance) {
+    const { push, held, swing, turn } = shoveling(time)
+    stance.turn = turn
+    stance.bow = 0.08 + push * 0.4 + held * 0.12 - swing * 0.22
+    stance.leftForward = stance.rightForward = 0.95 + held * 0.1 + swing * 0.75
+    stance.leftOut = stance.rightOut = -0.55
+    stance.lift = during(swing, 0, 1.01) * 0.02
+  },
+  /** Mopping the floor to and fro, and leaning on the mop for a rest. */
+  mop(time, stance) {
+    const { out, busy, leaning, side } = mopping(time)
+    const reaches = during(out, 0, 1)
+    stance.turn = reaches * 0.8 + side * 1.6
+    stance.bow = reaches * 0.2 + busy * 0.2 + leaning * (0.24 + Math.sin(time * 1.6) * 0.03)
+    stance.leftForward = 0.4 + out * 0.85 + leaning * 0.2
+    stance.rightForward = out * (0.75 + leaning * 0.6)
+    stance.leftOut = reaches * 0.6 - out * 0.05 - leaning * 0.15
+    stance.rightOut = -out * 0.55 - leaning * 0.15
+    stance.lean = side * 0.5
+  },
+  /** So far up or down a ladder, one flipper and one foot after the other, a rung with each. */
+  climb(tiles, stance) {
+    const reach = Math.sin((tiles / RUNG) * Math.PI)
+    stance.leftForward = 1.75 + reach * 0.45
+    stance.rightForward = 1.75 - reach * 0.45
+    stance.leftStep = 0.05 - reach * 0.05
+    stance.rightStep = 0.05 + reach * 0.05
+    stance.leftToes = Math.max(0, -reach) * 0.4
+    stance.rightToes = Math.max(0, reach) * 0.4
+    stance.lean = reach * 0.07
   },
   /** Before a lever, both flippers on its bar: up with it, a rest, and down again. */
   switch(time, stance) {

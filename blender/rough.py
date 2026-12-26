@@ -79,6 +79,26 @@ def cut_end(m, r, color=CUT):
     ringed(m, r, ((1, 0.004, color), (0.74, 0.007, dark), (0.62, 0.007, color), (0.32, 0.009, dark), (0.2, 0.009, color), (0, 0.01, color)))
 
 
+def rough_beam(m, x1, z1, x2, z2, wide, color, deep=0.1):
+    """A rough board from one point (x, z) to another, facing -Y, a little crooked."""
+    a, b = Vector((x1, 0, z1)), Vector((x2, 0, z2))
+    way = (b - a).normalized()
+    side = Vector((-way.z, 0, way.x)) * wide / 2
+    rings = []
+    for k in range(5):
+        p = a.lerp(b, k / 4)
+        size = 1 + 0.07 * math.sin(k * 2.1 + x1 * 9)
+        edge = [(1, 0.0), (1, -0.82), (0.86, -1), (-0.86, -1), (-1, -0.82), (-1, 0.0)]
+        rings.append([tuple(p + side * u * size + Vector((0, v * deep, 0))) for u, v in edge])
+    m.loft(rings, lambda face: mixed(color, "#ffffff", 0.16) if face.normal.y < -0.6 else color)
+    for k in (0.3, -0.35):  # grain
+        line = [
+            a.lerp(b, 0.06 + 0.88 * t / 8) + side * (k + 0.12 * math.sin(t * 0.9 + z1)) + Vector((0, -deep * 1.012 - 0.001, 0))
+            for t in range(9)
+        ]
+        m.tube([tuple(p) for p in line], 0.0028, mixed(color, "#1c3a28", 0.45), sides=3)
+
+
 def ringed(m, r, rings):
     """Something round and nearly flat with a pattern of rings, facing up. Each has its share of the size, its height, and the
     color from there inward."""

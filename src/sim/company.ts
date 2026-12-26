@@ -1,5 +1,5 @@
 import type { Stay } from "./plan"
-import { DRESSING, HOOPS, type Pose, RACE, TURNS } from "./pose"
+import { DRESSING, HOOPS, type Pose, RACE, STOKING, TURNS } from "./pose"
 
 /** How something is done that takes two or more. */
 interface Meeting {
@@ -21,6 +21,11 @@ const FOR_A_WHILE = { coming: 60, nobody: 30 }
 
 const GAME = { seconds: 28, ahead: 0, waits: { coming: 60, nobody: 25 } }
 
+const AT_THE_BOILER: Meeting = {
+  calls: 0.3,
+  both: { seconds: STOKING.rounds * STOKING.round, ahead: 0, alone: "stand", waits: FOR_A_WHILE },
+}
+
 /** Everything that takes two or more, on the island and in rooms, by what they do. These are plain numbers, tuned by eye. */
 export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
   chat: { calls: 0.05, both: { seconds: 16, ahead: TURNS.chat, alone: "stand", waits: FOR_A_WHILE } },
@@ -39,6 +44,9 @@ export const MEETINGS: Partial<Record<Pose | "tour", Meeting>> = {
     both: { seconds: DRESSING.turns * DRESSING.lasts, ahead: TURNS.dress, alone: "stand", waits: FOR_A_WHILE },
   },
   race: { calls: 0.1, both: { seconds: RACE.lasts, ahead: TURNS.race, alone: "pedal", waits: FOR_A_WHILE } },
+  // The boiler, with one at the coal and one at the gauge and the valve: see boilerRoom.ts.
+  stoke: AT_THE_BOILER,
+  decorate: AT_THE_BOILER,
   // A snowball fight, for which somebody may have to come up a mountain.
   throw: { calls: 1, both: { seconds: 24, ahead: TURNS.throw, alone: "wave", waits: { coming: 75, nobody: 8 } } },
   // A game at an arcade machine, which goes on alone too, and whoever cheers at it.

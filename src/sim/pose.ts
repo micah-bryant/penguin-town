@@ -93,6 +93,9 @@ export type Pose =
   | "type"
   | "tell"
   | "steer"
+  | "stoke"
+  | "mop"
+  | "climb"
   | "fly"
   | "switch"
   | "tow"
@@ -159,6 +162,38 @@ export const STORY = { begins: 6, scares: 34, ends: 43, over: 49 }
 /** A race on two bikes, in seconds: how long they pedal, and how long all of it takes. One is so far `ahead`, and wins. */
 export const RACE = { ends: 19, lasts: 25, ahead: 30 }
 
+/** Stoking a boiler, in seconds. A load of coal: when the shovel is in the heap, up with the load and before the fire, when that
+ * flies and lands in there, and when the shovel is back at the heap, stands in it, and the next one can begin. A round for two: so
+ * many loads, when the other one waves because it is too hot, turns the valve, steam comes out, all has cooled down, and the first
+ * one claps. Whoever is alone throws in a load `every` so often. */
+export const STOKING = {
+  pushed: 0.5,
+  lifted: 0.9,
+  aims: 1.4,
+  throws: 1.5,
+  lands: 1.9,
+  back: 2.4,
+  stands: 2.8,
+  load: 3,
+  loads: 4,
+  waves: 12,
+  waved: 13.6,
+  turns: 14,
+  hisses: 15,
+  turned: 19,
+  cooled: 20,
+  claps: 20.2,
+  ends: 23,
+  round: 24,
+  rounds: 2,
+  every: 12,
+}
+/** Mopping a puddle, in seconds: how long it takes to get the mop out of its bucket or put it back, to mop, and to lean on the mop
+ * meanwhile, how many times, and how long all that takes. */
+export const MOPPING = { takes: 1, mops: 6, leans: 4, times: 2, lasts: 22 }
+/** Looking for an old paper in a drawer, in seconds: when that starts to open and is open, when a paper is found and out, when the
+ * drawer starts to close and is closed, and how long all that takes. */
+export const RUMMAGE = { opens: 0.4, open: 1.1, finds: 5.5, out: 6.1, closes: 6.4, closed: 7.1, lasts: 7.4 }
 /** A flight with a jet pack, in seconds: when that is on, when one walks out onto the pad and is there, when that starts to tip up and
  * has, when the flames start, when it lifts off, is up and goes round the tower, when the pad is level again, when it is over that and
  * down, when it walks back and is there, when the pack hangs in its place again, and how long all that takes. */

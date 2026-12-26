@@ -15,6 +15,8 @@ export interface Floor {
   stairs?: Point3[][]
   /** The mat beside the front door, where those who come in shake off the snow. */
   mat?: Point3 & { heading: number }
+  /** A second way in and out: where one steps up to it, its foot, and its top, which is out of sight. */
+  ladder?: Point3[]
 }
 
 /** The way in, over the mat instead of past it. */

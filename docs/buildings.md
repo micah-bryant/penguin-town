@@ -35,41 +35,44 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 
 ### Ways
 
-| In the script               | What it is                                                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `m.aisle(...)`              | The line penguins walk along. It starts outside; its second and third points are on either side of the front door |
-| `m.side_way("<name>", ...)` | A way off that line, to places behind something                                                                   |
-| `m.stairs("<name>", ...)`   | A way from the floor up onto a stage                                                                              |
-| `m.lane("<name>", ...)`     | A lane of a pool, where penguins swim `lengths`                                                                   |
-| `m.table(<radius>)`         | Something round that penguins walk around                                                                         |
-| `m.way_to("<other room>")`  | The way to another room, which the room lists as one of its `doors`                                               |
+| In the script                 | What it is                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `m.aisle(...)`                | The line penguins walk along. It starts outside; its second and third points are on either side of the front door |
+| `m.side_way("<name>", ...)`   | A way off that line, to places behind something                                                                   |
+| `m.stairs("<name>", ...)`     | A way from the floor up onto a stage                                                                              |
+| `m.lane("<name>", ...)`       | A lane of a pool, where penguins swim `lengths`                                                                   |
+| `m.table(<radius>)`           | Something round that penguins walk around                                                                         |
+| `m.way_to("<other room>")`    | The way to another room, which the room lists as one of its `doors`                                               |
+| `m.ladder(before, foot, top)` | A second way in and out, up a ladder: where they step up to it, its foot, and where they are out of sight         |
 
 ### Places
 
 `m.spot("<activity>")` marks a place for one penguin, such as `m.spot("eat")`. All activities are in `ACTIVITIES` in `src/sim/rooms.ts`. Some places are special (the files named here are in `src/sim/`):
 
-| Mark                     | Who or what is there                                                           |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `mat`                    | Those who come in shake off the snow; beside the way in from the front door    |
-| `backDoor`               | Half of the guests come and go by a second door; out of sight behind it        |
-| `lift`                   | Where the `bellhop` takes the luggage                                          |
-| `barista`, `mixer`       | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)         |
-| `fisher`                 | Comes and goes by a door behind it (`fishing.ts`)                              |
-| `operator`, `messenger`  | Notes down a call, and runs with the note to a guest at a `desk` (`office.ts`) |
-| `boss`, `typist`, `vend` | Naps until its telephone rings; types; gets a coffee out of a machine          |
-| `petHome`                | A pet that stays there                                                         |
-| `petBouncer`             | A green pet that bounces there all the time                                    |
-| `petFloor`               | A pet that wanders about, and is for sale in a shop                            |
-| `petRacer`, `petRound`   | A pet that races, and each point of its round, in order: it hops on the floor  |
-| `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it  |
-| `paperBin`, `paperFeed`  | The bin of a printing press, and the press itself (`press.ts`)                 |
-| `paper`                  | A guest gets a newspaper from the `staff` at the news desk                     |
-| `editor`                 | Types pages, and takes the good ones to the press                              |
-| `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                |
-| `tryOn`                  | A guest changes behind the curtain of a changing room (`fittingRooms.ts`)      |
-| `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)              |
-| `fly`                    | A guest flies around the tower with a jet pack (`beacon.ts`)                   |
-| `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)         |
+| Mark                     | Who or what is there                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `mat`                    | Those who come in shake off the snow; beside the way in from the front door                     |
+| `backDoor`               | Half of the guests come and go by a second door; out of sight behind it                         |
+| `lift`                   | Where the `bellhop` takes the luggage                                                           |
+| `barista`, `mixer`       | Make the coffee, and the smoothies for guests on the stools (`bar.ts`)                          |
+| `fisher`                 | Comes and goes by a door behind it (`fishing.ts`)                                               |
+| `operator`, `messenger`  | Notes down a call, and runs with the note to a guest at a `desk` (`office.ts`)                  |
+| `boss`, `typist`, `vend` | Naps until its telephone rings; types; gets a coffee out of a machine                           |
+| `petHome`                | A pet that stays there                                                                          |
+| `petBouncer`             | A green pet that bounces there all the time                                                     |
+| `petFloor`               | A pet that wanders about, and is for sale in a shop                                             |
+| `petRacer`, `petRound`   | A pet that races, and each point of its round, in order: it hops on the floor                   |
+| `petForSale`, `petCare`  | A pet for sale, and a place next to a pet's home where the `staff` brushes it                   |
+| `paperBin`, `paperFeed`  | The bin of a printing press, and the press itself (`press.ts`)                                  |
+| `paper`                  | A guest gets a newspaper from the `staff` at the news desk                                      |
+| `editor`                 | Types pages, and takes the good ones to the press                                               |
+| `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                                 |
+| `tryOn`                  | A guest changes behind the curtain of a changing room (`fittingRooms.ts`)                       |
+| `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)                               |
+| `fly`                    | A guest flies around the tower with a jet pack (`beacon.ts`)                                    |
+| `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)                          |
+| `stoke`, `gauge`         | One shovels coal into a fire, and a friend turns the valve once it is too hot (`boilerRoom.ts`) |
+| `rummage`, `oldNews`     | A guest finds an old paper in a drawer, and sits down to read it                                |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 

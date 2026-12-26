@@ -41,7 +41,7 @@ import {
   wiping,
 } from "./poses"
 
-/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, a glow a round one, glass a box to look through, and a cone stands on its base. A flare is upright and round, and adds its color to what is behind it, most in its middle. */
+/** What little things are put together from, each one unit big. A stick stands on its end; the others are round their middle. A light is a box that shines, a glow a round one, glass a box to look through, and a cone stands on its base. A flare is upright and round, and adds its color to what is behind it, most in its middle. A beam does so too, and falls out of a lamp, wider and fainter toward its lower end. A splash is water that lies flat. */
 const FORMS = {
   ball: () => new THREE.SphereGeometry(0.5, 9, 6),
   stick: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
@@ -69,14 +69,30 @@ const FORMS = {
     const shades = Array.from({ length: round.getAttribute("position").count }, (_, i) => Array(3).fill(i ? 0 : 1))
     return round.setAttribute("color", new THREE.Float32BufferAttribute(shades.flat(), 3))
   },
+  beam: () => {
+    const cone = new THREE.CylinderGeometry(0.093, 0.5, 1, 40, 6, true).translate(0, -0.5, 0)
+    const corners = cone.getAttribute("position")
+    const shades = Array.from({ length: corners.count }, (_, i) => Array(3).fill((1 + corners.getY(i)) ** 2.4))
+    return cone.setAttribute("color", new THREE.Float32BufferAttribute(shades.flat(), 3))
+  },
+  splash: () => {
+    const edge = Array.from({ length: 48 }, (_, k) => {
+      const turn = (k * Math.PI) / 24
+      const far = 0.37 + 0.07 * Math.sin(turn * 3 + 0.6) + 0.045 * Math.sin(turn * 5) + 0.03 * Math.sin(turn * 8 + 2)
+      return new THREE.Vector2(Math.cos(turn) * far, Math.sin(turn) * far)
+    })
+    return new THREE.ShapeGeometry(new THREE.Shape(edge)).rotateX(-Math.PI / 2)
+  },
 }
 export type Form = keyof typeof FORMS
-const SHINES = new Set<Form>(["light", "glow", "halfLight", "flare", "flame"])
+const SHINES = new Set<Form>(["light", "glow", "halfLight", "flare", "flame", "beam"])
+const ADDS = { transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending }
 /** What some forms are made of besides. */
 const LOOKS: Partial<Record<Form, THREE.MeshBasicMaterialParameters>> = {
   glass: { transparent: true, opacity: 0.55, depthWrite: false },
   speaker: { vertexColors: true },
-  flare: { transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending },
+  flare: ADDS,
+  beam: ADDS,
 }
 
 const matrix = new THREE.Matrix4()
@@ -123,6 +139,8 @@ export class Bits {
       flare: mesh("flare"),
       speaker: mesh("speaker"),
       flame: mesh("flame"),
+      beam: mesh("beam"),
+      splash: mesh("splash"),
     }
   }
 

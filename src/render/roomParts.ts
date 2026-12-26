@@ -11,6 +11,7 @@ import type { Pieces } from "./assets"
 import { between, CALL, LID, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
+import { boilerParts } from "./boilerRoom"
 import { launchPad, moveBeacon } from "./beacon"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
@@ -297,39 +298,50 @@ const GREEN_DOOR: Door = {
   hinge: -1,
   turns: -1.5,
 }
-/** The colors of its planks. */
+/** Its other side, as DOOR in blender/rooms/boilerRoom.py. It opens into that room. */
+const BOILER_DOOR: Door = { x: -1, y: 0.012, z: -2.19, heading: 0, wide: 0.61, high: 1.18, hinge: -1, turns: 1.45 }
+/** The colors of its planks, and of those and what is dark on them in the light of the boiler room. */
 const PLANKS = [0x769c80, 0x6a9174, 0x7da488, 0x6f967a, 0x7aa184]
+const LIT_PLANKS = [0x8fbf83, 0x84b378, 0x97c68b, 0x89b87d, 0x92c186]
+const GRAIN = 0x5f8d57
 
-/** Of planks, with a board at the top and one at the bottom, two crossed ones between, and a handle on both sides. */
-function plankDoor(bits: Bits, all: Cast["all"]) {
-  // Behind it, where it swings to, it has to be open earlier.
-  const { x, z, heading } = GREEN_DOOR
+/** Of planks, with a board at the top and one at the bottom, and a handle on both sides. Seen from the pool, it has two crossed boards
+ * between those, and from the boiler room hinges. */
+function plankDoor(bits: Bits, all: Cast["all"], door: Door) {
+  const { x, z, heading, wide, high, turns } = door
   const isBehind = ({ fromX, fromZ, toX, toZ, progress }: Passing) =>
     (fromX + (toX - fromX) * progress - x * ENLARGED) * Math.sin(heading) +
       (fromZ + (toZ - fromZ) * progress - z * ENLARGED) * Math.cos(heading) <
     0
-  const behind = openFor(all.filter(isBehind), GREEN_DOOR, { near: 1.1, far: 1.5 })
-  const inside = openFor(
-    all.filter((each) => !isBehind(each)),
-    GREEN_DOOR,
-    { near: 0.7, far: 1.2 },
+  // On the side that it swings to, it has to be open earlier.
+  const open = [true, false].map((behind) =>
+    openFor(
+      all.filter((each) => isBehind(each) === behind),
+      door,
+      behind === turns < 0 ? { near: 1.1, far: 1.5 } : { near: 0.7, far: 1.2 },
+    ),
   )
-  onDoor(bits, GREEN_DOOR, Math.max(behind, inside))
-  const { wide, high } = GREEN_DOOR
+  onDoor(bits, door, Math.max(...open))
   const at = piecesOf(bits)
+  const isLit = door === BOILER_DOOR
   const plank = wide / PLANKS.length
-  at(0, high / 2, wide - 0.01, high - 0.01, 0.028, 0x3f644e)
-  for (const [i, color] of PLANKS.entries())
+  at(0, high / 2, wide - 0.01, high - 0.01, 0.028, isLit ? 0x46683d : 0x3f644e)
+  for (const [i, color] of (isLit ? LIT_PLANKS : PLANKS).entries()) {
     at((i - 2) * plank, high / 2 + (i % 2) * 0.004, plank - 0.012, high - 0.012, 0.04, color)
+    if (!isLit) continue
+    at((i - 2) * plank - 0.022, 0.42 + (i % 3) * 0.17, 0.005, 0.34, 0.042, GRAIN)
+    at((i - 2) * plank + 0.02, 0.72 - (i % 2) * 0.24, 0.005, 0.26, 0.042, GRAIN)
+  }
   for (const [up, tall] of [
     [0.08, 0.13],
     [high - 0.09, 0.14],
   ] as const) {
-    at(0, up, wide, tall, 0.064, 0x8db598)
+    at(0, up, wide, tall, 0.064, isLit ? 0x9cc18f : 0x8db598)
     for (const side of [-0.24, -0.12, 0, 0.12, 0.24]) at(side, up, 0.017, 0.017, 0.07, 0x44604f, "ball")
   }
+  if (isLit) for (const up of [0.2, high - 0.2]) at(0.014 - wide / 2, up, 0.024, 0.13, 0.08, 0xaeb2bd)
   // The crossed boards go from one of those to the other.
-  for (const side of [-1, 1]) {
+  for (const side of door === GREEN_DOOR ? [-1, 1] : []) {
     const [long, tip] = [Math.hypot(0.9, 0.34), side * Math.atan2(0.34, 0.9)]
     const [w, deep] = [0.075 * ENLARGED, (side > 0 ? 0.06 : 0.054) * ENLARGED]
     bits.add("box", side > 0 ? 0x84ac8f : 0x7ba387, 0, 0.59 * ENLARGED, 0, w, long * ENLARGED, deep, 0, 0, tip)
@@ -1043,12 +1055,16 @@ const PARTS: Partial<
     if (receivers) telephones(receivers, all, heads)
   },
   skiLodge: lodge,
+  boilerRoom(bits, time, { all }) {
+    plankDoor(bits, all, BOILER_DOOR)
+    boilerParts(bits, time, all)
+  },
   beacon: (bits, time, { all }) => launchPad(bits, time, all),
   sportShop(bits, time, { all }) {
     fittingRooms(bits, time, all)
     basketball(bits, time, all)
   },
-  undergroundPool: (bits, _, { all }) => plankDoor(bits, all),
+  undergroundPool: (bits, _, { all }) => plankDoor(bits, all, GREEN_DOOR),
 }
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need

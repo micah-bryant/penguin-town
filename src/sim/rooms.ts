@@ -1,6 +1,6 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { DRESSING, FLIGHT, HOOPS, LID, type Pose, RACE, SWITCH } from "./pose"
+import { DRESSING, FLIGHT, HOOPS, LID, MOPPING, type Pose, RACE, RUMMAGE, STOKING, SWITCH } from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -98,6 +98,25 @@ const ACTIVITIES = {
   tryOn: { seconds: 9, pose: "stand", bubble: "👕" },
   /** Looking into a chest, which opens for that. */
   treasure: { seconds: LID.lasts, pose: "stoop", bubble: "✨" },
+  /** At the boiler, one with a shovel and one at the gauge: see boilerRoom.ts. */
+  stoke: {
+    seconds: STOKING.rounds * STOKING.round,
+    pose: "stoke",
+    bubble: "🔥",
+    forTwo: "beside",
+    other: "gauge",
+  },
+  gauge: {
+    seconds: STOKING.rounds * STOKING.round,
+    pose: "decorate",
+    bubble: "🌡️",
+    forTwo: "beside",
+    other: "stoke",
+  },
+  mop: { seconds: MOPPING.lasts, pose: "mop", bubble: "💧" },
+  /** Looking for an old paper in a drawer, to take it to where that is read. */
+  rummage: { seconds: RUMMAGE.lasts, pose: "decorate", bubble: "🗄️", gear: "newspaper" },
+  oldNews: { seconds: 25, pose: "read", bubble: "📰", gear: "newspaper" },
   sled: { seconds: 24, pose: "steer", bubble: "🛷", hops: true },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
@@ -457,9 +476,12 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       { to: "undergroundPool", label: "To the pool" },
     ],
     visits: [
-      ["browse", "read"],
-      ["tinker", "chat"],
-      ["browse", "chat", "read"],
+      ["rummage", "oldNews"],
+      ["rummage", "oldNews"],
+      ["chat", "rummage", "oldNews"],
+      ["stoke", "chat"],
+      ["gauge", "mop"],
+      ["chat", "mop"],
     ],
   },
   spa: {

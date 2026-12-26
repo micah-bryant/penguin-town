@@ -4,7 +4,7 @@ import { BALL } from "../sim/ball"
 import type { Pet } from "../sim/pets"
 import type { Gear, Stay, Step } from "../sim/plan"
 import { HANDS_OVER } from "../sim/office"
-import { FLIGHT, between, type Pose, REACH } from "../sim/pose"
+import { FLIGHT, between, type Pose, REACH, RUMMAGE } from "../sim/pose"
 import { PRINTS } from "../sim/press"
 import type { Limb, Model } from "./assets"
 import {
@@ -201,7 +201,7 @@ export class CrowdLayer {
       const pose = rest?.pose ?? (isMoving ? (step?.gait ?? "walk") : "stand")
       if (stay?.aboard) carry?.(where, stay.aboard)
       const beat = stay?.offset === undefined ? undefined : cast.clock - stay.offset
-      const time = beat ?? rest?.time ?? (pose === "walk" ? walked : this.#clock + i)
+      const time = beat ?? rest?.time ?? (pose === "walk" || pose === "climb" ? walked : this.#clock + i)
       if (pose === "propel") where.y += propelled(time)
       if (pose === "sprint") {
         // Off the end of the belt, and down to the floor.
@@ -294,7 +294,11 @@ export class CrowdLayer {
       // The way round they lie in the bin and on the news desk, which face it.
       if (at) addNewspapers(this.bits.from(at), { ahead: 0, up: 0, turn: Math.PI }, PRINTS.stack)
     },
-    newspaper: (pose) => addNewspaper(this.bits, this.#where, NEWS_IN_FLIPPERS, pose === "read"),
+    newspaper: (pose, time, { stay }) => {
+      const at = this.#passed(NEWS_IN_FLIPPERS, time, stay, [RUMMAGE.finds, RUMMAGE.out])
+      if (pose === "read") addNewspaper(this.bits, this.#where, NEWS_IN_FLIPPERS, true)
+      else if (at) addNewspaper(this.bits, at, { ahead: 0, up: 0 }, false)
+    },
     page: (_, time, { stay }) => {
       const at = this.#passed(PAGE_IN_FLIPPERS, time, stay, reachSpan(stay))
       if (at) addTypedPage(this.bits, at)

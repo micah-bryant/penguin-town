@@ -183,6 +183,11 @@ class Model:
         """A way that leads off the aisle on the same floor, to places that can't be reached straight from it."""
         self.stairs(name, *points)
 
+    def ladder(self, before, foot, top):
+        """A second way in and out: where penguins step up to it, stand at its foot, and are out of sight at its top."""
+        for point in (before, foot, top):
+            self.spot("ladder", *point)
+
     def lane(self, name, start, near, far, out):
         """A lane of a pool: where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far
         one. Each has a name of its own. Its start is also the place where a penguin can swim `lengths`."""

@@ -1686,6 +1686,7 @@ test.each([
   "lighthouse",
   "giftShop",
   "undergroundPool",
+  "boilerRoom",
   "beacon",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
