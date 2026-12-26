@@ -1,5 +1,6 @@
 import type { Browser, Page } from "@playwright/test"
 import { expect, test, waitForGame } from "./fixtures"
+import { createMailbox, loseMailbox } from "./mailbox"
 import { arrivedIn, goInside, room } from "./parts"
 
 // Two phones on the same Wi-Fi, played by two browser windows that share nothing but the network: they really connect,
@@ -24,9 +25,10 @@ async function otherPhone(browser: Browser, baseURL: string) {
 
 /**
  * Invites the other phone from a game that is open on the first, and answers as the second. The reply comes back as
- * the first phone's camera brings it, in a new tab, or pasted.
+ * the first phone's camera brings it, in a new tab, or pasted, because the mailbox can't be reached.
  */
 async function pair(host: Page, guest: Page, game: string, how: "camera" | "paste") {
+  for (const phone of [host, guest]) await loseMailbox(phone.context())
   await room(host, game).getByRole("button", { name: "Play on two phones" }).click()
   const invitation = await room(host, game).getByRole("textbox", { name: "link", includeHidden: true }).inputValue()
   expect(invitation).toContain("#game=")
@@ -161,6 +163,64 @@ test("two phones play Mancala: a reply pasted by hand, going again, and the firs
   } finally {
     await phone.close()
   }
+})
+
+test("one scan connects two phones, and somebody else who opens the invitation doesn't come between them", async ({
+  page: host,
+  browser,
+  baseURL,
+}) => {
+  const mailbox = createMailbox()
+  const phone = await otherPhone(browser, baseURL!)
+  const late = await otherPhone(browser, baseURL!)
+  const guest = phone.page
+  try {
+    for (const page of [host, guest, late.page]) await mailbox.serve(page.context())
+    await goIntoCoffeeShop(host)
+    await host.getByRole("button", { name: "Play Chess" }).click()
+    expect(mailbox.asked).toEqual([]) // nothing before somebody wants to connect
+
+    await room(host, "Chess").getByRole("button", { name: "Play on two phones" }).click()
+    const link = room(host, "Chess").getByRole("textbox", { name: "link", includeHidden: true })
+    const invitation = await link.inputValue()
+    await expect.poll(() => mailbox.asked.length).toBeGreaterThan(0)
+    await guest.goto(invitation)
+    await expect(room(host, "Chess").getByRole("status")).toContainText("You play Star, so it's your turn!")
+    await expect(room(guest, "Chess").getByRole("status")).toContainText("You play Moon.")
+
+    await late.page.goto(invitation)
+    await expect(room(late.page, "Chess").getByRole("img", { name: "QR code" })).toBeVisible() // its reply isn't taken
+    await square(host, "e2").click()
+    await square(host, "e4").click()
+    await expect(square(guest, "e4")).toHaveAccessibleName("e4: Star's pawn")
+
+    // The mailbox only ever learns one name, which says nothing.
+    const secret = new URLSearchParams(new URL(invitation).hash.slice(1)).get("key")!
+    expect(new Set(mailbox.asked).size).toBe(1)
+    expect(mailbox.asked[0]).not.toContain(secret)
+    expect([...phone.problems, ...late.problems]).toEqual([])
+  } finally {
+    await phone.close()
+    await late.close()
+  }
+})
+
+test("closing the game ends the invitation, and nothing goes on asking the mailbox", async ({ page }) => {
+  const mailbox = createMailbox()
+  await mailbox.serve(page.context())
+  await goIntoCoffeeShop(page)
+  await page.getByRole("button", { name: "Play Chess" }).click()
+  await room(page, "Chess").getByRole("button", { name: "Play on two phones" }).click()
+  await expect.poll(() => mailbox.asked.length).toBe(1)
+  // Coming back to the page makes it ask anew at once, if it is still asking.
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+  await comeBack()
+  await expect.poll(() => mailbox.asked.length).toBe(2)
+  await room(page, "Chess").getByRole("button", { name: "Close" }).click()
+  await comeBack()
+  await page.getByRole("button", { name: "Play Chess" }).click()
+  await expect(square(page, "e2")).toBeEnabled()
+  expect(mailbox.asked).toHaveLength(2)
 })
 
 test("the page for a reply says what to do when the game doesn't take it, or the code is broken", async ({ page }) => {

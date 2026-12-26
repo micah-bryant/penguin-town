@@ -20,3 +20,19 @@ scripts/box.sh --phone npm run phone     # measure speed as on an ordinary phone
 GitHub tests each pull request and each push to `main`. A push to `main` goes live if the tests pass.
 
 A change runs only the browser tests it can affect, split over four machines. `scripts/pickTests.ts` decides which. A change to something that every part of the game uses runs them all, and so does a weekly run.
+
+## The mailbox
+
+`mailbox/` is a small Cloudflare Worker that passes the second phone's reply to the first, so that one scan is enough. Without it, players scan a second code.
+
+Cloudflare deploys it from GitHub when that folder changes on `main`. The Worker there is called `penguin-town-mailbox`, with these build settings:
+
+| Setting           | Value                 |
+| ----------------- | --------------------- |
+| Root directory    | `mailbox`             |
+| Build command     | leave empty           |
+| Deploy command    | `npx wrangler deploy` |
+| Build watch paths | `mailbox/*`           |
+| Preview builds    | off                   |
+
+Its address stands in `src/pair/mailboxAddress.ts`. An empty one turns it off.

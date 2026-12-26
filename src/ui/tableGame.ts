@@ -172,15 +172,20 @@ export function createTableGame<Game extends TableGame, Move>(parts: Parts<Game,
     if (event.repeat && event.key === "Enter") event.preventDefault()
   })
 
+  // An invitation ends with the window, so that nothing goes on asking for a reply.
+  dialog.addEventListener("close", () => {
+    if (pairing && !channel) leave()
+  })
+
   show()
   return {
     open: () => dialog.showModal(),
     play,
     show,
     /** Opens the game to play with the phone that sent an invitation. */
-    join(code: string) {
+    join(code: string, secret?: string) {
       dialog.showModal()
-      pair(startJoin(code), 1)
+      pair(startJoin(code, secret), 1)
     },
   }
 }

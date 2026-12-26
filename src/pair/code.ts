@@ -19,7 +19,18 @@ function isHome([a, b]: readonly number[]): boolean {
 }
 
 const fromHex = (hex: string) => hex.match(/../g)!.map((pair) => Number.parseInt(pair, 16))
-const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+export const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+
+/** Bytes as text that can stand in a link. */
+export const pack = (bytes: Iterable<number>) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "")
+
+/** The bytes in such a text. Fails if it isn't one. */
+export const unpack = (text: string) =>
+  Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (character) => character.charCodeAt(0))
 
 /** An address as bytes: most browsers hide it behind a random name that only works on the same network. */
 function packAddress(address: string): number[] | undefined {
@@ -46,16 +57,12 @@ export function writeCode(sdp: string): string {
     },
   )
   if (addresses.length === 0) throw new CodeError("This device doesn't seem to be on a home network.")
-  const bytes = [
+  return pack([
     ...packText(find(/^a=ice-ufrag:(\S+)/m)),
     ...packText(find(/^a=ice-pwd:(\S+)/m)),
     ...fromHex(find(/^a=fingerprint:sha-256 (\S+)/im).replaceAll(":", "")),
     ...addresses.slice(0, MOST_ADDRESSES).flat(),
-  ]
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "")
+  ])
 }
 
 /** Turns a code from the other player back into a description. It could contain anything, so every part is checked. */
@@ -64,8 +71,7 @@ export function readCode(code: string, type: "offer" | "answer"): RTCSessionDesc
   if (!/^[\w-]{60,400}$/.test(code)) throw broken
   let bytes: Uint8Array
   try {
-    const text = atob(code.replaceAll("-", "+").replaceAll("_", "/"))
-    bytes = Uint8Array.from(text, (character) => character.charCodeAt(0))
+    bytes = unpack(code)
   } catch {
     throw broken
   }

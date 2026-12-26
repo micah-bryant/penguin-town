@@ -1,13 +1,17 @@
 // The steps that pair two phones on the same Wi-Fi, shown in the game: one phone invites, the other replies.
 import type { GameName } from "../sim/rooms"
 import { createButton } from "../ui/button"
-import { CodeError } from "./code"
+import { CodeError, readCode } from "./code"
 import { invite, join, type Side } from "./connect"
 import { waitForReply } from "./handover"
+import { collectReply, newSecret, offerReply } from "./mailbox"
+import { MAILBOX } from "./mailboxAddress"
 import { createCopyBox, drawQr, replyLink } from "./pieces"
 
 /** How long the phones may take to find each other once both codes are scanned. */
 const TOO_LONG_MS = 20_000
+/** How long the reply may take through the mailbox before it is shown, to be scanned. */
+const UNTAKEN_MS = 8000
 
 export interface Pairing {
   /** Shows the steps. */
@@ -52,16 +56,21 @@ const opened = (side: Side) =>
 /** Invites another phone to play `game`, with a code to scan or a link to send. */
 export function startInvite(game: GameName): Pairing {
   const { element, say, attempt } = createSteps()
+  const asking = new AbortController()
   let stopWaiting: (() => void) | undefined
   let hasStopped = false
   let slow: ReturnType<typeof setTimeout> | undefined
   const invited = attempt(invite)
   const connected = invited.then(async (side) => {
     element.replaceChildren()
-    const link = `${location.origin}${location.pathname}#game=${game}&join=${side.code}`
-    say("1. Scan this with the other phone's camera, or send it the link.")
+    const secret = newSecret()
+    const key = secret ? `&key=${secret}` : ""
+    const link = `${location.origin}${location.pathname}#game=${game}&join=${side.code}${key}`
+    say(`${secret ? "" : "1. "}Scan this with the other phone's camera, or send it the link.`)
     element.append(drawQr(link), ...createCopyBox("link", link))
-    say("2. Then scan the code it shows with this phone's camera, and come back.")
+    if (secret)
+      say("If the other phone shows a code, scan it with this phone's camera and come back.").className = "aside"
+    else say("2. Then scan the code it shows with this phone's camera, and come back.")
     const byHand = document.createElement("details")
     const summary = document.createElement("summary")
     summary.textContent = "No camera? Paste the reply"
@@ -79,6 +88,7 @@ export function startInvite(game: GameName): Pairing {
           throw error
         }
         stopWaiting?.()
+        asking.abort()
         say("Connecting…")
         slow = setTimeout(
           () => say("They can't find each other. Are both phones on the same Wi-Fi, and not on a guest network?"),
@@ -92,6 +102,11 @@ export function startInvite(game: GameName): Pairing {
     )
     element.append(byHand)
     if (!hasStopped) stopWaiting = waitForReply(accept) // a reply now would be for another invitation
+    if (secret)
+      void collectReply(secret, asking.signal, (reply) => {
+        readCode(reply, "answer") // anything else is left out without a word
+        accept(reply)
+      }).catch(() => {}) // the reply can still be scanned
     await opened(side)
     clearTimeout(slow)
     return side
@@ -102,6 +117,7 @@ export function startInvite(game: GameName): Pairing {
     stop() {
       hasStopped = true
       stopWaiting?.()
+      asking.abort()
       clearTimeout(slow)
       void invited.then(
         ({ connection }) => connection.close(),
@@ -111,25 +127,44 @@ export function startInvite(game: GameName): Pairing {
   }
 }
 
-/** Answers an invitation from the link in it, with a reply for the first phone to scan. */
-export function startJoin(code: string): Pairing {
+/**
+ * Answers an invitation from the link in it. The reply goes through the mailbox if the link has a secret, and is shown
+ * for the first phone to scan if that takes too long.
+ */
+export function startJoin(code: string, secret?: string): Pairing {
   const { element, say, attempt } = createSteps()
+  const asking = new AbortController()
+  let slow: ReturnType<typeof setTimeout> | undefined
   const joined = attempt(() => join(code))
   const connected = joined.then(async (side) => {
-    element.replaceChildren()
-    const link = replyLink(side.code)
-    say("Scan this with the first phone's camera, or send it this reply. Keep this page open.")
-    element.append(drawQr(link), ...createCopyBox("reply", link))
-    say("Waiting for the other phone…")
-    return opened(side)
+    const showReply = () => {
+      element.replaceChildren()
+      const link = replyLink(side.code)
+      say("Scan this with the first phone's camera, or send it this reply. Keep this page open.")
+      element.append(drawQr(link), ...createCopyBox("reply", link))
+      say("Waiting for the other phone…")
+    }
+    if (secret && MAILBOX) {
+      element.replaceChildren()
+      say("Connecting to the other phone. Keep this page open.")
+      void offerReply(secret, side.code, asking.signal).catch(() => {}) // the reply is shown soon
+      slow = setTimeout(showReply, UNTAKEN_MS)
+    } else showReply()
+    await opened(side)
+    clearTimeout(slow)
+    asking.abort()
+    return side
   })
   return {
     element,
     connected,
-    stop: () =>
+    stop() {
+      asking.abort()
+      clearTimeout(slow)
       void joined.then(
         ({ connection }) => connection.close(),
         () => {},
-      ),
+      )
+    },
   }
 }

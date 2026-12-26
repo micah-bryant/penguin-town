@@ -1,12 +1,14 @@
 import { defineConfig } from "vitest/config"
+import { MAILBOX } from "./src/pair/mailboxAddress.ts"
 
-// Everything the game needs is served from its own origin, so nothing else is allowed.
+// Everything the game needs is served from its own origin, so nothing else is allowed, except the
+// mailbox through which two phones find each other.
 const CSP = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'", // WebAssembly unpacks the rooms, which is not an eval of script
   "style-src 'self'",
   "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  `connect-src 'self' ${MAILBOX}`,
   "media-src 'self'",
   "frame-src 'self'", // A Dark Room, which brings its own policy
   "base-uri 'none'",

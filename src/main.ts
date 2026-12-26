@@ -43,12 +43,12 @@ const WITH_SOUND = "dialog.dark-room[open]"
  * Opens the game that another phone invited this one to, when the page was opened from the invitation's link. The link
  * is then taken off the address, so that reloading the page doesn't answer the same invitation again.
  */
-function joinFromLink(tableGames: Record<string, { join(code: string): void }>) {
+function joinFromLink(tableGames: Record<string, { join(code: string, secret?: string): void }>) {
   const invitation = new URLSearchParams(location.hash.slice(1))
   const [game, code] = [invitation.get("game") ?? "", invitation.get("join")]
   if (code === null) return
   history.replaceState(null, "", location.pathname + location.search)
-  if (Object.hasOwn(tableGames, game)) tableGames[game]!.join(code)
+  if (Object.hasOwn(tableGames, game)) tableGames[game]!.join(code, invitation.get("key") ?? undefined)
 }
 
 interface Downloads {

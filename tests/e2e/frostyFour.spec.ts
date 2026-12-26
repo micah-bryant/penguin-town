@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
+import { createMailbox } from "./mailbox"
 import { expectInReach, goInside, room, STAR_COLOR } from "./parts"
 
 const board = (page: Page) => room(page, "Frosty Four")
@@ -43,6 +44,7 @@ test("closing the board leads back to the lodge and keeps the game", async ({ pa
 
 test("playing on two phones shows how to invite the other one, and Cancel brings the game back", async ({ page }) => {
   await page.context().grantPermissions(["microphone"]) // for its own address, without the internet: see twoPhones
+  await createMailbox().serve(page.context())
   await openBoard(page)
   await column(page, 4).click()
   await board(page).getByRole("button", { name: "Play on two phones" }).click()
@@ -82,6 +84,7 @@ for (const [width, height] of [
 
   test(`the steps to play on two phones fit at ${width}x${height}`, async ({ page }) => {
     await page.context().grantPermissions(["microphone"]) // for its own address, without the internet: see twoPhones
+    await createMailbox().serve(page.context())
     await openBoard(page)
     await page.setViewportSize({ width, height })
     await board(page).getByRole("button", { name: "Play on two phones" }).click()

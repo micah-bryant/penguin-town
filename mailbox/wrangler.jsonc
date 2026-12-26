@@ -1,0 +1,11 @@
+{
+  "name": "penguin-town-mailbox",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01", // from 2026-11-17 on, a request says when its phone has gone
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false }, // no logs
+  "durable_objects": { "bindings": [{ "name": "MEETINGS", "class_name": "Meeting" }] },
+  // The free plan only has objects with this kind of storage, which stays empty.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Meeting"] }],
+}

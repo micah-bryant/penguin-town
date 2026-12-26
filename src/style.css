@@ -145,7 +145,7 @@ body {
 }
 
 .pairing .qr {
-  width: min(12rem, 60vw, 32dvh);
+  width: min(14rem, 60vw, 32dvh);
   border-radius: 0.4rem;
   image-rendering: pixelated;
 }
@@ -166,6 +166,10 @@ body {
     grid-column: 1;
     width: min(12rem, 45dvh);
   }
+}
+
+.pairing .aside {
+  font-size: 0.85rem;
 }
 
 .pairing summary {
