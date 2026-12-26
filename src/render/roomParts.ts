@@ -7,7 +7,7 @@ import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
-import { between, CALL, REACH } from "../sim/pose"
+import { between, CALL, LID, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
@@ -289,6 +289,25 @@ function archedDoor(bits: Bits, all: Cast["all"]) {
 const FITTING_ROOMS = { x: -2.5, z: -1.15, heading: (65 * Math.PI) / 180, apart: 0.6, wide: 0.56, top: 1.39 }
 /** How many folds each curtain has, and how much of its width is left when it is open. */
 const PLEATS = { count: 5, gathered: 0.22 }
+
+/** Folds of a curtain, `wide` when it is closed, to its left if that is negative. Open, they are gathered at `side`. */
+function pleats(
+  bits: Bits,
+  open: number,
+  { side, wide, up, high, ahead = 0 }: { side: number; wide: number; up: number; high: number; ahead?: number },
+  colors: readonly [number, number],
+  sway = (_fold: number) => 0,
+) {
+  const each = ((1 - open * (1 - PLEATS.gathered)) * wide) / PLEATS.count
+  for (let k = 0; k < PLEATS.count; k++) {
+    const [middle, across] = [side + (k + 0.5) * each, Math.max(0.09, Math.abs(each) * 1.2)]
+    bits.add("stick", colors[k % 2]!, middle, up, ahead + sway(k), across, high, 0.12)
+  }
+}
+
+/** How a curtain moves while somebody changes behind it. */
+const swaying = (time: number, much: number) => (fold: number) => Math.sin(time * 9 + fold * 1.3) * much
+
 /** How near to its curtain somebody is when it is wide open, and how much farther away when it is closed, before it and behind. */
 const OPENS = { near: 0.17, before: 0.35, behind: 0.13 }
 
@@ -300,7 +319,7 @@ function fittingRooms(bits: Bits, time: number, all: Cast["all"]) {
   bits.from({ x, y: 0, z, heading })
   for (const room of [-1, 0, 1]) {
     const middle = room * apart * ENLARGED
-    let [open, sway] = [0, 0]
+    let [open, isChanging] = [0, false]
     for (const walker of all) {
       const { toX, toZ, rest, outing } = walker
       if (!rest || !outing!.hangout.key.startsWith("change")) continue
@@ -308,15 +327,10 @@ function fittingRooms(bits: Bits, time: number, all: Cast["all"]) {
       if (Math.abs(side - middle) > 0.2) continue
       const far = (toX - x) * sin + (toZ - z) * cos
       open = Math.min(1, Math.max(0, 1 - (Math.abs(far) - OPENS.near) / (far > 0 ? OPENS.before : OPENS.behind)))
-      if (currentStep(walker)!.stay!.hidden) sway = 0.02
+      isChanging ||= currentStep(walker)!.stay!.hidden === true
     }
-    const each = ((1 - open * (1 - PLEATS.gathered)) * wide * ENLARGED) / PLEATS.count
-    for (let k = 0; k < PLEATS.count; k++) {
-      const side = middle + (wide * ENLARGED) / 2 - (k + 0.5) * each
-      const ahead = Math.sin(time * 9 + k * 1.3) * sway
-      const color = k % 2 ? 0x93382f : 0xa8453a
-      bits.add("stick", color, side, 0.02, ahead, Math.max(0.09, each * 1.2), top * ENLARGED, 0.12)
-    }
+    const hangs = { side: middle + (wide * ENLARGED) / 2, wide: -wide * ENLARGED, up: 0.02, high: top * ENLARGED }
+    pleats(bits, open, hangs, [0xa8453a, 0x93382f], swaying(time, isChanging ? 0.02 : 0))
   }
 }
 
@@ -658,6 +672,196 @@ function clockHands(bits: Bits, now: Date) {
   }
 }
 
+/** The Gift Shop's door, as in blender/rooms/giftShop.py, and from how near somebody has it open: penguins come from 1.2 off outside. */
+const SHOP_DOOR: Door = { x: 1.62, y: 0, z: -2.25, heading: 0, wide: 0.62, high: 1.25, hinge: 1, turns: 1.7 }
+const SHOP_OPENED = { near: 0.65, far: 1.15 }
+
+/** Of steel: a tall window with a slanted bar across it, a plate to push and one to kick. It opens outward for whoever comes or goes. */
+function steelDoor(bits: Bits, all: Cast["all"]) {
+  onDoor(bits, SHOP_DOOR, openFor(all, SHOP_DOOR, SHOP_OPENED))
+  const at = piecesOf(bits)
+  const { wide, high } = SHOP_DOOR
+  at(0, high / 2, wide, high, 0.035, 0x858288)
+  at(0, 0.68, 0.42, 1, 0.04, 0x565459)
+  at(0, 0.7, 0.36, 0.92, 0.044, 0xbfe6f4)
+  at(0.04, 0.95, 0.1, 0.34, 0.046, 0xe8f8ff)
+  at(-0.01, 0.35, 0.36, 0.22, 0.048, 0x6a686e)
+  bits.add("box", 0x6a686e, 0, 0.55 * ENLARGED, 0, 0.13 * ENLARGED, 0.6 * ENLARGED, 0.05 * ENLARGED, 0, 0, 0.62)
+  at(-0.21, 0.66, 0.11, 0.26, 0.06, 0xc4c2c4)
+  at(-0.21, 0.66, 0.035, 0.2, 0.1, 0xe2e0e0)
+  at(0, 0.12, 0.4, 0.13, 0.05, 0xb2b0b4)
+}
+
+/** The curtain at the end of the runway: its middle, how far it goes to either side and how high up it hangs, and how near a model
+ * is, in tiles, when it is open and when it starts to be. */
+const RUNWAY = { x: -0.35, z: -2.09, half: 0.29, up: 0.1, high: 0.66, near: 0.3, far: 0.75 }
+/** The way into the changing room: the corner of the brick wall that it is in, and which way that faces, where the curtain is
+ * gathered along it and how far before it, how wide and how high that is, and its middle. */
+const CHANGING = {
+  x: -2.32,
+  z: -0.46,
+  heading: (75.2 * Math.PI) / 180,
+  side: 1.57,
+  ahead: 0.1,
+  wide: 0.75,
+  up: 0.015,
+  high: 1,
+  middle: { x: -1.92, y: 0, z: -1.59 },
+}
+/** From how near somebody has that open. Whoever changes is farther behind it. */
+const PARTED = { near: 0.45, far: 0.95 }
+const PURPLE = [0x7a5096, 0x64407e] as const
+
+/** A size of the scripts in blender/rooms, in tiles. */
+const enlarged = (size: number) => size * ENLARGED
+
+/** Curtains that open for a model on its way to the runway or back, and for whoever goes into the changing room or comes out. */
+function shopCurtains(bits: Bits, time: number, all: Cast["all"]) {
+  const { x, z, half, up, high, near, far } = RUNWAY
+  const models = all.filter(({ outing }) => outing!.hangout.key.startsWith("model "))
+  const open = 1 - between(Math.min(...models.map(({ toZ }) => Math.abs(toZ - enlarged(z)))), near, far)
+  bits.from({ x: enlarged(x), y: 0, z: enlarged(z), heading: 0 })
+  for (const side of [-half, half])
+    pleats(bits, open, { side: enlarged(side), wide: enlarged(-side), up: enlarged(up), high: enlarged(high) }, PURPLE)
+
+  const { side, ahead, wide, middle } = CHANGING
+  const isChanging = all.some(({ rest, outing }) => rest && outing!.hangout.key.startsWith("tryOn "))
+  bits.from({ x: enlarged(CHANGING.x), y: 0, z: enlarged(CHANGING.z), heading: CHANGING.heading })
+  const hangs = { side: enlarged(side), wide: enlarged(-wide), ahead: enlarged(ahead) }
+  const tall = { up: enlarged(CHANGING.up), high: enlarged(CHANGING.high) }
+  pleats(bits, openFor(all, middle, PARTED), { ...hangs, ...tall }, PURPLE, swaying(time, isChanging ? 0.02 : 0))
+}
+
+/** The Gift Shop's chest: the middle of its foot and which way it faces, how large it is, how high its lid goes over it, and how far that
+ * tips back, as in blender/rooms/giftShop.py. */
+const CHEST = {
+  x: 2.32,
+  z: 0.25,
+  heading: (-14 * Math.PI) / 180,
+  wide: 0.4,
+  deep: 0.27,
+  high: 0.17,
+  lid: 0.115,
+  tips: 1.6,
+  planks: 7,
+}
+const [RED, BRASS, PALE_BRASS] = [0xa83038, 0xcf9a1a, 0xf2c84a]
+
+/** The lid of the chest, which opens for whoever looks in, and the shine of the gold in there. */
+function chestLid(bits: Bits, all: Cast["all"]) {
+  const { x, z, heading, wide, deep, high, lid, tips, planks } = CHEST
+  const seeker = all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith("treasure "))
+  const time = seeker?.rest!.time ?? 0
+  const open = between(time, LID.opens, LID.open) - between(time, LID.closes, LID.closed)
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
+  const hinge = {
+    x: (x - (sin * deep) / 2) * ENLARGED,
+    y: high * ENLARGED,
+    z: (z - (cos * deep) / 2) * ENLARGED,
+    heading,
+  }
+  bits.from({ ...hinge, tilt: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(cos, 0, -sin), -open * tips) })
+  for (let k = 0; k < planks; k++) {
+    const angle = ((k + 0.5) / planks) * Math.PI
+    const [out, up] = [(Math.cos(angle) * deep) / 2, Math.sin(angle) * lid + 0.012]
+    const slope = Math.atan2(lid * Math.cos(angle), (deep / 2) * Math.sin(angle))
+    const long = (Math.hypot(lid * Math.cos(angle), (deep / 2) * Math.sin(angle)) * Math.PI * 1.08) / planks
+    const plank = (color: number, side: number, w: number, thick: number) =>
+      bits.add(
+        ...(["box" as const, color, side * ENLARGED, up * ENLARGED, (deep / 2 + out) * ENLARGED] as const),
+        ...([w * ENLARGED, thick * ENLARGED, long * ENLARGED, slope] as const),
+      )
+    plank(RED, 0, wide, 0.016)
+    for (const side of [-1, 1]) plank(BRASS, side * (wide / 2 - 0.022), 0.056, 0.034)
+  }
+  const at = (color: number, side: number, up: number, ahead: number, w: number, tall: number, long: number) =>
+    bits.add(
+      "box",
+      color,
+      side * ENLARGED,
+      up * ENLARGED,
+      ahead * ENLARGED,
+      w * ENLARGED,
+      tall * ENLARGED,
+      long * ENLARGED,
+    )
+  for (const side of [-1, 1])
+    for (const [up, long] of [
+      [0.03, 0.96],
+      [0.06, 0.8],
+      [0.09, 0.56],
+    ] as const)
+      at(RED, side * (wide / 2 - 0.02), up, deep / 2, 0.02, 0.034, deep * long)
+  at(PALE_BRASS, 0, 0.016, deep, wide + 0.014, 0.03, 0.016)
+  const [lock, before] = [0.075 * ENLARGED, (deep + 0.012) * ENLARGED]
+  bits.add("ball", BRASS, 0, 0, before, lock, lock, lock * 0.4)
+  if (open < 0.02) return
+  bits.from({ ...hinge, tilt: undefined })
+  const shine = Math.round(115 * open)
+  const color = (shine << 16) | (Math.round(shine * 0.75) << 8) | Math.round(shine * 0.2)
+  bits.add("flare", color, 0, 0.1 * ENLARGED, (deep / 2) * ENLARGED, 0.72 * ENLARGED, 0.56 * ENLARGED, 1, -0.6)
+}
+
+/** The block with jewels on the till, as in blender/rooms/giftShop.py, where a guest stands before it, and when it turns, in seconds
+ * after that guest has come. */
+const JEWELS = { x: 2.35, y: 0.36, z: -0.33, heading: 0.75, guest: { x: 1.9, z: -0.5 }, turns: { from: 0.3, to: 2.9 } }
+
+/** It turns around once, so that a guest sees what hangs on each of its four sides. */
+function jewels(bits: Bits, all: Cast["all"]) {
+  const { x, y, z, heading, guest, turns } = JEWELS
+  const time = sitterAt(all, guest)?.rest!.time ?? 0
+  const turned = heading + between(time, turns.from, turns.to) * Math.PI * 2
+  const place = { x: x * ENLARGED, y: y * ENLARGED, z: z * ENLARGED }
+  const at = piecesOf(bits)
+  /** Adds something so far to the right and up on the side that it is seen from, and how far before that. */
+  const on = (
+    form: Form,
+    color: number,
+    side: number,
+    up: number,
+    w: number,
+    tall = w,
+    long = w,
+    tip = 0,
+    out = 0.095,
+  ) => {
+    const [across, high, ahead] = [side * ENLARGED, up * ENLARGED, out * ENLARGED]
+    bits.add(form, color, across, high, ahead, w * ENLARGED, tall * ENLARGED, long * ENLARGED, 0, 0, tip)
+  }
+  bits.from({ ...place, heading: turned })
+  at(0, 0.012, 0.2, 0.024, 0.2, 0xa07848)
+  at(0, 0.125, 0.17, 0.2, 0.17, 0xcca670)
+  at(0, 0.228, 0.155, 0.008, 0.155, 0xe4c48c)
+  bits.add("stick", 0xcca670, 0, 0.23 * ENLARGED, 0, 0.075 * ENLARGED, 0.05 * ENLARGED)
+  bits.add("stick", 0xe4c48c, 0, 0.275 * ENLARGED, 0, 0.09 * ENLARGED, 0.022 * ENLARGED)
+  // Pearls.
+  on("box", 0x8a6a3c, 0, 0.2, 0.014, 0.014, 0.03)
+  for (let k = 0; k < 14; k++) {
+    const angle = (k / 14) * Math.PI * 2
+    on("ball", 0xf8f4ea, Math.sin(angle) * 0.048, 0.127 + Math.cos(angle) * 0.066, 0.025)
+  }
+  // Drops on golden chains, an amber one here and a red one on the side across from it.
+  for (const [side, color] of [
+    [1, 0xe08a24],
+    [3, 0xd8263a],
+  ] as const) {
+    bits.from({ ...place, heading: turned + (side * Math.PI) / 2 })
+    on("box", 0x8a6a3c, 0, 0.2, 0.014, 0.014, 0.03)
+    for (const way of [-1, 1]) on("box", 0xe0b040, way * 0.014, 0.145, 0.006, 0.11, 0.006, way * 0.24)
+    on("ball", color, 0, 0.08, 0.042, 0.052, 0.026)
+  }
+  // A silver bracelet with a blue stone, and a dark one.
+  bits.from({ ...place, heading: turned + Math.PI })
+  for (const [side, up, r, color, stone] of [
+    [-0.03, 0.165, 0.034, 0xb8c0cc, 0x5ac0e8],
+    [0.035, 0.085, 0.03, 0x3a2a4a, 0xe04a6a],
+  ] as const)
+    for (let k = 0; k < 9; k++) {
+      const angle = (k / 9) * Math.PI * 2
+      on("ball", k ? color : stone, side + Math.sin(angle) * r, up - Math.cos(angle) * r, k ? 0.017 : 0.026)
+    }
+}
+
 type Receivers = Pick<PropLayer, "add">
 /** Where newspapers lie in the Book Room, with the title away from the viewer: at the bottom of the bin, right at the end of the belt
  * to it, and on the news desk, as in blender/rooms/bookRoom.py. */
@@ -762,6 +966,12 @@ const PARTS: Partial<
   nightClub(bits, time, { all }) {
     danceFloor(bits, time)
     clubDoor(bits, all)
+  },
+  giftShop(bits, time, { all }) {
+    steelDoor(bits, all)
+    shopCurtains(bits, time, all)
+    chestLid(bits, all)
+    jewels(bits, all)
   },
   lighthouse: (bits, _, { all }) => archedDoor(bits, all),
   theater: curtain,

@@ -8,10 +8,8 @@ import type { Activity } from "./rooms"
 
 /** When a model is on the star, turns around there, bows and is back behind the curtain, in seconds from when it set out. */
 export const TURN = { arrives: 3.6, poses: 6, bows: 7.5, leaves: 9.7, isBack: 13.3, ends: 13.5 }
-/** How far behind the star the models wait, and how much lower the runway is than the star, before the room is enlarged. */
+/** How far behind the star the models wait, out of sight behind the curtain, and how much lower the runway is than the star, before the room is enlarged. */
 const [BACKSTAGE, LOWER] = [2.35, 0.04]
-/** Farther away than this, seen as a share of the whole way, it is behind the wall, and isn't drawn. */
-const HIDDEN = 0.85
 /** How long the pose of bowing goes on before the bow begins. */
 const BEFORE_BOW = 0.6
 /** The first of them waves from the star when the room opens. */
@@ -46,7 +44,7 @@ export function show(clock: number, spots: ReadonlyMap<Walker, Point3 & { activi
     walker.fromY = walker.toY = star.y - Math.min(1, away * 4) * LOWER * star.scale
     walker.heading = isGoing ? Math.PI : 0
     walker.rest!.pose = pose
-    Object.assign(currentStep(walker)!.stay!, { offset: clock - time, hidden: away > HIDDEN || undefined })
+    Object.assign(currentStep(walker)!.stay!, { offset: clock - time, hidden: away === 1 || undefined })
     walker.outing!.hangout.wears = wears
     isClapping ||= pose === "wave" || pose === "bow"
   }

@@ -6,7 +6,7 @@ import { FLAVORS, give, openBar, takeCoffee, tendBar, waiting } from "./bar"
 import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
 import { board, ridden } from "./escalator"
-import { changeClothes } from "./fittingRooms"
+import { changeClothes, putOnGifts } from "./fittingRooms"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
 import { goFishing } from "./fishing"
@@ -230,6 +230,7 @@ export class Visitors extends Cast {
     attend(spots)
     shootHoops(clock, spots)
     changeClothes(clock, spots)
+    putOnGifts(spots)
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
     this.lounge?.advance(clock, spots)

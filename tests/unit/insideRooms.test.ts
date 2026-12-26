@@ -17,6 +17,7 @@ import {
   DRESSING,
   DUEL,
   HOOPS,
+  LID,
   RACE,
   REACH,
   STORY,
@@ -1426,8 +1427,8 @@ test("in the Gift Shop, each model turns once around, waves and bows deep on the
       most.turn = Math.max(most.turn, stance.turn)
       if (pose === "wave") most.wave += stance.leftOut > 1 ? STEP : 0
       most.bow = Math.max(most.bow, stance.bow)
-      const behind = -walker.toZ / star.scale - 2.2 // the wall, which is 0.12 thick
-      if (stay!.hidden ? behind < 0 : behind > 0.12) wrong++
+      const behind = -walker.toZ / star.scale - 2.2 // the front of the wall
+      if (stay!.hidden ? behind < 0.45 : behind > 0.5) wrong++
     })
     expect(wrong).toBe(0)
     expect(first).toBeLessThan(0.4)
@@ -1436,6 +1437,129 @@ test("in the Gift Shop, each model turns once around, waves and bows deep on the
     expect(most.wave).toBeGreaterThan(1.2)
     expect(most.bow).toBeGreaterThan(0.45)
   }
+})
+
+/** Goes on in the Gift Shop, where guests do only these things, and looks at what of it is drawn by the game. */
+async function watchGiftShop(
+  seconds: number,
+  visits: Activity[][],
+  look: (visitors: Visitors, pieces: { at: THREE.Vector3; form: string; color: number }[], plan: RoomPlan) => void,
+) {
+  const { plan } = await loadRoom("giftShop")
+  const visitors = new Visitors(plan, { ...ROOMS.giftShop!, visits })
+  const bits = new Bits(100)
+  const color = new THREE.Color()
+  watch(visitors, seconds, () => {
+    bits.clear()
+    addRoomParts(bits, "giftShop", visitors.clock, visitors)
+    bits.show()
+    const pieces = bits.meshes.flatMap((mesh) =>
+      drawn(mesh).map((at, i) => {
+        mesh.getColorAt(i, color)
+        return { at, form: mesh.geometry.type, color: color.getHex() }
+      }),
+    )
+    look(visitors, pieces, plan)
+  })
+}
+
+const isPurple = ({ color }: { color: number }) => color === 0x7a5096 || color === 0x64407e
+
+test("in the Gift Shop, the curtain parts for each model that goes through it, and is closed otherwise", async () => {
+  const seen = { through: 0, closed: 0, wrong: 0 }
+  await watchGiftShop(4 * TURN.ends, [["browse"]], (visitors, pieces, plan) => {
+    const star = plan.spots.find(({ activity }) => activity === "model")!
+    const cloth = pieces.filter((piece) => isPurple(piece) && Math.abs(piece.at.x - star.x) < 0.6)
+    const nearest = Math.min(...cloth.map(({ at }) => Math.abs(at.x - star.x)))
+    const models = visitors.all.filter(({ outing }) => outing!.hangout.key.startsWith("model"))
+    const far = Math.min(...models.map(({ toZ }) => Math.abs(toZ - cloth[0]!.at.z)))
+    const isSeen = models.some((walker) => !currentStep(walker)!.stay!.hidden)
+    if (far < 0.25) seen.through++
+    if (!isSeen || far > 0.8) seen.closed++
+    if (far < 0.25 ? nearest < 0.2 : (!isSeen || far > 0.8) && nearest > 0.06) seen.wrong++
+  })
+  expect(seen.through).toBeGreaterThan(10)
+  expect(seen.closed).toBeGreaterThan(100)
+  expect(seen.wrong).toBe(0)
+})
+
+test("in the Gift Shop, whoever goes into the changing room comes out in something else, and nobody sees it change", async () => {
+  const wore = new Map<Walker, string | undefined>()
+  /** How far the curtain reaches whenever somebody walks in or out, changes in there, and does so just then. */
+  const [passing, inside, changing]: [number[], number[], number[]] = [[], [], []]
+  const worn = new Set<string>()
+  const at = { x: 0, y: 0, z: 0 }
+  await watchGiftShop(900, [["tryOn", "order"]], (visitors, pieces, plan) => {
+    const spot = plan.spots.find(({ activity }) => activity === "tryOn")!
+    const folds = pieces.filter((piece) => isPurple(piece) && dist(piece.at, { ...spot, y: piece.at.y }) < 2)
+    const reach = Math.max(...folds.map((one) => Math.max(...folds.map((other) => one.at.distanceTo(other.at)))))
+    const middle = { x: -1.92 * spot.scale, z: -1.59 * spot.scale }
+    let isPassing = false
+    for (const walker of visitors.all) {
+      const { rest, outing } = walker
+      visitors.locate(walker, at)
+      if (!rest && Math.hypot(at.x - middle.x, at.z - middle.z) < 0.4) isPassing = true
+      const { wears } = outing!.hangout
+      if (rest && outing!.hangout.key.startsWith("tryOn")) {
+        if (rest.time > 1) inside.push(reach)
+        if (wears && !wore.get(walker)) {
+          changing.push(reach)
+          worn.add(wears)
+        }
+      }
+      wore.set(walker, wears)
+    }
+    if (isPassing) passing.push(reach)
+  })
+  expect(changing.length).toBeGreaterThan(10)
+  expect(worn.size).toBeGreaterThan(1)
+  expect(passing.length).toBeGreaterThan(20)
+  expect(Math.max(...passing)).toBeLessThan(0.45)
+  expect(Math.min(...changing)).toBeGreaterThan(0.9)
+  expect(inside.filter((reach) => reach < 0.9).length / inside.length).toBeLessThan(0.1) // while others come to look at clothes
+})
+
+test("in the Gift Shop, the chest opens for whoever looks in, shines, and is closed for everybody else", async () => {
+  const [open, shut]: [number[], number[]] = [[], []]
+  const shines = { open: new Set<boolean>(), shut: new Set<boolean>() }
+  let back = Infinity
+  await watchGiftShop(300, [["treasure", "browse"]], (visitors, pieces, plan) => {
+    const spot = plan.spots.find(({ activity }) => activity === "treasure")!
+    const lock = pieces.find(
+      ({ form, color, at }) => form === "SphereGeometry" && color === 0xcf9a1a && dist(at, spot) < 1.5,
+    )!
+    const isShining = pieces.some(({ form }) => form === "CircleGeometry")
+    const seeker = visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith("treasure"))
+    if (!seeker) {
+      shut.push(lock.at.y)
+      shines.shut.add(isShining)
+    } else if (seeker.rest!.time > LID.open && seeker.rest!.time < LID.closes) {
+      open.push(lock.at.y)
+      shines.open.add(isShining)
+      const lid = pieces.filter(({ color, at }) => (color === 0xa83038 || color === 0xcf9a1a) && dist(at, spot) < 1.5)
+      back = Math.min(back, ...lid.map(({ at }) => at.z / spot.scale))
+    }
+  })
+  expect(open.length).toBeGreaterThan(100)
+  expect(shut.length).toBeGreaterThan(100)
+  expect(Math.max(...shut)).toBeLessThan(0.3)
+  expect(Math.max(...shut) - Math.min(...shut)).toBeLessThan(0.01)
+  expect(Math.min(...open)).toBeGreaterThan(0.6)
+  expect(shines).toEqual({ open: new Set([true]), shut: new Set([false]) })
+  expect(back).toBeGreaterThan(-0.06) // the top of the till begins at -0.085, and the lid is thick
+})
+
+test("in the Gift Shop, the jewels on the till turn around once for whoever stands before them, and rest otherwise", async () => {
+  const [turned, still] = [new Set<number>(), new Set<number>()]
+  await watchGiftShop(300, [["order", "browse"]], (visitors, pieces, plan) => {
+    const [near] = plan.spots.filter(({ activity }) => activity === "order").toSorted((a, b) => b.z - a.z)
+    const pearl = pieces.find(({ color }) => color === 0xf8f4ea)!.at
+    const angle = Math.round(Math.atan2(pearl.x - 2.35 * near!.scale, pearl.z + 0.33 * near!.scale) * 4)
+    const isLooking = visitors.all.some(({ rest, toX, toZ }) => rest && toX === near!.x && toZ === near!.z)
+    ;(isLooking ? turned : still).add(angle)
+  })
+  expect(still.size).toBe(1)
+  expect(turned.size).toBeGreaterThan(15) // of the 25 around it
 })
 
 test("in the Gift Shop's first picture, one model waves from the star and the others are out of sight", async () => {
@@ -1501,6 +1625,7 @@ test.each([
   "nightClub",
   "bookRoom",
   "lighthouse",
+  "giftShop",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2542,6 +2667,7 @@ test("in the Ski Lodge, those who come in shake off the snow on the mat, one at 
 test.each([
   ["nightClub", 0.5],
   ["lighthouse", 0.82],
+  ["giftShop", 0.41],
 ] as const)(
   "in the %s, the door is out of the way of whoever comes and goes, and closed for nobody",
   async (room, share) => {

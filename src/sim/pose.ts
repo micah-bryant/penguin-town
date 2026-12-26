@@ -143,6 +143,8 @@ export const HOOPS = {
 /** A turn at the fitting rooms, in seconds: when one goes and is behind the curtain, when it comes out and is back, when it has
  * turned around, and how long all that takes with what the other one thinks of it; and how many turns there are. */
 export const DRESSING = { goes: 0.4, gone: 1.5, comes: 3.1, back: 4.2, turned: 5.8, lasts: 7.6, turns: 4 }
+/** Looking into a chest, in seconds: when its lid starts to open and is open, when it starts to close and is closed, and when that is over. */
+export const LID = { opens: 0.3, open: 1.2, closes: 6.6, closed: 7.4, lasts: 7.8 }
 /** Reaching out for something or to put it down, in seconds: when it is there, and when that is over. */
 export const REACH = { there: 0.8, ends: 1.6 }
 /** Typing a page, in seconds: how long a line takes and how many there are, when the page is torn out and read through, when it is

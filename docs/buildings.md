@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, clothes, hats, tills and food for shops in `goods.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 
@@ -65,6 +65,8 @@ Plants are in `blender/plants.py`, clothes, hats, tills and food for shops in `g
 | `paper`                  | A guest gets a newspaper from the `staff` at the news desk                     |
 | `editor`                 | Types pages, and takes the good ones to the press                              |
 | `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                |
+| `tryOn`                  | A guest changes behind the curtain of a changing room (`fittingRooms.ts`)      |
+| `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)              |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 

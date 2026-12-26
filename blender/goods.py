@@ -95,8 +95,8 @@ def coat(m, color, seed=0):
     hoop(m, [(0.042, -0.02), (0.045, 0.006), (0.032, 0.008)], mixed(color, "#ffffff", 0.16), sides=14, squash=0.62)
 
 
-def rounder(m, colors, r=0.3, h=0.56):
-    """A round rail on a foot, full of coats."""
+def rounder(m, colors, r=0.3, h=0.56, hang=None):
+    """A round rail on a foot, full of coats, or of what `hang` makes of a number and a color."""
     m.lathe([(r * 0.62, 0), (r * 0.6, 0.02), (0.03, 0.045), (0.022, h), (0, h)], "#6e6664", sides=16)
     with m.at(z=h - 0.014):
         m.ring(r, 0.013, "#8d8583")
@@ -109,6 +109,9 @@ def rounder(m, colors, r=0.3, h=0.56):
     for i in range(count):
         with m.at(turn=i * 360 / count), m.at(r, 0, h - 0.025, turn=78):
             color = colors[i * len(colors) // count]
+            if hang:
+                hang(i, color)
+                continue
             coat(m, mixed(color, "#ffffff" if i % 3 == 0 else "#000000", 0.08 * (i % 3)), i)
             m.tube([(0, -0.012, 0), (0, -0.014, 0.03), (0, 0.014, 0.03)], 0.007, "#d8cfcb", sides=4)
 
@@ -303,7 +306,7 @@ def till(m, color="#80868c"):
         [[(x, y, z) for y, z in ((-0.075, 0.025), (0.075, 0.025), (0.075, 0.13), (0.0, 0.13), (-0.075, 0.055))] for x in (-0.085, 0.085)],
         color,
     )
-    with m.at(0, -0.04, 0.094, tilt=-45):
+    with m.at(0, -0.04, 0.094, tilt=45):
         for i in range(6):
             with m.at(-0.05 + 0.05 * (i % 3), -0.016 + 0.03 * (i // 3)):
                 m.box(0.034, 0.018, 0.008, "#d5dade")

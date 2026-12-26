@@ -5,6 +5,7 @@ import type { Activity } from "./rooms"
 
 // Two at the fitting rooms of the Sport Shop: one after the other goes behind the curtain, comes out in something else and
 // turns around in it, and hears from the other one how it looks. The second thing each tries is what it buys.
+// In the changing room of the Gift Shop one alone puts on something, and keeps it.
 
 /** What there is to try on. None of it is a hat, as everybody has one at Christmas. */
 const SPORTSWEAR = ["hockeyShirt", "scarf", "cheerDress", "raceVest"] as const satisfies Costume[]
@@ -47,6 +48,15 @@ export function changeClothes(clock: number, spots: ReadonlyMap<Walker, Point3 &
       hangout.wears = pick(SPORTSWEAR.filter((each) => each !== hangout.wears && each !== other.outing!.hangout.wears))
     stay!.hidden = isHidden || undefined
   }
+}
+
+/** What there is to put on in the Gift Shop, and how long after going in that is done, in seconds. */
+const GIFTS = ["scarf", "cheerDress", "party", "movie"] as const satisfies Costume[]
+const PUT_ON = 4
+
+export function putOnGifts(spots: ReadonlyMap<Walker, { activity: Activity }>) {
+  for (const [{ rest, outing }, { activity }] of spots)
+    if (activity === "tryOn" && rest && rest.time > PUT_ON) outing!.hangout.wears ??= pick(GIFTS)
 }
 
 interface Mark {

@@ -10,6 +10,8 @@ import itertools
 import math
 from typing import Literal, NamedTuple
 
+from lib import inset
+
 SEAT = 0.14
 TABLE = 0.3
 WALL_THICK = 0.12
@@ -150,23 +152,38 @@ def glaze(m, window, wall, frame):
                 curtain(m, 0.24, h + 0.055, (window.curtains,), folds=4)
 
 
-def walls(m, color, trim, door=None, side=None, skirting=0.12, h=H, step: float = 0, hall=None, windows: tuple[Window, ...] = (), gap=None):
+def walls(
+    m,
+    color,
+    trim,
+    door=None,
+    side=None,
+    skirting=0.12,
+    h=H,
+    step: float = 0,
+    hall=None,
+    windows: tuple[Window, ...] = (),
+    gap=None,
+    openings=(),
+    from_left=False,
+):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
     Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow.
-    `gap` is an opening in the left wall, from one Y to another and from one height to another.
+    `gap` is an opening in the left wall, from one Y to another and from one height to another, and `openings` are more of them in the
+    back wall. Outside the door, penguins come from the right, or `from_left`.
     Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
     with m.at(W / 2, D / 2):
         x, y, _ = m.here()
         m.inside = x, y
-    holes = {"back": [], "left": [gap] if gap else [], "right": []}
+    holes = {"back": [*openings], "left": [gap] if gap else [], "right": []}
     spans = [(-W / 2, W / 2)]
     if door:
         x, width, height = door
         holes["back"].append((x - width / 2, x + width / 2, 0, height))
         spans = [(-W / 2, x - width / 2 - 0.06), (x + width / 2 + 0.06, W / 2)]
-        m.aisle((x + width, D / 2 + 0.5, step), (x, D / 2 + 0.4, step), (x, D / 2 - 0.45, step))
+        m.aisle((x - width if from_left else x + width, D / 2 + 0.5, step), (x, D / 2 + 0.4, step), (x, D / 2 - 0.45, step))
         for s in (-1, 1):
             with m.at(x + s * (width / 2 + 0.03), D / 2 - 0.02):
                 m.box(0.07, 0.06, height, trim)
@@ -701,3 +718,37 @@ def curtain(m, w, h, colors, folds=8):
     for i in range(folds):
         with m.at(-w / 2 + (i + 0.5) * w / folds):
             m.cyl(w / folds * 0.58, h, colors[i % len(colors)], sides=8)
+
+
+def brickwork(m, x1, x2, z1, z2, colors, mortar, light, seed=0, hole=None, tint=None):
+    """Bricks all over a wall that faces -Y, some of them in the `light` color and farther out. `hole` is (x1, x2, z2), from the floor
+    up. `tint` changes a color by where it is: a function of that, x and z."""
+    for a, b, low in ((x1, hole[0], z1), (hole[0], hole[1], hole[2]), (hole[1], x2, z1)) if hole else ((x1, x2, z1),):
+        m.sheet([[(a, 0, z), (b, 0, z)] for z in (low, z2)], mortar)
+    long, count = 0.2, round((z2 - z1) / 0.083)
+    tall = (z2 - z1) / count
+    for row in range(count):
+        low, high = z1 + row * tall + 0.004, z1 + (row + 1) * tall - 0.004
+        x, k = x1 - long * (0.5 if row % 2 else 0) - 0.03 * (row % 3), 0
+        while x < x2:
+            luck = (math.sin(row * 78.23 + k * 12.99 + seed) * 43.7) % 1
+            pieces = [(max(x1, x), min(x2, x + long))]
+            if hole and low < hole[2]:
+                a, b = pieces[0]
+                pieces = [(a, min(b, hole[0])), (max(a, hole[1]), b)]
+            for a, b in pieces:
+                if b - a < 0.03:
+                    continue
+                color = light if luck > 0.93 else colors[int(luck * 40) % len(colors)]
+                out = 0.026 if luck > 0.93 else 0.011
+                corners = [(a + 0.004, low), (b - 0.004, low), (b - 0.004, high), (a + 0.004, high)]
+                m.loft(
+                    [
+                        [(px, -y, pz) for px, pz in shape]
+                        for shape, y in ((corners, 0), (corners, out - 0.005), (inset(corners, 0.006), out))
+                    ],
+                    tint(color, (a + b) / 2, (low + high) / 2) if tint else color,
+                    open_ends=(True, False),
+                )
+            x += long
+            k += 1

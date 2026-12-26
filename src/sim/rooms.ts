@@ -1,6 +1,6 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { DRESSING, HOOPS, type Pose, RACE } from "./pose"
+import { DRESSING, HOOPS, LID, type Pose, RACE } from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -94,6 +94,10 @@ const ACTIVITIES = {
   hoops: { seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", bubble: "🏀", forTwo: "beside" },
   /** At the fitting rooms: see fittingRooms.ts. */
   change: { seconds: DRESSING.turns * DRESSING.lasts, pose: "dress", bubble: "👕", forTwo: "beside" },
+  /** Alone behind the curtain of a changing room: see fittingRooms.ts. */
+  tryOn: { seconds: 9, pose: "stand", bubble: "👕" },
+  /** Looking into a chest, which opens for that. */
+  treasure: { seconds: LID.lasts, pose: "stoop", bubble: "✨" },
   sled: { seconds: 24, pose: "steer", bubble: "🛷", hops: true },
   swim: { seconds: 30, pose: "sway", bubble: "🏊" },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
@@ -229,9 +233,11 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     program: "show",
     visits: [
       ["browse", "watch", "order"],
-      ["browse", "chat", "photograph"],
+      ["treasure", "chat", "photograph"],
       ["salon", "browse", "order"],
-      ["watch", "browse"],
+      ["browse", "tryOn", "order"],
+      ["tryOn", "watch", "order"],
+      ["watch", "treasure"],
       ["sit", "order"],
     ],
   },
