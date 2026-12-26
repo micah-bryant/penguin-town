@@ -7,8 +7,8 @@ const [BLACK, FISH, GLOW, GOLD, PAPER, PINK, RED, SHIRT, SNOW, WAVE] = [
   0x2b2b2f, 0xf08a35, 0xffd23e, 0xe8b830, 0xfdfbf2, 0xec5fa8, 0xd8322e, 0x2f62c0, 0xf8fbff, 0x3f9fe0,
 ]
 
-/** What a penguin has on. Hats are left out at Christmas, when everybody has one already. */
-const COSTUMES: Record<Costume, (bits: Bits) => void> = {
+/** What a penguin has on, and what of that goes with its `head`. Hats are left out at Christmas, when everybody has one already. */
+const COSTUMES: Record<Costume, (bits: Bits, head: Place) => void> = {
   // It shows from the front and from the sides.
   apron: (bits) => bits.add("ball", BLACK, 0, 0.14, 0.02, 0.35, 0.3, 0.35),
   // The same in green, with a cup on it.
@@ -18,50 +18,53 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
     bits.add("box", PAPER, -0.035, 0.165, 0.187, 0.03, 0.025, 0.02)
   },
   // Golden buttons, and a small red cap with a golden band.
-  bellhop(bits) {
+  bellhop(bits, head) {
     for (const up of [0.12, 0.19, 0.26]) for (const side of [-0.05, 0.05]) bits.add("ball", GOLD, side, up, 0.165, 0.03)
     if (CHRISTMAS) return
+    bits.from(head)
     bits.add("stick", GOLD, 0, 0.43, -0.01, 0.2, 0.025)
     bits.add("stick", RED, 0, 0.45, -0.01, 0.19, 0.07)
   },
   // Two balls of snow up to its face, with a carrot, buttons, a scarf and a black hat.
-  snowman(bits) {
+  snowman(bits, head) {
     bits.add("ball", SNOW, 0, 0.17, 0, 0.5, 0.36, 0.48)
     bits.add("ball", SNOW, 0, 0.29, -0.01, 0.38, 0.2, 0.36)
     for (const up of [0.13, 0.2]) bits.add("ball", BLACK, 0, up, 0.235, 0.035)
-    bits.add("cone", FISH, 0, 0.36, 0.16, 0.06, 0.2, 0.06, Math.PI / 2)
     bits.add("stick", RED, 0, 0.3, -0.01, 0.4, 0.035, 0.39)
     bits.add("box", RED, 0.08, 0.25, 0.19, 0.05, 0.13, 0.02, -0.25)
+    bits.from(head).add("cone", FISH, 0, 0.36, 0.16, 0.06, 0.2, 0.06, Math.PI / 2)
     if (!CHRISTMAS) addTopHat(bits)
   },
   // A bow tie and a top hat.
-  dandy(bits) {
+  dandy(bits, head) {
     for (const side of [-1, 1])
       bits.add("cone", RED, side * 0.075, 0.27, 0.165, 0.08, 0.08, 0.04, 0, 0, side * (Math.PI / 2))
     bits.add("ball", RED, 0, 0.27, 0.17, 0.035)
-    if (!CHRISTMAS) addTopHat(bits)
+    if (!CHRISTMAS) addTopHat(bits.from(head))
   },
   // A striped scarf and a paper hat.
-  party(bits) {
+  party(bits, head) {
     bits.add("stick", WAVE, 0, 0.23, 0, 0.37, 0.03, 0.35)
     bits.add("stick", GLOW, 0, 0.26, 0, 0.35, 0.03, 0.33)
     bits.add("box", WAVE, 0.09, 0.17, 0.15, 0.05, 0.13, 0.02, -0.1)
     if (CHRISTMAS) return
+    bits.from(head)
     bits.add("cone", PINK, 0, 0.44, 0, 0.2, 0.24)
     bits.add("stick", GLOW, 0, 0.5, 0, 0.155, 0.025)
     bits.add("ball", GLOW, 0, 0.68, 0, 0.06)
   },
   // A feather boa and tall pink hair.
-  diva(bits) {
+  diva(bits, head) {
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2
       bits.add("ball", k % 2 ? PINK : 0xf6a8cf, Math.sin(a) * 0.17, 0.27 + (k % 2) * 0.015, Math.cos(a) * 0.16, 0.1)
     }
     if (CHRISTMAS) return
+    bits.from(head)
     for (const [side, up, ahead, size] of HAIR) bits.add("ball", PINK, side, up, ahead, size)
   },
   // A cape with a white collar, and a crown.
-  royal(bits) {
+  royal(bits, head) {
     bits.add("cone", RED, 0, 0.02, -0.06, 0.46, 0.34, 0.36)
     bits.add("ball", RED, 0, 0.18, -0.045, 0.38, 0.32, 0.33)
     for (let k = 0; k < 7; k++) {
@@ -69,6 +72,7 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
       bits.add("ball", PAPER, Math.sin(a - Math.PI) * -0.17, 0.29, Math.cos(a) * 0.15, 0.08)
     }
     if (CHRISTMAS) return
+    bits.from(head)
     bits.add("stick", GOLD, 0, 0.45, 0, 0.2, 0.05)
     for (let k = 0; k < 5; k++) {
       const a = (k / 5) * Math.PI * 2
@@ -102,7 +106,8 @@ const COSTUMES: Record<Costume, (bits: Bits) => void> = {
     for (const up of [0.12, 0.2]) bits.add("stick", BLACK, 0, up, 0, 0.385, 0.022, 0.385)
   },
   // Glasses for films in three dimensions, as the shop's fish wears them.
-  movie(bits) {
+  movie(bits, head) {
+    bits.from(head)
     bits.add("box", PAPER, 0, 0.39, 0.12, 0.19, 0.08, 0.012)
     for (const side of [-1, 1]) {
       bits.add("box", side < 0 ? WAVE : RED, side * 0.045, 0.39, 0.128, 0.07, 0.05, 0.01)
@@ -124,7 +129,7 @@ function addTopHat(bits: Bits) {
   bits.add("stick", BLACK, 0, 0.45, -0.01, 0.18, 0.13)
 }
 
-/** Adds what it has on. `where` is the place of its body, with which that moves. */
-export function addCostume(bits: Bits, where: Place, costume: Costume) {
-  COSTUMES[costume](bits.from(where))
+/** Adds what it has on, which moves with its body and its head, given where they are. */
+export function addCostume(bits: Bits, body: Place, head: Place, costume: Costume) {
+  COSTUMES[costume](bits.from(body), head)
 }

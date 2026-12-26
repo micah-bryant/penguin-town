@@ -81,6 +81,8 @@ export type Pose =
   | "cart"
   | "carry"
   | "hold"
+  | "bring"
+  | "keep"
   | "groom"
   | "peek"
   | "show"

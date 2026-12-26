@@ -16,8 +16,9 @@ export const TOUR = {
   /** How long they stop to look at something, and for how much of that, at its end, the guests clap. */
   stops: 9,
   claps: 2.5,
-  /** How near somebody else may be before the guide, and how long it waits for them to go. */
+  /** How near somebody else may be before the guide, how much farther off for it to go on, and how long it waits for that. */
   room: 0.75,
+  more: 0.4,
   patience: 10,
 }
 
@@ -96,6 +97,7 @@ export class Tour {
   /** Whether nobody else is right before the guide. */
   #isFree(walkers: readonly Walker[]): boolean {
     const { walker: guide } = this.#line[0]!
+    const room = TOUR.room + (this.#held > 0 ? TOUR.more : 0) // or it would stop and go by turns behind somebody slower
     const [x, z] = [Math.sin(guide.heading), Math.cos(guide.heading)]
     return !walkers.some((other) => {
       if (this.#line.some(({ walker }) => walker === other)) return false
@@ -104,7 +106,7 @@ export class Tour {
         other.fromZ + (other.toZ - other.fromZ) * other.progress - guide.toZ,
       ]
       const isPassing = !other.rest && Math.cos(other.heading - guide.heading) < -0.9
-      return !isPassing && Math.hypot(dx, dz) < TOUR.room && dx * x + dz * z > 0
+      return !isPassing && Math.hypot(dx, dz) < room && dx * x + dz * z > 0
     })
   }
 
