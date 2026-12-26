@@ -8,6 +8,7 @@ import math
 from furniture import D, H, W
 from holiday.kit import bulb_at, sag, wreath
 from mathutils import Vector
+from plants import BONSAI
 
 FIR = "#3f7f86"
 """The garland's frosty blue-green."""
@@ -77,11 +78,11 @@ def build(m):
 
     # Icy blue lights wound through the little tree by the gate (rooms/dojo.py puts it at (0.76, 0.95, 0.1), 1.4 times).
     with m.at(0.76, 0.95, 0.1), m.at(scale=1.4):
-        for k, (x, z, a) in enumerate(((-0.06, 0.3, 0), (0.08, 0.24, 1), (0.02, 0.36, 2))):
-            for i in range(m.q(7, 4)):
-                t = 2 * math.pi * (i + 0.3 * a) / m.q(7, 4)
-                with m.at(x + 0.1 * math.cos(t), 0.085 * math.sin(t), z + 0.015):
-                    bulb_at(m, 0.016, ICY[(i + k) % 3])
+        for k, ((x, y, z), (w, d, _)) in enumerate(BONSAI[:4]):
+            for i in range(5):
+                t = math.tau * (i + 0.3 * k) / 5
+                with m.at(x + 0.5 * w * math.cos(t), y + 0.5 * d * math.sin(t), z):
+                    bulb_at(m, 0.015, ICY[(i + k) % 3])
 
     # Wreaths over the doors of fire and snow, on the side walls.
     for s in (-1, 1):

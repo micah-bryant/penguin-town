@@ -143,6 +143,7 @@ def floor_lamp(m, h=0.85):
             m.ball(0.022, "#d9ad4e", scale=(1, 1, 0.7), sides=8)
     with m.at(z=h - 0.12):
         r.lamp_shade(m, 0.195, 0.24)
+        m.lamp(z=0.1, reach=1.35)
 
 
 def oil_lamp(m):
@@ -157,6 +158,7 @@ def oil_lamp(m):
     with m.at(z=0.15):
         m.lathe([(0.032, 0), (0.05, 0.045), (0.045, 0.08), (0.026, 0.12), (0.028, 0.17)], "#ffe7b0", sides=14, material="glass")
         m.lathe([(0.014, 0.0), (0.019, 0.03), (0.009, 0.065), (0, 0.085)], "#ffb52e", sides=8, material="glow")
+        m.lamp(z=0.05, color="#ffb04a", reach=0.7)
     for z in (0.15, 0.318):
         with m.at(z=z):
             m.tube(
@@ -176,6 +178,7 @@ def desk_lamp(m, color="#2f7d5b"):
         m.lathe([(0.075, 0), (0.055, 0.045), (0.02, 0.07), (0, 0.075)], color, sides=14)
         with m.at(z=0.004):
             m.cyl(0.066, 0.006, "#fff0b8", sides=12, material="glow")
+        m.lamp(z=-0.01, color="#fff0d4", strength=0.3, reach=0.75)
 
 
 def keyboard(m, color="#8d9aa4", keys="#cdd6dc"):

@@ -8,23 +8,19 @@ import math
 
 from furniture import D, H
 from holiday.kit import BULBS, GOLD, RED, WHITE, bulb_at, light_string, present, room_bow, santa_hat, star, swag, wreath
-from rooms.mall import DOOR, EDGE, ROUND, UP
-
-PLANT = 0.95
-"""The height of the topiaries in blender/rooms/mall.py, whose balls come from furniture.plant."""
+from plants import clipped_balls
+from rooms.mall import DOOR, EDGE, ROUND, TOPIARY, UP
 
 
-def topiary(m, h, seed):
-    """Bulbs on the balls of a furniture.plant, and a star on top."""
-    for i in range(5):
-        t = i / 5
-        size = 0.13 * (1.1 - 0.6 * t)
-        cx, cy, cz = 0.05 * math.sin(i * 2.3), 0.05 * math.cos(i * 2.3), 0.18 + (h - 0.25) * t
-        for k in range(m.q(4, 2)):
-            a = math.tau * (k + 0.5 * i + 0.25) / m.q(4, 2) - math.pi / 2
-            with m.at(cx + size * 0.98 * math.cos(a), cy + size * 0.98 * math.sin(a), cz):
+def dress(m, seed):
+    """Bulbs on the balls of the topiary, and a star on top."""
+    for i, (z, size) in enumerate(clipped_balls(TOPIARY)):
+        count = 9 - 2 * i
+        for k in range(count):
+            a = math.tau * (k + 0.5 * (i % 2)) / count
+            with m.at(size * 0.55 * math.cos(a), size * 0.55 * math.sin(a), z + 0.05 * size * (-1) ** k):
                 bulb_at(m, 0.022, BULBS[(k + 2 * i + seed) % len(BULBS)])
-    with m.at(0.05 * math.sin(5 * 2.3), 0.05 * math.cos(5 * 2.3), h + 0.09):
+    with m.at(z=TOPIARY + 0.08):
         star(m, 0.075)
 
 
@@ -36,8 +32,8 @@ def build(m):
         swag(m, (x1, y1 - 0.04, rail[1]), (x2, y2 - 0.04, rail[1]), 1, droop=0.04)
 
     for s, seed in ((-1, 0), (1, 3)):
-        with m.at(s * 1.35, 0.45):
-            topiary(m, PLANT, seed)
+        with m.at(s * 1.35, 0.45, 0.13):
+            dress(m, seed)
         with m.at(s * 1.6, 0.27, turn=s * 15):
             present(m, 0.16, 0.16, 0.13, (RED, "#2f7fe6")[s > 0], (GOLD, WHITE)[s > 0])
 

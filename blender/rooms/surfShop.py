@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 from rooms.sportShop import surfboard
 
@@ -84,7 +85,7 @@ def build(m):
             f.stool(m, "#f5c32f", "drink", leg=BAMBOO_DARK)
     for x, y, h in ((-2.95, -0.7, 1.3), (2.5, -1.8, 1.2)):
         with m.at(x, y):
-            f.palm(m, h)
+            plants.palm(m, h, seed=round(x))
     with m.at(-1.2, -1.85, 0.12):
         m.ball(
             0.14,

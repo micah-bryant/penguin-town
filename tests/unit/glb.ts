@@ -32,7 +32,7 @@ export interface Gltf {
   bufferViews: { byteOffset?: number; byteStride?: number; extensions?: { [PACKED]: Packed } }[]
   materials: { name: string }[]
   nodes: { name: string; mesh?: number; translation?: number[]; rotation?: number[]; scale?: number[] }[]
-  meshes: { primitives: { attributes: { POSITION: number }; indices: number; material: number }[] }[]
+  meshes: { primitives: { attributes: { POSITION: number; NORMAL: number }; indices: number; material: number }[] }[]
 }
 
 /** A model's description and its binary data, from src/models/<name>.glb. */

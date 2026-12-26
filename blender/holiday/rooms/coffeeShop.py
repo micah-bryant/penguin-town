@@ -26,7 +26,7 @@ def build(m):
             room_bow(m, 0.3)
 
     # Two trees by the back of the room, as in the original: one on the floor left of the deck, beside the potted
-    # topiary and below the window, and one in the corner between the deck and the juice bar.
+    # tree and below the window, and one in the corner between the deck and the juice bar.
     with m.at(-2.88, 1.88):
         christmas_tree(m, 0.85, lights=m.full)
     with m.at(-2.86, -0.02):

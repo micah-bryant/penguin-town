@@ -56,6 +56,7 @@ def machine(m, game, body, trim, screen, name, ink, seat, beside):
     m.sheet([[(-0.23, -0.49, 0.34), (0.23, -0.49, 0.34)], [(-0.23, -0.39, 0.42), (0.23, -0.39, 0.42)]], trim)
     m.sheet([[(-0.23, -0.39, 0.42), (0.23, -0.39, 0.42)], [(-0.23, -0.3, 0.82), (0.23, -0.3, 0.82)]], "#22222c")
     m.sheet([[(-0.18, -0.385, 0.46), (0.18, -0.385, 0.46)], [(-0.18, -0.31, 0.79), (0.18, -0.31, 0.79)]], screen, material="glow")
+    m.lamp(0, -0.5, 0.62, screen, strength=0.8, reach=0.7)
     for x, z, color in ((-0.08, 0.55, "#ffffff"), (0.06, 0.66, YELLOW), (0.1, 0.56, PINK)):
         with m.at(x, -0.375 + (z - 0.46) * 0.22, z):
             m.box(0.05, 0.01, 0.05, color, material="glow")
@@ -134,6 +135,7 @@ def neon_face(m):
         eye = [(s * 0.09 + 0.07 * math.cos(math.tau * k / 8), 0, 0.06 + 0.1 * math.sin(math.tau * k / 8)) for k in range(9)]
         m.tube(eye, 0.016, "#a9ccff", sides=4, material="glow")
     m.tube([(-0.13, 0, -0.1), (-0.06, 0, -0.16), (0.06, 0, -0.16), (0.13, 0, -0.1)], 0.018, "#a9ccff", sides=4, material="glow")
+    m.lamp(0, -0.1, 0, BLUE, reach=0.9)
 
 
 def neon_star(m, r=0.13):
@@ -163,6 +165,7 @@ def spotlight(m, turn):
         m.cyl(0.13, 0.2, "#4a5068", top=0.08, sides=10)
         with m.at(z=-0.012):
             m.cyl(0.11, 0.012, "#fffbb0", sides=10, material="glow")
+        m.lamp(z=-0.06, color="#ffeeb0", strength=0.8, reach=1.7)
 
 
 def drinks(m):

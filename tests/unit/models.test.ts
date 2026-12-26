@@ -276,6 +276,9 @@ function crosses(from: Point, direction: Point, triangle: Point[]) {
   return ray.intersectTriangle(a!, b!, c!, false, new THREE.Vector3()) !== null
 }
 
+/** What glTF calls whole numbers of one byte with a sign. */
+const BYTES = 5120
+
 test("the numbers in all models are rounded, as blender/compact.py does, so that they download quickly", () => {
   const steps = { POSITION: 16384, NORMAL: 128, COLOR_0: 4096 } as const
   const files = readdirSync("src/models", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".glb"))
@@ -285,7 +288,8 @@ test("the numbers in all models are rounded, as blender/compact.py does, so that
     return gltf.meshes.some(({ primitives }) =>
       primitives.some(({ attributes }) =>
         Object.entries(attributes).some(([name, i]) => {
-          const { bufferView, count, type } = gltf.accessors[i]!
+          const { bufferView, count, type, componentType } = gltf.accessors[i]!
+          if (componentType === BYTES) return false // packed normals, which are whole numbers
           const start = gltf.bufferViews[bufferView!]!.byteOffset ?? 0
           const numbers = count * (type === "VEC4" ? 4 : 3)
           for (let k = 0; k < numbers; k++)
@@ -302,4 +306,10 @@ test("the rooms are packed, as `npm run pack:rooms` does, so that they open quic
   const rooms = globSync("src/models/**/rooms/*.glb")
   expect(rooms.length).toBeGreaterThan(50)
   expect(rooms.filter((file) => !readFileSync(file).includes("KHR_meshopt_compression"))).toEqual([])
+  // A room and its Christmas decoration become one shape, which takes normals of the same kind.
+  for (const file of rooms) {
+    const { gltf } = readGlb(file.replace("src/models/", "").replace(".glb", ""))
+    for (const { attributes } of gltf.meshes.flatMap(({ primitives }) => primitives))
+      expect(gltf.accessors[attributes.NORMAL]!.componentType, file).toBe(BYTES)
+  }
 })

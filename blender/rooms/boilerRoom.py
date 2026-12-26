@@ -40,6 +40,7 @@ def boiler(m):
         m.box(0.34, 0.06, 0.4, "#6f7488", bevel=0.02)
         with m.at(0, -0.035, 0.06):
             m.box(0.2, 0.01, 0.28, "#ffc93f", material="glow")
+            m.lamp(0, -0.1, 0.12, "#ff9a3e", strength=1, reach=1.1)
             with m.at(-0.02, -0.008, 0.03):
                 m.slab([(-0.06, 0), (0.07, 0), (0.05, 0.12), (0.01, 0.2), (-0.03, 0.1)], 0.005, "#fff6c0", material="glow")
         for z in (0.08, 0.27):

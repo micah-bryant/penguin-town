@@ -4,6 +4,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 
 SCALE = 1.2
 """Penguins were drawn a third larger in igloos."""
@@ -127,7 +128,9 @@ def build(m):
     with m.at(1.35, 1.35, turn=-15):
         f.speaker(m, 0.6)
     with m.at(-2.55, 0.3):
-        f.plant(m, 0.7)
+        plants.pot(m, 0.1, "#4f7d78")
+        with m.at(z=0.13):
+            plants.topiary(m, 0.56, ("#3a7560", "#a0d6b0"))
     # The party is on the rug.
     for x, y in ((-0.38, -0.3), (0.68, -0.3), (-0.1, -0.64), (0.4, -0.64)):
         m.spot("dance", x, y, 0.018)
@@ -182,9 +185,9 @@ def build(m):
         m.lathe([(0.2, 0), (0.24, 0.1), (0.2, 0.12), (0.16, 0.05), (0, 0.04)], "#b98350", sides=14)
         with m.at(z=0.06):
             m.ball(0.15, "#f4c8dc", scale=(1, 1, 0.35), sides=10)
-    for x, y in ((2.45, -0.75), (1.75, 1.2)):
+    for x, y, size in ((2.45, -0.75, 0.34), (1.75, 1.2, 0.24)):
         with m.at(x, y):
-            d.fern(m, 0.34, pot="#4b78c9")
+            d.fern(m, size, pot="#4b78c9")
     with m.at(-1.75, -0.45, f.TABLE), m.at(0.02, 0.14):
         d.flowers(m, ("#f5d83a", "#f4f4f4"), h=0.16)
     with m.at(0.5, -1.62, 0.02), m.at(0.42, 0):

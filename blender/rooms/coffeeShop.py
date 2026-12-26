@@ -2,6 +2,7 @@
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 WALL, WALL_LIGHT, TRIM = "#b88078", "#e2a47c", "#7a3338"
@@ -181,7 +182,9 @@ def build(m):
         for s in (-1, 1):
             m.spot("news", s * 0.21, -0.04, f.SEAT, turn=-s * 60)  # turned to each other
     with m.at(-2.4, 1.95, DECK):
-        f.plant(m, 0.95)
+        plants.pot(m, 0.11, "#5f7a62")
+        with m.at(z=0.14):
+            plants.little_tree(m, 0.86, ("#35626a", "#7fb0a4"), ("#57907a", "#b2dca6"), seed=2)
     for i, (y, w, h, wood, picture, mark) in enumerate(
         (
             (0.4, 0.5, 0.7, f.WOOD_DARK, "#c06a3a", "#8f4526"),

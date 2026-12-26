@@ -5,6 +5,7 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 from lib import curve
 
@@ -87,6 +88,7 @@ def lift(m):
             m.cyl(r, 0.002, f.GOLD if r > 0.4 else "#8fb4a8", sides=18)
     arc = [math.radians(a) for a in range(-20, 201, 20)]
     m.sheet([[(0.44 * math.cos(a), 0.44 * math.sin(a), z) for a in arc[::-1]] for z in (0.08, 1.45)], GREEN, material="glow")
+    m.lamp(0, -0.42, 0.55, GREEN, strength=0.9, reach=1.1)
     m.sheet([[(0.46 * math.cos(a), 0.46 * math.sin(a), z) for a in arc] for z in (0.08, 1.45)], "#3fae7c")
     for a in (arc[0], arc[-1]):
         with m.at(0.45 * math.cos(a), 0.45 * math.sin(a), 0.08):
@@ -221,7 +223,8 @@ def build(m):
             lift(m)
         for x, w in ((1.72, 0.5), (2.98, 0.4)):
             with m.at(x, D / 2 - 0.16):
-                m.bush(w, 0.2, 0.3, "#3f9a6a", "#6fc48a", seed=x)
+                bed = [((-w * 0.25, 0, 0.13), (w * 0.62, 0.24, 0.38)), ((w * 0.24, -0.01, 0.1), (w * 0.6, 0.24, 0.29))]
+                plants.clumps(m, bed, ("#32905f", "#9cf0ac"), seed=round(x), leaf=0.045)
         # A golden shield with our own sign over the bush, from which water springs into the pool.
         with m.at(1.72, D / 2 - 0.24, 0.62):
             shield = [(0, -0.26), (0.14, -0.14), (0.19, 0.05), (0.19, 0.17), (0, 0.21), (-0.19, 0.17), (-0.19, 0.05), (-0.14, -0.14)]

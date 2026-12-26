@@ -4,11 +4,14 @@ import math
 
 import decor as d
 import furniture as f
+import plants
 from furniture import D, H, W
 
 RED, RED_DARK = "#b02a34", "#7c1a26"
 WALL, WALL_DARK = "#7a3a44", "#4f222c"
 STAGE = 0.26
+FIR = 0.8
+"""How high the firs on the stage are."""
 
 
 def build(m):
@@ -31,6 +34,7 @@ def build(m):
             for i in range(11):
                 with m.at(-2.4 + i * 0.48, -0.03, STAGE - 0.05):
                     m.ball(0.055, "#ffe68a", sides=8, material="glow")
+                    m.lamp(0, 0.02, 0.06, strength=0.7, reach=0.6)
     with m.at(0.55, D / 2 - 0.04, STAGE):
         m.box(4.2, 0.04, 1.2, "#6fb4e0")
         for x, r, h in ((-1.2, 0.75, 0.38), (0.1, 0.95, 0.5), (1.4, 0.7, 0.33)):
@@ -40,7 +44,7 @@ def build(m):
                     m.slab([(-r * 0.38, 0), (-r * 0.1, -0.04), (r * 0.12, 0.03), (r * 0.38, 0), (0, h * 0.38)], 0.02, "#ffffff")
     for x in (-0.95, 1.95):
         with m.at(x, 1.75, STAGE):
-            f.tree(m, 0.8)
+            plants.fir(m, FIR, seed=round(x))
     for s in (-1, 1):
         with m.at(0.55 + s * 2.15, 1.75, STAGE):
             f.curtain(m, 0.75, H - STAGE - 0.28, (RED, "#c23a42"), folds=6)
@@ -105,6 +109,7 @@ def build(m):
             m.cyl(0.09, 0.16, "#2c2c34", top=0.06, sides=10)
             with m.at(z=-0.012):
                 m.cyl(0.078, 0.012, color, sides=10, material="glow")
+                m.lamp(z=-0.05, color=color, strength=0.9, reach=2.2)
     with m.at(0.55, 0.45, H + 0.38):
         m.box(4.6, 0.04, 0.04, f.METAL_DARK)
     for x in (-1.9, 3.0):

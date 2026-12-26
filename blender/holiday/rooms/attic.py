@@ -6,11 +6,7 @@ import math
 
 from furniture import D, H
 from holiday.kit import BULBS, bow, bulb_at, gift, light_string, lit_garland, santa_hat
-from rooms.attic import LIFT
-
-# The tree's clumps of leaves, from rooms/attic.py, as (x, y, z, size) around its foot.
-TREE = (2.45, 1.62, LIFT)
-CLUMPS = ((-1.0, -0.08, 1.68, 0.2), (-0.75, -0.1, 1.5, 0.17), (-0.5, 0, 1.66, 0.14), (0.4, -0.14, 1.25, 0.2), (0.5, -0.1, 1.08, 0.14))
+from rooms.attic import CROWN, LIFT, TREE
 
 
 def build(m):
@@ -22,9 +18,9 @@ def build(m):
 
     # Bulbs on the front of the tree's leaves.
     with m.at(*TREE):
-        for i, (x, y, z, size) in enumerate(CLUMPS):
-            for k, (dx, dz) in enumerate(((-0.1, 0.02), (0.08, -0.05), (0.0, 0.08))):
-                with m.at(x + dx * size * 6, y - size * 0.92, z + dz):
+        for i, ((x, y, z), (w, d, h)) in enumerate(clump for clump in CROWN if clump[0][2] < H):
+            for k, (dx, dz) in enumerate(((-0.27, 0.02), (0.22, -0.08), (0.0, 0.2))):
+                with m.at(x + dx * w, y - 0.5 * d, z + dz * h):
                     bulb_at(m, 0.03, BULBS[(i * 3 + k) % len(BULBS)])
 
     # A lit garland along the front of the bench of finds (rooms/attic.py: 2.66 wide at x -0.2, its ends coming forward).

@@ -2346,8 +2346,8 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
   const ways: THREE.Vector3[][] = []
   const callers = new Set<number>()
   const sinceGiven: number[] = []
-  /** Who has been off the telephone for longest when the messenger sets out. */
-  let idlest: object | undefined
+  /** Who has been off the telephone for longest when the messenger sets out: two, if they sat down together. */
+  let idlest: object[] = []
   const wentToIdlest = new Set<boolean>()
   let isCarrying = false
   watch(visitors, 900, () => {
@@ -2359,7 +2359,8 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
     if (note && !isCarrying) {
       ways.push([])
       const atDesks = visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("desk"))
-      idlest = atDesks.toSorted((a, b) => b.rest!.time - a.rest!.time)[0]
+      const longest = Math.max(...atDesks.map(({ rest }) => rest!.time))
+      idlest = atDesks.filter(({ rest }) => rest!.time === longest)
     }
     if (note) ways.at(-1)!.push(note)
     if (!note && isCarrying) {
@@ -2368,7 +2369,7 @@ test("in the Phone Office, a note goes from the reception to somebody at a desk 
       const spot = plan.spots.filter(({ activity }) => activity === "desk")[desk]!
       const guest = visitors.all.find(({ rest, toX, toZ }) => rest && toX === spot.x && toZ === spot.z)
       callers.add(desk)
-      wentToIdlest.add(guest === idlest)
+      wentToIdlest.add(idlest.includes(guest!))
       sinceGiven.push(guest!.rest!.time)
     }
     isCarrying = note !== undefined

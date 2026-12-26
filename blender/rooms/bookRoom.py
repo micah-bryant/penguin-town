@@ -12,7 +12,7 @@ import study as st
 from drawn import beam, dot, grained
 from furniture import D, H, W
 from lib import curve
-from plants import broad_leaves, soil
+from plants import broad_leaves, cactus, soil
 from rough import mixed, mug, patchy, stone
 from stagecraft import grid, lit
 from study import DARK, PANEL, TIMBER, moulding
@@ -1127,7 +1127,7 @@ def press_room(m):
                 with m.at(0.02, 0, 0.075):
                     st.sheets(m, 2, seed=3)
             with m.at(-0.02, 0.05):
-                st.cactus(m)
+                cactus(m)
             with m.at(0, -0.17, turn=75):
                 st.open_book(m, "#8a3a34", 0.8)
 

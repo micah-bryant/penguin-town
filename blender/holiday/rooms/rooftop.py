@@ -13,8 +13,8 @@ def build(m):
     edge = [(-3.2 + 2.5 * 0.95 * math.cos(a), 2.25 + 2.5 * 0.75 * math.sin(a), 1.45) for a in (math.radians(d) for d in range(-88, 1, 8))]
     hang_bulbs(m, edge, droop=0.0, spacing=0.17, r=0.03)
 
-    # Garland with bulbs along the front of the hedge at the back (rooms/rooftop.py: 6.2 wide, about 0.6 high).
-    hedge = [(-3.05 + k * 6.1 / 10, D / 2 - 0.02, 0.6) for k in range(11)]
+    # Garland with bulbs along the front of the hedge at the back (rooms/rooftop.py: 6.2 wide, about 0.5 high).
+    hedge = [(-3.05 + k * 6.1 / 10, D / 2 - 0.06, 0.47) for k in range(11)]
     m.tube(sag(hedge, 0.08, m.q(8, 3)), 0.04, GREEN, sides=m.q(8, 4))
     hang_bulbs(m, [(x, y, z - 0.03) for x, y, z in hedge], droop=0.08, spacing=0.2, r=0.028, start=2)
 

@@ -1,4 +1,4 @@
-"""Wood, stones and leaves with their knots, cracks and uneven edges, for rooms that are not all planks and paint.
+"""Wood and stones with their knots, cracks and uneven edges, for rooms that are not all planks and paint.
 
 What looks accidental here comes from `seed`, so that each piece differs from the next and every build is the same.
 """
@@ -194,23 +194,7 @@ def paving(m, w, d, count, colors, seed=0, gap=0.026):
             stone(m, piece, 0.006, luck.choice(colors), rounds=((1, 0), (0.94, 1)))
 
 
-# --- leaves and what grows ---
-
-
-def leafy(m, w, d, h, dark, light, seed=0, puffs=22, size=0.3):
-    """A clump of leaves around the origin: small puffs around a dark core, lighter toward the top. `size` is how large the
-    puffs are beside its height."""
-    luck = Random(seed)
-    m.ball(0.5, mixed(dark, "#0c2412", 0.35), scale=(w * 0.78, d * 0.78, h * 0.78), sides=10)
-    turn = math.pi * (3 - math.sqrt(5))
-    for k in range(puffs):
-        up = 1 - 1.7 * (k + 0.5) / puffs  # hardly any underneath
-        flat = math.sqrt(max(0, 1 - up * up))
-        r = h * size * luck.uniform(0.75, 1.15)
-        out = flat * math.cos(k * turn + seed), flat * math.sin(k * turn + seed), up
-        with m.at(0.4 * w * out[0], 0.4 * d * out[1], 0.4 * h * up):
-            level = 0.3 + 0.4 * up + luck.uniform(-0.12, 0.12)
-            m.puff(r, lambda at, r=r, level=level: mixed(dark, light, level + 0.45 * at.z / r), out=out, blend=True)
+# --- small things from the woods, and fire ---
 
 
 def pine_cone(m, size):

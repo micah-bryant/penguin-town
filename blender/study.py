@@ -494,6 +494,7 @@ def brass_lamp(m, turn: float = 0):
                     m.slab([(x * 1.08, z * 1.08) for x, z, _ in half], 0.008, "#b98a28", back_face=True)
             with m.at(0, -0.055, 0.008, tilt=-90):
                 m.cyl(0.012, 0.11, "#fff0b8", sides=8, material="glow")
+            m.lamp(z=0.008, strength=1, reach=0.6)
 
 
 def mouse(m):
@@ -843,16 +844,6 @@ def planter(m, angles):
         broad_leaves(m, 0.42, angles, seed=3)
 
 
-def cactus(m):
-    m.lathe([(0.036, 0), (0.048, 0.055), (0.056, 0.058), (0.056, 0.078), (0.046, 0.078), (0, 0.07)], "#b05a42", sides=14)
-    with m.at(z=0.07):
-        m.lathe([(0.026, 0), (0.034, 0.03), (0.034, 0.08), (0.024, 0.115), (0, 0.128)], "#4f8a4a", sides=10)
-        for s, z in ((1, 0.045), (-1, 0.06)):
-            m.tube([(s * 0.03, 0, z), (s * 0.055, 0, z + 0.005), (s * 0.058, 0, z + 0.04)], 0.013, "#5f9a56")
-        with m.at(z=0.13):
-            m.ball(0.016, "#e87aa8", sides=8)
-
-
 def fan(m):
     """Hangs from a ceiling that isn't drawn."""
     m.cyl(0.02, 0.3, DARK, sides=8)
@@ -860,6 +851,7 @@ def fan(m):
         m.lathe([(0.05, 0), (0.095, 0.025), (0.1, 0.06), (0.06, 0.1), (0.028, 0.11), (0.026, 0.15), (0, 0.15)], "#432920", sides=18)
     with m.at(z=-0.065):
         m.ball(0.1, "#ffe9a8", scale=(1, 1, 0.7), sides=16, material="glow")
+        m.lamp(strength=0.8, reach=1.5)
     end = [(0.4 + 0.085 * math.cos(a), 0.12 * math.sin(a)) for a in (math.radians(-90 + k * 18) for k in range(11))]
     blade = [(0.12, -0.035), (0.24, -0.09), *end, (0.24, 0.09), (0.12, 0.035)]
     for k in range(4):
@@ -884,3 +876,4 @@ def bracket_lamp(m):
             m.lathe([(0.15, 0), (0.157, 0.006), (0.15, 0.012)], "#8a5c50", sides=24)
         with m.at(z=-0.012):
             m.ball(0.068, "#fff0c0", scale=(1, 1, 0.9), sides=14, material="glow")
+            m.lamp(strength=0.8)
