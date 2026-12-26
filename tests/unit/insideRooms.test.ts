@@ -157,9 +157,11 @@ function guestAt(activity: Activity) {
   const guest = visitors.all[0]!
   const { crowd, draw } = layer()
   const at = { x: 0, y: 0, z: 0 }
-  /** What is drawn on the way there and while it is busy, picture by picture. */
+  /** What is drawn on the way there, while it is busy and as it leaves, picture by picture. */
   function see(meshes: THREE.InstancedMesh[]) {
-    const [onItsWay, busy]: [THREE.Vector3[][], THREE.Vector3[][]] = [[], []]
+    const onItsWay: THREE.Vector3[][] = []
+    const busy: THREE.Vector3[][] = []
+    const leaving: THREE.Vector3[][] = []
     while (!guest.outing!.hangout.key.startsWith(activity)) visitors.advance(STEP)
     while (!isAway(guest) && busy.length < 1000) {
       draw(visitors)
@@ -167,10 +169,12 @@ function guestAt(activity: Activity) {
       const seen = meshes.flatMap(drawn).map((point) => point.sub(at as THREE.Vector3))
       if (guest.rest) busy.push(seen)
       else if (busy.length === 0) onItsWay.push(seen)
+      else if (activityEntry(activity).takesHome) leaving.push(seen)
       else if (seen.length > 0) throw new Error("it still has it on the way out")
       visitors.advance(STEP)
     }
-    return { onItsWay, busy }
+    leaving.pop() // by then it is out of the door
+    return { onItsWay, busy, leaving }
   }
   return { crowd, see }
 }
@@ -179,21 +183,25 @@ test.each([
   ["guitar", "guitar", 1],
   ["tuba", "tuba", 1],
   ["maracas", "maraca", 2],
-] as const)("whoever plays the %s has it all the way there and while playing", (activity, prop, count) => {
-  const { crowd, see } = guestAt(activity)
-  const { onItsWay, busy } = see([crowd.prop(prop).mesh])
-  expect(onItsWay.length).toBeGreaterThan(20)
-  expect(busy.length).toBeGreaterThan(200)
-  for (const seen of [...onItsWay, ...busy]) {
-    expect(seen).toHaveLength(count)
-    for (const each of seen) expect(each.length()).toBeLessThan(0.5)
-  }
-})
+] as const)(
+  "whoever plays the %s has it all the way there, while playing, and until it has left",
+  (activity, prop, count) => {
+    const { crowd, see } = guestAt(activity)
+    const { onItsWay, busy, leaving } = see([crowd.prop(prop).mesh])
+    expect(Math.min(onItsWay.length, leaving.length)).toBeGreaterThan(20)
+    expect(busy.length).toBeGreaterThan(200)
+    for (const seen of [...onItsWay, ...busy, ...leaving]) {
+      expect(seen).toHaveLength(count)
+      for (const each of seen) expect(each.length()).toBeLessThan(0.5)
+    }
+  },
+)
 
-test("whoever drums has two sticks all the way there and while playing", () => {
+test("whoever drums has two sticks all the way there, while playing, and until it has left", () => {
   const { crowd, see } = guestAt("drum")
-  const { onItsWay, busy } = see(crowd.bits.meshes)
-  for (const seen of [...onItsWay, ...busy]) expect(seen).toHaveLength(2)
+  const { onItsWay, busy, leaving } = see(crowd.bits.meshes)
+  expect(leaving.length).toBeGreaterThan(20)
+  for (const seen of [...onItsWay, ...busy, ...leaving]) expect(seen).toHaveLength(2)
 })
 
 test("a mug is carried to the table, and is then the one in the drinker's flippers", () => {
@@ -612,7 +620,7 @@ test("in the Lighthouse, a band plays one song together, bows while those who li
 test("in the Lighthouse, penguins get onto the stage by its stairs, and never through its side", async () => {
   const { plan } = await loadRoom("lighthouse")
   const flights = plan.stairs!.filter((way) => way.at(-1)!.y > 0)
-  expect(flights).toHaveLength(2)
+  expect(flights).toHaveLength(3)
   const visitors = new Visitors(plan, ROOMS.lighthouse!)
   const stage = flights[0]!.at(-1)!.y
   const bottoms = flights.map((stairs) => stairs.findLast(({ y }) => y === 0)!)
@@ -629,6 +637,28 @@ test("in the Lighthouse, penguins get onto the stage by its stairs, and never th
   })
   expect(climbs.size).toBeGreaterThan(20)
   expect(waded).toBe(0)
+})
+
+test("in the Lighthouse, the tuba comes and goes without bumping into those who sit", async () => {
+  const { plan } = await loadRoom("lighthouse")
+  const visitors = new Visitors(plan, ROOMS.lighthouse!)
+  const [tuba, seat] = [new THREE.Vector3(), new THREE.Vector3()]
+  const ways = new Set<object>()
+  let closest = Infinity
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      if (walker.rest || currentStep(walker)?.gear !== "tuba") continue
+      ways.add(walker.outing!)
+      visitors.locate(walker, tuba)
+      for (const other of visitors.all) {
+        if (!["sit", "clap", "play"].includes(other.rest?.pose ?? "")) continue
+        visitors.locate(other, seat)
+        closest = Math.min(closest, tuba.distanceTo(seat))
+      }
+    }
+  })
+  expect(ways.size).toBeGreaterThan(5)
+  expect(closest).toBeGreaterThan(0.55)
 })
 
 test("in the Underground Pool, penguins swim lengths on the water, in lanes of their own, and climb out at the other end", async () => {
@@ -1354,6 +1384,7 @@ test.each([
   "phoneOffice",
   "nightClub",
   "bookRoom",
+  "lighthouse",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2402,37 +2433,46 @@ test("in the Ski Lodge, those who come in shake off the snow on the mat, one at 
   expect(shaken.size / cameIn.size).toBeGreaterThan(0.6)
 })
 
-test("in the Night Club, the door is out of the way of whoever comes and goes, and closed for nobody", async () => {
-  const { plan } = await loadRoom("nightClub")
-  const visitors = new Visitors(plan, ROOMS.nightClub!)
-  const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
-  const doorway = new THREE.Vector3((outside.x + inside.x) / 2, 0, (outside.z + inside.z) / 2)
-  const at = { x: 0, y: 0, z: 0 }
-  const cameBy = new Set<object>()
-  const [alone, swings]: [number[], number[]] = [[], []]
-  let closest = Infinity
-  let before: THREE.Vector3 | undefined
-  watch(visitors, 600, () => {
-    const door = doorOf("nightClub", visitors)
-    let far = Infinity
-    for (const walker of visitors.all) {
-      if (walker.rest) continue
-      visitors.locate(walker, at)
-      far = Math.min(far, dist(at, doorway))
-      if (dist(at, doorway) < 0.3) cameBy.add(walker.outing!)
-      closest = Math.min(closest, fromDoor(at, door))
-    }
-    const middle = door.getCenter(new THREE.Vector3())
-    if (far > 1.5) alone.push(middle.distanceTo(doorway))
-    swings.push(middle.distanceTo(before ?? middle))
-    before = middle
-  })
-  expect(cameBy.size).toBeGreaterThan(20)
-  expect(closest).toBeGreaterThan(0.17)
-  expect(alone.length * STEP).toBeGreaterThan(100)
-  expect(Math.max(...alone)).toBeLessThan(0.1)
-  expect(Math.max(...swings)).toBeLessThan(4 * STEP) // it never jumps
-})
+/** Where the door is between the first two points inside its room, from 0 to 1. */
+test.each([
+  ["nightClub", 0.5],
+  ["lighthouse", 0.82],
+] as const)(
+  "in the %s, the door is out of the way of whoever comes and goes, and closed for nobody",
+  async (room, share) => {
+    const { plan } = await loadRoom(room)
+    const visitors = new Visitors(plan, ROOMS[room]!)
+    const [, outside, inside] = plan.aisle as [Point3, Point3, Point3]
+    const [first, second] = [outside, inside].map(({ x, z }) => new THREE.Vector3(x, 0, z))
+    const doorway = first!.lerp(second!, share)
+    const at = { x: 0, y: 0, z: 0 }
+    const cameBy = new Set<object>()
+    const [alone, swings]: [number[], number[]] = [[], []]
+    let closest = Infinity
+    let before: THREE.Vector3 | undefined
+    watch(visitors, 600, () => {
+      const door = doorOf(room, visitors)
+      let far = Infinity
+      for (const walker of visitors.all) {
+        if (walker.rest) continue
+        visitors.locate(walker, at)
+        if (at.y > 1) continue // on a gallery over it
+        far = Math.min(far, dist(at, doorway))
+        if (dist(at, doorway) < 0.3) cameBy.add(walker.outing!)
+        closest = Math.min(closest, fromDoor(at, door))
+      }
+      const middle = door.getCenter(new THREE.Vector3())
+      if (far > 1.5) alone.push(middle.distanceTo(doorway))
+      swings.push(middle.distanceTo(before ?? middle))
+      before = middle
+    })
+    expect(cameBy.size).toBeGreaterThan(20)
+    expect(closest).toBeGreaterThan(0.17)
+    expect(alone.length * STEP).toBeGreaterThan(100)
+    expect(Math.max(...alone)).toBeLessThan(0.1)
+    expect(Math.max(...swings)).toBeLessThan(4 * STEP) // it never jumps
+  },
+)
 
 test("in the Ski Lodge, two toast marshmallows by the fire together", async () => {
   const { plan } = await loadRoom("skiLodge")

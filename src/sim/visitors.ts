@@ -114,6 +114,8 @@ const [SHAKES, SNOW] = [1.5, 0xffffff]
 const TO_TABLE = { ahead: 0.3, up: 0.17 }
 /** How far apart those stay who walk one after the other, in tiles. */
 const APART = 0.36
+/** The same where one of them has a tuba around it. */
+const AROUND_TUBA = 0.62
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
 const ASIDE = 0.13
 
@@ -277,7 +279,8 @@ export class Visitors extends Cast {
       if (other === walker || other.rest || currentStep(other)?.gait) return false
       this.locate(other, there)
       const [x, z] = [there.x - here.x, there.z - here.z]
-      if (Math.hypot(x, there.y - here.y, z) > APART || Math.cos(other.heading - walker.heading) < 0.9) return false
+      const apart = [walker, other].some((each) => currentStep(each)?.gear === "tuba") ? AROUND_TUBA : APART
+      if (Math.hypot(x, there.y - here.y, z) > apart || Math.cos(other.heading - walker.heading) < 0.9) return false
       const lead =
         x * (Math.sin(walker.heading) + Math.sin(other.heading)) +
         z * (Math.cos(walker.heading) + Math.cos(other.heading))
