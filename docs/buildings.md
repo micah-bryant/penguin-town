@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, what a café has in `cafe.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 
@@ -89,7 +89,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `embers`      | Coals that glow up and fade, with sparks; as wide as twice its size      |
 | `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
 | `juicer`      | Slices, ice and bubbles that go round in a tank of juice                 |
-| `steam`       | Thin steam that rises so high                                            |
+| `steam`       | Puffs of steam that rise so high                                         |
+| `spout`       | A jet of water from a mouth so high over the water it falls into         |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 

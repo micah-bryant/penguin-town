@@ -758,17 +758,19 @@ def mountains(m, w, h):
         ((-0.24, 0.66, 0.24, "#86a2ca"), (0.05, 0.84, 0.3, "#6f8dba"), (0.27, 0.56, 0.21, "#93add2"))
     ):
         foot, top = -h / 2, -h / 2 + h * tall
-        with m.at(x * w, -0.002 * k):
+        with m.at(x * w, -0.003 * k):
             m.slab([(-w * wide, foot), (w * wide, foot), (0, top)], 0.003, shade)
-            m.slab([(0, foot), (w * wide, foot), (0, top)], 0.004, mixed(shade, "#2c3a5c", 0.22))
+            with m.at(0, -0.001):
+                m.slab([(0, foot), (w * wide, foot), (0, top)], 0.004, mixed(shade, "#2c3a5c", 0.22))
             snow = [
                 (-w * wide * 0.3, top - h * tall * 0.3),
                 (-w * wide * 0.1, top - h * tall * 0.22),
                 (w * wide * 0.08, top - h * tall * 0.34),
                 (w * wide * 0.3, top - h * tall * 0.3),
             ]
-            for a, b in itertools.pairwise(snow):
-                m.slab([a, b, (0, top)], 0.006, "#ffffff")
+            with m.at(0, -0.002):
+                for a, b in itertools.pairwise(snow):
+                    m.slab([a, b, (0, top)], 0.006, "#ffffff")
     hill = [(-w / 2, -h / 2), (w / 2, -h / 2)] + [(w * (0.5 - k / 10), -h * 0.27 + h * 0.05 * math.sin(k * 0.9)) for k in range(11)]
     with m.at(0, -0.008):
         m.slab(hill, 0.004, "#eef5fb")

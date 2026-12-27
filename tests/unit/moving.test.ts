@@ -116,6 +116,38 @@ test("steam rises from the Coffee Shop's machine all the time, never jumps, and 
   }
 })
 
+test("water runs from the mouth of the pet in the Hotel into the basin, in one jet, and rings widen where it lands", async () => {
+  const { marks, piecesAt } = await movingIn("hotel", "spout")
+  expect(marks).toHaveLength(1)
+  const { x, y, z } = marks[0]!
+  const surface = surfaceOf(trianglesOf("rooms/hotel"))
+  for (const time of during(3)) {
+    const pieces = piecesAt(time)
+    const jet = pieces.filter(({ form }) => form === "CylinderGeometry")
+    const ends = jet.map(({ at, up, size }) => at.clone().addScaledVector(up, size.y))
+    expect(jet[0]!.at.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(0.01)
+    for (const [i, { at }] of jet.slice(1).entries()) expect(at.distanceTo(ends[i]!)).toBeLessThan(0.03)
+    const lands = ends.at(-1)!
+    const water = surface([lands.x, lands.y + 0.1, lands.z], 0.3)
+    expect(Math.abs(lands.y - water)).toBeLessThan(0.05)
+    // The rings lie on the water, well inside of the rim.
+    for (const { at } of pieces.filter(({ form }) => form === "BoxGeometry"))
+      expect(Math.abs(at.y - surface([at.x, at.y + 0.1, at.z], 0.3))).toBeLessThan(0.03)
+  }
+  const [now, later] = [piecesAt(1), piecesAt(1 + 1 / 60)]
+  expect(numbers(now)).not.toBe(numbers(later)) // light runs down it
+  // Drops splash there, and rings widen.
+  expect(now.some(({ form }) => form === "SphereGeometry")).toBe(true)
+  const widest = [0.1, 1, 2].map((time) => {
+    const ring = piecesAt(time)
+      .filter(({ form }) => form === "BoxGeometry")
+      .slice(0, 14)
+    return new THREE.Box3().setFromPoints(ring.map(({ at }) => at)).getSize(new THREE.Vector3()).x
+  })
+  expect(widest[1]! / widest[0]!).toBeGreaterThan(1.5)
+  expect(widest[2]! / widest[1]!).toBeGreaterThan(1.3)
+})
+
 test("the Night Club's neon penguin takes one of four steps on each beat, on its sign", async () => {
   const { marks, piecesAt } = await movingIn("nightClub", "neonDancer")
   expect(marks).toHaveLength(1)

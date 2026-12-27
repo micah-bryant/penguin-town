@@ -406,7 +406,48 @@ function steam(bits: Bits, time: number, size: number) {
   }
 }
 
-const MOVING = { loudspeaker, fire, embers, neonDancer, danceFloor, seaLife, juicer, steam }
+/**
+ * Water that somebody spouts: how far ahead it lands for every bit it falls, how it rises first and then falls, how many pieces the jet
+ * is drawn in, and how many waves of light a second run down it.
+ */
+const SPOUT = { reaches: 1.35, rises: 1.35, pieces: 20, runs: 1.8 }
+/** Rings on the water where it lands: how many there are, how long one takes to widen, and how far it gets. */
+const RINGS = { count: 3, lasts: 2.4, wide: 0.42, dashes: 14 }
+/** How far ahead of the mouth and over it the water is after a share of its way, and what color it has when a wave of light is there. */
+const jetAt = (t: number) => ({ ahead: t * SPOUT.reaches, up: SPOUT.rises * t - (1 + SPOUT.rises) * t * t })
+const [WATER, WATER_LIGHT, FOAMS] = [new THREE.Color(0x22b2e8), new THREE.Color(0xa6ecff), 0xe4faff]
+
+/** A jet of water that leaves a mouth so high over the water, falls into it in a bow and splashes, with rings that widen there. */
+function spout(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < SPOUT.pieces; k++) {
+    const [from, to] = [jetAt(k / SPOUT.pieces), jetAt((k + 1) / SPOUT.pieces)]
+    const [ahead, up] = [to.ahead - from.ahead, to.up - from.up]
+    const wave = 0.5 + 0.5 * Math.sin((k / 9 - time * SPOUT.runs) * Math.PI * 2)
+    const wide = (0.13 + 0.05 * (k / SPOUT.pieces) + 0.02 * wave) * size
+    const long = (Math.hypot(ahead, up) + 0.03) * size
+    const color = spark.lerpColors(WATER, WATER_LIGHT, wave * 0.6).getHex()
+    bits.add("stick", color, 0, from.up * size, from.ahead * size, wide, long, wide, Math.atan2(ahead, up))
+  }
+  const lands = SPOUT.reaches * size
+  for (let k = 0; k < RINGS.count; k++) {
+    const t = (time / RINGS.lasts + k / RINGS.count) % 1
+    const [far, thick] = [(0.1 + t * RINGS.wide) * size, 0.045 * size * (1 - t)]
+    for (let i = 0; i < RINGS.dashes; i++) {
+      const turn = (i / RINGS.dashes) * Math.PI * 2
+      const long = ((far * Math.PI * 2) / RINGS.dashes) * 1.08
+      const [side, ahead] = [Math.sin(turn) * far, lands + Math.cos(turn) * far]
+      bits.add("light", 0xb8f0fc, side, -0.985 * size, ahead, long, 0.006 * size, thick, 0, turn)
+    }
+  }
+  for (let k = 0; k < 7; k++) {
+    const t = (time * 1.7 + k / 7) % 1
+    const [turn, far] = [k * 2.4 + Math.floor(time * 1.7 + k / 7), t * 0.3 * size]
+    const up = (0.9 * t * (1 - t) - 0.97) * size
+    bits.add("ball", FOAMS, Math.sin(turn) * far, up, lands + Math.cos(turn) * far, 0.075 * size * (1 - t * 0.6))
+  }
+}
+
+const MOVING = { loudspeaker, fire, embers, neonDancer, danceFloor, seaLife, juicer, steam, spout }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

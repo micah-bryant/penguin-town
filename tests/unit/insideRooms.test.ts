@@ -1950,28 +1950,93 @@ test("in the Hotel, the bellhop takes luggage to the lift and the empty trolley 
   expect(pieces).toEqual({ luggage: new Set([19]), trolley: new Set([16]) })
 })
 
-test("in the Hotel, the trolley goes through nobody who is busy, and pets that are petted stay on top of their beds", async () => {
+test("in the Hotel, the trolley goes through nobody who is busy, nobody walks through it where it waits, and pets that are petted stay on top of their beds", async () => {
   const { plan } = await loadRoom("hotel")
   const visitors = new Visitors(plan, ROOMS.hotel!)
   const bellhop = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("bellhop"))!
-  const at = { x: 0, y: 0, z: 0 }
+  const [at, other] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+  ]
   const wrong = new Set<string>()
   let petted = 0
   const check = () => {
     visitors.locate(bellhop, at)
     const [sin, cos] = [Math.sin(bellhop.heading), Math.cos(bellhop.heading)]
-    for (const { rest, toX, toZ, outing, pet } of visitors.all) {
-      if (!rest || rest === bellhop.rest || outing!.hangout.key === AWAY) continue
-      const [x, z] = [toX - at.x, toZ - at.z]
+    for (const walker of visitors.all) {
+      const { rest, outing, pet } = walker
+      // While it stands there, nobody walks through it either.
+      if (walker === bellhop || (!rest && !bellhop.rest) || isAway(walker)) continue
+      visitors.locate(walker, other)
+      const [x, z] = [other.x - at.x, other.z - at.z]
       const [aside, ahead] = [Math.abs(x * cos - z * sin), x * sin + z * cos]
       if (aside < 0.27 && ahead > 0 && ahead < 0.82) wrong.add(outing!.hangout.key)
-      if (rest.pose === "pet" && pet && ++petted && pet.home!.y - pet.y > 0.05) wrong.add("a pet in the rim")
+      if (rest?.pose === "pet" && pet && ++petted && pet.home!.y - pet.y > 0.05) wrong.add("a pet in the rim")
     }
   }
   check() // the first picture is the only one with less motion
   watch(visitors, 1800, check)
   expect(petted).toBeGreaterThan(1000)
   expect([...wrong]).toEqual([])
+})
+
+test("in the Hotel, the front door opens for whoever goes through and the lift for the bellhop, and both shut again", async () => {
+  const { plan, pieces } = await loadRoom("hotel")
+  const visitors = new Visitors(plan, ROOMS.hotel!)
+  /** How wide the way between the two halves of a door is. */
+  const gapOf = (left: string, right: string) => {
+    const boxes = [left, right].map((name) => new THREE.Box3().setFromObject(pieces[name]!))
+    const across = boxes[0]!.getCenter(new THREE.Vector3()).sub(boxes[1]!.getCenter(new THREE.Vector3()))
+    const axis = left.startsWith("door") ? "x" : "z"
+    return (
+      Math.abs(across[axis]) -
+      (boxes[0]!.max[axis] - boxes[0]!.min[axis] + boxes[1]!.max[axis] - boxes[1]!.min[axis]) / 2
+    )
+  }
+  const doors = [
+    {
+      gap: () => gapOf("doorLeft", "doorRight"),
+      at: { x: 0, y: 0, z: -2.2 * 1.55 },
+      open: [] as number[],
+      shut: [] as number[],
+    },
+    { gap: () => gapOf("liftLeft", "liftRight"), at: plan.lift!, open: [] as number[], shut: [] as number[] },
+  ]
+  let [inward, leafToWalker] = [0, Infinity]
+  const [at, leaf] = [new THREE.Vector3(), new THREE.Line3()]
+  watch(visitors, 300, () => {
+    movePieces("hotel", pieces, visitors.clock, visitors)
+    for (const [name, wide] of [
+      ["doorLeft", 0.6],
+      ["doorRight", -0.6],
+    ] as const) {
+      pieces[name]!.updateMatrixWorld()
+      leaf.set(pieces[name]!.position, pieces[name]!.localToWorld(new THREE.Vector3(wide, 0, 0)))
+      for (const walker of visitors.all.filter(({ rest }) => !rest)) {
+        visitors.locate(walker, at)
+        leafToWalker = Math.min(leafToWalker, leaf.closestPointToPoint(at, true, new THREE.Vector3()).distanceTo(at))
+      }
+    }
+    for (const [i, door] of doors.entries()) {
+      const near = visitors.all
+        .filter((walker) => (i === 0 ? !walker.rest : !isAway(walker)))
+        .map((walker) => {
+          visitors.locate(walker, at)
+          return dist(at, door.at)
+        })
+      if (i === 0) inward = Math.max(inward, new THREE.Box3().setFromObject(pieces["doorLeft"]!).max.z - door.at.z)
+      if (Math.min(...near) < 0.25) door.open.push(door.gap())
+      else if (Math.min(...near) > 1.5) door.shut.push(door.gap())
+    }
+  })
+  for (const { open, shut } of doors) {
+    expect(open.length).toBeGreaterThan(20)
+    expect(Math.min(...open)).toBeGreaterThan(0.6) // wider than a penguin with its flippers out
+    expect(shut.length).toBeGreaterThan(20)
+    expect(Math.max(...shut)).toBeLessThan(0.02)
+  }
+  expect(inward).toBeLessThan(0.15) // it swings out of the room, away from those inside
+  expect(leafToWalker).toBeGreaterThan(0.2) // nobody walks into it, or has it shut on them
 })
 
 test("in the Mall, penguins ride up on the left and down on the right, each on a step of its own", async () => {

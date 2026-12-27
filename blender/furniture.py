@@ -167,11 +167,13 @@ def walls(
     openings=(),
     from_left=False,
     right_gap=None,
+    beyond=0.4,
 ):
     """Back and side walls. `door` is (x, width, height) of an opening in the back wall, with snow behind it.
     Penguins come in there, at the height of `step`. `hall` is the color of what is behind it instead of snow.
     `gap` is an opening in the left wall, from one Y to another and from one height to another, and `openings` are more of them in the
-    back wall. `right_gap` is one in the right wall. Outside the door, penguins come from the right, or `from_left`.
+    back wall. `right_gap` is one in the right wall. Outside the door, penguins come from the right, or `from_left`,
+    and turn so far `beyond` it.
     Without a door, the room's script marks where penguins come in."""
     side = side or color
     back = D / 2 + WALL_THICK / 2
@@ -186,7 +188,7 @@ def walls(
         x, width, height = door
         holes["back"].append((x - width / 2, x + width / 2, 0, height))
         spans = [(-W / 2, x - width / 2 - 0.06), (x + width / 2 + 0.06, W / 2)]
-        m.aisle((x - width if from_left else x + width, D / 2 + 0.5, step), (x, D / 2 + 0.4, step), (x, D / 2 - 0.45, step))
+        m.aisle((x - width if from_left else x + width, D / 2 + beyond + 0.1, step), (x, D / 2 + beyond, step), (x, D / 2 - 0.45, step))
         for s in (-1, 1):
             with m.at(x + s * (width / 2 + 0.03), D / 2 - 0.02):
                 m.box(0.07, 0.06, height, trim)

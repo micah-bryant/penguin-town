@@ -73,8 +73,8 @@ const INDEX_READERS: Record<number, ((data: Buffer, at: number) => number) & { s
   5125: Object.assign((data: Buffer, at: number) => data.readUInt32LE(at), { size: 4 }),
 }
 
-/** A piece of a room that opens for whoever goes there. */
-const OPENS = /^piece_hatch$/
+/** The pieces of rooms that open for whoever goes there. */
+const OPENS = /^piece_(hatch|door|lift)/
 
 /**
  * A model's triangles, each as its three corners, from every node or only the one named. Only for nodes that are drawn

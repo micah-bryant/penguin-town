@@ -14,6 +14,7 @@ import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
 import { boilerParts } from "./boilerRoom"
 import { launchPad, moveBeacon } from "./beacon"
+import { moveHotel } from "./hotel"
 import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
@@ -1123,6 +1124,7 @@ export function addRoomParts(
 
 const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: Inside) => void>> = {
   beacon: (pieces, time, { all }) => moveBeacon(pieces, time, all),
+  hotel: (pieces, _, { all }) => moveHotel(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
 }
 

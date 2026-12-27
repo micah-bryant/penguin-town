@@ -173,7 +173,7 @@ def cypress(m, w, h, colors, seed=0):
 
     rings = [[at(t, math.tau * i / 12) * 0.92 for i in range(12)] for t in (0.01, 0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 0.94)]
     m.loft([*rings, [(0, 0, h * 0.97)]], mixed(colors[0], "#0c2412", 0.3), smooth=True)
-    count, flakes = round(1.5 * w * h / leaf**2), []
+    count, flakes = round(2.2 * w * h / leaf**2), []
     for k in range(count):
         t, a = 0.97 * (1 - math.sqrt(1 - (k + 0.5) / count)), k * turn + seed
         out, foot, long = Vector((math.cos(a), math.sin(a), 0)), at(t, a), leaf * luck.uniform(0.8, 1.25) * (1.15 - 0.4 * t)
@@ -182,7 +182,7 @@ def cypress(m, w, h, colors, seed=0):
             along = (Vector((0, 0, 1)) + out * luck.uniform(0.25, 0.6) + Vector((-out.y, out.x, 0)) * side).normalized()
             normal = (out - along * out.dot(along)).normalized()
             tone = 0.35 + 0.3 * t + lump + luck.uniform(-0.12, 0.12) - 0.15 * abs(side)
-            flakes += blade(foot - out * long * 0.35, along, normal, long, colors, tone, 0.24)
+            flakes += blade(foot - out * long * 0.35, along, normal, long, colors, tone, 0.36)
     m.flakes(flakes)
 
 
