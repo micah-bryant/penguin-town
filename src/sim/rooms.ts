@@ -83,6 +83,8 @@ const ACTIVITIES = {
   watch: { seconds: 35, pose: "sit", between: "clap" },
   lookout: { seconds: 25, pose: "stand" },
   sleep: { seconds: 45, pose: "doze", bubble: "💤" },
+  /** In a bed. */
+  nap: { seconds: 45, pose: "nap", bubble: "💤", hops: true },
   hammock: { seconds: 32, pose: "nap", bubble: "💤", hops: true },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
   /** A ball for a pet on the play floor, which brings it back: see ball.ts. */
@@ -142,6 +144,10 @@ const ACTIVITIES = {
     forTwo: "beside",
     other: "stoke",
   },
+  /** At a stove, tossing a pancake now and then. */
+  fry: { seconds: 22, pose: "fry" },
+  /** Looking into a fridge, which opens for that: see src/render/igloo.ts. */
+  fridge: { seconds: LID.lasts, pose: "stoop" },
   mop: { seconds: MOPPING.lasts, pose: "mop" },
   /** Looking for an old paper in a drawer, to take it to where that is read. */
   rummage: { seconds: RUMMAGE.lasts, pose: "decorate", gear: "newspaper" },
@@ -263,6 +269,8 @@ export interface RoomEntry {
   hasMatches?: true
   /** Whoever has been at the counter leaves with a pet, and the others are looked after: see petShop.ts. */
   sellsPets?: true
+  /** Its walls go up so high that the view has to be farther off, and less from above, to show all of them. */
+  isHigh?: true
   /** In the open air there is something to see all around, so the room's model is larger than the room itself: how far that goes to the
    * side and to the front, in tiles, for the view to fit it. And the color of the sky, high up. */
   outdoors?: { side: number; front: number; sky: number }
@@ -434,14 +442,17 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     visits: [["watch"], ["chat", "watch"], ["lights", "watch"]],
   },
   igloo: {
-    headcount: [7, 11],
+    headcount: [6, 9],
+    pace: "stroll",
+    isHigh: true,
+    // Long ones, so that its door isn't always open.
     visits: [
-      ["dance", "television"],
-      ["eat", "dance"],
-      ["game", "dance"],
-      ["television", "sleep"],
-      ["dance", "game", "eat"],
-      ["pet", "dance"],
+      ["television", "dance", "fridge", "eat", "drum"],
+      ["dance", "game", "television", "nap"],
+      ["fry", "eat", "dance", "television"],
+      ["game", "dance", "television", "read"],
+      ["play", "dance", "game", "television"],
+      ["dance", "pet", "read", "television"],
     ],
   },
   school: {

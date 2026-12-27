@@ -30,6 +30,15 @@ interface Stage {
   crowd: CrowdLayer
 }
 
+/** How a room is looked at: from how far off, how high the point is that is looked at, both as shares of half its width, and which
+ * way that is. */
+const LOOKS = {
+  room: { far: 2.55, up: 0.14, high: 0.62, back: 0.79 },
+  // In the open air it can be nearer, as nothing is lost at the edges but sky. There one looks a little less from above, as in the original.
+  outdoors: { far: 2.24, up: 0.07, high: 0.57, back: 0.82 },
+  high: { far: 2.78, up: 0.36, high: 0.57, back: 0.82 },
+} as const
+
 /**
  * Far enough back to see the whole room. The first distance suits wide screens, the second fits the room's width on
  * narrow ones. Both were chosen by eye.
@@ -38,25 +47,18 @@ function lookAtRoom(
   { camera, controls }: View,
   room: THREE.Mesh,
   { clientWidth, clientHeight }: HTMLElement,
-  outdoors: RoomEntry["outdoors"],
+  { outdoors, isHigh }: RoomEntry,
 ) {
   room.geometry.computeBoundingBox()
   const { max } = room.geometry.boundingBox!
   const { side: halfWidth, front } = outdoors ?? { side: max.x, front: max.z }
   const halfHeight = Math.tan(THREE.MathUtils.degToRad(START_VIEW.fov / 2))
-  // In the open air it can be nearer, as nothing is lost at the edges but sky.
-  const distance = Math.max(
-    halfWidth * (outdoors ? 2.24 : 2.55),
-    (halfWidth * clientHeight) / (halfHeight * clientWidth) + front * 0.6,
-  )
-  // There one looks a little less from above, as in the original.
-  controls.target.set(0, halfWidth * (outdoors ? 0.07 : 0.14), 0)
+  const { far, up, high, back } = LOOKS[outdoors ? "outdoors" : isHigh ? "high" : "room"]
+  const distance = Math.max(halfWidth * far, (halfWidth * clientHeight) / (halfHeight * clientWidth) + front * 0.6)
+  controls.target.set(0, halfWidth * up, 0)
   // From much farther away one would see where the scenery around it ends.
   controls.maxDistance = outdoors ? Math.min(distance * 1.6, FARTHEST) : FARTHEST
-  camera.position
-    .set(0, outdoors ? 0.57 : 0.62, outdoors ? 0.82 : 0.79)
-    .multiplyScalar(distance)
-    .add(controls.target)
+  camera.position.set(0, high, back).multiplyScalar(distance).add(controls.target)
   controls.update()
 }
 
@@ -182,7 +184,7 @@ export function createVisits(
 
   // A phone that is turned needs another distance.
   matchMedia("(orientation: portrait)").addEventListener("change", () => {
-    if (stage && room) lookAtRoom(stage.view, room, dialog.canvas, ROOMS[kept!.name]!.outdoors)
+    if (stage && room) lookAtRoom(stage.view, room, dialog.canvas, ROOMS[kept!.name]!)
   })
 
   /** Goes to a room. The one on show stays until the next has arrived. */
@@ -221,7 +223,7 @@ export function createVisits(
       view.setDark(entry.isDark === true)
       const visitors = new Visitors(plan, entry)
       view.setSky(entry.outdoors?.sky)
-      lookAtRoom(view, room, dialog.canvas, entry.outdoors)
+      lookAtRoom(view, room, dialog.canvas, entry)
       dialog.showStatus("")
       view.start((seconds) => {
         const step = Math.min(seconds, LONGEST_STEP)

@@ -17,6 +17,7 @@ import { launchPad, moveBeacon } from "./beacon"
 import { crackLight, moveDojo } from "./dojo"
 import { moveAttic } from "./attic"
 import { moveHotel } from "./hotel"
+import { moveIgloo } from "./igloo"
 import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
 import { moveSchool } from "./school"
@@ -1095,6 +1096,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   dojo: (pieces, _, { all }) => moveDojo(pieces, all),
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
   rooftop: (pieces, time, { all }) => moveRooftop(pieces, time, all),
+  igloo: (pieces, time, { all }) => moveIgloo(pieces, time, all),
   mineShack: (pieces, _, { all }) => moveMineShack(pieces, all),
   school: (pieces, time, { all }) => moveSchool(pieces, time, all),
   spa: (pieces, _, { all }) => moveSpa(pieces, all),

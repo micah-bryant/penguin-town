@@ -7,7 +7,7 @@ import { addRoomParts, AT_TELEPHONES, movePieces } from "../../src/render/roomPa
 import { PropLayer, SLICES } from "../../src/render/props"
 import { ahead as inFrontOf, currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
-import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
+import { addCups, addDrumsticks, addHeld, Bits, OPPONENT } from "../../src/render/held"
 import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
 import {
   BLEND,
@@ -1367,14 +1367,17 @@ test("a paper plane glides from the thrower's flipper over the class into the wa
   expect(Math.max(...ends.map((end) => end.distanceTo(basket)))).toBeLessThan(0.15)
 })
 
-test("in the School, there is room on the tables for the pizza of everybody who eats there", async () => {
-  const { plan } = await loadRoom("school")
-  const pizzas = plan.spots
-    .filter(({ activity }) => activity === "eat")
-    .map(({ x, y, z, heading, scale }) => inFrontOf({ x, y, z }, heading, 0.3 * scale))
-  const apart = pizzas.flatMap((one, i) => pizzas.slice(i + 1).map((other) => dist(one, other)))
-  expect(Math.min(...apart)).toBeGreaterThan(0.3) // as far across as one is
-})
+test.each(["school", "igloo"] as const)(
+  "in the %s, everybody who eats has room on the table for a pizza",
+  async (room) => {
+    const { plan } = await loadRoom(room)
+    const pizzas = plan.spots
+      .filter(({ activity }) => activity === "eat")
+      .map(({ x, y, z, heading, scale }) => inFrontOf({ x, y, z }, heading, 0.3 * scale))
+    const apart = pizzas.flatMap((one, i) => pizzas.slice(i + 1).map((other) => dist(one, other)))
+    expect(Math.min(...apart)).toBeGreaterThan(0.3) // as far across as one is
+  },
+)
 
 test("in the School, all come and go by the open door on the left, and up and down its steps with their feet on them", async () => {
   const { plan, pieces } = await loadRoom("school")
@@ -2230,7 +2233,34 @@ test("in the Igloo, all on the sofa laugh at the same moment, and all on the rug
       else dancing += STEP
     }
   })
-  expect(Math.min(laughing, dancing)).toBeGreaterThan(150)
+  expect(Math.min(laughing, dancing)).toBeGreaterThan(50)
+})
+
+test("in the Igloo, there is always somebody again who cooks, naps, reads or does whatever else there is to do", async () => {
+  const { plan } = await loadRoom("igloo")
+  const visitors = new Visitors(plan, ROOMS.igloo!)
+  const done = new Set<string>()
+  watch(visitors, 1800, () => {
+    for (const { rest, outing } of visitors.all) if (rest) done.add(outing!.hangout.key.split(" ")[0]!)
+  })
+  for (const { activity } of plan.spots) expect(done).toContain(activity)
+})
+
+test("in the Igloo, the sticks of whoever drums reach the drums", async () => {
+  const { plan } = await loadRoom("igloo")
+  const drummer = plan.spots.find(({ activity }) => activity === "drum")!
+  const isSolid = solidsOf("rooms/igloo")
+  const reaches = Array.from({ length: 40 }, (_, i) => i / 10).filter((time) => {
+    const bits = new Bits(4)
+    addDrumsticks(bits, drummer, time)
+    const sticks = bits.meshes.find(({ count }) => count > 0)!
+    return [0, 1].some((i) => {
+      const matrix = new THREE.Matrix4()
+      sticks.getMatrixAt(i, matrix)
+      return [1, 1.15, 1.3].some((along) => isSolid(new THREE.Vector3(0, along, 0).applyMatrix4(matrix).toArray()))
+    })
+  })
+  expect(reaches.length).toBeGreaterThan(10)
 })
 
 test("in the Igloo, nobody walks through the table", async () => {
@@ -2247,6 +2277,47 @@ test("in the Igloo, nobody walks through the table", async () => {
     }
   })
   expect([...wrong]).toEqual([])
+})
+
+test("in the Igloo, the door opens for whoever comes or goes, and the fridge for whoever looks in", async () => {
+  const { plan, pieces } = await loadRoom("igloo")
+  const visitors = new Visitors(plan, { ...ROOMS.igloo!, visits: [["fridge", "dance"]] })
+  const at = { x: 0, y: 0, z: 0 }
+  const wrong = new Set<string>()
+  const hinge = pieces.door!.position.clone().setY(0)
+  const { max, min } = new THREE.Box3().setFromObject(pieces.door!)
+  const edge = new THREE.Vector3(max.x, 0, min.z).sub(hinge) // farthest from the hinge while it is shut
+  const doorway = hinge.clone().addScaledVector(edge, 0.5)
+  movePieces("igloo", pieces, visitors.clock, visitors)
+  let [passes, looks, closest, last, most] = [0, 0, Infinity, pieces.fridge!.rotation.y, 0]
+  watch(visitors, 600, () => {
+    movePieces("igloo", pieces, visitors.clock, visitors)
+    const leaf = new THREE.Line3(hinge, edge.clone().applyEuler(pieces.door!.rotation).add(hinge))
+    most = Math.max(most, Math.abs(pieces.fridge!.rotation.y - last))
+    last = pieces.fridge!.rotation.y
+    const [door, fridge] = [pieces.door!.rotation.y, pieces.fridge!.rotation.y]
+    const looking = visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith("fridge"))?.rest
+    if (looking && looking.time > LID.open && looking.time < LID.closes) {
+      looks++
+      if (fridge > -1.5) wrong.add("into a closed fridge")
+    } else if (!looking && fridge !== 0) wrong.add("a fridge open for nobody")
+    let nearest = Infinity
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      nearest = Math.min(nearest, dist(at, doorway))
+      closest = Math.min(closest, fromDoor(at, leaf))
+    }
+    if (nearest < 0.3) {
+      passes++
+      if (door < 1) wrong.add("through a closed door")
+    }
+    if (nearest > 2 && door !== 0) wrong.add("a door open for nobody")
+  })
+  expect([...wrong]).toEqual([])
+  expect(Math.min(passes, looks)).toBeGreaterThan(50)
+  expect(closest).toBeGreaterThan(0.17) // nobody is hit by the door
+  expect(most).toBeLessThan(0.5) // the fridge never jumps
 })
 
 test("in the Igloo, the pet is petted in its basket, from the first picture on", async () => {

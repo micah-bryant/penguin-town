@@ -407,6 +407,12 @@ export function baking(time: number) {
   }
 }
 
+/** A pancake in a pan: how far through the air it is, from 0 to 1, and how hard the pan is jerked for that. */
+export function frying(time: number) {
+  const t = time % 5.5
+  return { up: between(t, 3.6, 4.5) % 1, swings: during(t, 3.2, 4.1) }
+}
+
 /** How far around toward the machine a barista has turned, with the cup before it, how far out that is held, 0 to 1, and
  * whether coffee runs into it. */
 export function brewing(time: number) {
@@ -1104,6 +1110,18 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.nod = -up * 0.25 + presses * 0.15 + spreads * 0.15 + reach * 0.1
     stance.cock = during(time, waits, fetches) * Math.sin(time * 1.3) * 0.12
     stance.look = between(time, ends, ends + 1) * Math.sin((time - ends) * 0.8) * 0.5
+  },
+  /** Stirring in a pan, and tossing a pancake out of it now and then. */
+  fry(time, stance) {
+    const { up, swings } = frying(time)
+    stance.bow = 0.16 - swings * 0.1
+    stance.leftForward = 1.85 + swings * 0.1 + Math.sin(time * 5) * 0.06 * (1 - swings) // over the edge of the stove
+    stance.leftOut = -0.45
+    stance.rightForward = 1.82 + swings * 0.2 // at the handle
+    stance.rightOut = -0.1
+    stance.stretch = swings * 0.03
+    stance.nod = 0.12 - Math.sin(Math.PI * up) * 0.4 // its eyes follow what flies
+    stance.cock = Math.sin(time * 1.1) * 0.08
   },
   /** A barista: taking a cup, letting coffee run into it at the machine behind, and putting it on the counter. */
   brew(time, stance) {

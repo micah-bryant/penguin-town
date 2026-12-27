@@ -110,6 +110,19 @@ test("on the Rooftop, those who watch the cannon wave only while the pet is in t
 /** How wide the way between the halves of the lift's door is. */
 const gapOf = (pieces: Pieces) => pieces["liftRight"]!.position.distanceTo(pieces["liftLeft"]!.position)
 
+test("on the Rooftop, the lift's door slides without a jump as guests come and go", async () => {
+  const { visitors, pieces } = await open()
+  const gaps: number[] = []
+  while (visitors.clock < 200) {
+    visitors.advance(1 / 30)
+    movePieces("rooftop", pieces, visitors.clock, visitors)
+    gaps.push(gapOf(pieces))
+  }
+  const steps = gaps.slice(1).map((gap, i) => Math.abs(gap - gaps[i]!))
+  expect(Math.max(...steps)).toBeGreaterThan(0) // it moves
+  expect(Math.max(...steps)).toBeLessThan(0.2)
+})
+
 test("on the Rooftop, the lift opens for whoever comes, the air bed drifts, and the records turn", async () => {
   const { visitors, pieces, moving } = await open()
   const [gaps, beds]: [number[], THREE.Vector3[]] = [[], []]

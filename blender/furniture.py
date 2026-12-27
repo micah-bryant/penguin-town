@@ -498,14 +498,25 @@ def lamp_ball(m, h, post=GOLD, r=0.1):
         m.lamp(strength=1, reach=0.95)
 
 
-def string_lights(m, points, colors):
+def _sagging(points):
+    """The wire between each two of these points."""
+    for (x1, y1, z1), (x2, y2, z2) in itertools.pairwise(points):
+        yield [(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t - 0.16 * 4 * t * (1 - t)) for t in (i / 6 for i in range(7))]
+
+
+def bulbs_between(points, colors):
+    """Where the bulbs of `string_lights` are, each with its color."""
+    wires = enumerate(_sagging(points))
+    return [(*p, colors[(i + k * 6) % len(colors)]) for k, wire in wires for i, p in enumerate(wire[1:])]
+
+
+def string_lights(m, points, colors, size=1.0):
     """Bulbs on a wire through the given points, sagging between them."""
-    for k, ((x1, y1, z1), (x2, y2, z2)) in enumerate(itertools.pairwise(points)):
-        wire = [(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t - 0.16 * 4 * t * (1 - t)) for t in (i / 6 for i in range(7))]
-        m.tube(wire, 0.008, "#2c2c34", sides=4)
-        for i, (x, y, z) in enumerate(wire[1:]):
-            with m.at(x, y, z - 0.055):
-                m.ball(0.042, colors[(i + k * 6) % len(colors)], scale=(1, 1, 1.25), sides=8, material="glow")
+    for wire in _sagging(points):
+        m.tube(wire, 0.008 * size, "#2c2c34", sides=4)
+    for x, y, z, color in bulbs_between(points, colors):
+        with m.at(x, y, z - 0.055 * size):
+            m.ball(0.042 * size, color, scale=(1, 1, 1.25), sides=8, material="glow")
 
 
 def crate(m, size, color=WOOD_LIGHT):

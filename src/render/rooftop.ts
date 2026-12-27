@@ -8,8 +8,9 @@ import { ENLARGED, openFor } from "./roomParts"
 
 // What moves on the Rooftop, placed as in blender/rooms/rooftop.py.
 
-/** Before the lift, how it is turned, and from how near its door is open and starts to open, in tiles. */
-const LIFT = { x: -2.96, y: 0, z: -0.24, turn: 72, near: 0.4, far: 0.8 }
+/** Before the lift, how it is turned, and from how near its door is open and starts to open, in tiles. Guests come and go 0.68 off, inside
+ * the lift, where it has to be shut. */
+const LIFT = { x: -2.96, y: 0, z: -0.24, turn: 72, near: 0.3, far: 0.66 }
 
 /** The lift opens, the air bed drifts on the pool, and the cannon sinks a little as it fires. */
 export function moveRooftop(pieces: Pieces, time: number, all: Cast["all"]) {

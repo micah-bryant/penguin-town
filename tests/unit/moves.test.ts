@@ -164,7 +164,9 @@ async function gapTo(pose: Pose, time: number, draw: (bits: Bits) => void) {
   return Math.min(...gaps)
 }
 
-test("a cup, a burger and a brush are in the flipper, not beside it", async () => {
+test("a cup, a burger, a spatula and a brush are in the flipper, not beside it", async () => {
+  for (const time of [0.3, 2, 3.7])
+    expect(await gapTo("fry", time, (bits) => addHeld(bits, "fry", time, HERE))).toBeLessThan(0.08)
   for (const time of [1.2, 1.6])
     expect(await gapTo("brew", time, (bits) => addCups(bits, HERE, time, 1))).toBeLessThan(0.1)
   for (const time of [0.6, 2])
@@ -242,4 +244,16 @@ test("whoever starts to run takes longer steps, and its feet never jump", () => 
   }
   expect(most).toBeLessThan(2.5) // times as fast as it goes
   expect(longest.run).toBeGreaterThan(longest.walk * 1.15)
+})
+
+/** How many things are drawn with whoever fries. */
+const piecesAt = (time: number) => {
+  const bits = new Bits(9)
+  addHeld(bits, "fry", time, HERE)
+  return bits.meshes.reduce((sum, { count }) => sum + count, 0)
+}
+
+test("a pancake is only poured once the cook has turned to the pan", () => {
+  expect([0, 0.3].map(piecesAt)).toEqual([1, 1]) // the spatula
+  expect([1.5, 6].map(piecesAt)).toEqual([3, 3])
 })

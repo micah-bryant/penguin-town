@@ -12,6 +12,7 @@ export type Pose =
   | "clap"
   | "applaud"
   | "cook"
+  | "fry"
   | "duel"
   | "brew"
   | "blend"

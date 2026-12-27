@@ -22,6 +22,7 @@ import {
   fitting,
   FLIES,
   flying,
+  frying,
   HIT,
   leafing,
   maracasAt,
@@ -250,6 +251,8 @@ const BURSTS = {
 /** How far apart the two in a duel stand. */
 export const OPPONENT = 0.87
 
+/** Where the pan on a stove is, seen from whoever fries something in it. */
+const PAN = { up: 0.345, ahead: 0.29 }
 const [GOO, SMOKE] = [0x5fe06a, 0xbfeec4]
 const [STRAW, BAND] = [0xdcc07c, 0x8f3a2e]
 const [BRASS, TENNIS] = [0xd9a514, 0xd2ee3c]
@@ -347,6 +350,18 @@ const HELD: Partial<
     }
   },
   // A flask with something green in it, which bubbles more and more and ends in a cloud.
+  // A spatula, and the pancake in the pan before it, which turns over in the air: the stove in blender/home.py.
+  fry(bits, time) {
+    const { up, swings } = frying(time)
+    const high = PAN.up + 1.5 * up * (1 - up)
+    const poured = between(time, 0.5, 1.2) // not before the cook has turned to the pan
+    if (poured) {
+      bits.add("stick", 0xf2c878, 0, high, PAN.ahead, 0.15 * poured, 0.016, 0.15 * poured, up * Math.PI * 3)
+      bits.add("stick", 0xd9984a, 0, high + 0.001, PAN.ahead, 0.135 * poured, 0.017, 0.135 * poured, up * Math.PI * 3)
+    }
+    const stir = Math.sin(time * 5) * 0.012 * (1 - swings)
+    bits.add("stick", WOOD, 0.09, PAN.up + 0.052 + swings * 0.02, PAN.ahead + stir, 0.02, 0.2, 0.02, -0.3, 0, -1.15)
+  },
   mix(bits, time) {
     const { shake, puff } = mixing(time)
     if (puff === undefined) {

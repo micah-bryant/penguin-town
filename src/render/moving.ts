@@ -776,8 +776,91 @@ function drip(bits: Bits, time: number, size: number) {
   if (ring < 1) bits.add("splash", 0xc4dcf0, 0, 0.012 - size, 0, 0.3 * ring ** 0.5 * (1 - ring ** 4))
 }
 
+/** Blobs that rise in the warm oil of a lava lamp, as high as its size, and sink again, each in its own time. */
+function lavaLamp(bits: Bits, time: number, size: number) {
+  for (let i = 0; i < 5; i++) {
+    const up = 0.5 - 0.5 * Math.cos(time * (0.16 + 0.03 * i) + i * 2.1)
+    const wide = size * (0.2 - 0.09 * up) * (1 - 0.12 * i)
+    const side = Math.sin(time * 0.3 + i * 2.6) * size * 0.05 * (1 - up)
+    // Stretched on their way, and round where they turn.
+    const long = 1.05 + 0.5 * Math.sin(Math.PI * up)
+    bits.add("ball", i % 2 ? 0xffb0e8 : 0xff7ad0, side, (0.06 + up * 0.86) * size, size * 0.09, wide, wide * long)
+  }
+}
+
+/** How long what is on television takes, and when its hero slips, in seconds: when those who watch laugh (`laugh` in poses.ts). Then
+ * a sheet of color wipes over the screen, and at `cuts`, behind that, it begins again. */
+const SHOW = { lasts: 12, slips: 7.4, lies: 8.2, rises: 10.8, stands: 11.2, cuts: 11.5, wipes: 0.35 }
+
+/** A cartoon on a screen as high as its size, in which a penguin strolls over the ice, slips and sees stars. */
+function cartoon(bits: Bits, time: number, size: number) {
+  const t = ((time + SHOW.lasts - SHOW.cuts) % SHOW.lasts) - SHOW.lasts + SHOW.cuts
+  let layer = 0
+  const next = () => ++layer * 0.0015
+  const flat = (color: number, x: number, y: number, w: number, h: number, tip = 0) =>
+    bits.add("light", color, x * size, y * size, next(), w * size, h * size, 0.001, 0, 0, tip)
+  const round = (color: number, x: number, y: number, w: number, h = w) =>
+    bits.add("glow", color, x * size, y * size, next(), w * size, 0.001, h * size, Math.PI / 2)
+  round(0xfff0a8, 0.66, 0.27, 0.2)
+  for (const [i, y] of [0.33, 0.22].entries()) round(0xe8f6ff, Math.sin(time * 0.1 + i * 2.4) * 0.6 - 0.1, y, 0.34, 0.1)
+  round(0xb9d8f4, -0.5, -0.24, 0.8, 0.5)
+  round(0xcfe5f8, 0.4, -0.26, 0.95, 0.4)
+  flat(0xf6fbff, 0, -0.37, 1.94, 0.26)
+  round(0x8fd4f2, 0.2, -0.36, 0.72, 0.11)
+  const share = (from: number, to: number) => THREE.MathUtils.smoothstep(t, from, to)
+  const fallen = share(SHOW.slips, SHOW.lies) - share(SHOW.rises, SHOW.stands)
+  const x = -0.72 + 0.8 * Math.min(1, t / SHOW.slips) + 0.42 * share(SHOW.slips, 9.4)
+  const y = -0.32 + Math.abs(Math.sin(t * 5)) * 0.03 * (1 - fallen) + Math.sin(Math.PI * fallen) * 0.2
+  const turn = fallen * 1.5 + Math.sin(t * 5) * 0.08 * (1 - fallen)
+  /** Part of the hero, seen from its feet. */
+  const part = (color: number, right: number, up: number, w: number, h: number) => {
+    const lying = Math.abs(Math.sin(turn))
+    const [wide, high] = [w + (h - w) * lying, h + (w - h) * lying]
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+    round(color, x + right * cos - up * sin, y + right * sin + up * cos, wide, high)
+  }
+  for (const side of [-1, 1]) part(0xf09a22, side * 0.07, 0.01, 0.12, 0.05)
+  part(0x3a62c8, 0, 0.21, 0.3, 0.42)
+  part(0xffffff, 0.03, 0.15, 0.2, 0.26)
+  for (const side of [-0.02, 0.08]) {
+    part(0xffffff, side, 0.32, 0.075, 0.1)
+    part(0x15161c, side + 0.012, 0.315, 0.03, 0.05)
+  }
+  part(0xf09a22, 0.06, 0.255, 0.13, 0.055)
+  part(0xe0413a, 0, 0.42, 0.13, 0.08)
+  if (fallen > 0.9)
+    for (let k = 0; k < 4; k++) {
+      const a = time * 4 + (k * Math.PI) / 2
+      flat(0xffd93a, x - 0.36 + Math.cos(a) * 0.14, y + 0.2 + Math.sin(a) * 0.05, 0.045, 0.045, a)
+    }
+  const [from, to] = [0, SHOW.wipes].map((late) =>
+    THREE.MathUtils.clamp(((time % SHOW.lasts) - SHOW.cuts - late) / SHOW.wipes + 1, 0, 1),
+  ) as [number, number]
+  if (from > to) flat(0x7d45b5, (from + to - 1) * 0.965, 0, (from - to) * 1.93, 1)
+}
+
+/** How far a ball of mirrors turns in a second, for the light it throws too. */
+export const MIRROR_BALL = 0.3
+/** The spots of its light: how steeply each falls, and which way at first. */
+const GLINTS = Array.from({ length: 11 }, (_, k) => ({ falls: 1 + ((k * 0.618) % 1) * 0.4, starts: k * 2.4 }))
+
+/** Faint spots of light on the floor, which wander round below a ball of mirrors. */
+function mirrorLight(bits: Bits, time: number, size: number) {
+  for (const [k, { falls, starts }] of GLINTS.entries()) {
+    const far = bits.origin.y / Math.tan(falls)
+    const turn = starts + time * MIRROR_BALL
+    const [side, ahead] = [Math.sin(turn) * far, Math.cos(turn) * far]
+    const long = 0.2 * size
+    const color = [0x3a3040, 0x283a40, 0x3c3626][k % 3]!
+    bits.add("flare", color, side, 0.035 - bits.origin.y, ahead, long, long / Math.sin(falls), 1, -Math.PI / 2, turn)
+  }
+}
+
 const MOVING = {
   loudspeaker,
+  lavaLamp,
+  cartoon,
+  mirrorLight,
   record,
   fire,
   embers,

@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, what a café has in `cafe.py`, other clothes in `clothes.py`, things for sports in `sport.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, what a café has in `cafe.py`, what one has at home in `home.py`, other clothes in `clothes.py`, things for sports in `sport.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 
@@ -71,6 +71,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `tell`, `listen`         | Somebody tells a story once two sit down to listen (`story.ts`)                                 |
 | `tryOn`                  | A guest changes behind the curtain of a changing room (`fittingRooms.ts`)                       |
 | `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)                               |
+| `fry`                    | A guest tosses a pancake in the pan of a stove (`stove` in `blender/home.py`)                   |
+| `fridge`                 | A guest looks into a fridge, a piece of the model, which opens for that (`src/render/igloo.ts`) |
 | `fly`                    | A guest flies around the tower with a jet pack (`beacon.ts`)                                    |
 | `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)                          |
 | `pianist`                | Plays the piano to the play, but not while the snowman stands still (`play.ts`)                 |
@@ -89,29 +91,32 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
-| Name                                                           | What it is                                                                             |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `loudspeaker`                                                  | The cone of a loudspeaker, facing up, so far from its middle to its edge               |
-| `record`                                                       | A record that turns, so far from its middle to its edge                                |
-| `fire`                                                         | Flames so high                                                                         |
-| `neonDancer`                                                   | The Night Club's neon penguin                                                          |
-| `danceFloor`                                                   | The dance floor with its dancers, seen through the Dance Lounge's window               |
-| `embers`                                                       | Coals that glow up and fade, with sparks; as wide as twice its size                    |
-| `seaLife`                                                      | A crab, a fish and bubbles that pass behind three windows                              |
-| `juicer`                                                       | Slices, ice and bubbles that go round in a tank of juice                               |
-| `steam`                                                        | Puffs of steam that rise so high                                                       |
-| `suds`                                                         | Bubbles that rise from foam and are gone before they get so high                       |
-| `incense`                                                      | A glow over a bowl that changes its color, with thin smoke                             |
-| `barsTeal`, `barsYellow`                                       | Bars on a screen that rise and sink, so wide in all                                    |
-| `waveTeal`, `swellTeal`, `waveYellow`, `waveRed`, `blipYellow` | A line that runs across a screen, so wide                                              |
-| `levelRed`, `paddles`                                          | A strip that fills more and less, and an old game with two paddles, so wide            |
-| `gearsGame`, `iceGame`, `rocketGame`                           | A game that plays by itself on the screen of an arcade machine, so wide                |
-| `waterfall`                                                    | Water that runs down a wall so far                                                     |
-| `snowfall`                                                     | Snowflakes that drift down from so high                                                |
-| `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into |
-| `lampGlow`                                                     | The glow around a lantern, which breathes a little                                     |
-| `lampFlame`                                                    | The flame of a lantern with clear glass, which breathes with its glow                  |
-| `drip`                                                         | A drop that falls so far now and then, and the ring it makes                           |
+| Name                                                           | What it is                                                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `loudspeaker`                                                  | The cone of a loudspeaker, facing up, so far from its middle to its edge                |
+| `record`                                                       | A record that turns, so far from its middle to its edge                                 |
+| `fire`                                                         | Flames so high                                                                          |
+| `neonDancer`                                                   | The Night Club's neon penguin                                                           |
+| `danceFloor`                                                   | The dance floor with its dancers, seen through the Dance Lounge's window                |
+| `embers`                                                       | Coals that glow up and fade, with sparks; as wide as twice its size                     |
+| `seaLife`                                                      | A crab, a fish and bubbles that pass behind three windows                               |
+| `juicer`                                                       | Slices, ice and bubbles that go round in a tank of juice                                |
+| `steam`                                                        | Puffs of steam that rise so high                                                        |
+| `suds`                                                         | Bubbles that rise from foam and are gone before they get so high                        |
+| `incense`                                                      | A glow over a bowl that changes its color, with thin smoke                              |
+| `barsTeal`, `barsYellow`                                       | Bars on a screen that rise and sink, so wide in all                                     |
+| `waveTeal`, `swellTeal`, `waveYellow`, `waveRed`, `blipYellow` | A line that runs across a screen, so wide                                               |
+| `levelRed`, `paddles`                                          | A strip that fills more and less, and an old game with two paddles, so wide             |
+| `gearsGame`, `iceGame`, `rocketGame`                           | A game that plays by itself on the screen of an arcade machine, so wide                 |
+| `waterfall`                                                    | Water that runs down a wall so far                                                      |
+| `snowfall`                                                     | Snowflakes that drift down from so high                                                 |
+| `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into  |
+| `lampGlow`                                                     | The glow around a lantern, which breathes a little                                      |
+| `lampFlame`                                                    | The flame of a lantern with clear glass, which breathes with its glow                   |
+| `drip`                                                         | A drop that falls so far now and then, and the ring it makes                            |
+| `lavaLamp`                                                     | Blobs that rise and sink in a lava lamp, so high                                        |
+| `cartoon`                                                      | A penguin that slips on a television, so high; those who watch `television` laugh then  |
+| `mirrorLight`                                                  | Faint spots on the floor from a ball of mirrors, at its middle; made larger by its size |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 
@@ -128,6 +133,7 @@ These options of a room in `src/sim/rooms.ts` bring its people together:
 | `hasFourInARow` | Those at a `game` drop discs into a board (`fourInARow.ts`)                                                             |
 | `hasMatches`    | Two `throw` against each other, and whoever plays at an `arcade` has a friend who cheers (`lounge.ts`)                  |
 | `hasEscalators` | Where the aisle goes up or down, penguins ride an escalator. Make the aisle a ring, as each escalator goes one way only |
+| `isHigh`        | The walls are high, so the view is farther off and less from above                                                      |
 | `sellsPets`     | Whoever buys a pet leaves with it, and another one moves in (`petShop.ts`)                                              |
 
 Anything for two, such as a chat, a board game or a duel, needs two marks that face each other or are side by side. How long it lasts, and how long the first one waits, is in `MEETINGS` in `src/sim/company.ts`.

@@ -534,7 +534,7 @@ def tape(m, x, y, turn):
         )
 
 
-def drums(m):
+def drums(m, head="#3a2168", letters="#ffffff", brass="#d9cc84"):
     """The bass drum in front, two on top of it, one at each side, and two cymbals on stands."""
 
     def drum(r, h, shell="#c0222c"):
@@ -561,11 +561,11 @@ def drums(m):
             with m.at(z=z):
                 m.lathe([(0.19, 0), (0.19, 0.025), (0.17, 0.028)], "#d9dbe0", sides=28, open_ends=(True, True))
         with m.at(z=0.2):
-            m.cyl(0.17, 0.008, "#3a2168", sides=28)
+            m.cyl(0.17, 0.008, head, sides=28)
     with m.at(0, -0.19, 0.185, lean=6):
-        m.text("BOOM!", 0.075, "#ffffff", depth=0.005, bold=0.02, width=0.27)
+        m.text("BOOM!", 0.075, letters, depth=0.005, bold=0.02, width=0.27)
         with m.at(0, 0, -0.065):
-            m.box(0.24, 0.005, 0.01, "#ffffff")
+            m.box(0.24, 0.005, 0.01, letters)
     for x in (-0.15, 0.15):
         m.tube([(x, -0.15, 0.1), (x * 1.35, -0.22, 0.005)], 0.009, "#3a3a42", sides=5)
     for x in (-0.13, 0.13):
@@ -581,7 +581,7 @@ def drums(m):
         with m.at(x, 0.1, turn=40 * x):
             stand(0.52, 0.11)
             with m.at(z=0.52, lean=x * 22):
-                m.lathe([(0.15, 0), (0.05, 0.016), (0.035, 0.034), (0, 0.036)], "#d9cc84", sides=24)
+                m.lathe([(0.15, 0), (0.05, 0.016), (0.035, 0.034), (0, 0.036)], brass, sides=24)
             with m.at(z=0.55):
                 m.ball(0.016, "#3a3a42", sides=8)
 

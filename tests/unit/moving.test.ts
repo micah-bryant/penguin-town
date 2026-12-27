@@ -2,7 +2,8 @@ import * as THREE from "three"
 import { expect, test } from "vitest"
 import { loadRoom } from "../../src/render/assets"
 import { Bits } from "../../src/render/held"
-import { addMoving, type Moving, type MovingName } from "../../src/render/moving"
+import { addMoving, MIRROR_BALL, type Moving, type MovingName } from "../../src/render/moving"
+import { movePieces } from "../../src/render/roomParts"
 import { GREEN } from "../../src/sim/pets"
 import { type RoomName, ROOMS } from "../../src/sim/rooms"
 import { Visitors } from "../../src/sim/visitors"
@@ -66,6 +67,51 @@ test.each([
     expect(Math.max(...swells)).toBeCloseTo(0.09, 2)
     expect(swells.filter((swell, k) => swell > 0.05 && swells[k - 1]! <= 0.05)).toHaveLength(6)
   }
+})
+
+test("on the Igloo's television, a penguin slips just as those before it laugh, and never jumps where one sees it", async () => {
+  const { marks, piecesAt } = await movingIn("igloo", "cartoon")
+  const { y, size } = marks[0]!
+  /** How high its body is on the screen, from the lower edge to the upper one, and how much taller than wide. */
+  const body = (time: number) => piecesAt(time).find(({ color }) => color === 0x3a62c8)!
+  const hero = (time: number) => ({
+    high: (body(time).at.y - y) / size + 0.5,
+    upright: body(time).size.z / body(time).size.x,
+  })
+  for (const time of [0, 3, 7, 12, 19]) expect(hero(time).upright).toBeGreaterThan(1.2)
+  for (const time of [8.5, 10, 10.7, 22]) expect(hero(time).upright).toBeLessThan(0.8)
+  for (const time of during(12)) expect(Math.abs(hero(time).high - 0.4)).toBeLessThan(0.35)
+  const isCovered = (time: number) =>
+    piecesAt(time).some(({ color, size: { x } }) => color === 0x7d45b5 && x > 1.7 * size)
+  const jumps = during(24).filter((time) => farthest([body(time)], [body(time + 1 / 60)]) > 0.1 * size)
+  expect(jumps).toHaveLength(2) // where it begins again
+  expect(jumps.every(isCovered)).toBe(true)
+})
+
+test("the blobs in the Igloo's lava lamp rise and sink all the time, never jump, and stay in its glass", async () => {
+  const { marks, piecesAt } = await movingIn("igloo", "lavaLamp")
+  const { y, size } = marks[0]!
+  const blobs = during(60).map((time) => piecesAt(time))
+  const ends = blobs.flatMap((all) => all.flatMap(({ at, size: { y: tall } }) => [at.y - tall / 2, at.y + tall / 2]))
+  expect(Math.min(...ends)).toBeGreaterThan(y - 0.05 * size)
+  expect(Math.max(...ends)).toBeLessThan(y + 1.05 * size)
+  for (const [i, all] of blobs.slice(1).entries()) {
+    const moved = farthest(blobs[i]!, all)
+    expect(moved).toBeGreaterThan(0)
+    expect(moved).toBeLessThan(0.01 * size)
+  }
+})
+
+test("the light of the Igloo's ball of mirrors is on the floor, and turns as the ball does", async () => {
+  const { marks, piecesAt } = await movingIn("igloo", "mirrorLight")
+  const { x, z } = marks[0]!
+  const angles = (time: number) => piecesAt(time).map(({ at }) => Math.atan2(at.x - x, at.z - z))
+  for (const { at } of piecesAt(3)) expect(Math.abs(at.y - 0.035)).toBeLessThan(0.01)
+  const turned = angles(1).map((angle, i) => (angle - angles(0)[i]! + 2 * Math.PI) % (2 * Math.PI))
+  for (const angle of turned) expect(angle).toBeCloseTo(MIRROR_BALL, 3)
+  const { pieces, plan } = await loadRoom("igloo")
+  movePieces("igloo", pieces, 1, new Visitors(plan, ROOMS.igloo!))
+  expect(pieces.mirrorBall!.rotation.y).toBeCloseTo(MIRROR_BALL, 3)
 })
 
 test("the Ski Lodge's fire never holds still, never jumps, and stays in its fireplace", async () => {
