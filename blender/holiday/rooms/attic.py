@@ -42,9 +42,9 @@ def build(m):
 
     # A bow on top of the round window's frame.
     x, y, z = ROUND_WINDOW
-    with m.at(x, y - 0.12, z + 0.6):
+    with m.at(x, y - 0.085, z + 0.6):
         bow(m, 0.34)
 
     # The octopus in the corner, in a Santa hat flopping back, away from its eyes.
-    with m.at(**OCTOPUS), m.at(-0.01, 0.05, 0.5, turn=160, tilt=-8):
+    with m.at(**OCTOPUS), m.at(-0.01, 0.05, 0.53, turn=160, tilt=-8):
         santa_hat(m, 0.2)

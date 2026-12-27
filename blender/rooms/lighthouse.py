@@ -292,7 +292,7 @@ def gallery(m):
 
     for out, over in ((None, 0.01), (-HALF, -0.01)):  # toward the room, and toward the wall
         line = along_gallery(-2.9, 4.2, out)
-        sweep(m, line, bar(-0.022, 0.022, -0.15, 0.025), dark)
+        sweep(m, along_gallery(-2.897, 4.197, out), bar(-0.022, 0.022, -0.15, 0.025), dark)
         sweep(m, line, bar(-0.036, 0.036, -0.055, 0.03), IRON_BEAM)
         sweep(m, line, bar(-0.03, 0.03, -0.14, -0.065), IRON)
         rail = [(x, y, z + 0.03) for x, y, z in along_gallery(-2.9, 4.2, out, over)]
@@ -1350,7 +1350,7 @@ def build(m):
         crate(m, 0.68, 0.5, 0.5)
         with m.at(-0.02, 0, 0.517):
             bottled_ship(m)
-    with m.at(-0.06, 1.6):
+    with m.at(0.04, 1.6):
         buoy(m, "8", 1.05, -24)
     with m.at(1.94, 0.7, turn=30):
         crate(m, 0.44, 0.38, 0.32)
@@ -1401,11 +1401,11 @@ def build(m):
         anchor(m)
 
     def gray_net(a, b):
-        s = -3.6 - a * 1.6
+        s = -3.93 - a * 1.27  # beside the loudspeaker
         top = 1.35 - 0.16 * abs(math.sin(a * 2 * math.pi))
         return (*on_line(WALL, s, 0.045 + 0.02 * math.sin(a * 9))[:2], 0.3 + b * (top - 0.3))
 
-    net(m, gray_net, 10, 8, "#8f8a86", "#767170", 0.009)
+    net(m, gray_net, 8, 8, "#8f8a86", "#767170", 0.009)
     with on_wall(m, -5.75, 1.25, 0.03):  # a pair of oars
         for lean in (-52, 52):
             with m.at(0, -0.012 if lean > 0 else -0.045, lean=lean), m.at(z=-0.55):

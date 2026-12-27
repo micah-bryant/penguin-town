@@ -26,10 +26,10 @@ def tree(m, h):
 
 
 def build(m):
-    # Bulbs under the edge of the round roof, where it is over the terrace.
-    edge = [(x, y, ROOF["low"] + 0.01) for x, y in roof_loop(0.02) if y < 2.2 and x > -3.3]
+    # Bulbs under the edge of the round roof, where it is over the terrace, from the wall to the pillar.
+    edge = [(x, y, ROOF["low"] + 0.01) for x, y in roof_loop(0.02) if y < 1.76 and x > -2.9]
     edge.sort(key=lambda p: math.atan2(p[1] - ROOF["y"], p[0] - ROOF["x"]))
-    hang_bulbs(m, edge, droop=0.0, spacing=0.17, r=0.03)
+    hang_bulbs(m, edge, droop=0.0, spacing=0.17, r=0.03, start=3)
 
     lit_fir(m, [(x, 2.09, 0.4) for x in (1.95, 2.3, 2.68)], 0.03)
     lit_fir(m, [(3.12, y, 0.4) for y in (-1.5, -1.04, -0.5, 0.04, 0.58, 1.12, 1.66)], 0.035, start=1, wall=(1, 0, 0))

@@ -21,7 +21,7 @@ def ribbon(m, w, deep, h, lid, color):
     wide = 0.07
     for turn, long in ((0, w), (90, deep)):
         with m.at(turn=turn):
-            m.box(long + 0.05, wide, h - 0.07 if lid else h + 0.004, color)
+            m.box(long + (0.08 if lid else 0.05), wide, h - 0.07 if lid else h + 0.004, color)
             if lid:
                 with m.at(z=h - 0.055):
                     m.box(long + 2 * lid + 0.012, wide, 0.062, color, bevel=0.004)
@@ -56,6 +56,4 @@ def build(m):
 
     # Bulbs hung from the pipe that runs along the back wall to the switch.
     pipe = D / 2 - 0.05
-    light_string(
-        m, [(-1.72, pipe - 0.03, 1.54), (-1.06, pipe - 0.03, 1.55), (-0.45, pipe - 0.03, 1.56)], droop=0.06, spacing=0.12, bulb=0.026
-    )
+    light_string(m, [(-1.72, pipe, 1.556), (-1.06, pipe, 1.57), (-0.45, pipe, 1.583)], droop=0.06, spacing=0.12, bulb=0.026)

@@ -308,14 +308,16 @@ def doorway(m, x, w, h):
             with m.at(0, -0.02, 0.02):
                 m.ball(0.06, wood, scale=(1, 0.5, 1))
                 m.ball(0.03, "#7a5240", scale=(1, 1.2, 1))
-        # An orange wall beside the stairs down, and a handrail.
+        for s in (-1, 1):  # beside the stairs, up to the wall behind them
+            m.sheet([[(s * 1.1, 0.545 - s * t, z) for t in (-0.435, 0.435)] for z in (0, h)], "#5a2230")
+        # An orange wall beside the stairs down, and a handrail that guests pass in front of.
         with m.at(0, 0.955):
             m.slab([(-0.75, 0), (0.75, 0), (0.75, 1.05), (-0.75, 0.3)], 0.02, "#b5562e")
             m.tube([(-0.75, -0.012, 0.3), (0.75, -0.012, 1.05)], 0.02, "#7a2c24", sides=6)
-            m.tube([(-0.72, -0.5, 0.17), (0.76, -0.5, 0.77)], 0.032, "#4a5670")
+            m.tube([(-0.72, -0.34, 0.17), (0.76, -0.34, 0.77)], 0.032, "#4a5670")
             for k in range(3):
-                m.tube([(-0.45 + k * 0.3, -0.5, 0.0), (-0.45 + k * 0.3, -0.5, 0.27 + k * 0.122)], 0.014, "#39435a")
-                with m.at(-0.45 + k * 0.3, -0.5, 0.004):
+                m.tube([(-0.45 + k * 0.3, -0.34, 0.0), (-0.45 + k * 0.3, -0.34, 0.27 + k * 0.122)], 0.014, "#39435a")
+                with m.at(-0.45 + k * 0.3, -0.34, 0.004):
                     m.cyl(0.03, 0.01, "#39435a", sides=12)
         # Its steps are flat, as guests walk there, and painted: darker the lower they are, each with a light edge.
         for k, color in enumerate(("#d9c4a8", "#c6ad90", "#ad9377", "#937a62", "#79634f")):
@@ -498,17 +500,17 @@ def newspaper(m):
     m.tube([(-0.109, -0.134, 0.0088), (0.109, -0.134, 0.0088)], 0.0088, "#f2f2ee", sides=8)
     with m.at(0, 0, 0.0184):
 
-        def block(x, y, w, d, color):
-            m.sheet([[(x + a * w / 2, y + b * d / 2, 0) for a in (-1, 1)] for b in (-1, 1)], color)
+        def block(x, y, w, d, color, z=0.0):
+            m.sheet([[(x + a * w / 2, y + b * d / 2, z) for a in (-1, 1)] for b in (-1, 1)], color)
 
         for k, wide in enumerate((0.02, 0.014, 0.008, 0.02, 0.02, 0.018, 0.022)):  # its name, in thick letters
             block(-0.083 + 0.0275 * k, 0.106, wide, 0.026, PRESS_DARK)
         for y in (0.125, 0.086):
             block(0, y, 0.196, 0.0025, PRESS_DARK)
         block(-0.036, 0.022, 0.118, 0.098, "#7f8794")
-        block(-0.036, 0.022, 0.112, 0.092, "#b9c4d0")
-        block(-0.036, -0.004, 0.112, 0.04, "#8b95a3")
-        block(-0.05, 0.02, 0.03, 0.046, "#5d6672")
+        block(-0.036, 0.022, 0.112, 0.092, "#b9c4d0", 0.0007)
+        block(-0.036, -0.004, 0.112, 0.04, "#8b95a3", 0.0014)
+        block(-0.05, 0.02, 0.03, 0.046, "#5d6672", 0.0021)
         for column, x in enumerate((-0.068, 0.0, 0.066)):
             for k in range(13 if column == 2 else 6):
                 y = 0.072 - k * 0.0135 if column == 2 else -0.042 - k * 0.0135
@@ -881,7 +883,7 @@ def ways(m):
 def shell(m):
     """Floors, walls, windows and the door."""
     f.floor(m, (SAND,), tile=W)
-    f.walls(m, MAUVE, DARK, door=(1.95, 0.62, 1.2), side=SIDE, hall="#5a2230", windows=WINDOWS)
+    f.walls(m, MAUVE, DARK, door=(1.95, 0.62, 1.2), side=SIDE, hall="#5a2230", windows=WINDOWS, beyond=0.28)  # in front of the handrail
     doorway(m, 1.95, 0.62, 1.2)
 
     lamps = [(1.46, 1.3, "#f4e4bc", 0.5), (2.75, 1.9, "#f4dfb4", 0.5)]

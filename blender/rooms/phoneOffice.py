@@ -444,7 +444,7 @@ def reception(m):
         lambda at: mixed("#f6fffd", "#cfdddd", (abs(at.x) / 1.15) ** 1.6),
         blend=True,
     )
-    m.sheet([[(x, y, z) for x, y, _ in inner[::-1]] for z in (0, TOP - 0.05)], SLATE)
+    m.sheet([[(x, y, z) for x, y, _ in inner[::-1]] for z in (0, TOP - 0.055)], SLATE)
     with m.at(z=0.002):
         m.loft([[(x, y, z) for x, y, _ in arc(0, 1.5, 1.12, 0.5, 0, 351, 39)] for z in (0, TOP - f.TABLE)], "#74868f")
         oval(m, 0, 1.4, 0.95, 0.38, "#9fb3ba", "#74868f", TOP - f.TABLE + 0.003)
@@ -452,7 +452,7 @@ def reception(m):
         with m.at(x, 1.36, TOP - f.TABLE):
             swivel_chair(m)
             workplace(m, who, has_screen=False)
-    for x, y, turn, cable in ((-1.1, 1.17, 128, 0.2), (-0.02, 0.86, 160, 0.17)):
+    for x, y, turn, cable in ((-1.02, 1.04, 128, 0.165), (-0.02, 0.86, 160, 0.17)):
         with m.at(x, y, TOP, turn=turn):
             monitor(m, 0.38, 0.26, cable=cable)
     with m.at(1.1, 1.2, TOP, turn=-30):
@@ -789,7 +789,8 @@ def map_screen(m):
         for x, z, tall in ((-0.06, 0.03, 0.05), (-0.01, 0.045, 0.065), (0.1, 0.0, 0.05), (-0.15, -0.03, 0.035)):  # its mountains
             with m.at(x, -0.003, z - tall / 2):
                 m.slab([(-tall * 0.7, 0), (tall * 0.7, 0), (0, tall)], 0.002, "#b4c4cb", material="glow")
-                m.slab([(0, 0), (tall * 0.7, 0), (0, tall)], 0.0035, "#93a7b0", material="glow")
+                with m.at(0, -0.001):
+                    m.slab([(0, 0), (tall * 0.7, 0), (0, tall)], 0.0035, "#93a7b0", material="glow")
         red = [(-0.31, 0.04), (-0.2, 0.0), (-0.12, 0.01), (-0.07, 0.1), (-0.05, 0.18)]
         green = [(0.02, -0.18), (0.06, -0.09), (0.16, -0.02), (0.31, 0.08)]
         for way, color in ((red, "#e03a30"), (green, "#3fae5a")):
@@ -850,7 +851,8 @@ def call_poster(m):
         rays(m, 0.72, 0.6, "#f9efcb", 11)
     with m.at(0, -0.054, 0.02):
         m.slab([(-0.23, -0.17), (0.23, -0.17), (0.21, -0.09), (0.11, 0.09), (-0.11, 0.09), (-0.21, -0.09)], 0.012, PHONE_RED)
-        m.slab([(-0.25, -0.205), (0.25, -0.205), (0.23, -0.165), (-0.23, -0.165)], 0.014, PHONE_DARK)
+        with m.at(0, -0.002):
+            m.slab([(-0.25, -0.205), (0.25, -0.205), (0.23, -0.165), (-0.23, -0.165)], 0.014, PHONE_DARK)
         with m.at(0, -0.006, -0.055), m.at(tilt=90):
             m.lathe([(0.095, 0), (0.095, 0.01), (0.085, 0.014), (0, 0.014)], "#fbf3e6", sides=28)
         for k in range(10):
@@ -1486,7 +1488,7 @@ def build(m):
         coffee_machine(m)
         m.lamp(0, -0.62, 0.7, "#ffc27a", strength=1.4, reach=1.35)
     m.spot("vend", -2.42, -0.12, turn=-90)
-    with m.at(-2.72, 0.4):
+    with m.at(-2.72, 0.5):
         plants.potted_bush(m, 0.2, 0.22, seed=20, leaf=0.045)
     with m.at(-2.13, 1.7):
         plants.potted_bush(m, 0.14, 0.2, seed=14, leaf=0.045)

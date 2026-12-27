@@ -20,8 +20,8 @@ def poster(m, w, h, sky, kind="hills", border=f.GOLD, color="#3f78c4"):
     size = min(w, h) * 0.5
     with m.at(0, -0.05):
         if kind == "hills":
-            for x, tall, shade in ((-0.2, 0.7, "#7f9cc4"), (0.18, 1.0, "#a9c0de")):
-                with m.at(x * w, 0.004, -h * 0.4):
+            for x, y, tall, shade in ((-0.2, 0.003, 0.7, "#7f9cc4"), (0.18, 0.004, 1.0, "#a9c0de")):
+                with m.at(x * w, y, -h * 0.4):
                     m.slab([(-w * 0.26, 0), (w * 0.26, 0), (0, h * 0.6 * tall)], 0.012, shade)
             with m.at(w * 0.28, 0, h * 0.22):
                 m.ball(size * 0.18, "#ffe27a", scale=(1, 0.2, 1), sides=10)

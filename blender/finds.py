@@ -47,7 +47,7 @@ def octopus(m, color="#5b3a86"):
     """A huge plush one that has sunk to one side, with stitched seams, a patch and arms that curl. About 1.1 wide and 0.62 high."""
     dark, light, thread = mixed(color, "#180a28", 0.45), mixed(color, "#b89ae0", 0.28), mixed(color, "#120820", 0.7)
     cloth = lambda at: mixed(dark, light, 0.25 + at.z * 1.15 - 0.25 * at.y)  # noqa: E731
-    for a, far, curl in ((-82, 0.6, 1), (-48, 0.62, -1), (-12, 0.6, 1), (30, 0.56, 1), (-120, 0.52, -1), (-155, 0.46, 1)):
+    for a, far, curl in ((-82, 0.6, 1), (-48, 0.62, -1), (-12, 0.6, 1), (90, 0.45, 1), (-120, 0.52, -1), (-155, 0.46, 1)):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         line = [
             (0.14 * c, 0.14 * s, 0.13, 0.1),
@@ -57,7 +57,7 @@ def octopus(m, color="#5b3a86"):
             (far * 0.86 * c - curl * 0.17 * s, far * 0.86 * s + curl * 0.17 * c, 0.05, 0.03),
             (far * 0.76 * c - curl * 0.12 * s, far * 0.76 * s + curl * 0.12 * c, 0.05, 0.012),
         ]
-        tapered(m, line, cloth, sides=10, blend=True)
+        tapered(m, line, cloth, sides=8 if a == 90 else 10, blend=True)  # that one is behind it
         for j, share in enumerate((0.4, 0.52, 0.64)):  # pale suckers along the side that is seen
             with m.at(far * share * 1.1 * c, far * share * 1.1 * s - 0.05 + 0.01 * j, 0.115 - 0.012 * j, tilt=52):
                 m.lathe([(0.018 - 0.002 * j, 0), (0.013, 0.012), (0, 0.008)], light, sides=8)

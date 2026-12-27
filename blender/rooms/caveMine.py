@@ -120,9 +120,10 @@ def nugget(m, size, seed=0):
     m.hull(points, color, lambda _: "#efc577", size * 0.035)
 
 
-def wall(m, line, tiers, tones, seed=0, gaps=(), wide=0.92, gems=0.4):
+def wall(m, line, tiers, tones, seed=0, gaps=(), wide=0.92, gems=0.4, until=math.inf):
     """Broken rock in thick steps along a line on the floor from left to right, one tier over the other: each begins at a height, is so
-    high, and stands so far back. `gaps` are ways through it: from so far along to so far along, and how high."""
+    high, and stands so far back. `gaps` are ways through it: from so far along to so far along, and how high. No stone goes on past
+    `until`."""
     luck = Random(seed)
     count = 200
     points = evenly(line, count + 1)
@@ -135,6 +136,9 @@ def wall(m, line, tiers, tones, seed=0, gaps=(), wide=0.92, gems=0.4):
             s += w * 0.86
             if any(a < middle + w * 0.4 and middle - w * 0.4 < b and low < top for a, b, top in gaps):
                 continue
+            if middle + w * 0.56 > until:
+                start = middle - w * 0.56
+                w, middle = (until - start) / 1.12, (start + until) / 2
             k = max(2, min(count - 2, round(middle / long * count)))
             (ax, ay), (bx, by) = points[k - 2], points[k + 2]
             turn = math.atan2(by - ay, bx - ax)
@@ -178,7 +182,7 @@ def cave(m):
     wall(m, NOOK, TIERS, BLUE, 8, gems=0.8, wide=0.5)
     wall(m, RIGHT[:3], TIERS, BLUE, 11, gems=0.5)
     wall(m, ((3.12, 1.6), (3.12, -1.95)), TIERS[:1], BLUE, 12, ((2.2, 3.4, 1.0),), gems=0.5)
-    wall(m, ((3.12, 1.6), (3.12, -0.85)), TIERS[1:2], BLUE, 13, gems=0.5)
+    wall(m, ((3.12, 1.6), (3.12, -0.85)), TIERS[1:2], BLUE, 13, gems=0.5, until=2.36)  # or the cart would roll through it
     wall(m, ((3.12, 1.6), (3.12, -1.3)), TIERS[2:3], BLUE, 14, gems=0.5)
     wall(m, ((3.12, 1.6), (3.12, -0.9)), TIERS[3:], BLUE, 15, gems=0.5)
     # Far behind, where water falls into the dark.
@@ -191,7 +195,7 @@ def cave(m):
         gems=0.0,
         wide=0.85,
     )
-    sides = (((-3.2, -1.7), (-3.2, -0.72)), ((-3.2, -0.72), (-3.2, 1.2))), (((3.2, 1.6), (3.2, -0.8)), ((3.2, -1.65), (3.2, -1.85)))
+    sides = (((-3.21, -1.7), (-3.21, -0.72)), ((-3.21, -0.72), (-3.21, 1.2))), (((3.21, 1.6), (3.21, -0.8)), ((3.21, -1.65), (3.21, -1.85)))
     for line, high in zip((*sides[0], *sides[1]), (0.95, 1.7, 1.7, 0.9)):
         behind(m, line, -0.05, high, 0, "#14253f")
     for line, low, high, back in (
@@ -219,8 +223,8 @@ def overhang(m):
         with m.at(x, y, z + h * 0.6):
             block(m, w * 0.96, deep * 0.96, h * 0.5, OLIVE, seed + 20, turn, 0)
     for x, y, z, size, turn, lean in (
-        (-0.5, 1.6, 1.62, 0.78, -10, 78),
-        (0.2, 1.58, 1.66, 0.4, 8, -24),
+        (-0.5, 1.66, 1.62, 0.78, -10, 78),
+        (0.2, 1.54, 1.66, 0.4, 8, -24),
         (0.62, 1.55, 1.72, 0.52, 6, 34),
         (0.98, 1.76, 1.84, 0.36, 24, -30),
         (-0.98, 1.8, 1.9, 0.42, -20, 20),
@@ -598,7 +602,7 @@ def way_up(m):
                 with m.at(s * (half + 0.09), -0.23, high + z):
                     m.ball(0.017, "#5a4326", scale=(1, 0.6, 1), sides=8)
         m.lamp(0, 0.5, 1.0, "#ffbf62", 1.1, 1.25)
-        with m.at(0.32, 0.14, high - 0.02, scale=0.45):
+        with m.at(0.32, 0.03, high + 0.005, scale=0.45):  # on the beam
             chain(m, 2, IRON_DARK, IRON)
             with m.at(z=-0.34):
                 round_lantern(m)
@@ -681,7 +685,7 @@ def drill(m):
             )
         m.sheet(rows[::-1], lambda p: mixed("#7d6b59", "#ab9881", soft(p.z / 0.18)), blend=True)
         m.sheet([[(x, y + 0.012, z) for x, y, z in row[::-1]] for row in rows[::-1]], "#4e4238")
-        m.flakes([([(-0.03, -0.077, 0.03), (-0.1, -0.077, -0.02), (-0.09, -0.077, -0.06), (0.0, -0.077, 0.02)], "#5d646e")])
+        m.flakes([([(-0.03, -0.047, 0.03), (-0.1, -0.047, -0.02), (-0.09, -0.047, -0.06), (0.0, -0.047, 0.02)], "#5d646e")])
 
 
 def girder(m, a, b):

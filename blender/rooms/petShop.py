@@ -1231,7 +1231,7 @@ def build(m):
         painter(m)
     with m.at(-0.6, -1.97):  # out of the way from the pink bed to the cushion
         slide(m)
-    with m.at(2.42, 1.05, turn=8):
+    with m.at(2.32, 1.16, turn=8):  # clear of the stairs and their railing
         cart(m)
     with m.at(2.08, -1.74, turn=42, scale=1.05):
         kennel(m)

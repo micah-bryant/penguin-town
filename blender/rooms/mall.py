@@ -6,6 +6,7 @@ import math
 from contextlib import contextmanager
 from random import Random
 
+import bmesh
 import decor as d
 import furniture as f
 import plants
@@ -100,6 +101,18 @@ def between(m, a, b):
     """The origin is halfway between two points, X leads from the first to the second, and -Y faces the middle of the room."""
     with m.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, turn=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))):
         yield math.dist(a, b)
+
+
+@contextmanager
+def cut_in_walls(m):
+    """Cuts off, inside the walls at both sides, what would come out behind them."""
+    known = len(m.bm.verts)
+    yield
+    for side in (-1, 1):
+        made = list(m.bm.verts)[known:]
+        shape = dict.fromkeys(part for v in made for part in (v, *v.link_edges, *v.link_faces))
+        far = side * (W / 2 + 0.05) * m._matrix.median_scale
+        bmesh.ops.bisect_plane(m.bm, geom=list(shape), plane_co=(far, 0, 0), plane_no=(side, 0, 0), clear_outer=True)
 
 
 def shops_begin(x, back=0.0):
@@ -826,6 +839,7 @@ def clothes_shop(m):
                     shirt(m, color, trim, 0.27, style)
                     with m.at(0, 0.02, 0.05):
                         m.ball(0.02, f.GOLD, sides=8)
+                        m.tube([(0, 0, 0), (0, 0.06, 0)], 0.008, f.GOLD, sides=6)
 
     wall_lamps(m, -1, "#fff6b0", "#b5552c")
     with m.at(-W / 2, -0.25, UP + 0.5, turn=90):
@@ -1064,7 +1078,7 @@ def antiques(m):
                         m.cyl(0.01, 0.055, "#fffbe8", sides=8)
                         with m.at(z=0.065):
                             m.ball(0.008, "#ffd84d", scale=(1, 1, 1.6), sides=6, material="glow")
-            with m.at(0.18, 0.12, low + 0.02, lean=10):  # a violin
+            with m.at(0.18, 0.12, low + 0.003, lean=10):  # a violin
                 for z, r in ((0.05, 0.048), (0.105, 0.036)):
                     with m.at(z=z):
                         m.ball(r, "#b5602c", scale=(1, 0.35, 1.05), sides=12)
@@ -1187,7 +1201,7 @@ def kiosk(m):
 
 def signs(m):
     """One for each shop, hung before the columns."""
-    with m.at(-1.98, 1.36, UP + 0.92, turn=12, scale=0.82):  # a mitten
+    with m.at(-1.98, 1.42, UP + 0.92, turn=12, scale=0.82):  # a mitten
         plate(m, 0.27, "#7a1f8a", 0.06, sides=36)
         with m.at(-0.012, -0.05):
             for r, color, thick in ((0.265, "#ffffff", 0.018), (0.25, "#f7c6fb", 0.024), (0.225, "#e24df0", 0.03)):
@@ -1237,7 +1251,7 @@ def signs(m):
             m.text("TOOLS", 0.085, "#ffb07a", depth=0.012, bold=0.025, width=0.26)
         for x in (-0.12, 0.08):
             m.tube([(x, 0.02, 0.08), (x, 0.02, 0.18)], 0.007, METAL_DARK, sides=5)
-    with m.at(0.98, 1.8, UP + 0.7, turn=-10):  # a teapot
+    with m.at(0.98, 1.84, UP + 0.7, turn=-10):  # a teapot
         pot = [
             (-0.1, -0.13),
             (0.1, -0.13),
@@ -1353,8 +1367,9 @@ def build(m):
             escalator(m)
     fountain(m)
     entrance(m)
-    snack_shop(m)
-    kitchen(m)
+    with cut_in_walls(m):
+        snack_shop(m)
+        kitchen(m)
     with shop_front(m, -1, "#7ca38c"):
         goods_on_shelves(m)
     with shop_front(m, 1, "#93a868"):
@@ -1367,7 +1382,8 @@ def build(m):
     roof(m)
     great_window(m)
     kiosk(m)
-    clothes_shop(m)
+    with cut_in_walls(m):
+        clothes_shop(m)
     tool_shop(m)
     antiques(m)
     hat_shop(m)

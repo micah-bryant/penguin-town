@@ -30,9 +30,9 @@ def crystals(m):
 
 def build(m):
     # Bulbs under the snow at the tops of the walls (rooms/undergroundPool.py hangs icicles there too). The back
-    # string stops short of the ladder and the ice in the corners.
+    # string ends at the hatch.
     under = H - 0.08
-    light_string(m, [(-2.5, D / 2 - 0.5, under), (1.5, D / 2 - 0.5, under)], droop=0.0, spacing=0.2, bulb=0.03)
+    light_string(m, [(-2.5, D / 2 - 0.5, under), (1.78, D / 2 - 0.5, under)], droop=0.0, spacing=0.2, bulb=0.03)
     for k, line in enumerate(
         (((-W / 2 + 0.34, -2.1), by_door(-0.85, 0.26), by_door(0.75, 0.26)), ((W / 2 - 0.36, -2.1), (W / 2 - 0.36, 1.2)))
     ):

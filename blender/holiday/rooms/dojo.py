@@ -71,11 +71,12 @@ def build(m):
             with m.at(door, -0.4, 1.64, tilt=-8):
                 wreath(m, 0.15, twisted=True)
 
-    # Snowflakes that hang on threads from the beam at the back, on both sides of its door.
+    # Snowflakes that hang on threads from the garland at the back and from the lintel of its door.
     for x, z, r in ((-2.15, 1.42, 0.13), (-1.5, 1.33, 0.1), (-0.72, 1.4, 0.09), (0.72, 1.38, 0.1), (1.5, 1.4, 0.12), (2.15, 1.32, 0.1)):
-        with m.at(x, BACK - 0.45, z):
+        y, top = (BACK - 0.175, BAND + 0.05) if abs(x) > LINTEL else (BACK - 0.35, BAND)
+        with m.at(x, y, z):
             snowflake(m, r)
-        m.tube([(x, BACK - 0.45, z + r), (x, BACK - 0.16, BAND)], 0.004, "#c9d6e6", sides=3)
+        m.tube([(x, y, z + r), (x, y, top)], 0.004, "#c9d6e6", sides=3)
 
     # Icy blue lights in the old pine: see `platform` in rooms/dojo.py.
     with m.at(0.74, 0.74, 0.085, scale=1.25):

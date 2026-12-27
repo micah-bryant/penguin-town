@@ -172,6 +172,8 @@ def planks(m, outer, inner, count, seed):
         m.sheet(rows, shade, blend=True)
         front = [[place(u, v, z) for u in us] for v, z in ((1, 0), (1.004, high * 0.5), (1, high - 0.014), (0.985, high))]
         m.sheet(front, lambda at, color=color: mixed(mixed(color, WOOD_DARK, 0.45), color, at.z / FRAME), blend=True)
+        if abs(outer[0].y - STAIR_BACK) < 0.001:  # its end over the stair
+            m.sheet([[place(u, 0, z) for u in us[::-1]] for z in (FRAME * 0.8, high)], "#5a4432")
         for u in (0, 1):
             side = [[place(u, v, z) for v in ((1, 0.5, 0) if u else (0, 0.5, 1))] for z in (0, high)]
             m.sheet(side, mixed(color, WOOD_DARK, 0.6))
@@ -275,7 +277,7 @@ def stair(m):
         with m.at(s * (STAIR + 0.055), STAIR_BACK + 0.06):
             m.box(0.15, 0.15, FRAME + 0.055, "#5a4029", bevel=0.014)
     with m.at(0, STAIR_BACK - 0.002):
-        m.sheet([[(x, 0, z) for x in (-STAIR, STAIR)] for z in (-0.06, FRAME - 0.002)], "#5a4432")
+        m.sheet([[(x, 0, z) for x in (-STAIR - 0.004, STAIR + 0.004)] for z in (-0.06, FRAME - 0.002)], "#5a4432")
 
 
 def foundation(m):

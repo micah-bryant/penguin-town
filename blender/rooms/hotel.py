@@ -336,13 +336,17 @@ def chandelier(m):
         m.tube([(r * math.cos(a), r * math.sin(a), z + 0.05) for a in (math.tau * k / 24 for k in range(25))], 0.009, GOLD_LIGHT, sides=6)
         for k in range(count):
             a, b = (math.tau * (k + n) / count for n in (0, 1))
-            for n in range(4):  # a string from the crown, and one from this drop to the next
-                t = n / 4
-                for x, y, up in (
-                    (r * t * math.cos(a), r * t * math.sin(a), 0.22 - (0.17 + z * -1) * t - 0.05 * math.sin(math.pi * t)),
-                    (r * math.cos(a + (b - a) * t), r * math.sin(a + (b - a) * t), z + 0.05 - 0.055 * math.sin(math.pi * t)),
-                ):
-                    with m.at(x, y, up):
+            quarters = [n / 4 for n in range(5)]
+            for string in (  # one from the crown, and one from this drop to the next
+                [(r * t * math.cos(a), r * t * math.sin(a), 0.22 - (0.17 - z) * t - 0.05 * math.sin(math.pi * t)) for t in quarters],
+                [
+                    (r * math.cos(a + (b - a) * t), r * math.sin(a + (b - a) * t), z + 0.05 - 0.055 * math.sin(math.pi * t))
+                    for t in quarters
+                ],
+            ):
+                m.tube(string, 0.002, beads[1], sides=4)
+                for n, at in enumerate(string[:4]):
+                    with m.at(*at):
                         c.berry(m, 0.015, beads[n % 2])
             with m.at(r * math.cos(a), r * math.sin(a), z):
                 m.lathe(
@@ -350,6 +354,7 @@ def chandelier(m):
                 )
                 with m.at(z=size * 0.9):
                     m.cyl(size * 0.3, 0.02, GOLD_LIGHT, sides=6)
+    m.tube([(0, 0, 0.21), (0, 0, -0.08)], 0.002, beads[1], sides=4)
     with m.at(z=-0.14):
         m.lathe([(0, -0.09), (0.06, -0.025), (0.048, 0.035), (0, 0.07)], facet, sides=8, smooth=False)
     m.lamp(z=-0.05, color="#ffe8bc", strength=0.8, reach=1.5)

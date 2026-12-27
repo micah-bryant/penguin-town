@@ -12,7 +12,7 @@ const FRONT_DOORS = ([-1, 1] as const).map((side): Door => ({
   z: -2.24,
   heading: 0,
   wide: 0.45,
-  high: 1.0,
+  high: 1.015,
   hinge: side,
   turns: side * -1.5,
 }))
@@ -27,7 +27,7 @@ export function frontDoors(bits: Bits, all: Cast["all"]) {
   for (const door of FRONT_DOORS) {
     onDoor(bits, door, openFor(all, door, PUSHED))
     const { wide, high, hinge } = door
-    at(0, high / 2, wide - 0.001, high, 0.04, OAK)
+    at(0, high / 2, wide + 0.001, high, 0.04, OAK) // a little into the other one, or light shows between them
     at(0, high / 2, wide - 0.05, high - 0.05, 0.05, OAK_LIGHT)
     at(0, high * 0.56, wide - 0.12, high * 0.76, 0.054, OAK_DARK)
     at(0, high * 0.56, wide - 0.15, high * 0.73, 0.058, GLASS, "light")

@@ -41,7 +41,7 @@ def build(m):
                 stocking(m, color)
 
     # A Santa hat on the white dish that watches the cell.
-    with m.at(-2.87, 0.71, HIGH + 0.385, turn=24, tilt=-8):
+    with m.at(-2.61, 0.68, HIGH + 0.385, turn=24, tilt=-8):
         santa_hat(m, 0.11)
 
     # A tree in front, with presents, and one that somebody has sent into the cell.

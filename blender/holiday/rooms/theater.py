@@ -3,6 +3,7 @@ bulbs and bows along the arch and along both balconies, bulbs along the front of
 hats on the masks, a tree and presents on the stage. The play is given before a town in the snow at night, a piece of its own that the game
 shows instead of the other sets: see src/render/theater.ts."""
 
+import itertools
 import math
 from random import Random
 
@@ -24,6 +25,7 @@ from holiday.kit import (
     small_tree,
 )
 from lib import curve, loop
+from mathutils import Vector
 from rooms.theater import (
     BALCONY,
     DOOR,
@@ -174,6 +176,17 @@ def town(m):
     cloth_floor(m, "townCloth", "#dfe9fa", [(street, "#6a6480"), *stones, *lights])
 
 
+def before_balcony(far):
+    """The corners of a balcony's edge moved out by `far`, each with the way it faces there."""
+    corners = [Vector(p) for p in balcony_edge()]
+    out = [Vector((b.y - a.y, a.x - b.x)).normalized() for a, b in itertools.pairwise(corners)]
+    moved = []
+    for p, a, b in zip(corners, (out[0], *out), (*out, out[-1]), strict=True):
+        way = (a + b) / (1 + a.dot(b))
+        moved.append((p + way * far, math.degrees(math.atan2(way.x, -way.y))))
+    return moved
+
+
 def build(m):
     town(m)
     with m.at(0, FACE):
@@ -191,12 +204,12 @@ def build(m):
     for s in (-1, 1):
         y, z = BALCONY
         with m.at(s * W / 2, y, z, turn=-s * 90):
-            rail = [(x, y_ - 0.045, 0.2) for x, y_ in balcony_edge()]
+            rail = [(*p, 0.2) for p, _ in before_balcony(0.045)]
             fir_rope(m, rail, 0.034, 0.05, FIR, NEEDLES, gap=0.019)
-            hang_bulbs(m, [(x, y_ - 0.02, z_ - 0.03) for x, y_, z_ in rail], 0.05, 0.13, 0.026, 2)
-            for x, y_, z_ in rail[1:-1:3] or rail[1:2]:
-                with m.at(x, y_ - 0.03, z_):
-                    room_bow(m, 0.16)
+            hang_bulbs(m, [(*p, 0.17) for p, _ in before_balcony(0.065)[1:-1]], 0.05, 0.13, 0.026, 2)
+            p, turn = before_balcony(0.08)[4 if s > 0 else 1]  # the corner away from the columns
+            with m.at(*p, 0.19, turn=turn):
+                room_bow(m, 0.16)
         with m.at(s * 2.79, 0.105, 1.6):
             light_wreath(m, 0.09)
     # Bulbs along the front of the stage, under its edge.

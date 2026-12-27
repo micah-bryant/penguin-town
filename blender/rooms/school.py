@@ -188,7 +188,7 @@ def way_out(m, side):
                 m.loft(
                     [
                         [(s * 0.355 + x, a, b + z) for x, z in ((-0.055, 0), (0.055, 0), (0.055, 0.055), (-0.055, 0.055))]
-                        for a, b in ((0, 0.51), (-0.62, 0.225))
+                        for a, b in ((-0.085, 0.471), (-0.62, 0.225))  # up to the frame of the door
                     ],
                     lambda face: mixed(TIMBER, "#ffffff", 0.08) if face.normal.z > 0.5 else TIMBER,
                 )
@@ -1116,7 +1116,7 @@ def kitchen(m):
                     sauce(m, color)
     with m.at(W / 2, 0.98, 1.34, turn=-90):
         hood(m, 0.96)
-    with m.at(2.86, D / 2 - 0.06, 1.38, turn=-14):
+    with m.at(2.82, D / 2 - 0.06, 1.29, turn=-14):
         burger_sign(m, 0.25)
 
 
@@ -1325,7 +1325,7 @@ def build(m):
     # Both clear of what is written on the board.
     with m.at(-2.5, 1.5, 1.53, turn=-7, scale=0.86):
         fish_skeleton(m)
-    with m.at(-1.25, 1.76, 1.91, scale=0.75):
+    with m.at(-1.25, 1.61, 1.91, scale=0.75):  # so far from the wall that it clears the garland at Christmas
         ceiling_fan(m)
     with m.at(-1.0, 1.98):  # PAPER_BASKET in src/sim/lessons.ts
         d.waste_basket(m, 0.11, "#4f7f7a", 2)

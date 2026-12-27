@@ -648,11 +648,11 @@ def sitting_corner(m):
     """The sofas on the deck, around a low table."""
     with m.at(-1.62, 1.9, DECK):
         c.tufted_sofa(m, ("drink", "drink", "drink"))
-    with m.at(-2.74, 1.1, DECK, turn=90):
+    with m.at(-2.74, 1.16, DECK, turn=90):
         c.tufted_sofa(m, ("", ""))
         for s in (-1, 1):
             m.spot("news", s * 0.21, -0.04, SEAT, turn=-s * 60)  # turned to each other
-    with m.at(-2.68, 0.45, DECK, turn=8):
+    with m.at(-2.68, 0.51, DECK, turn=8):  # clear of the brass rail before it
         c.tufted_stool(m)
     with m.at(-1.5, 0.83, DECK, turn=-7):
         wood = "#a9683c"

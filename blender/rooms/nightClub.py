@@ -41,14 +41,14 @@ def floor_color(point):
 
 LAMPS = (
     (-2.82, 0.85, "#9a2cff", 0.18),
-    (-2.12, 1.64, "#ffe62e", 0.17),
+    (-2.05, 1.64, "#ffe62e", 0.17),
     (-1.72, 1.9, "#ff3a62", 0.13),
     (-1.05, 1.78, "#3f7cff", 0.12),
     (-0.5, 1.95, "#b8f04a", 0.1),
     (-0.1, 1.96, "#e070c8", 0.09),
     (0.28, 1.95, "#b8f04a", 0.09),
     (0.8, 1.78, "#ff9a2e", 0.12),
-    (2.12, 1.66, "#ff7a1e", 0.17),
+    (2.05, 1.66, "#ff7a1e", 0.17),
     (3.0, 1.35, "#9a2cff", 0.18),
 )
 """The colored spotlights: where each is, its color and size. All are at LAMPS_Z."""
@@ -99,6 +99,7 @@ def floor_around(m):
 SHADES = ((0, "#7a3088"), (0.5, "#55309a"), (1.15, "#2a2f7c"), (1.3, "#1f5460"), (H, "#173c46"))
 """From the floor up. A dark beam runs along the walls where the blue ends."""
 BEAM = 1.16
+CORNER = H - 0.004
 
 
 def wall_color(lamps):
@@ -961,7 +962,7 @@ def build(m):
                 lambda face: "#9a94ac" if face.normal.z > 0.9 else "#b4aec4" if face.normal.z > 0.2 else "#5f5a6e",
             )
         with m.at(0, 0.06):
-            m.box(0.6, 0.14, UP, "#7e788d")
+            m.box(0.6, 0.14, UP - 0.002, "#7e788d")
         with m.at(z=UP):
             door_frame(m, 0.6, 1.12)
         for s in (-1, 1):
@@ -986,7 +987,8 @@ def build(m):
                         material="glow",
                     )
                     neon(m, [[(0.06, 0.06), (0.13, 0.06), (0.13, -0.06), (0.06, -0.06)]], "#eafff0", r=0.01)
-    m.sheet([[(-W / 2, 0.75, H), (-1.95, D / 2, H)], [(-W / 2, D / 2, H), (-W / 2, D / 2, H + 0.0001)]], "#24505a")
+    # A ceiling over the corner, a little lower than the tops of the walls.
+    m.sheet([[(-W / 2, 0.75, CORNER), (-1.95, D / 2, CORNER)], [(-W / 2, D / 2, CORNER), (-W / 2, D / 2, CORNER + 0.0001)]], "#24505a")
 
     # The evening outside: snow, a bank of it at the back, and firs.
     def evening(point):
@@ -1136,7 +1138,7 @@ def build(m):
             neon_dancer(m)
         with m.at(-0.57, -0.41):
             sign_up(m)
-    m.sheet([[(1.6, D / 2, H), (W / 2, 1.45, H)], [(W / 2, D / 2, H), (W / 2, D / 2, H + 0.0001)]], "#24505a")
+    m.sheet([[(1.6, D / 2, CORNER), (W / 2, 1.45, CORNER)], [(W / 2, D / 2, CORNER), (W / 2, D / 2, CORNER + 0.0001)]], "#24505a")
     rail(m, [(2.18, 1.66, UP), (2.02, 1.52, 0.06), (1.86, 1.38, 0)])
     with m.at(2.66, -1.02, UP):
         cocktail_table(m)

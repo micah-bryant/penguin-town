@@ -192,8 +192,10 @@ def christmas_tree(m, h, lights=True):
     m.cyl(r * 0.16, h * 0.12, "#6b4626", sides=m.q(10, 6))
     tiers = ((0.1, 1.0, 0.45), (0.38, 0.78, 0.72), (0.62, 0.55, 1.0))
     for k, (low, width, high) in enumerate(tiers):
+        tall, top = h * (high - low) * 0.92 + h * 0.1, r * (0.01 if high == 1 else 0.04)  # its tip ends under the star
         with m.at(z=h * low):
-            m.cyl(r * width, h * (high - low) * 0.92 + h * 0.1, GREEN, top=r * 0.04, sides=m.q(14, 8))
+            m.cyl(r * width, tall, GREEN, top=top, sides=m.q(14, 8))
+        ball_r = r * width + (top - r * width) * 0.15 * h / tall + h * 0.02  # so that the baubles touch the fir
         ring_z = h * (low + 0.08)
         ring_r = r * width * 0.86
         points = [
@@ -202,7 +204,7 @@ def christmas_tree(m, h, lights=True):
         m.tube(points, h * 0.018, GARLAND_PINK, sides=m.q(8, 4))
         for i in range(m.q(8, 5)):
             a = 2 * math.pi * (i + k * 0.4) / m.q(8, 5)
-            with m.at(ring_r * 1.04 * math.cos(a), ring_r * 1.04 * math.sin(a), ring_z + h * 0.07):
+            with m.at(ball_r * math.cos(a), ball_r * math.sin(a), ring_z + h * 0.07):
                 m.ball(h * 0.035, (RED, "#2f7fe6", GOLD, "#a64fd6")[(i + k) % 4], sides=m.q(10, 5))
         if lights:
             for i in range(m.q(10, 6)):
@@ -210,7 +212,7 @@ def christmas_tree(m, h, lights=True):
                 lr = r * width * 0.62
                 with m.at(lr * math.cos(a), lr * math.sin(a), h * (low + 0.2)):
                     bulb_at(m, h * 0.02, BULBS[(i + k) % len(BULBS)])
-    with m.at(z=h * 1.06):
+    with m.at(z=h * 1.122):
         star(m, h * 0.11)
 
 

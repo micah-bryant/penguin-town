@@ -76,7 +76,7 @@ def build(m):
             with m.at(0.0, -0.045, -0.3):
                 bow(m, 0.17)
 
-    with m.at(-0.05, D / 2 - 0.075, 1.1):
+    with m.at(-0.05, D / 2 - 0.02, 1.1):  # against the lath across the window
         fir_ring(m, 0.15, 0.07, 200)
         with m.at(0, -0.1, -0.16):
             bow(m, 0.14)

@@ -1235,9 +1235,9 @@ def cell(m):
             (-1.2, -0.34, 0.09),
         ],
         [
-            (-2.84, 0.6, HIGH + 0.03),
-            (-2.72, 0.46, HIGH + 0.03),
-            (-2.5, 0.5, HIGH + 0.03),
+            (-2.58, 0.57, HIGH + 0.03),
+            (-2.5, 0.45, HIGH + 0.03),
+            (-2.38, 0.48, HIGH + 0.03),
             (-2.2, 0.36, HIGH + 0.02),
             (-2.05, 0.1, high - 0.02),
             (c[0] - 0.12, c[1] + 0.1, high + 0.03),
@@ -1614,7 +1614,8 @@ def front_corners(m):
     # The pit, in a frame that lies on the floor around it, with stones, broken boards and bones in it.
     corners = [Vector(p) for p in DUG_UP]
     lying(m, DUG_UP, 0.006, "#2f86b0")
-    for a, b in itertools.pairwise([*DUG_UP, DUG_UP[0]]):
+    walls = inset(DUG_UP, 0.003)  # before the edge of the floor around it
+    for a, b in itertools.pairwise([*walls, walls[0]]):
         m.sheet([[(*p, z) for p in (b, a)] for z in (0, PLATE)], "#3f9fc4")
         m.tube([(*a, PLATE + 0.012), (*b, PLATE + 0.012)], 0.018, LIP_LIGHT, sides=8)
         with m.at(*a, PLATE + 0.012):
@@ -1680,11 +1681,11 @@ def build(m):
     for x, y, turn in ((-2.35, 1.08, 244), (-2.0, 1.6, 180)):
         m.spot("tinker", x, y, HIGH, turn=turn)
     waterfalls(m)
-    with m.at(1.67, 1.97, SPRING, turn=-12):
+    with m.at(1.73, 1.97, SPRING, turn=-24):  # clear of the loudspeaker, its water of the lift
         spring(m)
     lift(m)
     cell(m)
-    with m.at(-2.86, 0.62, HIGH, turn=24):
+    with m.at(-2.6, 0.59, HIGH, turn=24):
         watcher(m)
     with m.at(z=PLATE):
         guard_place(m)

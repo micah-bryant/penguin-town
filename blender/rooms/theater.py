@@ -439,7 +439,7 @@ def balcony(m, s):
     for z, out, color in ((up - 0.005, 0.03, LIGHT), (up + 0.19, 0.035, LIGHT)):
         swept(m, [p[:2] for p in shape], [(-0.03, z), (out, z), (out + 0.006, z + 0.02), (out, z + 0.036), (-0.03, z + 0.036)], color)
     for k in (-1, 1):
-        with m.at(k * 0.18, -0.2 - 0.03 * k * s, up + 0.04, turn=s * -40):
+        with m.at(k * 0.175 - 0.015 * s, -0.255 - 0.025 * k * s, up + 0.04, turn=s * -40, scale=0.9):
             armchair(m)
     for k in (-1, 1):  # the brackets below it
         with m.at(k * 0.256, 0, up - 0.34):
@@ -701,6 +701,8 @@ def stage(m):
                 m.box(0.06, 0.42, STAGE + 0.03, TIMBER, bevel=0.012)
                 with m.at(0, 0, STAGE + 0.025):
                     m.box(0.085, 0.45, 0.022, LIGHT, bevel=0.007)
+        with m.at(s * 2.34, FACE + 0.02):  # between the steps and the arch, where the sky showed under the stage
+            m.box(0.14, 0.02, STAGE - 0.006, DARK)
     for k in range(7):  # footlights in brass shells
         x = (k - 3) * 0.5
         with m.at(x, edge(x) + 0.055, STAGE, turn=math.degrees(math.atan(0.054 * x))):

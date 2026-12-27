@@ -124,7 +124,7 @@ const CLUB_DOOR: Door = {
   wide: 0.6,
   high: 1.12,
   hinge: 1,
-  turns: 1.75,
+  turns: 1.45,
 }
 const BOARDS = [0xcfcab0, 0xc8c3aa, 0xc0bba2, 0xb7b29a, 0xaeaa93, 0xa5a18c, 0x9c9985]
 
@@ -132,6 +132,8 @@ const BOARDS = [0xcfcab0, 0xc8c3aa, 0xc0bba2, 0xb7b29a, 0xaeaa93, 0xa5a18c, 0x9c
 function clubDoor(bits: Bits, all: Cast["all"]) {
   onDoor(bits, CLUB_DOOR, openFor(all, CLUB_DOOR))
   const [wide, board] = [CLUB_DOOR.wide * ENLARGED, (CLUB_DOOR.high / BOARDS.length) * ENLARGED]
+  // Behind the gaps between the boards, or one would see through them.
+  bits.add("box", 0x7d7a68, 0, (CLUB_DOOR.high * ENLARGED) / 2, 0, wide - 0.02, CLUB_DOOR.high * ENLARGED - 0.02, 0.035)
   for (const [k, color] of BOARDS.entries())
     bits.add("box", color, 0, (k + 0.5) * board, 0, wide, board - 0.012, k % 2 ? 0.055 : 0.06)
   bits.add("box", 0x84878e, 0, 0.2, 0, wide * 0.94, 0.37, 0.075)

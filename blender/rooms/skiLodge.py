@@ -139,7 +139,7 @@ def drum(m, turn):
 def hearth(m):
     """A fireplace of big rough stones, facing -Y, with a log for its mantel and cones on that."""
     with m.at(0, -0.36):
-        m.box(1.25, 0.42, 0.05, "#6f7277", bevel=0.012)
+        m.box(1.23, 0.41, 0.05, "#6f7277", bevel=0.012)
     for x, y, w, deep in ((0, -0.545, 1.25, 0.05), (-0.6, -0.36, 0.05, 0.42), (0.6, -0.36, 0.05, 0.42)):
         with m.at(x, y):
             m.box(w, deep, 0.075, "#a3a39c", bevel=0.012)
@@ -420,7 +420,7 @@ def runner(m, w, deep):
             with m.at(k * w * 0.32):
                 f.flat(m, 0.035, deep, "#7c222c")
         for s in (-1, 1):
-            with m.at(0, s * (deep / 2 - 0.035)):
+            with m.at(0, s * (deep / 2 - 0.035), 0.0006):
                 f.flat(m, w, 0.018, "#c9803a")
     for k in range(12):
         with m.at(w / 2 + 0.018, deep * ((k + 0.5) / 12 - 0.5), turn=20 * math.sin(k * 5)):
@@ -705,7 +705,14 @@ def room(m):
     f.walls(m, CREAM, TRIM, door=(-1.2, 0.6, 1.2), windows=(f.Window("left", -0.9, 0.85, 0.85, 0.75, curtains="#b8503c"),))
     low = -LOW
     m.aisle(
-        (-1.2, 1.15), (-1.2, 0.72), (-1.15, 0.2), (-0.6, -0.2), (-0.26, -0.34, low), (0.15, -0.95, low), (0.8, -1.6, low), (1.95, -1.5, low)
+        (-1.2, 1.15),
+        (-1.2, 0.72),
+        (-1.15, 0.2),
+        (-0.6, -0.2),
+        (-0.26, -0.34, low),
+        (0.15, -0.95, low),
+        (0.8, -1.6, low),
+        (1.95, -1.3, low),
     )
     m.side_way("bench", (-0.5, 1.45), (-0.1, 1.42), (0.2, 1.4))
     m.side_way("chair", (-0.26, -0.34, low), (0, 0, low))
@@ -891,7 +898,7 @@ def by_the_fire(m):
     for x, y, turn, color, is_grand in (
         (-0.12, 0.5, 24, "#644b74", True),
         (0.04, -1.63, 155, "#2f9a7e", False),
-        (2.64, -1.78, 230, "#c84a4e", False),
+        (2.7, -1.69, 220, "#c84a4e", False),
     ):
         with m.at(x, y, 0.005, turn=turn, scale=1.12):
             g.armchair(m, color, "read", is_grand)

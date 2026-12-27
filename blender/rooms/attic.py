@@ -693,7 +693,7 @@ def bay(m):
     for x, y, turn, size, find in things:
         with m.at(x, y, top + 0.012, turn=turn, scale=size):
             find(m)
-    with m.at(-0.88, 2.5, top + 0.012, turn=14), m.at(tilt=-10):
+    with m.at(-0.905, 2.5, top + 0.012, turn=14), m.at(tilt=-10):
         s.book(m, 0.05, 0.15, 0.22, "#a8262a", 2)
     with m.at(-0.27, 2.43, top + 0.012, turn=-6, scale=1.25):
         s.pile(m, ("#4a5a50", "#6a7468", "#3f4c46"), 3)
@@ -857,11 +857,11 @@ def left_side(m):
             finds.table_lamp(m, strength=1.15, reach=1.35)
         with m.at(0.1, -0.1, f.TABLE, turn=30):
             r.mug(m, "#c8583a", 0.03)
-    with m.at(-2.98, -0.72, turn=6):
+    with m.at(-2.98, -0.55, turn=6):
         f.braced_crate(m, 0.34, 0.3, 0.185)
         with m.at(-0.01, 0.02, 0.185, turn=-15):
             finds.carton(m, 0.28, 0.23, 0.15, finds.CARDBOARD[1], 1)
-    with m.at(-2.44, -0.98, turn=-44):
+    with m.at(-2.38, -1.06, turn=-40):
         finds.carpet_roll(m, 1.02, 0.165)
     with m.at(**OCTOPUS):
         finds.octopus(m, "#4b2d74")
@@ -989,7 +989,7 @@ def meadow(m, rx=1.6, ry=1.06):
 
 def games(m):
     """Four boards for four in a row, two of which have seats, among cushions."""
-    with m.at(-1.24, -0.6):
+    with m.at(-1.24, -0.6, 0.003):
         meadow(m)
     seats = (("#8a5a4c", None), ("#4f8078", None), ("#b8622e", "#d9a03a"), ("#4f8078", None))
     k = 0
@@ -1009,7 +1009,7 @@ def games(m):
                         finds.beanbag(m, 0.155, f.SEAT, color, k)
                     m.spot("game", z=f.SEAT, turn=-side * 90)
     for x, y, turn, tilt, color, gold in (
-        (-1.76, -1.3, 20, 0, "#c06a30", "#d9a03a"),
+        (-1.73, -1.3, 20, 0, "#c06a30", "#d9a03a"),
         (-1.5, -1.36, -24, 24, "#7a4f48", ""),
         (-2.52, -0.42, 34, 0, "#b8622e", "#d9a03a"),
         (-0.8, -1.38, 40, 0, "#4f8078", ""),
@@ -1028,7 +1028,7 @@ def in_front(m):
     with m.at(0.02, -1.36, turn=238, scale=1.26):
         g.armchair(m, "#975530", "read", wider=0.42, taller=0.0)
         doily(m, 0.4, [(0.085, 0.3), (0.105, 0.42), (0.155, 0.505), (0.22, 0.527), (0.283, 0.5), (0.268, 0.36), (0.24, 0.2)])
-    with m.at(-1.26, -1.8, turn=14, scale=1.25):
+    with m.at(-1.36, -1.8, turn=14, scale=1.25):
         finds.pizza_boxes(m, 4, 9)
     with m.at(-0.78, -1.92, turn=32):
         finds.sleeping_bag(m, 0.5, 0.1, "#3f5f58")
@@ -1064,7 +1064,7 @@ def in_front(m):
     for x, y, z, turn, color in (
         (2.36, -1.68, 0, 15, "#7a2430"),
         (2.3, -1.96, 0, 5, "#5f5a28"),
-        (2.42, -1.83, 0.185, -4, "#8a3038"),
+        (2.345, -1.83, 0.185, -4, "#8a3038"),
     ):
         with m.at(x, y, z, turn=turn):
             finds.sleeping_bag(m, 0.62, 0.115, color)
@@ -1107,12 +1107,12 @@ def right_side(m):
         with m.piece("horse", 0, 0, finds.ROCKER):
             finds.rocking_horse(m)
         m.spot("rockingHorse", 0, 0, 0.475)
-    with m.at(2.9, 0.58, LIFT, turn=-32):
+    with m.at(3.0, 0.54, LIFT, turn=-50):
         finds.stone_fish(m)
-    for y, z, w, h, lean, kind in ((1.04, 0.41, 0.44, 0.6, -15, "hills"), (0.9, 0.34, 0.4, 0.5, -21, "fruit")):
+    for y, z, w, h, lean, kind in ((0.98, 0.41, 0.44, 0.6, -15, "hills"), (0.84, 0.34, 0.4, 0.5, -21, "fruit")):
         with (
             m.at(
-                W / 2 - 0.05 - 0.42 * math.sin(math.radians(-lean)) * (1.35 if kind == "fruit" else 1),
+                W / 2 - 0.05 - 0.42 * math.sin(math.radians(-lean)) * (1.5 if kind == "fruit" else 1),
                 y,
                 LIFT + z,
                 turn=-90 - 6 * (kind == "fruit"),
@@ -1137,7 +1137,7 @@ def right_side(m):
             s.pile(m, ("#8a4a3a", "#d9b45a", "#3f5f7a"), 4)
         with m.at(0.26, -0.12, 0.04, turn=-15):
             finds.helmet(m, "#6a7a3a")
-    with m.at(2.98, -1.08, LIFT, turn=-24):
+    with m.at(3.01, -1.08, LIFT, turn=-24):
         finds.anvil(m)
 
 

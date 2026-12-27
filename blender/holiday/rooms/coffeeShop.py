@@ -10,6 +10,7 @@ from holiday.kit import (
     BULBS,
     FUR,
     GOLD,
+    SWAG_BAUBLES,
     bulb_at,
     christmas_tree,
     gift,
@@ -25,6 +26,12 @@ from holiday.kit import (
 from rooms.coffeeShop import BARISTA, CORNER, DECK, DOORWAY, WELL, WELL_FRONT
 
 
+def baubles(first):
+    """The colors of the baubles, from one of them on."""
+    first %= len(SWAG_BAUBLES)
+    return SWAG_BAUBLES[first:] + SWAG_BAUBLES[:first]
+
+
 def build(m):
     top = H - 0.1
     back, side = D / 2 - 0.1, W / 2 - 0.09
@@ -36,8 +43,16 @@ def build(m):
         (WELL - 0.1, WELL_FRONT - 0.09),
         (side, WELL_FRONT - 0.09),
     ]
-    for (a, b), spans, bows in zip(itertools.pairwise(line), (6, 1, 2, 2), ((2, 5), (), (), ())):
-        swag(m, (*a, top + 0.07), (*b, top + 0.07), spans, bows=bows, droop=0.07)  # above the sign over the door
+    at = 0
+    for (a, b), spans, bows in zip(itertools.pairwise(line[:-1]), (7, 1, 2), ((2, 6), (), ())):
+        # Above the sign over the door. Where two of them meet, both have the same bauble.
+        swag(m, (*a, top + 0.07), (*b, top + 0.07), spans, bows=bows, droop=0.07, baubles=baubles(at))
+        at += spans
+    # Over the lamp on the newspaper's sign.
+    over = [(line[3][0], top + 0.07), (2.36, top + 0.21), (2.86, top + 0.21), (side, top + 0.07)]
+    for k, ((x1, z1), (x2, z2)) in enumerate(itertools.pairwise(over)):
+        y = line[3][1]
+        swag(m, (x1, y, z1), (x2, y, z2), 1, droop=0.02, baubles=baubles(at + k))
     swag(m, (-side, back - 0.06, top), (-side, -D / 2 + 0.1, top), 4, bows=(2,))
     swag(m, (side, WELL_FRONT - 0.1, top), (side, -D / 2 + 0.1, top), 3, bows=(2,))
 

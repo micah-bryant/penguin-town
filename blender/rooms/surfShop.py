@@ -551,14 +551,14 @@ def back_shelf(m):
                     with m.at(-0.12 + i * 0.085, -0.02, j * 0.026):
                         tumbler(m, color, 0.032, 0.07)
             for k in range(3):
-                with m.at(0.2 + k * 0.085, 0.0):
+                with m.at(0.18 + k * 0.08, 0.0):
                     b.coconut_drink(m, (LAMPS[k], "#fff2c8"), LAMPS[k - 1], 0.034)
         with m.at(0, 0.02, 0.582):
             for i in range(5):
                 with m.at(-0.38 + i * 0.075, 0.01 * (-1) ** i):
                     bottle(m, ("#2fb3a0", "#e8622e", "#8a4fd0", "#e8c22e", "#d83a6a")[i], 0.15 + 0.02 * (i % 3))
             for i in range(4):
-                with m.at(0.06 + i * 0.1, 0):
+                with m.at(0.05 + i * 0.085, 0):
                     m.lathe(
                         [(0.03, 0), (0.008, 0.008), (0.007, 0.05), (0.03, 0.075), (0.034, 0.12), (0.028, 0.12), (0.022, 0.075), (0, 0.06)],
                         ("#8fdcd8", "#f0a8c4")[i % 2],
@@ -962,7 +962,7 @@ PALM = (-3.0, -0.62)
 def green(m):
     with m.at(-2.95, -1.95, 0.0), m.bent_by_walls():
         plants.fern(m, 0.46, (-75, -40, -5, 30, 65, 100, 150, 200, 250), seed=3)
-        for x, y, long, color in ((0.2, -0.05, 0.3, "#f0486a"), (0.02, 0.22, 0.38, "#f8a02c"), (0.3, 0.16, 0.24, "#f0486a")):
+        for x, y, long, color in ((0.2, -0.05, 0.37, "#f0486a"), (0.02, 0.22, 0.38, "#f8a02c"), (0.3, 0.16, 0.24, "#f0486a")):
             with m.at(x, y):
                 plants.flower(m, long, 0.075, color, turn=x * 400, lean=25, seed=round(x * 50))
     with m.at(*PALM, 0.02, scale=0.8):
@@ -993,8 +993,8 @@ def lights(m):
     # A mobile of driftwood and shells before the hatch, which turns: src/render/surfShop.ts.
     x, y, z = MOBILE
     with m.at(x, y, z), m.piece("mobile"):
-        m.tube([(0, 0, 0), (0, 0, -0.14)], 0.004, b.ROPE, sides=4)
-        with m.at(z=-0.14):
+        m.tube([(0, 0, 0), (0, 0, -0.3)], 0.004, b.ROPE, sides=4)
+        with m.at(z=-0.3):  # below the bulbs on the wire
             for turn in (0, 60, 120):
                 with m.at(turn=turn):
                     m.tube([(-0.13, 0, 0), (0, 0, 0.012), (0.13, 0, 0)], 0.008, "#b89468", sides=6)

@@ -33,7 +33,7 @@ def build(m):
                     r = cypress_radius(CYPRESS["w"], t) * 1.08 + 0.02
                     with m.at(r * math.cos(a), r * math.sin(a), CYPRESS["h"] * t):
                         bulb_at(m, 0.022, BULBS[k % len(BULBS)])
-            with m.at(z=CYPRESS["h"] + 0.055):
+            with m.at(z=CYPRESS["h"] + 0.018):
                 star(m, 0.08)
 
         # A present beside the strip of carpet, clear of the trolley and of those who come in.

@@ -42,8 +42,8 @@ def build(m):
     edge = [math.radians(a) for a in range(120, 227, 15)]
     m.tube(sag([(STAGE[0] + r * math.cos(a), STAGE[1] + r * math.sin(a), 0.115) for a in edge], 0.05, per_span=4), 0.03, GREEN, sides=5)
 
-    with m.at(1.19, 1.86):
-        christmas_tree(m, 0.85)
+    with m.at(1.16, 1.86):  # just fits between the steps and the oven
+        christmas_tree(m, 0.7)
     with m.at(-2.13 - 0.35, D / 2 - 0.06, 1.35, lean=-25):
         santa_hat(m, 0.1)
     with m.at(-2.93, 0.12, 1.72, lean=8):

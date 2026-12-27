@@ -828,17 +828,19 @@ def cabinets(m):
             w, high = 0.655, 0.93
             x = w / 2
             for t in (-1, 1):  # its sides, back and frame
-                rows = [[(t * x, -DEEP * (k if t > 0 else 4 - k) / 4, 0.03 + (high - 0.03) * j / 6) for k in range(5)] for j in range(7)]
+                rows = [
+                    [(t * x, (0.04 - DEEP) * (k if t > 0 else 4 - k) / 4, 0.03 + (high - 0.03) * j / 6) for k in range(5)] for j in range(7)
+                ]
                 m.sheet([row[::-1] for row in rows], side, blend=True)
             for z1, z2 in ((0.03, 0.05), (0.297, 0.345), (0.592, 0.64), (0.887, high)):
                 with m.at(0, -DEEP + 0.02, z1):
-                    m.box(w, 0.04, z2 - z1, "#93bd9d")
+                    m.box(w - 0.07, 0.04, z2 - z1, "#93bd9d")
             for t in (-1, 1):
                 with m.at(t * (x - 0.0175), -DEEP + 0.02, 0.03):
                     m.box(0.035, 0.04, high - 0.03, "#93bd9d")
             dark = {"color": "#28472f"}
             for low, deep in ((0.05, 0.44), (0.345, 0.02), (0.64, 0.02)):  # behind each front
-                a, b, y1, y2 = -x + 0.035, x - 0.035, -DEEP + 0.03, -DEEP + 0.03 + deep
+                a, b, y1, y2 = -x + 0.035, x - 0.035, -DEEP + 0.04, -DEEP + 0.03 + deep
                 m.sheet([[(a, y2, z), (b, y2, z)] for z in (low, low + 0.25)], **dark)
                 m.sheet([[(a, y1, z), (a, y2, z)] for z in (low, low + 0.25)], **dark)
                 m.sheet([[(b, y2, z), (b, y1, z)] for z in (low, low + 0.25)], **dark)

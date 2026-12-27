@@ -36,7 +36,7 @@ def build(m):
     # Along the caps of the low walls before the class.
     front = EDGE - 0.02
     for x1, x2, spans in ((-2.42, -1.8, 1), (-1.02, 0.16, 2)):
-        swag(m, (x1, front, 0.2), (x2, front, 0.2), spans, droop=0.06)
+        swag(m, (x1, front, 0.225), (x2, front, 0.225), spans, droop=0.06)
 
     with m.at(W / 2 - 0.02, *CLOCK, turn=-90):
         wreath(m, 0.225, ribbon=False, baubles=False)

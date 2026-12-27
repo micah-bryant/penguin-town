@@ -379,8 +379,8 @@ def entrance(m):
                 with m.at(0, -0.136, z):
                     m.box(1.7, 0.003, 0.004, BEAM_DARK)
         # The lamp hangs from the beam under the ceiling.
-        m.tube([(0, -0.2, H - 0.1), (0, -0.25, 1.8)], 0.012, BRASS_DARK, sides=6)
-        with m.at(0, -0.25, 1.68):
+        m.tube([(0, -0.2, H - 0.1), (0, -0.28, 1.8)], 0.012, BRASS_DARK, sides=6)
+        with m.at(0, -0.28, 1.68):
             m.lathe([(0, 0), (0.09, 0.015), (0.135, 0.05), (0.14, 0.07)], "#fff0a0", sides=20, material="glow")
             m.lathe(
                 [(0.145, 0.06), (0.15, 0.07), (0.145, 0.085), (0.07, 0.105), (0.025, 0.14), (0, 0.14)],
@@ -1052,7 +1052,8 @@ def arrow_sign(m):
             m.lathe([(0.03, 0), (0.03, 0.012), (0, 0.016)], BRASS, sides=12)
     m.slab(shape, 0.04, "#c7a68a")
     m.tube([(x, -0.004, z) for x, z in [*shape, shape[0]]], 0.014, "#dcc0a4", sides=6)
-    patch(m, inset(shape, 0.03), "#80ae67", y=-0.001, thick=0.008)
+    board = [(-0.249, -0.109), (0.101, -0.109), (0.101, -0.144), (0.268, 0.0), (0.101, 0.144), (0.101, 0.109), (-0.249, 0.109)]
+    patch(m, board, "#80ae67", y=-0.001, thick=0.008)
     with m.at(-0.045, -0.012, -0.055, lean=4):  # an open box with a pizza in it
         for points, color, out in (
             ([(-0.1, 0.0), (0.1, 0.0), (0.085, 0.06), (-0.085, 0.06)], "#f7dc7a", 0.002),
@@ -1728,12 +1729,13 @@ def build(m):
             slice_tank(m)
         with m.at(-0.4, 0.3, 0.66):
             brass_chimney(m)
-    with m.at(1.47, 1.18):
+    with m.at(1.4, 1.09):  # clear of the stage and the hearth
         target_mat(m)
     on_the_stage(m)
     booths(m)
     round_tables(m)
     right_wall(m)
-    bulbs(m, [(-1.28, 2.0, 1.84), (-0.45, 1.93, 1.86), (0.45, 1.93, 1.86), (1.3, 1.95, 1.86), (2.27, 2.04, 1.84)])
+    # In front of the lamp over the door.
+    bulbs(m, [(-1.28, 2.0, 1.84), (-0.45, 1.71, 1.86), (0.45, 1.71, 1.86), (1.3, 1.86, 1.86), (2.27, 1.92, 1.84)])
     with m.at(0.85, 1.03):
         d.chat(m)

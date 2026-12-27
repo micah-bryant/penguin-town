@@ -4,7 +4,7 @@ bulbs over both ways through the rock, bulbs along the rails of the great drill,
 import math
 
 from holiday.kit import GOLD, RED, bauble, candy_cane, gift, light_string, lit_garland, room_bow, santa_hat, small_tree, stocking, wreath
-from rooms.caveMine import CLOTH_AT, ENTRANCE, FLAG, HIGH, MOUTH, RAILS, TROUGH, TURNED, UP
+from rooms.caveMine import CLOTH_AT, ENTRANCE, HIGH, MOUTH, RAILS, STEP, TROUGH, TURNED, UP
 
 TEAL, PURPLE, CREAM = "#2f8f8a", "#8f5fd0", "#efe2c4"
 
@@ -30,14 +30,14 @@ def build(m):
             bauble(m, 0.05, color)
 
     # What is under the cloth is a present, too.
-    with m.at(CLOTH_AT[0] - 0.12, CLOTH_AT[1] - 0.8, 0.72, tilt=-38):
+    with m.at(CLOTH_AT[0] - 0.112, CLOTH_AT[1] - 0.774, 0.695, turn=-16, tilt=-42):
         room_bow(m, 0.52)
 
     # Candy canes at the foot of the stair into the light, and a tree and presents up there.
     for s in (-1, 1):
         a = math.radians(UP[2])
         x, y = UP[0] + s * 0.56 * math.cos(a) + 0.62 * math.sin(a), UP[1] + s * 0.56 * math.sin(a) - 0.62 * math.cos(a)
-        with m.at(x, y, FLAG):
+        with m.at(x, y, STEP):
             candy_cane(m, 0.46, hook_to=s)
     with m.at(-0.92, 1.56, HIGH):
         small_tree(m, 0.86, 0.34)

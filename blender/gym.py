@@ -112,9 +112,9 @@ def treadmill(m):
     # The controls, on two posts, with a bar to hold on to.
     steel, pale = "#6d747c", "#99a1a9"
     for s in (-1, 1):
-        m.tube([(s * 0.21, 0.36, 0.06), (s * 0.205, 0.34, 0.52)], 0.03, steel, sides=12)
-    m.tube(bent([(0.24, 0.27, 0.56), (0.285, 0.05, 0.44), (0.25, -0.06, 0.09)], 0.09, 5), 0.029, pale, sides=12)
-    m.tube(bent([(-0.24, 0.27, 0.56), (-0.27, 0.12, 0.47), (-0.24, 0.1, 0.4)], 0.05, 4), 0.025, pale, sides=12)
+        m.tube([(s * 0.21, 0.36, 0.06), (s * 0.205, 0.365, 0.485)], 0.03, steel, sides=12)
+    m.tube(bent([(0.24, 0.35, 0.5), (0.24, 0.27, 0.56), (0.285, 0.05, 0.44), (0.25, -0.06, 0.09)], 0.09, 5), 0.029, pale, sides=12)
+    m.tube(bent([(-0.24, 0.35, 0.5), (-0.24, 0.27, 0.56), (-0.27, 0.12, 0.47), (-0.24, 0.1, 0.4)], 0.05, 4), 0.025, pale, sides=12)
     with m.at(0, 0.3, 0.45, tilt=-36):
         half, high = 0.3, 0.27
         top = [(half * math.cos(a) * 0.97, high * 0.68 + high * 0.32 * math.sin(a)) for a in (math.pi * k / 14 for k in range(15))]

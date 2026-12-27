@@ -11,6 +11,8 @@ export const BAR = { x: -0.3875, z: 2.7125 }
 export const HEIGHTS = [0.49, 0.43, 0.375, 0.325] as const
 /** How far before the bar somebody starts, and how far behind it whoever has knocked it down stops to pick it up. */
 const [START, STOPS] = [0.76, 0.3]
+/** How late on the way between the bar and the line somebody turns toward the line, so that it does not walk through those in it. */
+const CLEAR = 4
 /** How long whoever has knocked it down takes to stop, and to get in line in the end, in seconds. */
 const [STUMBLES, GOES] = [0.3, 0.9]
 /** How high the bar jumps when it is hit, how long it falls, and how high it lies on the sand. */
@@ -99,13 +101,13 @@ function onTheWay(since: number, way: number, far: number, isClumsy: boolean) {
   const at = (pose: Pose, along: number, out = 1, looks = way) => ({ pose, along, out, looks })
   const ends = isClumsy ? lifted + GOES : back
   if (since < 0 || since >= ends) return undefined
-  if (since < starts) return at("walk", mix(-far, -START, since / starts), since / starts)
+  if (since < starts) return at("walk", mix(-far, -START, since / starts), 1 - (1 - since / starts) ** CLEAR)
   const under = mix(-START, START, (since - starts) / (through - starts))
   if (since < (isClumsy ? hits : through)) return at("limbo", under)
   const [from, goes] = isClumsy ? [STOPS, lifted] : [START, through]
   if (since >= goes) {
     const share = (since - goes) / (ends - goes)
-    return at("walk", mix(from, far, share), 1 - share)
+    return at("walk", mix(from, far, share), 1 - share ** CLEAR)
   }
   const hit = mix(-START, START, (hits - starts) / (through - starts))
   const stopped = Math.min(1, (since - hits) / STUMBLES)

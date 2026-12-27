@@ -476,6 +476,12 @@ def window(m):
         )
     with m.at(0, back + 0.02, -0.03):  # its outer side
         m.box(2 * w + 0.12, 0.03, h + 0.06, "#dbe8fb", material="glow", bevel=0.01)
+    for x in (-w - 0.03, w + 0.03):  # and boards from there to the wall, or its inside shows from beside the igloo
+        with m.at(x, 0.2, -0.03):
+            m.box(0.05, 0.3, h + 0.06, "#dbe8fb", material="glow")
+    for z in (-0.03, h + 0.005):
+        with m.at(0, 0.2, z):
+            m.box(2 * w + 0.02, 0.3, 0.025, "#dbe8fb", material="glow")
     sky = lambda p: mixed("#6f7fd0", "#18205c", (p.z / h) ** 0.8)  # noqa: E731
     m.sheet([[(x, back - 0.002, z) for x in (-w, 0, w)] for z in (0, h / 3, 2 * h / 3, h)], sky, material="glow", blend=True)
     hills = ((0.27, 0.05, 2.2, "#8fa8e0"), (0.17, 0.045, 3.6, "#c9dcf8"), (0.08, 0.03, 5.0, "#f2f8ff"))

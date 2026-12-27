@@ -441,6 +441,11 @@ def boarding(m, outline, turn, wide, long, z, colors, seed=0, thick=0.035):
                     with m.at((left + right) / 2, v + w / 2, high):
                         grained(m, (right - left) * 0.9, w * 0.8, color, seed + round(u * 50), 3, luck.random() < 0.3)
                     for x, y in nails:
+                        # A plank that ends at a slant is not under all four.
+                        if any(
+                            (bx - ax) * (y - ay) < (by - ay) * (x - ax) for (ax, ay), (bx, by) in itertools.pairwise([*piece, piece[0]])
+                        ):
+                            continue
                         with m.at(x, y, high):
                             m.lathe([(0.009, 0), (0, 0.004)], "#4e4238", sides=6, open_ends=(True, False))
             v += w
@@ -693,8 +698,18 @@ def pictures_board(m, w, h):
             with m.at(0, -0.012, size * 0.95):
                 m.ball(0.013, "#d8362e", sides=8)
     for turn, long, high in ((0, w, h), (90, h, w), (180, w, h), (270, h, w)):
-        with m.at(0, 0, h / 2, lean=turn), m.at(0, -0.035, -high / 2 - 0.035):
-            beam(m, long + 0.07, 0.085, 0.07, ("#7d5b42", "#8a664a")[turn // 90 % 2], turn, 0.01, 3, sides=("front",))
+        with m.at(0, 0, h / 2, lean=turn), m.at(0, -0.035 - 0.002 * (turn // 90 % 2), -high / 2 - 0.035):
+            beam(
+                m,
+                long + 0.073 - 0.006 * (turn // 90 % 2),
+                0.085,
+                0.07,
+                ("#7d5b42", "#8a664a")[turn // 90 % 2],
+                turn,
+                0.01,
+                3,
+                sides=("front",),
+            )
     for x, z in itertools.product((-1, 1), repeat=2):
         with m.at(x * w / 2, -0.082, h / 2 + z * h / 2):
             m.ball(0.013, "#3f332c", scale=(1, 0.6, 1), sides=8)
@@ -1112,7 +1127,7 @@ def ride_sign(m):
         for x, z in ((-0.74, 0.07), (-0.74, 0.35), (0.75, 0.02), (0.75, 0.3)):
             with m.at(x, -0.018, z):
                 m.ball(0.013, "#3f332c", scale=(1, 0.6, 1), sides=8)
-    with m.at(1.48, 1.44, 1.535, turn=-52, scale=0.98):
+    with m.at(1.48, 1.44, 1.511, turn=-52, scale=0.98):
         model_ride(m)
 
 
@@ -1156,8 +1171,18 @@ def pointing_sign(m):
     with m.at(0, 0, 0.42):
         m.box(w, 0.035, h, "#443f30")
         for turn, long, high in ((0, w, h), (90, h, w), (180, w, h), (270, h, w)):
-            with m.at(0, 0, h / 2, lean=turn), m.at(0, -0.02, -high / 2 - 0.03):
-                beam(m, long + 0.06, 0.075, 0.06, ("#cdb677", "#bfa668")[turn // 90 % 2], turn + 1, 0.012, 3, sides=("front",))
+            with m.at(0, 0, h / 2, lean=turn), m.at(0, -0.02 - 0.002 * (turn // 90 % 2), -high / 2 - 0.03):
+                beam(
+                    m,
+                    long + 0.063 - 0.006 * (turn // 90 % 2),
+                    0.075,
+                    0.06,
+                    ("#cdb677", "#bfa668")[turn // 90 % 2],
+                    turn + 1,
+                    0.012,
+                    3,
+                    sides=("front",),
+                )
         with m.at(0, -0.045):
             for x, z, bw, bh, seed in ((-0.09, 0.24, 0.26, 0.15, 31), (0.13, 0.23, 0.22, 0.13, 32), (0.0, 0.25, 0.2, 0.18, 33)):
                 with m.at(x, 0.01, z):
@@ -1222,7 +1247,12 @@ def hatch(m):
     m.sheet([[(*corners[0], low), (*corners[1], low)], [(*corners[3], low), (*corners[2], low)]], "#ffd27a", material="glow")
     with m.at(x, y, DECK, turn=turn):
         for k, (px, py, w, deep) in enumerate(
-            ((0, -v - 0.03, 2 * u + 0.12, 0.06), (0, v + 0.03, 2 * u + 0.12, 0.06), (-u - 0.03, 0, 0.06, 2 * v), (u + 0.03, 0, 0.06, 2 * v))
+            (
+                (0, -v - 0.028, 2 * u + 0.12, 0.06),
+                (0, v + 0.028, 2 * u + 0.12, 0.06),
+                (-u - 0.028, 0, 0.06, 2 * v),
+                (u + 0.028, 0, 0.06, 2 * v),
+            )
         ):
             with m.at(px, py, -0.03):
                 beam(m, w, deep, 0.06, ("#8d5f3e", "#7d5236")[k // 2], k + 2, 0.008, 1, sides=("top",))
@@ -1358,6 +1388,8 @@ def build(m):
     loose_planks(m)
     with m.at(-2.1, 1.4, 0.9, scale=1.4):
         hanging_lantern(m, 0.84)
+    hook = ((1.375, 2.085), (1.38, 2.062), (1.4, 2.052), (1.42, 2.062), (1.426, 2.095), (1.46, 2.132), (1.68, 2.14))
+    m.tube([(-2.1, y, z) for y, z in hook], 0.011, "#2b334e", sides=6)  # holds its chain, from the snow on the wall
     ways(m)
     with m.at(*CLEFT):
         m.way_to("undergroundPool", 0, 0, 0.62)

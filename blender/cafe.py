@@ -129,8 +129,9 @@ def counter_along(m, line, wide, top, front, h=0.36, plinth="#3a3032", ribs=0.09
         swept(m, line, [(near, low), (far, low), (far, high), (near, high)], color)
 
     layer(0.05 - half, half - 0.045, 0, 0.045, plinth)
-    layer(0.02 - half, half - 0.02, 0.04, h - 0.04, front)
-    layer(0, half - 0.008, h - 0.085, h - 0.045, mixed(front, "#ffffff", 0.25))
+    # These touch but don't overlap, or their ends would flicker in one plane.
+    layer(0.02 - half, half - 0.02, 0.045, h - 0.05, front)
+    layer(half - 0.02, half - 0.008, h - 0.085, h - 0.05, mixed(front, "#ffffff", 0.25))
     out = half + 0.032
     edge = [(out - 0.01, h - 0.05), (out, h - 0.042), (out, h - 0.014), (out - 0.012, h)]
     profile = [*edge, *((-x, z) for x, z in reversed(edge))]

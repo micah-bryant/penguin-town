@@ -14,7 +14,7 @@ def build(m):
 
 def room(m):
     # A lit garland under the beam along the back wall, from post to post, going up into the beam short of the tree.
-    lit_garland(m, [*((x, D / 2 - 0.26, H - 0.17) for x in (-3.05, -0.55, 1.02)), (1.8, D / 2 - 0.2, H - 0.1)], droop=0.1, every=1)
+    lit_garland(m, [*((x, D / 2 - 0.26, H - 0.17) for x in (-3.05, -0.55, 1.02)), (1.8, D / 2 - 0.13, H - 0.04)], droop=0.1, every=1)
 
     # A wreath before the roof over the way in (rooms/skiLodge.py: door_logs), clear of the opening.
     with m.at(-1.2, D / 2 - 0.27, 1.4):

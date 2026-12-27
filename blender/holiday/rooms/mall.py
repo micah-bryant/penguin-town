@@ -8,7 +8,7 @@ import math
 
 from furniture import D, H
 from goods import DUMMY
-from holiday.kit import BULBS, GOLD, RED, WHITE, bulb_at, light_string, present, room_bow, santa_hat, star, swag, wreath
+from holiday.kit import BULBS, GOLD, RED, WHITE, bulb_at, garland, light_string, present, room_bow, santa_hat, star, swag, wreath
 from rooms.mall import BAY, BENDS, CROWN, KIOSK, ROUND, STAND, TREES, UP, between, mirrored
 
 RAIL = UP + 0.335
@@ -49,8 +49,9 @@ def build(m):
     # Garland along the beam over the middle shops, and high on the wall in the two at the sides.
     for (x1, y1), (x2, y2) in itertools.pairwise(BAY[1:5]):
         swag(m, (x1, y1 - 0.03, H + 0.02), (x2, y2 - 0.03, H + 0.02), 2, bows=(1,) if x1 < 0 < x2 else (), droop=0.05, is_twisted=True)
-    for x1, x2 in ((-3.14, -2.0), (2.0, 3.14)):
-        swag(m, (x1, D / 2 - 0.06, H - 0.02), (x2, D / 2 - 0.06, H - 0.02), 2, droop=0.05, is_twisted=True)
+    swag(m, (-3.14, D / 2 - 0.06, H - 0.02), (-2.0, D / 2 - 0.06, H - 0.02), 2, droop=0.05, is_twisted=True)
+    # Over the shelf of hats there is no room for baubles.
+    garland(m, [(x, D / 2 - 0.06, H - 0.02) for x in (2.0, 2.57, 3.14)], r=0.065, droop=0.05, baubles=False)
 
     # A wreath over the doors, on the gallery.
     with between(m, BENDS[1], BENDS[2]), m.at(0, -0.02, UP + 0.12):

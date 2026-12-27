@@ -615,7 +615,7 @@ def stone_wall(m, w, h, rows, seed, deep=0.16):
 
 def lift_and_walls(m):
     with m.at(LIFT["x"], LIFT["y"], turn=LIFT["turn"]):
-        golden_lift(m, "#8a8fd0", SLATE_DARK, (HALF + 0.26, -0.03, 0.55), (0.8, 0.34))
+        golden_lift(m, "#8a8fd0", SLATE_DARK, (HALF + 0.26, 0.002, 0.55), (0.8, 0.34))
         m.way_to("hotel", 0, -0.12, 0.62)
         m.aisle((0, 0.44, 0), (0, -0.4, 0))
         # The tower around it, of the same stones.
@@ -1245,7 +1245,7 @@ def scenery(m):
     backdrop.sea(m, 10, SEA, ((6.4, "#00a0d4"), (7.7, "#00aede"), (8.7, "#04bfec"), (9.3, "#1fd0f6"), (9.72, "#4adcfa"), (10, "#86ecff")))
     count = 72
     shape = [(1 + 0.05 * math.sin(3 * a + 1) + 0.035 * math.sin(7 * a), a) for a in (math.tau * k / count for k in range(count))]
-    slope = ((6.3, SEA), (6.0, -4.6), (5.6, -3.5), (5.1, -2.9), (4.2, -2.2), (2.5, -1.7))
+    slope = ((6.0, -4.6), (5.6, -3.5), (5.1, -2.9), (4.2, -2.2), (2.5, -1.7))
 
     def ground(x, z):
         """The hill is higher on the right, so that its woods are seen over the edge of the terrace."""

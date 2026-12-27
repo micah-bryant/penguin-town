@@ -45,7 +45,7 @@ def build(m):
     lit_garland(m, [(x, BACK - 0.13, 1.5) for x in (-0.12, 0.45, 0.95, 1.5)], droop=0.05, r=0.028, start=1)
     with m.at(0.36, BACK - 0.05, 0.28):
         wreath(m, 0.13)
-    with m.at(-1.92, BACK - 0.4, 0.62):  # around the biggest board
+    with m.at(-1.92, BACK - 0.312, 0.62, turn=-8, tilt=-2):  # around the biggest board
         bow(m, 0.3)
     with m.at(-W / 2 + 0.05, 1.45, 1.3, turn=90), m.at(0, -0.05, 0.25):
         santa_hat(m, 0.1)
