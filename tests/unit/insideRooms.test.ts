@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
-import { type Limb, loadRoom } from "../../src/render/assets"
+import { type Limb, loadRoom, setLamp } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
 import { addRoomParts, AT_TELEPHONES, movePieces } from "../../src/render/roomParts"
 import { PropLayer, SLICES } from "../../src/render/props"
@@ -38,7 +38,7 @@ import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
 import { BAR, HEIGHTS } from "../../src/sim/limbo"
-import { scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
+import { aimOf, scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { notesOf } from "../../src/sim/office"
 import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
@@ -2598,7 +2598,8 @@ const BARS = [6, 2, 5, 5, 4, 5, 6, 3, 7, 6]
 test("in the Dance Lounge, red and blue throw in turns, a target tips when it is hit, the score counts that, and the winner celebrates", async () => {
   const { visitors, busy, crowd, parts } = await lounge()
   const targets = TARGETS.map(({ x, up, z }) => new THREE.Vector3(x, up, z).multiplyScalar(1.55))
-  const matrix = new THREE.Matrix4()
+  /** At which places something was hit. */
+  const places = new Set<number>()
   /** What was seen for each throw, at each end, and of the score. */
   const [landed, tipped, ends] = [new Set<string>(), new Set<string>(), new Set<string>()]
   const wrong = new Set<number>()
@@ -2616,24 +2617,28 @@ test("in the Dance Lounge, red and blue throw in turns, a target tips when it is
       const [own, other] = side ? [blue, red] : [red, blue]
       if (pose === "rejoice" || pose === "stoop") ends.add(`${side} ${pose} ${own.points > other.points}`)
       if (pose !== "throw") continue
-      const since = (clock - currentStep(walker)!.stay!.offset!) % THROW.every
+      const since = (clock - match.first[side]!) % THROW.every
+      const place = aimOf(side, Math.floor((clock - match.first[side]!) / THROW.every))
       const says = own.ago !== undefined && own.ago < 1 ? "hits" : "misses"
       if (since > 1.05 && since < THROW.lands) inTheAir++
       if (since > THROW.lands && since < THROW.lands + 0.15) {
         crowd.clear()
         crowd.draw(visitors, STEP)
-        const far = Math.min(...drawn(crowd.bits.meshes[0]!).map((ball) => ball.distanceTo(targets[side]!)))
+        const far = Math.min(...drawn(crowd.bits.meshes[0]!).map((ball) => ball.distanceTo(targets[place]!)))
+        if (says === "hits") places.add(place)
         landed.add(`${side} ${says} ${far < 0.1 ? "in the middle" : far > 0.35 && far < 0.9 ? "beside" : far}`)
       } else if (since > 2 && since < 2.3) {
-        parts(0).getMatrixAt(side * 4, matrix)
-        const tall = new THREE.Vector3().setFromMatrixColumn(matrix, 1).y
-        tipped.add(`${side} ${says} ${tall < 0.2 ? "lies" : "stands"}`)
+        const { x, y } = targets[place]!
+        const rings = drawn(parts(9)).filter((at) => Math.hypot(at.x - x, at.y - y) < 0.05)
+        // Its rings lie over each other then, and otherwise one before the other.
+        const [low, high] = [Math.min(...rings.map((at) => at.y)), Math.max(...rings.map((at) => at.y))]
+        tipped.add(`${side} ${says} ${rings.length === 5 ? (high - low > 0.02 ? "lies" : "stands") : "is gone"}`)
       }
     }
     mostInTheAir = Math.max(mostInTheAir, inTheAir)
     if (timeLeft(match, clock) < 0 && red.points === blue.points) ends.add("a draw")
     const numbers = drawn(parts(4))
-    const lit = numbers.filter(({ y }) => y < 0.5)
+    const lit = numbers.filter(({ y }) => y < 1)
     const left = Math.max(0, Math.ceil(timeLeft(match, clock)))
     // Two digits for no minutes, two dots, and two digits for the seconds.
     const bars = 2 * BARS[0]! + 2 + BARS[Math.floor(left / 10)]! + BARS[left % 10]!
@@ -2645,6 +2650,7 @@ test("in the Dance Lounge, red and blue throw in turns, a target tips when it is
   expect(tipped).toEqual(onBothSides("hits lies", "misses stands"))
   expect(ends).toEqual(onBothSides("rejoice true", "stoop false"))
   expect(mostInTheAir).toBe(1)
+  expect(places.size).toBe(TARGETS.length)
   expect([...wrong]).toEqual([])
 })
 
@@ -2665,15 +2671,22 @@ test("in the Dance Lounge, a snowball that misses flies clear of the target, and
   const { visitors, busy } = await lounge()
   const seen = new Set<string>()
   watch(visitors, 300, () => {
-    for (const { rest, toX, toZ } of busy("throw")) {
-      if (rest!.pose !== "throw") continue
+    for (const { rest, toX, toZ, heading } of busy("throw")) {
+      const { match } = visitors.lounge!
       const side = Number(toX > 0)
-      const { x, up, z } = TARGETS[side]!
-      const ahead = Math.hypot(x * 1.55 - toX, z * 1.55 - toZ)
+      const throws = match ? (visitors.clock - match.first[side]!) / THROW.every : 0
+      if (rest!.pose !== "throw" || throws < 0 || throws % 1 > 0.5) continue // then it turns to its next target
+      const { x, up, z } = TARGETS[aimOf(side, Math.floor(throws))]!
+      const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
       let least = Infinity
       for (let time = 1.06; time < THROW.lands; time += 0.002) {
-        const ball = snowballAt(time, rest!.distance, rest!.hitUp)!
-        least = Math.min(least, Math.hypot(ball.ahead - ahead, ball.up - up * 1.55, ball.side!))
+        const ball = snowballAt(time, rest!.distance, rest!.hitUp, rest!.lob)!
+        expect(ball.up).toBeLessThan(1.33 * 1.55) // under the top of the frame
+        const [right, ahead] = [
+          toX + sin * ball.ahead + cos * ball.side! - x * 1.55,
+          toZ + cos * ball.ahead - sin * ball.side! - z * 1.55,
+        ]
+        least = Math.min(least, Math.hypot(right, ahead, ball.up - up * 1.55))
       }
       seen.add(
         `${side} ${least < 0.05 ? "hits" : least > 0.17 * 1.55 + 0.05 ? "clear" : `grazes at ${least.toFixed(2)}`}`,
@@ -2711,10 +2724,73 @@ test("in the Dance Lounge, those who look down through the window in the floor w
   watch(visitors, 60, () => {
     for (const { rest, toX, toZ, heading } of busy("lookDown")) {
       seen.add(rest!.pose)
-      expect(Math.cos(heading - Math.atan2(-toX, 0.85 * 1.55 - toZ))).toBeCloseTo(1)
+      expect(Math.cos(heading - Math.atan2(-toX, 0.95 * 1.55 - toZ))).toBeCloseTo(1)
     }
   })
   expect(seen).toEqual(new Set(["stoop", "wave"]))
+})
+
+test("in the Dance Lounge, targets rise and sink without a jump, and each stands in its color until the snowball is there", async () => {
+  const { visitors, busy, parts } = await lounge()
+  const wrong = new Set<string>()
+  let before: number[] | undefined
+  let flights = 0
+  const color = new THREE.Color()
+  for (let time = 0; time < 300; time += 1 / 30) {
+    visitors.advance(1 / 30)
+    const [discs, { match }] = [parts(9), visitors.lounge!]
+    const at = drawn(discs)
+    const rings = TARGETS.map(({ x }) => at.flatMap((ring, i) => (Math.abs(ring.x - x * 1.55) < 0.01 ? [i] : [])))
+    const heights = rings.map(([ring], i) => (ring === undefined ? TARGETS[i]!.up - 0.52 : at[ring]!.y / 1.55))
+    if (before && heights.some((height, i) => Math.abs(height - before![i]!) > 0.12)) wrong.add("one jumps")
+    before = heights
+    for (const { rest, toX } of match ? busy("throw") : []) {
+      const side = Number(toX > 0)
+      const throws = (visitors.clock - match!.first[side]!) / THROW.every
+      const since = (throws % 1) * THROW.every
+      if (rest!.pose !== "throw" || throws < 0 || since < 1.06 || since > THROW.lands) continue
+      flights++
+      const place = aimOf(side, Math.floor(throws))
+      const ring = rings[place]![1]
+      if (ring === undefined || heights[place]! < TARGETS[place]!.up - 0.01) wrong.add("one isn't up")
+      else if (Math.abs(at[ring]!.y - TARGETS[place]!.up * 1.55) > 0.001) wrong.add("one tips too early")
+      else {
+        discs.getColorAt(ring, color)
+        if (color.b > color.r !== Boolean(side)) wrong.add("one has the other color")
+      }
+    }
+  }
+  expect([...wrong]).toEqual([])
+  expect(flights).toBeGreaterThan(200)
+})
+
+test("in the Dance Lounge, nobody walks over the window in the floor, or through the end of the railing at the stairs", async () => {
+  const { visitors } = await lounge()
+  const at = { x: 0, y: 0, z: 0 }
+  const railing = edgePointsOf("rooms/danceLounge", 0.1).filter(
+    ([x, y, z]) => Math.abs(x / 1.55 - 2.655) < 0.06 && y > 0.4 && y < 0.6 && z / 1.55 < 0.5,
+  )
+  let [nearest, toRailing] = [Infinity, Infinity]
+  watch(visitors, 900, () => {
+    for (const walker of visitors.all) {
+      visitors.locate(walker, at)
+      if (at.y > -0.1) for (const [x, , z] of railing) toRailing = Math.min(toRailing, Math.hypot(at.x - x, at.z - z))
+      nearest = Math.min(nearest, Math.hypot(at.x / 1.55 / 0.875, (at.z / 1.55 - 0.95) / 0.835))
+    }
+  })
+  expect(nearest).toBeGreaterThan(1)
+  expect(toRailing).toBeGreaterThan(0.13)
+})
+
+test("in the Dance Lounge, the neon glows even after the lamp of the Beacon was off", async () => {
+  const { visitors } = await lounge()
+  const room = await loadRoom("danceLounge")
+  setLamp(0)
+  movePieces("danceLounge", room.pieces, 0, visitors)
+  const glow = (room.model.materials as THREE.MeshBasicMaterial[]).filter(
+    ({ blending }) => blending === THREE.AdditiveBlending,
+  )
+  expect(glow.map(({ color }) => color.getHex())).toEqual([0xffffff])
 })
 
 test("in the Dance Lounge, a can drops in the machine after a push, is drunk up, and flies into the bin without a jump", async () => {
@@ -2732,9 +2808,11 @@ test("in the Dance Lounge, a can drops in the machine after a push, is drunk up,
     const [can] = drawn(crowd.bits.meshes[1]!)
     if (can) way.push(can)
   }
-  expect(way[0]!.x).toBeLessThan(-2.6 * 1.55) // in the machine
+  expect(way[0]!.x).toBeLessThan(-2.58 * 1.55) // in the machine
+  const landed = way[Math.round((CAN.taken - CAN.drops) * 60) - 6]!
+  expect(landed.y - 0.1225 / 2).toBeGreaterThan(0.1 * 1.55 - 0.005) // on the floor of its tray, not in it
   expect(Math.max(...way.slice(1).map((at, i) => at.distanceTo(way[i]!)))).toBeLessThan(0.07)
-  expect(way.at(-1)!.distanceTo(new THREE.Vector3(-2.95, 0.15, 0.42).multiplyScalar(1.55))).toBeLessThan(0.12)
+  expect(way.at(-1)!.distanceTo(new THREE.Vector3(-3.045, 0.15, 0.25).multiplyScalar(1.55))).toBeLessThan(0.12)
 })
 
 test.each(Object.keys(ROOMS) as RoomName[])("in the %s, nobody stands or sits inside something", async (room) => {

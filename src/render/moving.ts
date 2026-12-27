@@ -184,16 +184,19 @@ function neonDancer(bits: Bits, time: number, size: number) {
 }
 
 /** The dance floor under the Dance Lounge: how many tiles there are across and deep, how far apart, and their colors behind glass. */
-const TILES = { across: 9, deep: 6, apart: 0.14, wide: 0.12 }
+const TILES = { across: 11, deep: 9, apart: 0.2, wide: 0.172 }
 const TILE_COLORS = [0xc01848, 0x36b052, 0xc4bf52, 0xa838cc, 0x36b0cc]
 /** Those who dance there. */
 const DANCERS = [
-  { x: -0.33, z: -0.08 },
-  { x: -0.07, z: -0.17 },
-  { x: 0.25, z: -0.12 },
-  { x: -0.19, z: 0.13 },
-  { x: 0.08, z: 0.04 },
-  { x: 0.32, z: 0.14 },
+  { x: -0.52, z: -0.3 },
+  { x: -0.1, z: -0.46 },
+  { x: 0.4, z: -0.36 },
+  { x: -0.3, z: 0.05 },
+  { x: 0.15, z: -0.02 },
+  { x: 0.58, z: 0.06 },
+  { x: -0.62, z: 0.3 },
+  { x: -0.02, z: 0.42 },
+  { x: 0.36, z: 0.4 },
 ]
 const DARK = 0x23234e
 
@@ -208,29 +211,23 @@ function danceFloor(bits: Bits, time: number, size: number) {
     }
   for (const [i, { x, z }] of DANCERS.entries()) {
     const beat = time * BEAT + i * 1.7
-    const [side, hop] = [x + Math.sin(beat / 2) * 0.035, Math.abs(Math.sin(beat)) * 0.015]
+    const [side, hop] = [x + Math.sin(beat / 2) * 0.06, Math.abs(Math.sin(beat)) * 0.03]
     const turn = Math.sin(beat / 2 + i) * 0.6
-    const part = (right: number, up: number, w: number, tall: number, tip = 0) => {
-      const [dx, dz] = [Math.cos(turn) * right, -Math.sin(turn) * right]
-      bits.add(
-        "ball",
-        DARK,
-        (side + dx) * size,
-        (hop + up) * size,
-        (z + dz) * size,
-        w * size,
-        tall * size,
-        w * size,
-        0,
-        turn,
-        tip,
-      )
+    const part = (right: number, up: number, w: number, tall: number, tip = 0, ahead = 0) => {
+      const [dx, dz] = [
+        Math.cos(turn) * right + Math.sin(turn) * ahead,
+        Math.cos(turn) * ahead - Math.sin(turn) * right,
+      ]
+      const [at, up_, to] = [(side + dx) * size, (hop + up) * size, (z + dz) * size]
+      bits.add("ball", DARK, at, up_, to, w * size, tall * size, w * size, 0, turn, tip)
     }
-    part(0, 0.055, 0.09, 0.105)
-    part(0, 0.108, 0.064, 0.056)
+    part(0, 0.085, 0.15, 0.17)
+    part(0, 0.18, 0.105, 0.095)
+    part(0, 0.175, 0.04, 0.026, 0, 0.055) // its beak
     for (const s of [-1, 1]) {
       const wave = 0.9 + Math.sin(beat + s * 1.2 + i) * 0.8
-      part(s * (0.041 + Math.sin(wave) * 0.026), 0.075 - Math.cos(wave) * 0.026, 0.024, 0.068, s * wave)
+      part(s * (0.066 + Math.sin(wave) * 0.045), 0.125 - Math.cos(wave) * 0.045, 0.04, 0.12, s * wave)
+      part(s * 0.035, 0.008, 0.055, 0.02, 0, 0.025)
     }
   }
 }
@@ -499,6 +496,107 @@ function paddles(bits: Bits, time: number, size: number) {
   }
 }
 
+/** A gear with eight teeth on a screen, turned so far, with a hole. */
+function gear(bits: Bits, colors: readonly [number, number], x: number, y: number, wide: number, turn: number) {
+  for (let k = 0; k < 4; k++)
+    bits.add("light", colors[0], x, y, 0, wide, wide * 0.2, FLAT, 0, 0, turn + (k * Math.PI) / 4)
+  for (const k of [0, 1])
+    bits.add("light", colors[0], x, y, 0.001, wide * 0.62, wide * 0.62, FLAT, 0, 0, turn + k * 0.785)
+  bits.add("light", colors[1], x, y, 0.002, wide * 0.24, wide * 0.24, FLAT, 0, 0, turn)
+}
+
+/** A game at an arcade machine: gears that turn each other, over a belt that carries nuts to a box. */
+function gearsGame(bits: Bits, time: number, size: number) {
+  const turn = time * 0.9
+  gear(bits, [0xc8832c, 0xf0dca8], -0.21 * size, 0.12 * size, 0.36 * size, turn)
+  gear(bits, [0x4f8fb4, 0xf0dca8], 0.1 * size, 0.17 * size, 0.28 * size, -turn * 1.29 + 0.4)
+  gear(bits, [0x9a6a3c, 0xf0dca8], 0.29 * size, 0.0, 0.22 * size, turn * 1.64)
+  const [wide, thick] = [0.84 * size, 0.035 * size]
+  bits.add("light", 0x6a5a4c, -0.04 * size, -0.25 * size, 0, wide, thick, FLAT)
+  bits.add("light", 0x3f78a0, 0.39 * size, -0.29 * size, 0, 0.14 * size, 0.14 * size, FLAT)
+  for (let k = 0; k < 4; k++) {
+    const t = (time * 0.13 + k / 4) % 1
+    const falls = Math.max(0, t - 0.88) / 0.12
+    const [x, y] = [(-0.42 + t * 0.82) * size, (-0.205 - falls * 0.08) * size]
+    const each = 0.055 * size * Math.min(1, t * 12, (1 - t) * 40)
+    for (const i of [0, 1]) bits.add("light", 0x7f8a96, x, y, 0.001, each, each, FLAT, 0, 0, i * 0.785 + falls * 2)
+    bits.add("light", 0xf0dca8, x, y, 0.002, each * 0.4, each * 0.4, FLAT)
+  }
+}
+
+/** The way over the ice, as tiles from the lower left corner. */
+const ICE_WAY = [
+  [0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [0, 1], [0, 2], [0, 3], [1, 3], [1, 2], [2, 2], [3, 2], [3, 1], [3, 0], [4, 0], [5, 0], [5, 1], [4, 1], [4, 2], [4, 3], [5, 3],
+] as const // prettier-ignore
+
+/** Another one: somebody hops over the ice, which melts behind it, until it is at the flag. */
+function iceGame(bits: Bits, time: number, size: number) {
+  const steps = (time * 1.1) % (ICE_WAY.length + 2)
+  const on = Math.min(ICE_WAY.length - 1, Math.floor(steps))
+  const next = ICE_WAY[Math.min(ICE_WAY.length - 1, on + 1)]!
+  const share = Math.min(1, Math.max(0, (steps - on) * 2 - 1))
+  const each = 0.152 * size
+  const at = ([i, k]: readonly [number, number]) => [(i - 2.5) * each, (k - 1.5) * each - 0.06 * size] as const
+  const gone = new Set(ICE_WAY.slice(0, on).map(([i, k]) => i * 4 + k))
+  for (let i = 0; i < 6; i++)
+    for (let k = 0; k < 4; k++) {
+      const color = gone.has(i * 4 + k) ? 0x3f8fd0 : (i + k) % 2 ? 0xf6fcff : 0xe2f4fd
+      bits.add("light", color, ...at([i, k]), 0, each * 0.9, each * 0.9, FLAT)
+    }
+  const [flagX, flagY] = at([5, 3])
+  bits.add("light", 0x4a4a68, flagX - each * 0.2, flagY + each * 0.15, 0.001, each * 0.1, each * 0.9, FLAT)
+  bits.add("light", 0x38a858, flagX + each * 0.1, flagY + each * 0.4, 0.001, each * 0.5, each * 0.36, FLAT)
+  const [from, to] = [at(ICE_WAY[on]!), at(next)]
+  const [x, y] = [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+  const up = y + each * (0.1 + share * (1 - share) * 1.2)
+  bits.add("light", 0xe0484c, x, up, 0.002, each * 0.62, each * 0.72, FLAT)
+  bits.add("light", 0xffffff, x, up - each * 0.1, 0.003, each * 0.36, each * 0.42, FLAT)
+  bits.add("light", 0xffa62e, x, up + each * 0.14, 0.004, each * 0.24, each * 0.12, FLAT)
+}
+
+/** How far to the side the rocket is when it shoots for the n-th time. */
+const shotFrom = (n: number) => Math.sin(n * 2.4) * 0.2
+
+/** And one on a round screen: a rocket that shoots at what goes to and fro over it, among stars. */
+function rocketGame(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 16; k++) {
+    const t = (time * (0.05 + (k % 3) * 0.02) + k * 0.618) % 1
+    const y = 0.42 - t * 0.84
+    const x = Math.sin(k * 2.4) * Math.sqrt(Math.max(0, 0.2 - y * y)) * 0.95
+    const each = (0.012 + (k % 3) * 0.006) * size
+    bits.add("light", k % 4 ? 0xd8ecff : 0xffe28a, x * size, y * size, 0, each, each, FLAT, 0, 0, Math.PI / 4)
+  }
+  // Each shot starts where the rocket is, and meets one that goes across just then.
+  const [lasts, rises] = [2.6, 0.9]
+  const [round, t] = [Math.floor(time / lasts), time % lasts]
+  const glide = THREE.MathUtils.smoothstep(t, rises + 0.2, lasts - 0.1)
+  const x = shotFrom(round) + (shotFrom(round + 1) - shotFrom(round)) * glide
+  const row = 0.24
+  const enemy = shotFrom(round) + (t - rises) * 0.12
+  const shown = t < rises ? Math.min(1, t * 4) : Math.max(0, 1 - (t - rises) * 3)
+  const wide = (0.15 * shown + (t > rises ? 0.2 * (1 - shown) * shown * 4 : 0)) * size
+  if (wide > 0) {
+    bits.add("light", 0x58c878, enemy * size, row * size, 0.001, wide, wide * 0.42, FLAT)
+    bits.add("light", 0xe04a5a, enemy * size, (row + 0.03) * size, 0.002, wide * 0.5, wide * 0.42, FLAT)
+  }
+  if (t < rises)
+    bits.add(
+      "light",
+      0xfff2a0,
+      shotFrom(round) * size,
+      (-0.2 + (t / rises) * 0.42) * size,
+      0.001,
+      0.018 * size,
+      0.06 * size,
+      FLAT,
+    )
+  bits.add("light", 0xf2f4f8, x * size, -0.27 * size, 0.002, 0.075 * size, 0.17 * size, FLAT)
+  bits.add("light", 0xd83a44, x * size, -0.175 * size, 0.002, 0.053 * size, 0.053 * size, FLAT, 0, 0, Math.PI / 4)
+  bits.add("light", 0xd83a44, x * size, -0.33 * size, 0.001, 0.17 * size, 0.05 * size, FLAT)
+  const burns = 0.06 + Math.sin(time * 9) * 0.012
+  bits.add("light", 0xffa62e, x * size, (-0.36 - burns / 2) * size, 0.001, 0.045 * size, burns * size, FLAT)
+}
+
 /** Streaks that run down a fall of water from the mark at its top, as far as its size, faster and faster, and foam where it ends. */
 function waterfall(bits: Bits, time: number, size: number) {
   for (let k = 0; k < 15; k++) {
@@ -624,6 +722,9 @@ const MOVING = {
   blipYellow: blip(YELLOW),
   levelRed: level(RED),
   paddles,
+  gearsGame,
+  iceGame,
+  rocketGame,
   waterfall,
   snowfall,
   spout: jet(SPOUT),

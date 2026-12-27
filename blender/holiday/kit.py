@@ -6,6 +6,7 @@ Everything faces -Y and stands on its origin unless said otherwise, like the res
 
 import itertools
 import math
+from random import Random
 
 from lib import sag
 from mathutils import Vector
@@ -140,6 +141,28 @@ def garland(m, points, r=0.035, color=GREEN, droop=0.06, baubles=True):
         for k, p in enumerate(path[1:-1:2]):
             with m.at(p[0], p[1], p[2] - r * 1.4):
                 m.ball(r * 0.75, BAUBLES[k % 3], sides=m.q(8, 5))
+
+
+def fir_rope(m, points, r, droop, dark, colors, wall=(0, 1, 0), gap=0.0075):
+    """A rope of fir with pointed needles all around it, one every `gap`, sagging between `points` before a wall that lies toward
+    `wall`."""
+    path, luck, wall = [Vector(p) for p in sag(points, droop, m.q(8, 5))], Random(3), Vector(wall)
+    m.tube(path, r * 0.62, dark, sides=m.q(8, 5))
+    needles = []
+    for a, b in itertools.pairwise(path):
+        along = (b - a).normalized()
+        frame = along.to_track_quat("Z", "Y")
+        for k in range(count := max(4, round((b - a).length / gap))):
+            turn = k * 2.4
+            out = frame @ Vector((math.cos(turn), math.sin(turn), 0))
+            if out.dot(wall) > 0.5:
+                continue
+            foot, side = a.lerp(b, k / count) + out * r * 0.45, out.cross(along) * r * 0.16
+            tip = foot + (out + along * 0.7) * r * luck.uniform(0.75, 1.1)
+            if side.cross(tip - foot).dot(Vector((0, 0, 1)) - wall) < 0:  # each is seen from one side only: from above and in front
+                side = -side
+            needles.append(((foot - side, foot + side, tip), colors[k % len(colors)]))
+    m.flakes(needles)
 
 
 def present(m, w, d, h, color, ribbon=GOLD):
@@ -417,18 +440,20 @@ def room_bow(m, size, color=RED, shade=DARK_RED):
         m.slab([(-0.08 * s, -0.08 * s), (0.08 * s, -0.08 * s), (0.08 * s, 0.08 * s), (-0.08 * s, 0.08 * s)], depth, shade)
 
 
-def swag(m, start, end, spans, bows=(), droop=0.13, baubles=SWAG_BAUBLES, is_twisted=False):
+def swag(m, start, end, spans, bows=(), droop=0.13, baubles=SWAG_BAUBLES, is_twisted=False, is_fir=False):
     """Garland hung along a wall from `start` to `end`, with a bauble below each hook and a big red bow at the hooks
-    listed, facing the middle of the room. `is_twisted` winds lighter strands around it."""
+    listed, facing the middle of the room. `is_twisted` winds lighter strands around it, `is_fir` gives it needles."""
     hooks = [tuple(a + (b - a) * k / spans for a, b in zip(start, end, strict=True)) for k in range(spans + 1)]
-    if is_twisted:
-        garland(m, hooks, r=0.065, droop=droop, baubles=False)
-    else:
-        m.tube(sag(hooks, droop, per_span=m.q(8, 3)), 0.09, GREEN, sides=m.q(8, 4))
     along = Vector(end) - Vector(start)
     inward = Vector((along.y, -along.x, 0)).normalized()
     if inward.dot(Vector(start) + Vector(end)) > 0:
         inward.negate()
+    if is_fir:
+        fir_rope(m, hooks, 0.09, droop, DARK_GREEN, (GREEN, FIR, "#3b8a42", "#6fb768"), -inward, 0.003)
+    elif is_twisted:
+        garland(m, hooks, r=0.065, droop=droop, baubles=False)
+    else:
+        m.tube(sag(hooks, droop, per_span=m.q(8, 3)), 0.09, GREEN, sides=m.q(8, 4))
     turn = math.degrees(math.atan2(inward.x, -inward.y))
     for k, (x, y, z) in enumerate(hooks):
         if k in bows:

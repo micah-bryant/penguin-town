@@ -6,15 +6,28 @@ import type { Activity } from "./rooms"
 // What goes on in the Dance Lounge by the clock: red against blue at the targets, games at the arcade machines with a
 // friend who cheers, and a wave to the dancers under the window in the floor.
 
-/** The targets, the red one first, then that of blue and one that nobody throws at: where the middle of each is, as in
- * blender/rooms/danceLounge.py. */
+/** Where the middle of a target is once it has risen between the houses, and where a snowball that misses it hits a roof, in tiles,
+ * as in blender/rooms/danceLounge.py. */
 export const TARGETS = [
-  { x: 0, up: 0.97, z: -1.95 },
-  { x: 0.62, up: 0.86, z: -1.95 },
-  { x: -0.62, up: 0.86, z: -1.95 },
+  { x: -0.72, up: 0.7, z: -2.85, miss: { x: -0.64, up: 0.62, z: -2.6 } },
+  { x: -0.93, up: 0.51, z: -2.5, miss: { x: -0.45, up: 0.43, z: -2.5 } },
+  { x: -0.27, up: 0.61, z: -3.15, miss: { x: -0.32, up: 0.44, z: -2.88 } },
+  { x: 0.25, up: 0.61, z: -3.15, miss: { x: 0.36, up: 0.44, z: -2.88 } },
+  { x: 0.66, up: 0.7, z: -2.85, miss: { x: 0.7, up: 0.62, z: -2.59 } },
+  { x: 0.83, up: 0.51, z: -2.5, miss: { x: 0.44, up: 0.43, z: -2.5 } },
 ] as const
-/** How much farther than its target and how much lower a snowball that misses hits the street behind that. */
-const MISS = { farther: 0.19, lower: 0.5 }
+/** In which order red's rise. Blue's do in the same, but three later, so that no two are ever at the same place. */
+const ORDER = [2, 5, 0, 3, 1, 4] as const
+/** Seconds from the beginning of a throw until its target rises and sinks, and how long that takes. */
+const SHOWS = { from: -1.5, to: 2.4, takes: 0.4 }
+/** How long a target that is hit takes to tip over, in seconds. */
+const TIPS = 0.15
+/** While nobody plays, each place has one for some seconds of so many. */
+const IDLE = { every: 15, shows: 4.5 }
+/** When somebody turns to its next target, in seconds since it began to throw at the last one. */
+const TURNS = { from: 2, to: 2.7 }
+/** How high a snowball flies there for how far it goes, so that it stays under the top of the frame. */
+const LOB_LOW = 0.35
 /**
  * How many times each of the two throws, and how often it hits. All of it has to fit into the time that MEETINGS gives to
  * `throw`.
@@ -50,6 +63,34 @@ export function scoreOf({ first, hits }: Match, side: number, clock: number) {
   return { points: landed.length, ago: landed.at(-1) }
 }
 
+/** Which target a side throws at with its k-th snowball. */
+export const aimOf = (side: number, k: number) => ORDER[(k + side * 3) % ORDER.length]!
+
+/** From 0 to 1 while t goes from one to another. */
+const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
+/** From 0 up to 1 and down again. */
+const shown = (t: number, from: number, to: number) => ramp(t, from, from + SHOWS.takes) - ramp(t, to, to + SHOWS.takes)
+
+/** What one sees at each place: whether it is a target of red (0) or of blue (1), how far it has risen, and how far it has tipped. */
+export function targetsAt(clock: number, match?: Match) {
+  const start = match ? Math.min(...match.first) : 0
+  const isFree = match ? 1 - ramp(clock, start, start + SHOWS.takes) + ramp(-timeLeft(match, clock), 1, 1.5) : 1
+  const places = TARGETS.map((_, i) => {
+    const t = (clock + (ORDER.indexOf(i as 0) * IDLE.every) / ORDER.length) % IDLE.every
+    return { side: i % 2, raised: shown(t, 0, IDLE.shows) * isFree, tipped: 0 }
+  })
+  for (const side of match ? [0, 1] : [])
+    for (let k = 0; k < THROWS; k++) {
+      const begins = match!.first[side]! + k * THROW.every
+      const t = clock - begins
+      const raised = shown(t, Math.max(SHOWS.from, start - begins), SHOWS.to) // the first ones only once both are there
+      const i = aimOf(side, k)
+      if (raised <= places[i]!.raised) continue
+      places[i] = { side, raised, tipped: match!.hits[side]![k] ? ramp(t, THROW.lands, THROW.lands + TIPS) : 0 }
+    }
+  return places
+}
+
 /** Which throws hit: not all of them, and one of the two hits more often. */
 function drawHits(): [boolean[], boolean[]] {
   const miss = Math.floor(Math.random() * (THROWS - 1))
@@ -83,7 +124,7 @@ export class Lounge {
       const { offset } = currentStep(walker)?.stay ?? {}
       // Before it is known by how much one is ahead, whoever is there waits.
       if (spot.activity !== "throw" || !walker.rest || offset === undefined) return []
-      return [{ rest: walker.rest, spot, offset, side: Number(spot.x > 0) }]
+      return [{ walker, rest: walker.rest, spot, offset, side: Number(spot.x > 0) }]
     })
     const start = Math.max(...players.map(({ offset }) => offset))
     if (players.length === 2 && start !== (this.match && Math.min(...this.match.first))) {
@@ -94,15 +135,22 @@ export class Lounge {
     }
     const { match } = this
     if (!match) return
-    for (const { rest, spot, side } of players) {
+    for (const { walker, rest, spot, side } of players) {
       const k = Math.max(0, Math.floor((clock - match.first[side]!) / THROW.every))
       if (timeLeft(match, clock) < 0)
         rest.pose = scoreOf(match, side, clock).points > scoreOf(match, 1 - side, clock).points ? "rejoice" : "stoop"
       else rest.pose = k < THROWS ? "throw" : "stand"
-      const { x, up, z } = TARGETS[side]!
-      const { farther, lower } = match.hits[side]![k] ? { farther: 0, lower: 0 } : MISS
-      rest.distance = Math.hypot(x * spot.scale - spot.x, z * spot.scale - spot.z) + farther * spot.scale
-      rest.hitUp = (up - lower) * spot.scale
+      const at = (n: number) => {
+        const target = TARGETS[aimOf(side, n)]!
+        const { x, up, z } = match.hits[side]![n] ? target : target.miss
+        const [dx, dz] = [x * spot.scale - spot.x, z * spot.scale - spot.z]
+        return { distance: Math.hypot(dx, dz), hitUp: up * spot.scale, heading: Math.atan2(-dx, -dz) + Math.PI }
+      }
+      const last = Math.min(k, THROWS - 1)
+      const [aim, next] = [at(last), at(Math.min(last + 1, THROWS - 1))]
+      const t = clock - match.first[side]! - last * THROW.every
+      Object.assign(rest, { distance: aim.distance, hitUp: aim.hitUp, lob: LOB_LOW })
+      walker.heading = aim.heading + (next.heading - aim.heading) * ramp(t, TURNS.from, TURNS.to)
     }
   }
 

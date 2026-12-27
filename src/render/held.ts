@@ -594,7 +594,7 @@ const HELD: Partial<
     const [falls, out, flies] = [share(drops, drops + 0.2) ** 2, share(taken, taken + 0.4), share(thrown, gone)]
     // From the machine into its flipper, and from there straight ahead into the bin.
     const far = OUTLET.ahead + (0.21 - sip * 0.02 - OUTLET.ahead) * out + (BIN.ahead - 0.21) * flies
-    const up = OUTLET.up + 0.16 * (1 - falls) + (0.02 + sip * 0.08) * out + (BIN.up - 0.17) * flies
+    const up = OUTLET.up + 0.16 * (1 - falls) + (0.17 - OUTLET.up + sip * 0.08) * out + (BIN.up - 0.17) * flies
     const side = 0.04 * out * (1 - flies)
     const tip = -sip * 0.7 - flies * 6
     const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
@@ -742,7 +742,7 @@ export function addNewspaper(bits: Bits, place: Place, at: Offset, isOpen: boole
  * Where the drinks machine of the Dance Lounge lets cans out, seen from whoever is before it, and the bin, once it has
  * turned to that, as in blender/rooms/danceLounge.py.
  */
-const OUTLET = { ahead: 0.33, up: 0.15 }
+const OUTLET = { ahead: 0.33, up: 0.213 }
 const BIN = { ahead: 1.09, up: 0.24 }
 
 function addBurger(bits: Bits, up: number, ahead: number, size: number) {

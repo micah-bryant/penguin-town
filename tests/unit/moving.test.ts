@@ -227,7 +227,7 @@ test("the window in the Dance Lounge's floor is open down to a dance floor, wher
   for (const { dancers } of pictures) {
     for (const { at, size } of dancers) {
       expect(at.y + size.y / 2).toBeLessThan(0) // under the glass
-      expect(Math.hypot((at.x - x) / 0.57, (at.z - z) / 0.38)).toBeLessThan(1.55)
+      expect(Math.max(Math.abs(at.x - x), Math.abs(at.z - z))).toBeLessThan(0.86 * 1.55) // inside what is seen of the room
     }
   }
   const moved = pictures.map(({ dancers }) => farthest(dancers, pictures[0]!.dancers))
@@ -235,6 +235,23 @@ test("the window in the Dance Lounge's floor is open down to a dance floor, wher
   expect(Math.max(...pictures.slice(1).map(({ dancers }, k) => farthest(dancers, pictures[k]!.dancers)))).toBeLessThan(
     0.03,
   )
+})
+
+test("the three games at the machines of the Dance Lounge play by themselves, on their screens, and no enemy pops up", async () => {
+  for (const what of ["gearsGame", "iceGame", "rocketGame"] as const) {
+    const { marks, piecesAt } = await movingIn("danceLounge", what)
+    expect(marks, what).toHaveLength(1)
+    const { x, y, z, size } = marks[0]!
+    const pictures = during(12).map(piecesAt)
+    for (const { at } of pictures.flat())
+      expect(at.distanceTo(new THREE.Vector3(x, y, z)), what).toBeLessThan(0.56 * size)
+    const looks = pictures.map((pieces) => pieces.map(({ at, up, color }) => [...at, ...up, color].join()).join())
+    for (let k = 90; k < looks.length; k += 90) expect(looks[k], what).not.toBe(looks[k - 90])
+    if (what !== "rocketGame") continue
+    const enemy = pictures.map((pieces) => pieces.find(({ color }) => color === 0x58c878)?.size.x ?? 0)
+    expect(Math.max(...enemy)).toBeGreaterThan(0.1 * size)
+    for (const [k, wide] of enemy.slice(1).entries()) expect(wide - enemy[k]!, what).toBeLessThan(0.05 * size)
+  }
 })
 
 test("the windows of the Underground Pool look into the sea, where a crab and a fish pass all three, with bubbles", async () => {

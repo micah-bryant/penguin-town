@@ -4,9 +4,8 @@ the doors of fire and snow."""
 
 import itertools
 import math
-from random import Random
 
-from holiday.kit import bulb_at, sag, wreath
+from holiday.kit import bulb_at, fir_rope, wreath
 from mathutils import Vector
 from plants import OLD_PINE
 from rooms.dojo import BACK, BAND, SIDE_DOOR, SIDE_LENGTH, on_side, side_at
@@ -34,23 +33,7 @@ def lights(m, points, droop=0.05, spacing=0.15, r=0.028, colors=ICY, start=0):
 
 def garland(m, points, r=0.05, droop=0.09, spacing=0.2):
     """A rope of frosty fir with needles all around it, sagging between `points`, with icy bulbs hanging under it."""
-    path, luck = [Vector(p) for p in sag(points, droop, m.q(8, 5))], Random(3)
-    m.tube(path, r * 0.62, FIR_DARK, sides=m.q(8, 5))
-    needles = []
-    for a, b in itertools.pairwise(path):
-        along = (b - a).normalized()
-        frame = along.to_track_quat("Z", "Y")
-        for k in range(count := max(4, round((b - a).length / 0.0075))):
-            turn = k * 2.4
-            out = frame @ Vector((math.cos(turn), math.sin(turn), 0))
-            if out.y > 0.5:  # toward the wall
-                continue
-            foot, side = a.lerp(b, k / count) + out * r * 0.45, out.cross(along) * 0.008
-            tip = foot + (out + along * 0.7) * r * luck.uniform(0.75, 1.1)
-            if side.cross(tip - foot).dot((0, -1, 1)) < 0:  # each is seen from one side only: from above and in front
-                side = -side
-            needles.append(((foot - side, foot + side, tip), FIRS[k % len(FIRS)]))
-    m.flakes(needles)
+    fir_rope(m, points, r, droop, FIR_DARK, FIRS)
     lights(m, [(x, y, z - r * 0.8) for x, y, z in points], droop, spacing, r * 0.6)
 
 

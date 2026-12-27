@@ -95,6 +95,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `barsTeal`, `barsYellow`                                       | Bars on a screen that rise and sink, so wide in all                                    |
 | `waveTeal`, `swellTeal`, `waveYellow`, `waveRed`, `blipYellow` | A line that runs across a screen, so wide                                              |
 | `levelRed`, `paddles`                                          | A strip that fills more and less, and an old game with two paddles, so wide            |
+| `gearsGame`, `iceGame`, `rocketGame`                           | A game that plays by itself on the screen of an arcade machine, so wide                |
 | `waterfall`                                                    | Water that runs down a wall so far                                                     |
 | `snowfall`                                                     | Snowflakes that drift down from so high                                                |
 | `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into |

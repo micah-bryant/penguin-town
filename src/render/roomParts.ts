@@ -5,10 +5,10 @@ import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { BAR, HEIGHTS } from "../sim/limbo"
 import { curtainAt } from "../sim/play"
-import { type Match, scoreOf, TARGETS, timeLeft } from "../sim/lounge"
+import { type Match, scoreOf, TARGETS, targetsAt, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
-import type { Pieces } from "./assets"
+import { type Pieces, setLamp } from "./assets"
 import { between, CALL, LID, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
@@ -428,14 +428,18 @@ function basketball(bits: Bits, time: number, all: Cast["all"]) {
  */
 const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
 /**
- * Where the numbers over and under the targets are: their middles, and how high they are, as in
+ * Where the numbers over and under the targets are: their middles, how high they are and how far they lean back, as in
  * blender/rooms/danceLounge.py.
  */
-const SCORES = { x: 0.82, y: 0.15, z: -1.829, high: 0.1 }
-const COUNTDOWN = { x: 0.25, y: 1.51, z: -2.062, high: 0.22 }
+const SCORES = { x: 0.93, y: 0.291, z: -1.847, high: 0.13, lean: 0.375 }
+const COUNTDOWN = { x: 0.27, y: 1.74, z: -1.915, high: 0.27, lean: 0 }
+
+/** How far the digits lean to the right. */
+const SLANT = 0.13
 
 /** Adds a number of two digits. */
-function addNumber(bits: Bits, number: number, { x, y, z, high }: typeof SCORES) {
+function addNumber(bits: Bits, number: number, { x, y, z, high, lean }: typeof SCORES) {
+  const [sin, cos] = [Math.sin(lean), Math.cos(lean)]
   const [half, thick] = [high / 2, high * 0.18]
   for (const [i, digit] of [Math.floor(number / 10) % 10, number % 10].entries())
     for (let bar = 0; bar < 7; bar++) {
@@ -447,45 +451,45 @@ function addNumber(bits: Bits, number: number, { x, y, z, high }: typeof SCORES)
       bits.add(
         "light",
         0xe8f0f4,
-        (x + (i - 0.5) * high * 0.85 + side * half * 0.5) * ENLARGED,
-        (y + up) * ENLARGED,
-        z * ENLARGED,
+        (x + (i - 0.5) * high * 0.85 + side * half * 0.5 + up * SLANT) * ENLARGED,
+        (y + up * cos) * ENLARGED,
+        (z - up * sin) * ENLARGED,
         wide * ENLARGED,
         tall * ENLARGED,
         0.008,
+        -lean,
+        0,
+        isLevel ? 0 : -SLANT,
       )
     }
 }
 
-/** The rings of a target, from the outside in. */
-const RINGS = [0.34, 0.26, 0.18, 0.09]
-/** How long one that is hit takes to tip, lies there, and stands up again, in seconds. */
-const TIPS = { down: 0.15, stays: 0.8, up: 0.5 }
+/** The rings of a target, from the outside in, and how far it sinks behind the houses. */
+const RINGS = [0.345, 0.325, 0.245, 0.165, 0.085]
+const SINKS = 0.52
 
-/**
- * The targets of the Dance Lounge with the score and the seconds that are left.
- */
+/** The targets of the Dance Lounge, each on a pole, with the score and the seconds that are left. */
 function lounge(bits: Bits, time: number, match?: Match) {
-  for (const [side, { x, up, z }] of TARGETS.entries()) {
-    const ago = side < 2 && match ? scoreOf(match, side, time).ago : undefined
-    const { down, stays } = TIPS
-    // Hit below its middle, its top comes forward.
-    const tip = ago === undefined ? 0 : Math.min(1, ago / down) * Math.max(0, 1 - Math.max(0, ago - stays) / TIPS.up)
-    for (const [i, wide] of RINGS.entries()) {
-      const color = i % 2 ? 0xffffff : side === 0 ? 0xd9323a : 0x2f56c8
-      // Each ring lies on the one before.
-      const [w, out, turn] = [wide * ENLARGED, i * 0.012 * ENLARGED, tip * 1.4]
-      const [high, ahead] = [up * ENLARGED - Math.sin(turn) * out, z * ENLARGED + Math.cos(turn) * out]
-      bits.add("ball", color, x * ENLARGED, high, ahead, w, w, 0.04, turn)
+  for (const [i, { side, raised, tipped }] of targetsAt(time, match).entries()) {
+    if (raised <= 0) continue
+    const { x, up, z } = TARGETS[i]!
+    const y = up - SINKS * (1 - raised) ** 2
+    const [sin, cos] = [Math.sin(tipped * -1.25), Math.cos(tipped * -1.25)]
+    for (const [k, wide] of RINGS.entries()) {
+      const color = k === 0 ? 0x2a2c3c : k % 2 === 0 ? 0xffffff : side ? 0x2f56c8 : 0xd9323a
+      const [w, out] = [wide * ENLARGED, k * 0.006 * ENLARGED] // each ring lies on the one before
+      const [high, ahead] = [y * ENLARGED - sin * out, z * ENLARGED + cos * out]
+      bits.add("disc", color, x * ENLARGED, high, ahead, w, w, 0.03, tipped * -1.25)
     }
-    if (side < 2)
-      addNumber(bits, match ? scoreOf(match, side, time).points : 0, { ...SCORES, x: SCORES.x * (side ? 1 : -1) })
+    bits.add("box", 0x6f7486, x * ENLARGED, (y - 0.22) * ENLARGED, (z - 0.03) * ENLARGED, 0.045, 0.42 * ENLARGED, 0.02)
   }
+  for (const side of [0, 1])
+    addNumber(bits, match ? scoreOf(match, side, time).points : 0, { ...SCORES, x: SCORES.x * (side ? 1 : -1) })
   const left = match ? Math.max(0, Math.ceil(timeLeft(match, time))) : 0
   addNumber(bits, 0, { ...COUNTDOWN, x: -COUNTDOWN.x })
   addNumber(bits, left, COUNTDOWN)
-  for (const up of [-0.05, 0.05])
-    bits.add("light", 0xe8f0f4, 0, (COUNTDOWN.y + up) * ENLARGED, COUNTDOWN.z * ENLARGED, 0.05, 0.05, 0.008)
+  for (const up of [-0.06, 0.06])
+    bits.add("light", 0xe8f0f4, up * SLANT, (COUNTDOWN.y + up) * ENLARGED, COUNTDOWN.z * ENLARGED, 0.05, 0.05, 0.008)
 }
 
 /** The two leaves of the Phone Office's doors in its left wall, the front one first, as in
@@ -1128,6 +1132,7 @@ export function addRoomParts(
 
 const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: Inside) => void>> = {
   beacon: (pieces, time, { all }) => moveBeacon(pieces, time, all),
+  danceLounge: () => setLamp(1), // the shimmer of the neon, which is made of the same as the light of a lamp
   dojo: (pieces, _, { all }) => moveDojo(pieces, all),
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),

@@ -50,6 +50,8 @@ export interface Rest {
   distance: number
   /** How high above its feet the snowball hits, when the place it is at says so. */
   hitUp?: number | undefined
+  /** How high that snowball flies for how far it goes, unless as high as over the walls of the Snow Forts. */
+  lob?: number
 }
 
 /**

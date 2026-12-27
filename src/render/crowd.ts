@@ -236,7 +236,7 @@ export class CrowdLayer {
       if (stay?.discs) addDiscs(this.bits, where, stay.discs, stay.color!)
       if (step?.ball) addRolled(this.bits, pose, time, where, ballNow(walker, step.ball))
       if (pose === "throw" && step?.gear !== "ball")
-        addSnowball(this.bits, where, snowballAt(time, rest!.distance, rest!.hitUp))
+        addSnowball(this.bits, where, snowballAt(time, rest!.distance, rest!.hitUp, rest!.lob))
       if (stay?.partner !== undefined)
         addVolleyball(this.bits, where, rest!.time, beat!, partnerOf(cast, walker, stay.partner))
       if (pet && !pet.home) this.#addPet(pet) // the others are drawn above, wherever they are

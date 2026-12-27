@@ -531,9 +531,9 @@ export function maracasAt(time: number): Offset[] {
 
 /**
  * Where the snowball of a throw is: in the snow, up in the flipper, on its way, or a puff where it hits. One aimed at a
- * height of its own, `hitUp` above the thrower's feet, goes up high first, over the walls of the Snow Forts.
+ * height of its own, `hitUp` above the thrower's feet, goes up high first, over the walls of the Snow Forts, or as `lob` says.
  */
-export function snowballAt(time: number, distance: number, hitUp?: number): Offset | undefined {
+export function snowballAt(time: number, distance: number, hitUp?: number, lob = LOB): Offset | undefined {
   const t = time % THROW_SECONDS
   if (t < SCOOP || t > LANDING + 0.25) return undefined
   if (t < RELEASE) {
@@ -543,7 +543,7 @@ export function snowballAt(time: number, distance: number, hitUp?: number): Offs
   }
   const way = (t - RELEASE) / (LANDING - RELEASE)
   const end = hitUp ?? 0.25
-  const arc = (hitUp === undefined ? 1.6 : LOB * distance) * way * (1 - way)
+  const arc = (hitUp === undefined ? 1.6 : lob * distance) * way * (1 - way)
   if (way < 1) return { ahead: distance * way, up: 0.5 + way * (end - 0.5) + arc, side: 0.26 * (1 - way) }
   return { ahead: distance, up: end, size: 1.8 * (1 - (t - LANDING) / 0.25) }
 }
