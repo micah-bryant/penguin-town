@@ -15,6 +15,7 @@ import {
   RACE,
   RUMMAGE,
   SHOVELING,
+  SPYING,
   STOKING,
   SURFING,
   SWITCH,
@@ -169,6 +170,8 @@ const ACTIVITIES = {
   rockingHorse: { seconds: 30, pose: "rock", hops: true },
   /** Over a treasure map, wondering where its trail leads. */
   treasureMap: { seconds: 40, pose: "plot", forTwo: "beside" },
+  /** Up a rope ladder, looking out through a spyglass: see rigging.ts. */
+  crowsNest: { seconds: SPYING.lasts, pose: "spyglass", wears: "bandana" },
   sled: { seconds: 24, pose: "steer", hops: true },
   /** In a swim ring, over whose side one hops. */
   swimRing: { seconds: 30, pose: "sit", hops: true },
@@ -219,6 +222,8 @@ const ACTIVITIES = {
   wait: { seconds: Infinity, pose: "stand", wears: "apron" },
   editor: { seconds: Infinity, pose: "type" },
   tell: { seconds: Infinity, pose: "tell" },
+  /** Steering a ship, whose wheel turns for that. */
+  helm: { seconds: Infinity, pose: "helm", wears: "tricorn" },
   bellhop: { seconds: Infinity, pose: "stand", gear: "luggage", wears: "bellhop" },
 } satisfies Record<string, ActivityEntry>
 
@@ -654,6 +659,20 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["helmet", "winch", "shovel", "chat", "helmet"],
       ["bask", "helmet", "shovel", "winch", "helmet"],
       ["browse", "bask", "drink"],
+    ],
+  },
+  ship: {
+    headcount: [8, 12],
+    pace: "stroll",
+    outdoors: { side: 5.95, front: 4.4, sky: 0x004f92 },
+    visits: [
+      ["mop", "chat", "sit"],
+      ["browse", "treasureMap", "treasure"],
+      ["treasureMap", "lookout", "chat"],
+      ["lookout", "mop", "treasureMap"],
+      ["chat", "treasure", "sit", "lookout"],
+      ["browse", "sit", "chat"],
+      ["crowsNest", "treasureMap", "lookout"], // the last, so that at first only whoever is up there wears a bandana
     ],
   },
 }

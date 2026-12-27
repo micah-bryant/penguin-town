@@ -42,6 +42,7 @@ import { show } from "./show"
 import { openBook, tellStory } from "./story"
 import { surf } from "./surfing"
 import { sway } from "./hammocks"
+import { comeDown, goAloft, type Rigging } from "./rigging"
 import { rock } from "./rockingHorse"
 import { watchCell } from "./cell"
 import { Shaft } from "./shaft"
@@ -74,6 +75,8 @@ export interface RoomPlan extends Floor {
   pets: PetHome[]
   /** Where the keeper of a shop looks after pets: where the pet is then, facing the keeper. */
   petCare?: (Point3 & { heading: number })[]
+  /** The way up a rope ladder on a ship. */
+  rigging?: Rigging
 }
 
 /** Where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far one. */
@@ -98,8 +101,8 @@ type Rules = Pick<
 
 /** What a room's model marks besides the spots of penguins: the homes of pets that stay there, bounce, wander about and race, the
  * round for that, those for sale and where they are looked after, stairs, the lanes of a pool, tables to walk around, where the
- * bellhop goes, the mat by the front door, a second door or a ladder, and where newspapers are fetched and
- * printed. */
+ * bellhop goes, the mat by the front door, a second door or a ladder, where newspapers are fetched and
+ * printed, and the way up a rope ladder. */
 export const OTHER_MARKS = [
   "petHome",
   "petBouncer",
@@ -119,6 +122,7 @@ export const OTHER_MARKS = [
   "ladder",
   "paperBin",
   "paperFeed",
+  "rigging",
 ]
 
 /** How fast a waiter hurries from table to table. */
@@ -716,11 +720,16 @@ export class Visitors extends Cast {
   }
 
   #way(from: Point3, to?: Point3): Step[] {
-    const { aisle, mat, ladder } = this.#plan
+    const { aisle, mat, ladder, rigging } = this.#plan
     if (ladder) {
       const [before, foot, top] = ladder as [Point3, Point3, Point3]
       if (isSamePlace(from, top)) return [climbing(foot), before, ...this.#way(before, to)]
       if (to && isSamePlace(to, top)) return [...this.#way(from, before), before, foot, climbing(top)]
+    }
+    if (rigging) {
+      const [deck, nest] = [rigging[0]!, rigging.at(-1)!]
+      if (isSamePlace(from, nest)) return [...comeDown(rigging), ...this.#way(deck, to)]
+      if (to && isSamePlace(to, nest)) return [...this.#way(from, deck), deck, ...goAloft(rigging)]
     }
     const way = wayThrough(this.#plan, from, to)
     // Whoever comes in from the snow shakes it off, unless somebody else is at that.
@@ -791,6 +800,7 @@ export class Visitors extends Cast {
       (spot) => spot.activity === activity && !isAgain(spot, not) && !taken.has(spot) && !this.#isMarveling(spot),
     )
     if (activity === "stash" && !this.oreCart!.isHere) return undefined
+    if (activity === "crowsNest" && this.all.some(isClimber)) return undefined // whoever comes down has the ladder first
     if (activity === "fetch" && !free.some((spot) => this.#petNear(spot, true))) return undefined
     if (isOrder(activity) && (next === "drink" || next === "lunch" || next === "eat")) {
       // It is only sold to as many as have a seat for it.

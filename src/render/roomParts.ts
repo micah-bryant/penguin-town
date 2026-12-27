@@ -22,6 +22,7 @@ import { moveIgloo } from "./igloo"
 import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
 import { moveSchool } from "./school"
+import { moveShip, shipParts } from "./ship"
 import { moveSpa, spaParts } from "./spa"
 import { moveSportShop } from "./sportShop"
 import { moveSurfShop } from "./surfShop"
@@ -860,11 +861,16 @@ function chestLid(bits: Bits, all: Cast["all"]) {
   at(PALE_BRASS, 0, 0.016, deep, wide + 0.014, 0.03, 0.016)
   const [lock, before] = [0.075 * ENLARGED, (deep + 0.012) * ENLARGED]
   bits.add("ball", BRASS, 0, 0, before, lock, lock, lock * 0.4)
-  if (open < 0.02) return
   bits.from({ ...hinge, tilt: undefined })
+  goldShine(bits, open, deep / 2)
+}
+
+/** The shine of gold in a chest that is so far open, 0 to 1. It is seen from the hinge of the lid, or from so far behind its middle. */
+export function goldShine(bits: Bits, open: number, ahead = 0) {
+  if (open < 0.02) return
   const shine = Math.round(115 * open)
   const color = (shine << 16) | (Math.round(shine * 0.75) << 8) | Math.round(shine * 0.2)
-  bits.add("flare", color, 0, 0.1 * ENLARGED, (deep / 2) * ENLARGED, 0.72 * ENLARGED, 0.56 * ENLARGED, 1, -0.6)
+  bits.add("flare", color, 0, 0.1 * ENLARGED, ahead * ENLARGED, 0.72 * ENLARGED, 0.56 * ENLARGED, 1, -0.6)
 }
 
 /** The block with jewels on the till, as in blender/rooms/giftShop.py, where a guest stands before it, and when it turns, in seconds
@@ -1078,6 +1084,7 @@ const PARTS: Partial<
   },
   undergroundPool: (bits, _, { all }) => plankDoor(bits, all, GREEN_DOOR),
   caveMine: (bits, _, inside) => caveMineParts(bits, inside),
+  ship: (bits, _, { all }) => shipParts(bits, all),
 }
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need
@@ -1108,6 +1115,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   theater: (pieces, time, { all }) => moveTheater(pieces, time, all),
   attic: (pieces, _time, { all }) => moveAttic(pieces, all),
   caveMine: moveCaveMine,
+  ship: moveShip,
 }
 
 /** Moves the pieces of a room's model that `m.piece` made. */

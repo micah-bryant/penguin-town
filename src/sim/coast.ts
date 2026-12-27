@@ -15,6 +15,7 @@ const BAYS_AND_POINTS = [
   [97, 1.5, 120], // behind the igloos
   [116, -1.8, 320], // east of the Dock
   [149, 1.5, 130],
+  [154, 4.45, 950], // where the gangway of the Pirate Ship ends
   [163, -1.2, 260],
   [178, 2, 160], // the Lighthouse's point, between two bays
   [194, -3, 230],

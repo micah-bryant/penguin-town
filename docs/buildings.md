@@ -43,6 +43,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `m.lane("<name>", ...)`       | A lane of a pool, where penguins swim `lengths`                                                                                                                                                                 |
 | `m.table(<radius>)`           | Something round that penguins walk around                                                                                                                                                                       |
 | `m.way_to("<other room>")`    | The way to another room, which the room lists as one of its `doors`                                                                                                                                             |
+| `m.rigging(...)`              | A rope ladder up a mast, one at a time: the deck, the rail, its lowest and topmost rungs, the edge of the `crowsNest` and that (`rigging.ts`)                                                                   |
 | `m.ladder(before, foot, top)` | A second way in and out, up a ladder: where they step up to it, its foot, and where they are out of sight                                                                                                       |
 
 ### Places
@@ -92,6 +93,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `shovel`, `hammer`       | Digging in the earth with a tool that stands there                                              |
 | `stash`                  | Whoever has dug up amber brings it to a cart, which leaves when it is full (`caveMine.ts`)      |
 | `winch`                  | Takes the load on a hook up and down                                                            |
+| `helm`                   | Steers a ship, whose wheel turns with its flippers (`src/render/ship.ts`)                       |
+| `crowsNest`              | Looks out through a spyglass, up a rope ladder (`rigging.ts`)                                   |
 | `bask`                   | Stands in the light and looks up                                                                |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):

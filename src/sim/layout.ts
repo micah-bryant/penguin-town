@@ -204,7 +204,7 @@ const SEA_ROCKS: readonly Thing[] = [
   seaRock("seaStack", 80, 350, 1.15),
   seaRock("flatRocks", 91, 20, 1.1),
   seaRock("beachRocks", 106, 165, 0.75),
-  seaRock("beachRocks", 152, 50, 0.8),
+  seaRock("beachRocks", 148, 50, 0.8),
   seaRock("flatRocks", 169, 70),
   seaRock("beachRocks", 180, 95, 0.7),
   seaRock("beachRocks", 211, 120),
@@ -348,6 +348,9 @@ export const PLACED: readonly Thing[] = [
   // The Dock on the south-west shore.
   at("dock", -16.8, 21.8),
   at("arrowSign", -19.2, 15.3, 0),
+
+  // The Pirate Ship, in the sea between the Beach and the Dock.
+  at("ship", -30.1, 11.6, 21),
 
   // Heaps of snow to slide down, on the banks by the ways to the Dock and into the forest, and west of the mountain.
   at("snowSlide", -23.9, 11.2, 90),

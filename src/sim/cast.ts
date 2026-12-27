@@ -280,7 +280,7 @@ export abstract class Cast {
     walker.toY = step.y
     walker.toNormal = step.normal ?? UP
     walker.length = Math.max(0.01, Math.hypot(dx, step.y - walker.fromY, dz))
-    if (isLeaving) walker.heading = Math.atan2(dx, dz)
+    if (isLeaving) walker.heading = Math.atan2(dx, dz) + (step.isBackward ? Math.PI : 0)
   }
 
   /**

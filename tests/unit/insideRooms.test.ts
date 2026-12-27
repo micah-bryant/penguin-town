@@ -2297,6 +2297,7 @@ test.each([
   "attic",
   "school",
   "theater",
+  "ship",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)

@@ -202,6 +202,12 @@ class Model:
         for point in (before, foot, top):
             self.spot("ladder", *point)
 
+    def rigging(self, deck, rail, foot, top, edge, nest):
+        """A rope ladder up to a place on a mast: where penguins step up to it on the deck, on the rail, on its lowest rungs, at its topmost
+        ones, before the edge of that place, and that place."""
+        for point in (deck, rail, foot, top, edge, nest):
+            self.spot("rigging", *point)
+
     def lane(self, name, start, near, far, out):
         """A lane of a pool: where swimmers jump in, the two ends of the lane in the water, and where they climb out by the far
         one. Each has a name of its own. Its start is also the place where a penguin can swim `lengths`."""

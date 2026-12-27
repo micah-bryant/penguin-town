@@ -28,7 +28,7 @@ function pointsOn({ type, x, z, turn, size }: Thing, share = 1): Spot[] {
 }
 
 /** What stands by the shore or in the sea; the Dojo is on a rock there. */
-const SHORE = new Set(["dock", "cove", "iceberg", "beachRocks", "seaStack", "flatRocks", "dojoIsle", "dojo"])
+const SHORE = new Set(["dock", "cove", "iceberg", "beachRocks", "seaStack", "flatRocks", "dojoIsle", "dojo", "ship"])
 
 test("every building and place stands on the island once, and only igloos more often", () => {
   const standing = TOWN.map(({ type }) => type).filter((type) => catalogEntry(type).kind !== "prop")

@@ -218,6 +218,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
     else if (kind === "aisle") plan.aisle.push({ x, y, z })
     else if (kind === "table") plan.tables!.push({ x, y, z, radius: scale.x })
     else if (kind === "ladder") (plan.ladder ??= []).push({ x, y, z })
+    else if (kind === "rigging") (plan.rigging ??= []).push({ x, y, z })
     else if (kind === "stairs") (stairs[to!] ??= []).push({ x, y, z })
     else if (kind === "lane") (lanes[to!] ??= []).push({ x, y, z })
     else {

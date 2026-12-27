@@ -2,6 +2,7 @@ import { firedFor } from "../sim/boilerRoom"
 import { type Cast, currentStep } from "../sim/cast"
 import { between, RUMMAGE, STOKING } from "../sim/pose"
 import type { Bits } from "./held"
+import { addMop, addSplash } from "./mop"
 import { during, mopping, shoveling } from "./poses"
 import { ENLARGED } from "./roomParts"
 
@@ -29,8 +30,7 @@ const HEAP = { up: 0.09, ahead: 0.5 }
 const NEEDLE = { cold: 1.2, hot: -1.9 }
 const [COAL, HANDLE, IRON] = [0x23252e, 0x8a5a34, 0x9fb0c0]
 const [SMOKE, WHITE, GREEN] = [0x9a9ea8, 0xffffff, 0x6fa07c]
-/** Water, from its edge inward. */
-const [EDGE, WATER, SHINE] = [0x8fb3d3, 0xc3dbf0, 0xf2f8fd]
+const [WATER, SHINE] = [0xc3dbf0, 0xf2f8fd]
 /** The puddle in splashes: how far to its right and toward the viewer each is, how wide and long, and how it is turned. */
 const SPLASHES = [
   [-0.04, -0.06, 0.6, 0.42, 0.3],
@@ -151,36 +151,22 @@ function boiler(bits: Bits, time: number, all: Cast["all"]) {
   }
 }
 
-/** The puddle, drops that fall into it, and the mop, which stands in its bucket while nobody has it. */
+/** The puddle, drops that fall into it, and the mop. */
 function puddle(bits: Bits, time: number, all: Cast["all"]) {
-  const mopper = all.find(({ rest }) => rest?.pose === "mop")
-  const { out, leaning, puddle: size, side } = mopping(mopper?.rest!.time ?? 0)
+  const mopped = all.find(({ rest }) => rest?.pose === "mop")?.rest!.time ?? 0
+  const { puddle: size } = mopping(mopped)
   bits.from({ x: PUDDLE.x * ENLARGED, y: 0.009, z: PUDDLE.z * ENLARGED, heading: 0 })
-  const splash = (x: number, z: number, wide: number, long: number, turn: number) => {
-    bits.add("splash", EDGE, x, 0, z, wide * size + 0.025, 1, long * size + 0.025, 0, turn)
-    bits.add("splash", WATER, x, 0.004, z, wide * size, 1, long * size, 0, turn)
-    const [left, back] = [x - wide * size * 0.12, z - long * size * 0.12]
-    bits.add("splash", SHINE, left, 0.008, back, wide * size * 0.4, 1, long * size * 0.22, 0, 0.5)
-  }
-  for (const [x, z, wide, long, turn] of SPLASHES) splash(x * size, z * size, wide, long, turn)
+  for (const [x, z, ...shape] of SPLASHES) addSplash(bits, [x * size, z * size, ...shape], size)
   // A drop runs together at the pipe, falls, and makes a ring.
   const t = (time % 2.4) / 2.4
   const [x, z] = [(DRIPS.x - PUDDLE.x) * ENLARGED, (DRIPS.z - PUDDLE.z) * ENLARGED]
-  splash(x, z, ...UNDER_DRIPS)
+  addSplash(bits, [x, z, ...UNDER_DRIPS], size)
   const top = DRIPS.y * ENLARGED
   const fallen = Math.min(1, Math.max(0, (t - 0.45) / 0.25))
   const drop = 0.055 * Math.min(1, t / 0.4)
   if (fallen < 1) bits.add("ball", WATER, x, top * (1 - fallen ** 2), z, drop, drop * (1.2 + fallen), drop)
   else bits.add("splash", SHINE, x, 0.012, z, (t - 0.7) * 0.9 * size, 1, (t - 0.7) * 0.6 * size)
-
-  bits.from(placed(MOPPER))
-  // From the bucket at its left to the puddle before it, over the rim, and upright before it while it rests.
-  const [left, ahead] = [0.45 * (1 - out) + side, -0.12 + out * (0.62 - leaning * 0.2)]
-  const up = 0.08 * (1 - out) + during(out, 0, 1) * 0.2 + 0.02 * out
-  const lean = -out * (0.68 - leaning * 0.46)
-  bits.add("stick", HANDLE, left, up, ahead, 0.03, 0.56, 0.03, lean, 0, side * 1.2 - out * 0.25) // past its head
-  for (const k of [-1, 0, 1])
-    bits.add("ball", 0xe8e4d8, left + k * 0.05 * out, up + 0.01, ahead + 0.01, 0.1, 0.07, 0.13, 0, k * -0.4 * out)
+  addMop(bits, placed(MOPPER), mopped)
 }
 
 /** The lowest drawers of the cabinets, which open for whoever looks for a paper there. */

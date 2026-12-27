@@ -115,6 +115,18 @@ test("a room frees its drawing buffer once left, and has it back on the way in",
   await expect.poll(isFull).toBe(true)
 })
 
+test("the Pirate Ship opens from the island, on a wide screen and on a phone", async ({ page }) => {
+  await visit(page, "Pirate Ship")
+  await page.screenshot({ path: "test-results/inside-ship.png" })
+  const wide = await settledPicture(() => picture(page))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await page.screenshot()).equals(wide)).toBe(false)
+  await expect(room(page, "Pirate Ship").getByRole("img", { name: "Penguins inside the Pirate Ship" })).toBeVisible()
+  await page.screenshot({ path: "test-results/inside-ship-phone.png" })
+  await page.keyboard.press("Escape")
+  await expect(room(page, "Pirate Ship")).toBeHidden()
+})
+
 test("doors move with the room when the page changes size", async ({ page }) => {
   await visit(page, "Coffee Shop")
   const stairs = page.getByRole("button", { name: "Go upstairs" })

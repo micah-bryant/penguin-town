@@ -708,7 +708,7 @@ def hanging_drill(m):
                     m.tube([(0, y, 0), (0, y, 0.2)], 0.02, STEEL_LIGHT, sides=8)
                     with m.at(0, y, 0.05):
                         m.cyl(0.034, 0.02, STEEL_LIGHT, sides=6)
-    with m.at(2.3, 0.2, 0.84, turn=-7, lean=7), m.at(tilt=-16):  # the display
+    with m.at(2.3, 0.0, 0.9, turn=-7, lean=7), m.at(tilt=-16):  # the display, clear of the cloth behind it
         w, h = 1.06, 0.31
         m.box(w + 0.08, 0.05, h + 0.08, lambda face: STEEL_LIGHT if face.normal.z > 0.5 else "#9a9795", bevel=0.012)
         with m.at(0, -0.026, 0.04):
@@ -723,7 +723,7 @@ def hanging_drill(m):
                 ]
             )
         for x in (-0.3, 0.3):
-            m.tube([(x, 0.02, h + 0.04), (x, 0.2, h + 0.2)], 0.016, STEEL_DARK, sides=6)
+            m.tube([(x, 0.02, h + 0.04), (x, 0.42, h + 0.2)], 0.016, STEEL_DARK, sides=6)
 
 
 FOLDS = ((172, 0.5), (196, 0.3), (217, 0.62), (232, 0.42), (252, 0.7), (266, 0.36), (290, 0.55), (307, 0.28), (330, 0.6), (352, 0.45))

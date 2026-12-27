@@ -113,6 +113,31 @@ const COSTUMES: Record<Costume, (bits: Bits, head: Place) => void> = {
   digger(bits, head) {
     if (!CHRISTMAS) addHelmet(bits.from(head), ON_HEAD)
   },
+  // A dark blue hat with its brim turned up on three sides, in gold.
+  tricorn(bits, head) {
+    if (CHRISTMAS) return
+    bits.from(head)
+    bits.add("ball", 0x27335e, 0, 0.42, -0.01, 0.23, 0.17, 0.23)
+    bits.add("stick", 0x27335e, 0, 0.415, -0.01, 0.3, 0.012, 0.3)
+    for (const turn of [Math.PI / 6, Math.PI / 2 + Math.PI / 3, -Math.PI / 2]) {
+      const [side, ahead] = [Math.sin(turn) * 0.118, Math.cos(turn) * 0.118 - 0.01]
+      bits.add("box", 0x313f73, side, 0.455, ahead, 0.25, 0.085, 0.014, -0.22, turn)
+      bits.add("box", GOLD, side * 1.09, 0.494, ahead * 1.09, 0.255, 0.012, 0.02, -0.22, turn)
+    }
+  },
+  // Red with white dots, and knotted behind.
+  bandana(bits, head) {
+    if (CHRISTMAS) return
+    bits.from(head)
+    bits.add("ball", RED, 0, 0.405, -0.008, 0.245, 0.17, 0.245)
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + 0.3
+      bits.add("ball", PAPER, Math.sin(a) * 0.098, 0.445, Math.cos(a) * 0.098 - 0.008, 0.024)
+    }
+    bits.add("ball", RED, 0, 0.4, -0.135, 0.05)
+    for (const side of [-1, 1])
+      bits.add("cone", RED, side * 0.035, 0.32, -0.16, 0.06, 0.085, 0.025, 0.3, 0, side * 0.35)
+  },
   // Glasses for films in three dimensions, as the shop's fish wears them.
   movie(bits, head) {
     bits.from(head)

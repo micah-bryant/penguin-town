@@ -35,6 +35,7 @@ import {
   sinceMixed,
   shovelAt,
   sipping,
+  spying,
   snacking,
   stroking,
   TO_BASKET,
@@ -339,6 +340,23 @@ const HELD: Partial<
         lean + wing * 0.25,
       )
     bits.add("box", PAPER, side, up - 0.02, ahead, 0.006, 0.045, 0.22, tip, turn, lean)
+  },
+  // In front of its belly, or at its eye, from where it goes along with the head. It comes from below, behind the wall of the nest.
+  spyglass(bits, time, _, __, ___, head) {
+    const { up, out } = spying(time)
+    if (out === 0) return
+    bits.from(head)
+    const [far, high, tip] = [0.17 - up * 0.045, 0.05 + out * 0.15 + up * 0.195, 0.85 * out + up * 0.72] // upright as it comes out, clear of the wall
+    const at = (along: number) => [0.045 * up, high + Math.cos(tip) * along, far + Math.sin(tip) * along] as const
+    for (const [from, wide, long, color] of [
+      [0, 0.05, 0.075, 0x3a3844],
+      [0.07, 0.062, 0.08, 0x4a4856],
+      [0.145, 0.078, 0.075, 0x3a3844],
+      [0.065, 0.07, 0.014, 0xe8b830],
+      [0.14, 0.084, 0.014, 0xe8b830],
+      [0.212, 0.09, 0.014, 0xe8b830],
+    ] as const)
+      bits.add("stick", color, ...at(from), wide, long, wide, tip)
   },
   // Dust, and splinters of amber that come loose.
   drill(bits, time) {

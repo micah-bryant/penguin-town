@@ -159,9 +159,9 @@ const ERRANDS = new Set<Activity>(["wait", "bellhop", "messenger"])
  * but for the last step of a waiter to a guest and of a swimmer to the edge of the pool.
  */
 export function stretchesIn(plan: RoomPlan): [Point3, Point3][] {
-  const guests = plan.spots.filter(
-    ({ activity }) => activityEntry(activity).seconds < Infinity || ERRANDS.has(activity),
-  )
+  const guests = plan.spots
+    .filter(({ activity }) => activityEntry(activity).seconds < Infinity || ERRANDS.has(activity))
+    .map((spot): Point3 => (spot.activity === "crowsNest" ? plan.rigging![0]! : spot)) // up from there it is a ladder
   const outOfPool = (plan.lanes ?? []).map((lane) => lane[3])
   const others = [plan.lift, plan.backDoor].filter((place) => place !== undefined)
   const places: Point3[] = [plan.aisle[0]!, ...guests, ...outOfPool, ...others]

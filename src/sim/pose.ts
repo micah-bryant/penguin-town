@@ -114,6 +114,9 @@ export type Pose =
   | "marvel"
   | "putOn"
   | "takeOff"
+  // On the Pirate Ship.
+  | "helm"
+  | "spyglass"
   // In the hockey match.
   | "hockey"
   | "shoot"
@@ -277,6 +280,19 @@ export const STOKING = {
 /** Mopping a puddle, in seconds: how long it takes to get the mop out of its bucket or put it back, to mop, and to lean on the mop
  * meanwhile, how many times, and how long all that takes. */
 export const MOPPING = { takes: 1, mops: 6, leans: 4, times: 2, lasts: 22 }
+/** At the wheel of a ship, in seconds: when it starts to go over to one side and is there, the same to the other side and back to the middle,
+ * and how long all that takes; and how far the wheel goes, in radians. */
+export const HELM = { over: [5, 7.5], other: [17, 21], back: [31, 33.5], lasts: 41, turns: 0.45 } as const
+/** How far the wheel has gone over after so many seconds: up on the left of whoever steers above 0. It gives a little on the waves. */
+export function steered(time: number) {
+  const { over, other, back, lasts, turns } = HELM
+  const t = time % lasts
+  const side = between(t, ...over) - 2 * between(t, ...other) + between(t, ...back)
+  return side * turns + Math.sin(time * 0.9) * 0.05
+}
+/** Looking out through a spyglass, in seconds: when it is up at the eye, when it goes down for a while and is up again, how long one round
+ * of that takes, when it is put away, and how long all of it takes. */
+export const SPYING = { up: 1.6, down: 12, again: 17, round: 17, away: 50, lasts: 51.5 }
 /** Looking for an old paper in a drawer, in seconds: when that starts to open and is open, when a paper is found and out, when the
  * drawer starts to close and is closed, and how long all that takes. */
 export const RUMMAGE = { opens: 0.4, open: 1.1, finds: 5.5, out: 6.1, closes: 6.4, closed: 7.1, lasts: 7.4 }

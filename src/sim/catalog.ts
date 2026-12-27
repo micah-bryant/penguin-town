@@ -50,6 +50,7 @@ const CATALOG = {
   school: building("School", 4, 2.8, 1.25),
   dojo: building("Dojo", 3, 3, 1.5),
   lighthouse: building("Lighthouse", 1.9, 1.9, 1.75),
+  ship: building("Pirate Ship", 4.5, 2.52, 1.45),
   sledMountain: place("Sled Mountain", 7, 7, 1.35),
   iceRink: place("Ice Rink", 6, 5, 1.5),
   snowForts: place("Snow Forts", 5.6, 6, 1.45),

@@ -52,7 +52,7 @@ test.each(THING_TYPES)(
     // What is in the sea reaches down under the water, and what stands on the shore may.
     const inTheSea = type === "iceberg" || type === "dojoIsle"
     const lowest =
-      inTheSea || ["dock", "cove", "beachRocks", "seaStack", "flatRocks"].includes(type) ? seaBottom(type) : 0
+      inTheSea || ["dock", "cove", "ship", "beachRocks", "seaStack", "flatRocks"].includes(type) ? seaBottom(type) : 0
     const highest = inTheSea ? seaBottom(type) : 0
     expect(model.bottom).toBeGreaterThan(lowest - 0.05)
     expect(model.bottom).toBeLessThan(highest + 0.05)
@@ -229,6 +229,7 @@ test.each(Object.keys(ROOMS) as RoomName[])(
         "editor",
         "tell",
         "coach",
+        "helm",
       ] satisfies Activity[]
     ).filter((each) => places.includes(each))
     const needed = new Set(["aisle", ...doors.map(({ to }) => `door_${to}`), ...planned, ...residents])

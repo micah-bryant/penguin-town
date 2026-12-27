@@ -21,6 +21,8 @@ import {
   RALLY,
   REACH,
   SHOVELING,
+  SPYING,
+  steered,
   STORY,
   STOKING,
   SWITCH,
@@ -554,6 +556,21 @@ export function mopping(time: number) {
   const leaning = between(t, mops, mops + 0.6) - between(t, mops + leans - 0.6, mops + leans)
   const puddle = 1 - 0.65 * (between(t, 0.5, mops) - between(t, mops + 0.5, mops + leans))
   return { out, busy, leaning, puddle, side: Math.sin(t * 3.2) * 0.17 * busy }
+}
+
+/** How far up at the eye a spyglass is, whether that has it out, and which way whoever has it looks. */
+export function spying(time: number) {
+  const { up, down, again, round, away, lasts } = SPYING
+  const t = time % round
+  const isLast = time > 2 * round // when it is not taken down in between
+  const out = between(time, 0.2, 0.8) - between(time, lasts - 0.7, lasts - 0.1)
+  const low = isLast ? 0 : between(t, down, down + 1) - between(t, again - 1, again)
+  const eye = (between(time, 0.8, up) - between(time, away - 0.6, away + 0.6)) * (1 - low)
+  return {
+    up: eye,
+    out,
+    turn: Math.sin(time * 0.21) * 1.25 * (between(time, 0, 2) - between(time, lasts - 2.5, lasts)),
+  }
 }
 
 /** The two maracas, shaken in turn. */
@@ -1417,6 +1434,27 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.leftOut = reaches * 0.6 - out * 0.05 - leaning * 0.15
     stance.rightOut = -out * 0.55 - leaning * 0.15
     stance.lean = side * 0.5
+  },
+  /** Both flippers on the wheel of a ship, wherever that turns, and looking where it goes. */
+  helm(time, stance) {
+    const over = steered(time)
+    stance.leftForward = 1.2 + over * 0.55
+    stance.rightForward = 1.2 - over * 0.55
+    stance.leftOut = -0.35 - Math.max(0, -over) * 0.29
+    stance.rightOut = -0.35 - Math.max(0, over) * 0.29
+    stance.bow = 0.07
+    stance.look = -over * 0.5 + Math.sin(time * 0.45) * 0.35
+    stance.nod = -0.08
+  },
+  /** Turning slowly all around with a spyglass at one eye, and looking over that now and then. */
+  spyglass(time, stance) {
+    const { up, turn } = spying(time)
+    stance.turn = turn
+    stance.leftForward = 0.75 + up * 0.95
+    stance.rightForward = 0.75 + up * 0.75
+    stance.leftOut = stance.rightOut = -0.3 - up * 0.12
+    stance.look = (1 - up) * Math.sin(time * 1.1) * 0.4
+    stance.nod = -up * 0.05
   },
   /** Digging: a push into the earth, and up and aside with a load. */
   shovel(time, stance) {

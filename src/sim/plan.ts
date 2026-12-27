@@ -56,6 +56,8 @@ export interface Step extends Point3 {
   gear?: Gear | undefined
   /** The way the surface faces there, one tile long; left out when straight up. Riders stand square to it. */
   normal?: Direction | undefined
+  /** Whether it faces where it comes from, as down a ladder. */
+  isBackward?: true | undefined
   /** Whether its pet rides there in its lap, instead of trotting along behind. Until it sits down, its pet waits. */
   lap?: true | undefined
   /** How large the snowball is that it has rolled there, from side to side. It grows on the way. */
@@ -136,7 +138,7 @@ export interface Trace {
  */
 export type Headcount = readonly [least: number, most: number]
 
-/** A waiter's apron, the one of the Coffee Shop, a bellhop's cap and buttons, the costume of the snowman in the play, an outfit of the fashion show, or something from the Sport Shop. */
+/** A waiter's apron, the one of the Coffee Shop, a bellhop's cap and buttons, the costume of the snowman in the play, an outfit of the fashion show, something from the Sport Shop, or what the crew of the Pirate Ship has on. */
 export type Costume =
   | "apron"
   | "coffeeApron"
@@ -153,6 +155,8 @@ export type Costume =
   | "raceVest"
   | "miner"
   | "digger"
+  | "tricorn"
+  | "bandana"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

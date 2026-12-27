@@ -1167,9 +1167,9 @@ def instrument_trunk(m):
                 m.box(0.042, 0.018, 0.07, "#4a2c18", bevel=0.005)
 
 
-def rope(m, points, r=0.017):
-    """Three strands twisted around each other along points on the floor, frayed at both ends. Where it crosses itself, a point has
-    a height too."""
+def rope(m, points, r=0.017, frayed=(True, True)):
+    """Three strands twisted around each other along points on the floor, frayed at both ends unless told otherwise. Where it crosses
+    itself, a point has a height too."""
     path = list(spaced(curve([(x, y, *(z or [r])) for x, y, *z in points], len(points) * 12), 0.013))
     ways = [(path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized() for k in range(len(path))]
     up = Vector((0, 0, 1))
@@ -1179,7 +1179,7 @@ def rope(m, points, r=0.017):
             a = k * 0.42 + strand * math.tau / 3
             line.append(tuple(point + (way.cross(up).normalized() * math.cos(a) + up * math.sin(a)) * r * 0.55))
         m.tube(line, r * 0.62, color, sides=4)
-    for end, way in ((path[0], -ways[0]), (path[-1], ways[-1])):
+    for end, way in itertools.compress(((path[0], -ways[0]), (path[-1], ways[-1])), frayed):
         for side in (-0.8, -0.3, 0.3, 0.8):
             m.tube([tuple(end), tuple(end + (way + way.cross(up) * side) * 0.045 - up * r * 0.6)], r * 0.3, "#c9b682", sides=5)
 
