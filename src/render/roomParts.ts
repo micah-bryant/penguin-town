@@ -13,6 +13,7 @@ import { between, CALL, LID, REACH } from "../sim/pose"
 import { NEWSPAPER, type Press } from "../sim/press"
 import type { Visitors } from "../sim/visitors"
 import { boilerParts } from "./boilerRoom"
+import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
 import { moveHotel } from "./hotel"
 import { moveSurfShop } from "./surfShop"
@@ -23,9 +24,9 @@ import { conveyor, frontDoors, swingDoors } from "./pizzaParlor"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room and the pets that live there, the match in the Dance Lounge, the newspapers of the Book Room, and the limbo in the
- * Surf Shop. */
-type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents" | "limbo">>
+/** Those in a room and the pets that live there, the match in the Dance Lounge, the newspapers of the Book Room, the limbo in the Surf
+ * Shop, and the lift of the Command Room. */
+type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents" | "limbo" | "shaft">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 export const ENLARGED = 1.55
@@ -1091,6 +1092,7 @@ const PARTS: Partial<
     boilerParts(bits, time, all)
   },
   beacon: (bits, time, { all }) => launchPad(bits, time, all),
+  commandRoom: (bits, _, { all, shaft }) => commandLift(bits, all, shaft),
   pizzaParlor(bits, time, { all }) {
     frontDoors(bits, all)
     swingDoors(bits, all)

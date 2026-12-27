@@ -144,6 +144,9 @@ const ACTIVITIES = {
   act: { seconds: Infinity, pose: "stand", inTime: true },
   snowman: { seconds: Infinity, pose: "stand", inTime: true, wears: "snowman" },
   guard: { seconds: Infinity, pose: "sit" },
+  /** The guard of a cell and the one inside: see cell.ts. */
+  jailer: { seconds: Infinity, pose: "sit" },
+  prisoner: { seconds: Infinity, pose: "stand" },
   teach: { seconds: Infinity, pose: "lecture" },
   coach: { seconds: Infinity, pose: "lecture", inTime: true },
   model: { seconds: Infinity, pose: "stand", inTime: true },

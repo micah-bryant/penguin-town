@@ -6,7 +6,7 @@ import { addMoving, type MovingName } from "../../src/render/moving"
 import { GREEN } from "../../src/sim/pets"
 import { type RoomName, ROOMS } from "../../src/sim/rooms"
 import { Visitors } from "../../src/sim/visitors"
-import { loadFromDisk, solidsOf, surfaceOf, trianglesOf } from "./glb"
+import { farTo, loadFromDisk, solidsOf, surfaceOf, trianglesOf } from "./glb"
 
 loadFromDisk()
 
@@ -116,37 +116,43 @@ test("steam rises from the Coffee Shop's machine all the time, never jumps, and 
   }
 })
 
-test("water runs from the mouth of the pet in the Hotel into the basin, in one jet, and rings widen where it lands", async () => {
-  const { marks, piecesAt } = await movingIn("hotel", "spout")
-  expect(marks).toHaveLength(1)
-  const { x, y, z } = marks[0]!
-  const surface = surfaceOf(trianglesOf("rooms/hotel"))
-  for (const time of during(3)) {
-    const pieces = piecesAt(time)
-    const jet = pieces.filter(({ form }) => form === "CylinderGeometry")
-    const ends = jet.map(({ at, up, size }) => at.clone().addScaledVector(up, size.y))
-    expect(jet[0]!.at.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(0.01)
-    for (const [i, { at }] of jet.slice(1).entries()) expect(at.distanceTo(ends[i]!)).toBeLessThan(0.03)
-    const lands = ends.at(-1)!
-    const water = surface([lands.x, lands.y + 0.1, lands.z], 0.3)
-    expect(Math.abs(lands.y - water)).toBeLessThan(0.05)
-    // The rings lie on the water, well inside of the rim.
-    for (const { at } of pieces.filter(({ form }) => form === "BoxGeometry"))
-      expect(Math.abs(at.y - surface([at.x, at.y + 0.1, at.z], 0.3))).toBeLessThan(0.03)
-  }
-  const [now, later] = [piecesAt(1), piecesAt(1 + 1 / 60)]
-  expect(numbers(now)).not.toBe(numbers(later)) // light runs down it
-  // Drops splash there, and rings widen.
-  expect(now.some(({ form }) => form === "SphereGeometry")).toBe(true)
-  const widest = [0.1, 1, 2].map((time) => {
-    const ring = piecesAt(time)
-      .filter(({ form }) => form === "BoxGeometry")
-      .slice(0, 14)
-    return new THREE.Box3().setFromPoints(ring.map(({ at }) => at)).getSize(new THREE.Vector3()).x
-  })
-  expect(widest[1]! / widest[0]!).toBeGreaterThan(1.5)
-  expect(widest[2]! / widest[1]!).toBeGreaterThan(1.3)
-})
+test.each([
+  { from: "the pet in the Hotel", room: "hotel", what: "spout" },
+  { from: "the fish in the Command Room", room: "commandRoom", what: "trickle" },
+] as const)(
+  "water runs from the mouth of $from into the water below, in one jet, and rings widen where it lands",
+  async ({ room, what }) => {
+    const { marks, piecesAt } = await movingIn(room, what)
+    expect(marks).toHaveLength(1)
+    const { x, y, z } = marks[0]!
+    const surface = surfaceOf(trianglesOf(`rooms/${room}`))
+    for (const time of during(3)) {
+      const pieces = piecesAt(time)
+      const jet = pieces.filter(({ form }) => form === "CylinderGeometry")
+      const ends = jet.map(({ at, up, size }) => at.clone().addScaledVector(up, size.y))
+      expect(jet[0]!.at.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(0.01)
+      for (const [i, { at }] of jet.slice(1).entries()) expect(at.distanceTo(ends[i]!)).toBeLessThan(0.03)
+      const lands = ends.at(-1)!
+      const water = surface([lands.x, lands.y + 0.1, lands.z], 0.3)
+      expect(Math.abs(lands.y - water)).toBeLessThan(0.05)
+      // The rings lie on the water, or go on out of sight in what stands in it.
+      for (const { at } of pieces.filter(({ form }) => form === "BoxGeometry"))
+        expect(at.y - surface([at.x, at.y + 0.1, at.z], 0.3)).toBeLessThan(0.03)
+    }
+    const [now, later] = [piecesAt(1), piecesAt(1 + 1 / 60)]
+    expect(numbers(now)).not.toBe(numbers(later)) // light runs down it
+    // Drops splash there, and rings widen.
+    expect(now.some(({ form }) => form === "SphereGeometry")).toBe(true)
+    const widest = [0.1, 1, 2].map((time) => {
+      const ring = piecesAt(time)
+        .filter(({ form }) => form === "BoxGeometry")
+        .slice(0, 14)
+      return new THREE.Box3().setFromPoints(ring.map(({ at }) => at)).getSize(new THREE.Vector3()).x
+    })
+    expect(widest[1]! / widest[0]!).toBeGreaterThan(1.5)
+    expect(widest[2]! / widest[1]!).toBeGreaterThan(1.3)
+  },
+)
 
 test("the Night Club's neon penguin takes one of four steps on each beat, on its sign", async () => {
   const { marks, piecesAt } = await movingIn("nightClub", "neonDancer")
@@ -303,5 +309,56 @@ test("in both tanks of the Surf Shop's juice machine, slices and ice go round an
     expect(Math.hypot(at.x - x, at.z - z) + size.x / 2).toBeLessThan(0.08 * scale)
     expect(at.y).toBeGreaterThan(y)
     expect(at.y).toBeLessThan(y + 0.13 * scale)
+  }
+})
+
+test("every graph on the screens of the Command Room moves all the time, never jumps, and is right on its screen", async () => {
+  const meets = farTo(trianglesOf("rooms/commandRoom"))
+  for (const [what, count, isStrip] of [
+    ["barsTeal", 3, false],
+    ["barsYellow", 1, false],
+    ["waveTeal", 1, false],
+    ["swellTeal", 1, false],
+    ["waveYellow", 1, false],
+    ["waveRed", 1, false],
+    ["blipYellow", 1, false],
+    ["levelRed", 1, true],
+    ["paddles", 1, false],
+  ] as const) {
+    const { marks, piecesAt } = await movingIn("commandRoom", what)
+    expect(marks, what).toHaveLength(count)
+    const pictures = during(6).map(piecesAt)
+    // The dot of a beat goes back to the left, and nothing else does.
+    const steps = pictures.slice(1).map((picture, i) => farthest(picture, pictures[i]!))
+    expect(what === "blipYellow" ? 0 : Math.max(...steps), what).toBeLessThan(0.02)
+    const moved = [0, 60, 120, 180, 240, 300].map((i) => farthest(pictures[i]!, pictures[i + 30]!))
+    expect(Math.min(...moved), what).toBeGreaterThan(0.001)
+    for (const mark of marks) {
+      const out = new THREE.Vector3(0, 0, 1).applyQuaternion(mark.tilt!)
+      for (const { at } of pictures.filter((_, i) => i % 40 === 0).flat()) {
+        const [x, y, z] = [at.x - mark.x, at.y - mark.y, at.z - mark.z]
+        if (Math.hypot(x, y, z) > mark.size * 0.6) continue // it belongs to another one
+        const [behind, before] = [meets(at, out.clone().negate()), meets(at, out)]
+        expect(behind, what).toBeLessThan(0.03)
+        expect(before, what).toBeGreaterThan(isStrip ? 0.005 : 0.2) // a strip has bars over it
+      }
+    }
+  }
+})
+
+test("water runs down the rocks behind the Command Room's lift into the pool", async () => {
+  const meets = farTo(trianglesOf("rooms/commandRoom"))
+  const { marks, piecesAt } = await movingIn("commandRoom", "waterfall")
+  expect(marks).toHaveLength(3)
+  const [now, later] = [piecesAt(3), piecesAt(3 + 1 / 60)]
+  const steps = now.flatMap(({ at, form }, i) => (form === "BoxGeometry" ? [later[i]!.at.y - at.y] : []))
+  expect(steps.filter((step) => step < 0).length).toBeGreaterThan(steps.length * 0.7)
+  for (const { x, y, z, size } of marks) {
+    const near = during(4)
+      .flatMap(piecesAt)
+      .filter(({ at }) => Math.hypot(at.x - x, at.z - z) < 0.45)
+    const lowest = near.reduce((a, b) => (a.at.y < b.at.y ? a : b)).at
+    expect(lowest.y - (y - size)).toBeLessThan(0.1)
+    expect(meets(lowest.clone().setY(y - size + 0.05), new THREE.Vector3(0, -1, 0))).toBeLessThan(0.1) // there is water
   }
 })

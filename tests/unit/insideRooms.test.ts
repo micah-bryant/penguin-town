@@ -1372,7 +1372,8 @@ test("in the Command Room, nobody walks through the bench in the lab, or through
   const { plan } = await loadRoom("commandRoom")
   const visitors = new Visitors(plan, ROOMS.commandRoom!)
   const bench = plan.spots.filter(({ activity }) => activity === "experiment")
-  const left = Math.min(...bench.map(({ x }) => x))
+  const [x, z] = (["x", "z"] as const).map((axis) => bench.reduce((sum, spot) => sum + spot[axis] / bench.length, 0))
+  const [sin, cos] = [Math.sin(bench[0]!.heading), Math.cos(bench[0]!.heading)]
   const at = { x: 0, y: 0, z: 0 }
   const wrong = new Set<string>()
   watch(visitors, 1800, () => {
@@ -1380,13 +1381,112 @@ test("in the Command Room, nobody walks through the bench in the lab, or through
     for (const walker of visitors.all) {
       if (walker.rest) continue
       visitors.locate(walker, at)
-      // The bench stands right in front of those at it, and is a little wider than they are apart.
-      if (at.x > left - 0.4 && at.x < left + 1.2 && at.z < bench[0]!.z - 0.35 && at.z > bench[0]!.z - 0.95)
-        wrong.add(`the bench, ${walker.outing!.hangout.key}`)
+      // The bench stands right in front of those at it, and is wider than they are apart.
+      const [ahead, aside] = [(at.x - x!) * sin + (at.z - z!) * cos, (at.x - x!) * cos - (at.z - z!) * sin]
+      if (ahead > 0.35 && ahead < 0.95 && Math.abs(aside) < 0.85) wrong.add(`the bench, ${walker.outing!.hangout.key}`)
       if (flier && Math.hypot(at.x - flier.toX, at.z - flier.toZ) < 0.28) wrong.add("whoever flies")
     }
   })
   expect([...wrong]).toEqual([])
+})
+
+test("in the Command Room, one at a time comes and goes by the lift, with its disc under its feet all the way", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const [below, floor] = plan.aisle as [Point3, Point3]
+  const surface = surfaceOf(trianglesOf("rooms/commandRoom"))
+  expect(surface([floor.x, floor.y, floor.z], 0.1)).toBeLessThan(below.y) // the disc comes up through a hole
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const [at, wrong] = [{ x: 0, y: 0, z: 0 }, new Set<string>()]
+  const rides = { up: 0, down: 0 }
+  let last = visitors.shaft!.disc
+  watch(visitors, 1800, () => {
+    const { disc } = visitors.shaft!
+    if (Math.abs(disc - last) > 0.17) wrong.add("the disc jumps")
+    if (disc > last && last === below.y) rides.up++
+    if (disc < last && last === floor.y) rides.down++
+    last = disc
+    const inside = visitors.all.filter((walker) => {
+      if (isAway(walker) || currentStep(walker)?.stay?.hidden) return false
+      visitors.locate(walker, at)
+      if (Math.hypot(at.x - floor.x, at.z - floor.z) > 0.3) return false
+      if (Math.abs(at.y - disc) > 0.02) wrong.add("somebody isn't on the disc")
+      return true
+    })
+    if (inside.length > 1) wrong.add("two at once")
+  })
+  expect([...wrong]).toEqual([])
+  expect(Math.min(rides.up, rides.down)).toBeGreaterThan(20)
+})
+
+test("in the Command Room, the lift's door is open for whoever goes through, shut while the disc is down, and never jumps", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const [below, floor] = plan.aisle as [Point3, Point3]
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const bits = new Bits(400)
+  const [at, wrong] = [{ x: 0, y: 0, z: 0 }, new Set<string>()]
+  let [last, passes] = [0, 0]
+  for (let time = 0; time < 600; time += 1 / 60) {
+    visitors.advance(1 / 60)
+    bits.clear()
+    addRoomParts(bits, "commandRoom", time, visitors)
+    // Where the halves meet, the two bars that are thinner than all else there.
+    const [one, other] = bits.meshes.flatMap(drawn).filter(({ y }) => y > floor.y + 0.4)
+    const wide = dist(one!, other!)
+    if (time > 0 && Math.abs(wide - last) > 0.15) wrong.add("it jumps")
+    last = wide
+    if (visitors.shaft!.disc < below.y + 0.2 && wide > 0.1) wrong.add("it is open over a hole")
+    for (const walker of visitors.all) {
+      visitors.locate(walker, at)
+      if (walker.rest || Math.abs(at.y - floor.y) > 0.05 || Math.abs(dist(at, floor) - 0.6) > 0.05) continue
+      passes++
+      if (wide < 0.5) wrong.add("somebody walks through it")
+    }
+  }
+  expect([...wrong]).toEqual([])
+  expect(passes).toBeGreaterThan(100)
+})
+
+test("in the Command Room, nobody waits for the lift inside somebody else, or walks through the rail beside the steps", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const [, floor, before] = plan.aisle as [Point3, Point3, Point3]
+  const rail = edgePointsOf("rooms/commandRoom", 0.05).filter(
+    ([x, y, z]) => y > before.y + 0.1 && y < before.y + 0.4 && x > 2.7 && x < 3.2 && z < -1.2 && z > -1.7,
+  )
+  expect(rail.length).toBeGreaterThan(50)
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const [at, wrong] = [{ x: 0, y: 0, z: 0 }, new Set<string>()]
+  watch(visitors, 3600, () => {
+    const waiting = visitors.all.filter(({ rest, progress, fromY, toX, toY, toZ }) => {
+      const isBefore =
+        Math.abs(fromY - before.y) < 0.01 && Math.hypot(toX - floor.x, toY - floor.y, toZ - floor.z) < 0.01
+      return !rest && progress === 0 && isBefore
+    })
+    if (waiting.length > 1) wrong.add("two in one place")
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      if (at.y > before.y - 0.1 && rail.some(([x, , z]) => Math.hypot(x - at.x, z - at.z) < 0.14)) wrong.add("the rail")
+    }
+  })
+  expect([...wrong]).toEqual([])
+})
+
+test("in the Command Room, the one in the cell only looks out while its guard sleeps, also in the first picture", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const visitors = new Visitors(plan, ROOMS.commandRoom!)
+  const poseOf = (key: string) =>
+    visitors.all.find(({ outing }) => outing!.hangout.key.startsWith(`${key} `))!.rest!.pose
+  const now = () => `${poseOf("jailer")}, ${poseOf("prisoner")}`
+  expect(now()).toBe("doze, peek")
+  const [seen, naps] = [new Set<string>(), new Set<number>()]
+  const guard = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("jailer "))!
+  watch(visitors, 100, () => {
+    seen.add(now())
+    // A bubble shows for the first seconds of a stay.
+    if (currentStep(guard)!.stay!.bubble && guard.rest!.time < 1) naps.add(Math.round(visitors.clock / 10))
+  })
+  expect([...seen].toSorted()).toEqual(["doze, peek", "doze, sway", "gasp, sway", "sit, sway"])
+  expect(naps.size).toBeGreaterThan(2)
 })
 
 test("an experiment bubbles more and more, ends in a cloud, and has a flask only until then", () => {
@@ -1777,6 +1877,7 @@ test.each([
   "beacon",
   "pizzaParlor",
   "surfShop",
+  "commandRoom",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -1786,7 +1887,7 @@ test.each([
   ]
   const wrong = new Set<string>()
   watch(visitors, 1800, () => {
-    const busy = visitors.all.filter((walker) => walker.rest && !isAway(walker))
+    const busy = visitors.all.filter((walker) => walker.rest && !currentStep(walker)?.stay?.hidden)
     for (const walker of visitors.all) {
       if (walker.rest) continue
       visitors.locate(walker, at)

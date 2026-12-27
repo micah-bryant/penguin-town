@@ -35,15 +35,15 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 
 ### Ways
 
-| In the script                 | What it is                                                                                                        |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `m.aisle(...)`                | The line penguins walk along. It starts outside; its second and third points are on either side of the front door |
-| `m.side_way("<name>", ...)`   | A way off that line, to places behind something                                                                   |
-| `m.stairs("<name>", ...)`     | A way from the floor up onto a stage                                                                              |
-| `m.lane("<name>", ...)`       | A lane of a pool, where penguins swim `lengths`                                                                   |
-| `m.table(<radius>)`           | Something round that penguins walk around                                                                         |
-| `m.way_to("<other room>")`    | The way to another room, which the room lists as one of its `doors`                                               |
-| `m.ladder(before, foot, top)` | A second way in and out, up a ladder: where they step up to it, its foot, and where they are out of sight         |
+| In the script                 | What it is                                                                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m.aisle(...)`                | The line penguins walk along. It starts outside; its second and third points are on either side of the front door. If its first point is straight below its second, penguins come and go by a lift (`shaft.ts`) |
+| `m.side_way("<name>", ...)`   | A way off that line, to places behind something                                                                                                                                                                 |
+| `m.stairs("<name>", ...)`     | A way from the floor up onto a stage                                                                                                                                                                            |
+| `m.lane("<name>", ...)`       | A lane of a pool, where penguins swim `lengths`                                                                                                                                                                 |
+| `m.table(<radius>)`           | Something round that penguins walk around                                                                                                                                                                       |
+| `m.way_to("<other room>")`    | The way to another room, which the room lists as one of its `doors`                                                                                                                                             |
+| `m.ladder(before, foot, top)` | A second way in and out, up a ladder: where they step up to it, its foot, and where they are out of sight                                                                                                       |
 
 ### Places
 
@@ -80,17 +80,21 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
-| Name          | What it is                                                               |
-| ------------- | ------------------------------------------------------------------------ |
-| `loudspeaker` | The cone of a loudspeaker, facing up, so far from its middle to its edge |
-| `fire`        | Flames so high                                                           |
-| `neonDancer`  | The Night Club's neon penguin                                            |
-| `danceFloor`  | The dance floor with its dancers, seen through the Dance Lounge's window |
-| `embers`      | Coals that glow up and fade, with sparks; as wide as twice its size      |
-| `seaLife`     | A crab, a fish and bubbles that pass behind three windows                |
-| `juicer`      | Slices, ice and bubbles that go round in a tank of juice                 |
-| `steam`       | Puffs of steam that rise so high                                         |
-| `spout`       | A jet of water from a mouth so high over the water it falls into         |
+| Name                                                           | What it is                                                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `loudspeaker`                                                  | The cone of a loudspeaker, facing up, so far from its middle to its edge               |
+| `fire`                                                         | Flames so high                                                                         |
+| `neonDancer`                                                   | The Night Club's neon penguin                                                          |
+| `danceFloor`                                                   | The dance floor with its dancers, seen through the Dance Lounge's window               |
+| `embers`                                                       | Coals that glow up and fade, with sparks; as wide as twice its size                    |
+| `seaLife`                                                      | A crab, a fish and bubbles that pass behind three windows                              |
+| `juicer`                                                       | Slices, ice and bubbles that go round in a tank of juice                               |
+| `steam`                                                        | Puffs of steam that rise so high                                                       |
+| `barsTeal`, `barsYellow`                                       | Bars on a screen that rise and sink, so wide in all                                    |
+| `waveTeal`, `swellTeal`, `waveYellow`, `waveRed`, `blipYellow` | A line that runs across a screen, so wide                                              |
+| `levelRed`, `paddles`                                          | A strip that fills more and less, and an old game with two paddles, so wide            |
+| `waterfall`                                                    | Water that runs down a wall so far                                                     |
+| `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 

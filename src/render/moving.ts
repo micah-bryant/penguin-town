@@ -406,48 +406,183 @@ function steam(bits: Bits, time: number, size: number) {
   }
 }
 
-/**
- * Water that somebody spouts: how far ahead it lands for every bit it falls, how it rises first and then falls, how many pieces the jet
- * is drawn in, and how many waves of light a second run down it.
- */
-const SPOUT = { reaches: 1.35, rises: 1.35, pieces: 20, runs: 1.8 }
+/** The colors of what is on screens: of lines, and paler where they are newest. */
+const TEAL = [0x46d8cc, 0xc8fff6] as const
+const YELLOW = [0xffdf52, 0xfffbd8] as const
+const RED = [0xff5a50, 0xffd0cc] as const
+type Shades = readonly [line: number, newest: number]
+/** How deep anything on a screen is. */
+const FLAT = 0.006
+
+/** Bars side by side on a screen, which rise and sink. The mark is in the middle of their feet, and they are a third as high as wide. */
+const bars =
+  ([color, pale]: Shades) =>
+  (bits: Bits, time: number, size: number) => {
+    const count = 12
+    const wide = size / count
+    for (let k = 0; k < count; k++) {
+      const share = 0.5 + 0.28 * Math.sin(time * 1.1 + k * 1.9) + 0.18 * Math.sin(time * 1.7 - k * 0.7)
+      const [side, high] = [(k + 0.5 - count / 2) * wide, share * size * 0.33]
+      bits.add("light", color, side, high / 2, 0, wide * 0.68, high, FLAT)
+      bits.add("light", pale, side, high, 0.001, wide * 0.68, size * 0.012, FLAT)
+    }
+  }
+
+/** A line on a screen through points that `up` gives for each share of the way across. */
+function lineOn(bits: Bits, color: number, size: number, thick: number, up: (share: number) => number, count = 16) {
+  for (let k = 0; k < count; k++) {
+    const [low, high] = [up(k / count) * size, up((k + 1) / count) * size]
+    const [side, long] = [((k + 0.5) / count - 0.5) * size, Math.hypot(size / count, high - low)]
+    const lean = Math.atan2(high - low, size / count)
+    bits.add("light", color, side, (low + high) / 2, 0, long + thick * 0.5, thick, FLAT, 0, 0, lean)
+  }
+}
+
+/** Waves that run across a screen, around the mark. */
+const wave =
+  ([color]: Shades, often = 3) =>
+  (bits: Bits, time: number, size: number) =>
+    lineOn(bits, color, size, size * 0.022, (share) => {
+      const [turn, swells] = [share * often * Math.PI * 2 - time * 2.2, 0.075 + 0.05 * Math.sin(share * 4 - time * 0.9)]
+      return Math.sin(turn) * swells + Math.sin(turn * 2.3) * 0.02
+    })
+
+/** How high a beat is at each share of the way across. */
+const beat = (share: number) => {
+  const t = (share * 3) % 1
+  return t > 0.4 && t < 0.72 ? Math.sin((t - 0.4) * 39) * 0.3 * (1 - (t - 0.4) * 2) : 0
+}
+
+/** A beat that a dot draws on its way across a screen, with a gap before the line of the last round. */
+const blip =
+  ([color, pale]: Shades) =>
+  (bits: Bits, time: number, size: number) => {
+    const at = (time * 0.32) % 1
+    const isGap = (share: number) => share > at && share < at + 0.12
+    lineOn(bits, color, size, size * 0.03, (share) => (isGap(share) ? beat(at) : beat(share)), 24)
+    bits.add(
+      "light",
+      pale,
+      (at - 0.5) * size,
+      beat(at) * size,
+      0.003,
+      size * 0.07,
+      size * 0.07,
+      FLAT,
+      0,
+      0,
+      Math.PI / 4,
+    )
+  }
+
+/** A bar that fills a strip from its left end, more and less. */
+const level =
+  ([color, pale]: Shades) =>
+  (bits: Bits, time: number, size: number) => {
+    const share = 0.62 + 0.2 * Math.sin(time * 0.8) + 0.1 * Math.sin(time * 2.1)
+    bits.add("light", color, ((share - 1) / 2) * size, 0, 0, share * size, size * 0.14, FLAT)
+    bits.add("light", pale, (share - 0.5) * size, 0, 0.001, size * 0.02, size * 0.14, FLAT)
+  }
+
+/** Where something is that goes to and fro between -1 and 1 as evenly as a ball. */
+const toAndFro = (turns: number) => Math.abs((((turns % 2) + 2) % 2) - 1) * 2 - 1
+
+/** An old game: two paddles and a ball between them, which they never miss. */
+function paddles(bits: Bits, time: number, size: number) {
+  const [x, y] = [toAndFro(time * 0.55), toAndFro(time * 0.37 + 0.3)]
+  for (let k = -2; k <= 2; k++) bits.add("light", 0x3f7f78, 0, k * size * 0.15, 0, size * 0.02, size * 0.08, FLAT)
+  bits.add("light", 0xf4fffc, x * size * 0.41, y * size * 0.3, 0.001, size * 0.06, size * 0.06, FLAT)
+  for (const side of [-1, 1]) {
+    // Each follows the ball the more closely the nearer that is.
+    const up = y * (0.55 + 0.45 * Math.max(0, x * side))
+    bits.add("light", 0x8ff2e6, side * size * 0.46, up * size * 0.27, 0, size * 0.035, size * 0.2, FLAT)
+  }
+}
+
+/** Streaks that run down a fall of water from the mark at its top, as far as its size, faster and faster, and foam where it ends. */
+function waterfall(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 15; k++) {
+    const t = (time * (0.42 + (k % 4) * 0.035) + k * 0.381) % 1
+    const [fallen, fades] = [t ** 1.5, Math.min(1, t * 6, (1 - t) * 6)]
+    const side = Math.sin(k * 2.4) * 0.08 * size
+    const [wide, long] = [(0.007 + (k % 3) * 0.003) * size * fades, (0.07 + t * 0.12) * size * fades]
+    bits.add("light", [0xe4fbff, 0x8fdcf2, 0x2f9fc8][k % 3]!, side, -fallen * size * 0.96, 0, wide, long, 0.012)
+  }
+  for (let k = 0; k < 9; k++) {
+    const t = (time * 0.7 + k * 0.618) % 1
+    const wide = 0.075 * size * Math.sin(Math.PI * t)
+    const [side, out] = [Math.sin(k * 2.4) * (0.06 + t * 0.05), 0.01 + ((k * 0.37) % 1) * 0.04 + t * 0.02]
+    bits.add("ball", k % 3 ? 0xf4fdff : 0xc4effa, side * size, (t * 0.035 - 1) * size, out * size, wide, wide * 0.8)
+  }
+}
+
+/** Jets of water: how far ahead one lands for every bit it falls, how it rises first and then falls, and how thick it is. */
+const SPOUT = { reaches: 1.35, rises: 1.35, thick: 1 }
+const TRICKLE = { reaches: 0.17, rises: 0.42, thick: 0.3 }
+/** How many pieces a jet is drawn in, and how many waves of light a second run down it. */
+const [PIECES, RUNS] = [20, 1.8]
 /** Rings on the water where it lands: how many there are, how long one takes to widen, and how far it gets. */
 const RINGS = { count: 3, lasts: 2.4, wide: 0.42, dashes: 14 }
 /** How far ahead of the mouth and over it the water is after a share of its way, and what color it has when a wave of light is there. */
-const jetAt = (t: number) => ({ ahead: t * SPOUT.reaches, up: SPOUT.rises * t - (1 + SPOUT.rises) * t * t })
+const jetAt = ({ reaches, rises }: typeof SPOUT, t: number) => ({
+  ahead: t * reaches,
+  up: rises * t - (1 + rises) * t * t,
+})
 const [WATER, WATER_LIGHT, FOAMS] = [new THREE.Color(0x22b2e8), new THREE.Color(0xa6ecff), 0xe4faff]
 
 /** A jet of water that leaves a mouth so high over the water, falls into it in a bow and splashes, with rings that widen there. */
-function spout(bits: Bits, time: number, size: number) {
-  for (let k = 0; k < SPOUT.pieces; k++) {
-    const [from, to] = [jetAt(k / SPOUT.pieces), jetAt((k + 1) / SPOUT.pieces)]
+const jet = (shape: typeof SPOUT) => (bits: Bits, time: number, size: number) => {
+  const thickness = shape.thick * size
+  for (let k = 0; k < PIECES; k++) {
+    const [from, to] = [jetAt(shape, k / PIECES), jetAt(shape, (k + 1) / PIECES)]
     const [ahead, up] = [to.ahead - from.ahead, to.up - from.up]
-    const wave = 0.5 + 0.5 * Math.sin((k / 9 - time * SPOUT.runs) * Math.PI * 2)
-    const wide = (0.13 + 0.05 * (k / SPOUT.pieces) + 0.02 * wave) * size
-    const long = (Math.hypot(ahead, up) + 0.03) * size
-    const color = spark.lerpColors(WATER, WATER_LIGHT, wave * 0.6).getHex()
+    const shine = 0.5 + 0.5 * Math.sin((k / 9 - time * RUNS) * Math.PI * 2)
+    const wide = (0.13 + 0.05 * (k / PIECES) + 0.02 * shine) * thickness
+    const long = Math.hypot(ahead, up) * size + 0.03 * thickness
+    const color = spark.lerpColors(WATER, WATER_LIGHT, shine * 0.6).getHex()
     bits.add("stick", color, 0, from.up * size, from.ahead * size, wide, long, wide, Math.atan2(ahead, up))
   }
-  const lands = SPOUT.reaches * size
+  const lands = shape.reaches * size
   for (let k = 0; k < RINGS.count; k++) {
     const t = (time / RINGS.lasts + k / RINGS.count) % 1
-    const [far, thick] = [(0.1 + t * RINGS.wide) * size, 0.045 * size * (1 - t)]
+    const [far, thick] = [(0.1 + t * RINGS.wide) * thickness, 0.045 * thickness * (1 - t)]
     for (let i = 0; i < RINGS.dashes; i++) {
       const turn = (i / RINGS.dashes) * Math.PI * 2
       const long = ((far * Math.PI * 2) / RINGS.dashes) * 1.08
       const [side, ahead] = [Math.sin(turn) * far, lands + Math.cos(turn) * far]
-      bits.add("light", 0xb8f0fc, side, -0.985 * size, ahead, long, 0.006 * size, thick, 0, turn)
+      bits.add("light", 0xb8f0fc, side, 0.015 * thickness - size, ahead, long, 0.006 * thickness, thick, 0, turn)
     }
   }
   for (let k = 0; k < 7; k++) {
     const t = (time * 1.7 + k / 7) % 1
-    const [turn, far] = [k * 2.4 + Math.floor(time * 1.7 + k / 7), t * 0.3 * size]
-    const up = (0.9 * t * (1 - t) - 0.97) * size
-    bits.add("ball", FOAMS, Math.sin(turn) * far, up, lands + Math.cos(turn) * far, 0.075 * size * (1 - t * 0.6))
+    const [turn, far] = [k * 2.4 + Math.floor(time * 1.7 + k / 7), t * 0.3 * thickness]
+    const up = (0.9 * t * (1 - t) + 0.03) * thickness - size
+    bits.add("ball", FOAMS, Math.sin(turn) * far, up, lands + Math.cos(turn) * far, 0.075 * thickness * (1 - t * 0.6))
   }
 }
 
-const MOVING = { loudspeaker, fire, embers, neonDancer, danceFloor, seaLife, juicer, steam, spout }
+const MOVING = {
+  loudspeaker,
+  fire,
+  embers,
+  neonDancer,
+  danceFloor,
+  seaLife,
+  juicer,
+  steam,
+  barsTeal: bars(TEAL),
+  barsYellow: bars(YELLOW),
+  waveTeal: wave(TEAL),
+  swellTeal: wave(TEAL, 1.5),
+  waveYellow: wave(YELLOW),
+  waveRed: wave(RED, 2),
+  blipYellow: blip(YELLOW),
+  levelRed: level(RED),
+  paddles,
+  waterfall,
+  spout: jet(SPOUT),
+  trickle: jet(TRICKLE),
+}
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING
 

@@ -26,6 +26,8 @@ import { show } from "./show"
 import { openBook, tellStory } from "./story"
 import { surf } from "./surfing"
 import { sway } from "./hammocks"
+import { watchCell } from "./cell"
+import { Shaft } from "./shaft"
 import { isSamePlace, type Floor, nearest, overMat, wayThrough } from "./ways"
 
 /** Somewhere in a room where a penguin can do one thing. */
@@ -160,6 +162,8 @@ export class Visitors extends Cast {
   readonly press: Press | undefined
   /** The bar in the Surf Shop that penguins go under. */
   readonly limbo: Limbo | undefined
+  /** The lift by which penguins come and go, where the aisle starts straight below. */
+  readonly shaft: Shaft | undefined
   /** Those who race each other. */
   readonly #rivals = new Map<Walker, Walker>()
   /** The stays at a concert, in a lesson or at a boiler of which it is known how long they last. */
@@ -177,6 +181,8 @@ export class Visitors extends Cast {
     if (room.hasMatches) this.lounge = new Lounge()
     if (plan.paperBin) this.press = new Press()
     if (plan.spots.some(({ activity }) => activity === "limbo")) this.limbo = new Limbo()
+    const [start, next] = plan.aisle as [Point3, Point3]
+    if (start.x === next.x && start.z === next.z) this.shaft = new Shaft(start, next)
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
       this.residents.set(`pet ${i}`, petAt(home, home.bounces ?? (first + i) % PET_COLORS, home))
@@ -228,6 +234,7 @@ export class Visitors extends Cast {
   override advance(seconds: number) {
     for (const walker of this.all) keepRight(walker, walker.rest || currentStep(walker)?.gait ? 0 : ASIDE, seconds)
     super.advance(seconds)
+    this.shaft?.advance(this.all, seconds)
     if (this.#room.hasEscalators) board(this.all, this.clock, seconds)
     this.#perform()
     const { hasLessons, program } = this.#room
@@ -266,6 +273,7 @@ export class Visitors extends Cast {
     surf(clock, spots, this.#knowsWhen)
     this.limbo?.advance(clock, spots)
     sway(spots)
+    watchCell(clock, spots)
   }
 
   #at(spot: Spot): Walker | undefined {
@@ -303,6 +311,7 @@ export class Visitors extends Cast {
   protected override waits(walker: Walker): boolean {
     this.#ahead.delete(walker)
     if (currentStep(walker)?.gait) return false
+    if (this.shaft?.isTakenFor(walker, this.all)) return true
     const [here, there] = [
       { x: 0, y: 0, z: 0 },
       { x: 0, y: 0, z: 0 },
@@ -633,6 +642,7 @@ export class Visitors extends Cast {
     // Whoever comes in from the snow shakes it off, unless somebody else is at that.
     if (mat && to && isSamePlace(from, aisle[0]!) && !this.all.some((walker) => isYetToShake(walker, mat)))
       return overMat(this.#plan, way).map((point): Step => (point === mat ? shaking(mat) : point))
+    if (this.shaft) return this.shaft.ridden(way)
     return this.#room.hasEscalators ? ridden(from, way) : way
   }
 

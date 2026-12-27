@@ -77,13 +77,12 @@ const isFlat = (flight: Point3[]) => isLevel([flight[0]!, flight.at(-1)!])
 /** The way from the aisle to a place that is off it: up the stairs of a stage, or as far as is nearest along one on the same floor. */
 function offAisle(aisle: Point3[], stairs: Point3[][], place: Point3): Point3[] {
   const flat = stairs.filter(isFlat)
-  const point = nearest([...aisle, ...flat.flat()], place)
+  const steep = stairs.filter((flight) => !isFlat(flight))
+  // One that leads by below a stage isn't the way to a place up there.
+  const point = nearest([...aisle, ...flat.flat(), ...steep.map((flight) => flight.at(-1)!)], place)
   const way = flat.find((flight) => flight.includes(point))
   if (way) return way.slice(0, way.indexOf(point) + 1)
-  return stairsTo(
-    stairs.filter((flight) => !isFlat(flight)),
-    place,
-  )
+  return stairsTo(steep, place)
 }
 
 /** The stairs up to a place on a stage, by which the way is shortest, or none if it isn't on one. */

@@ -114,6 +114,15 @@ function treeOf(triangles: Point[][]): MeshBVH {
 
 const DOWN = new THREE.Vector3(0, -1, 0)
 
+/** Tells how far these triangles are from a point in some direction; Infinity where there are none. */
+export function farTo(triangles: Point[][]): (from: THREE.Vector3, to: THREE.Vector3) => number {
+  const tree = treeOf(triangles)
+  // Not right along an edge, where it could slip through.
+  const nudge = new THREE.Vector3(0.0013, 0.0017, 0.0011)
+  return (from, to) =>
+    tree.raycastFirst(new THREE.Ray(from.clone().add(nudge), to), THREE.DoubleSide)?.distance ?? Infinity
+}
+
 /** Tells how high the surface of these triangles is under a point, or at most `above` over it; -Infinity where there is none. */
 export function surfaceOf(triangles: Point[][]): (point: Point, above: number) => number {
   const tree = treeOf(triangles)
