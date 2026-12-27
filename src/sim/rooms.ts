@@ -1,6 +1,19 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Costume, Headcount, Gear } from "./plan"
-import { DRESSING, FLIGHT, HOOPS, LID, MOPPING, type Pose, RACE, RUMMAGE, STOKING, SURFING, SWITCH } from "./pose"
+import {
+  DRESSING,
+  FLIGHT,
+  HONOR,
+  HOOPS,
+  LID,
+  MOPPING,
+  type Pose,
+  RACE,
+  RUMMAGE,
+  STOKING,
+  SURFING,
+  SWITCH,
+} from "./pose"
 
 interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
@@ -84,6 +97,8 @@ const ACTIVITIES = {
   can: { seconds: 14, pose: "getCan", bubble: "🥤" },
   train: { seconds: 18, pose: "swing", bubble: "💪" },
   duel: { seconds: 30, pose: "duel", bubble: "🃏", forTwo: true },
+  /** Bowing before a great door of the Dojo, which opens for that: see src/render/dojo.ts. */
+  honor: { seconds: HONOR.lasts, pose: "honor", bubble: "🙏" },
   experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
   gadget: { seconds: 20, pose: "propel", bubble: "⚙️" },
   exercise: { seconds: 32, pose: "aerobics", bubble: "💪", inTime: true },
@@ -415,8 +430,9 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   dojo: {
     headcount: [6, 10],
     visits: [
-      ["duel", "chat", "sit"],
-      ["duel", "duel"],
+      ["honor", "duel", "sit"],
+      ["duel", "honor", "chat"],
+      ["duel", "sit", "honor"],
     ],
   },
   lighthouse: {

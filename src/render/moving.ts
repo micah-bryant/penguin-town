@@ -453,7 +453,7 @@ const beat = (share: number) => {
   return t > 0.4 && t < 0.72 ? Math.sin((t - 0.4) * 39) * 0.3 * (1 - (t - 0.4) * 2) : 0
 }
 
-/** A beat that a dot draws on its way across a screen, with a gap before the line of the last round. */
+/** A beat that a dot draws on its way across a screen, with a level stretch before the line of the last round. */
 const blip =
   ([color, pale]: Shades) =>
   (bits: Bits, time: number, size: number) => {
@@ -506,13 +506,32 @@ function waterfall(bits: Bits, time: number, size: number) {
     const [fallen, fades] = [t ** 1.5, Math.min(1, t * 6, (1 - t) * 6)]
     const side = Math.sin(k * 2.4) * 0.08 * size
     const [wide, long] = [(0.007 + (k % 3) * 0.003) * size * fades, (0.07 + t * 0.12) * size * fades]
-    bits.add("light", [0xe4fbff, 0x8fdcf2, 0x2f9fc8][k % 3]!, side, -fallen * size * 0.96, 0, wide, long, 0.012)
+    bits.add(
+      "light",
+      [0xe4fbff, 0x8fdcf2, 0x2f9fc8][k % 3]!,
+      side,
+      -fallen * size * 0.96,
+      k * 0.0008,
+      wide,
+      long,
+      0.012,
+    )
   }
   for (let k = 0; k < 9; k++) {
     const t = (time * 0.7 + k * 0.618) % 1
     const wide = 0.075 * size * Math.sin(Math.PI * t)
     const [side, out] = [Math.sin(k * 2.4) * (0.06 + t * 0.05), 0.01 + ((k * 0.37) % 1) * 0.04 + t * 0.02]
     bits.add("ball", k % 3 ? 0xf4fdff : 0xc4effa, side * size, (t * 0.035 - 1) * size, out * size, wide, wide * 0.8)
+  }
+}
+
+/** Flakes that drift down to the mark from as high up as its size, and sway. */
+function snowfall(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 22; k++) {
+    const t = (time * (0.09 + (k % 3) * 0.02) + k * 0.618) % 1
+    const side = Math.sin(k * 2.4) * 0.22 + Math.sin(time * 0.8 + k) * 0.025
+    const wide = (0.016 + (k % 4) * 0.004) * size * Math.min(1, t * 8, (1 - t) * 8)
+    bits.add("ball", 0xffffff, side * size, (1 - t) * size, Math.cos(k * 1.7) * 0.06 * size, wide)
   }
 }
 
@@ -561,6 +580,31 @@ const jet = (shape: typeof SPOUT) => (bits: Bits, time: number, size: number) =>
   }
 }
 
+/** The colors of fire, water and snow that the glow over the incense has in turn, and for how many seconds. */
+const INCENSE = { colors: [0xff6a2a, 0x36a8f0, 0xb4c4e0].map((color) => new THREE.Color(color)), lasts: 7 }
+/** How many puffs of smoke there are over it, and how long one takes to rise. */
+const SMOKE = { puffs: 18, lasts: 6 }
+
+/** A soft glow that goes slowly from one color to the next, and thin smoke that rises through it and curls. */
+function incense(bits: Bits, time: number, size: number) {
+  const turn = time / INCENSE.lasts
+  const [from, to] = [0, 1].map((k) => INCENSE.colors[(Math.floor(turn) + k) % INCENSE.colors.length]!) as [
+    THREE.Color,
+    THREE.Color,
+  ]
+  const color = spark.lerpColors(from, to, THREE.MathUtils.smoothstep(turn % 1, 0.6, 1)).getHex()
+  const dim = spark.multiplyScalar(0.17).getHex()
+  bits.add("flare", dim, 0, 0.27 * size, 0.02, 0.36 * size, 0.52 * size)
+  bits.add("flare", dim, 0, 0.15 * size, 0.04, 0.3 * size, 0.28 * size)
+  bits.add("glow", color, 0, 0.004 * size, 0, 0.2 * size, 0.004 * size)
+  for (let k = 0; k < SMOKE.puffs; k++) {
+    const up = (time / SMOKE.lasts + k / SMOKE.puffs) % 1
+    const side = Math.sin(up * 9 - time * 0.6) * 0.07 * up
+    const wide = (0.04 + 0.1 * up) * size * Math.sin(Math.PI * up ** 0.7)
+    bits.add("flare", dim, side * size, (0.02 + up * 0.6) * size, 0.03, wide, wide * 1.6)
+  }
+}
+
 const MOVING = {
   loudspeaker,
   fire,
@@ -570,6 +614,7 @@ const MOVING = {
   seaLife,
   juicer,
   steam,
+  incense,
   barsTeal: bars(TEAL),
   barsYellow: bars(YELLOW),
   waveTeal: wave(TEAL),
@@ -580,6 +625,7 @@ const MOVING = {
   levelRed: level(RED),
   paddles,
   waterfall,
+  snowfall,
   spout: jet(SPOUT),
   trickle: jet(TRICKLE),
 }

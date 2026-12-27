@@ -8,6 +8,7 @@ import {
   COOKING,
   DRESSING,
   DUEL,
+  HONOR,
   HOOPS,
   MOPPING,
   leverAt,
@@ -1381,6 +1382,15 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
       stance.rightOut = after * 1.3
       stance.leftToes = stance.rightToes = after * 0.7
     }
+  },
+  /** Bowing before a great door, looking in once it is open, and bowing again. */
+  honor(time, stance) {
+    const deep = Math.max(during(time, 0.2, 2.4), during(time, HONOR.shut - 0.2, HONOR.lasts))
+    const awe = during(time, HONOR.opens, HONOR.shut)
+    stance.bow = deep * DEEPEST_BOW - awe * 0.1
+    stance.leftForward = stance.rightForward = 0.3 + deep * 0.7
+    stance.leftOut = stance.rightOut = 0.1 + awe * 0.35
+    stance.look = awe * Math.sin(time * 1.1) * 0.25
   },
   /** An old master on a cushion, breathing slowly, who now and then points something out. */
   teach(time, stance) {

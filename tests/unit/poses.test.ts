@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { baking, dueling, POSES, snowballAt, SPRINT, STANDING } from "../../src/render/poses"
-import { DRESSING, DUEL, HOOPS, type Pose, RACE, TURNS } from "../../src/sim/pose"
+import { DRESSING, DUEL, HONOR, HOOPS, type Pose, RACE, TURNS } from "../../src/sim/pose"
 
 test.each(Object.keys(POSES) as Pose[])("%s only ever moves a penguin by believable amounts", (pose) => {
   const most = { turn: 0, distance: 0, angle: 0 }
@@ -51,6 +51,13 @@ test("in a duel, one of the two wins each round, by the element that beats the o
   }
   const ways = ["fire beats snow", "snow beats water", "water beats fire"]
   expect(wins).toEqual(new Set(ways.flatMap((way) => [`one: ${way}`, `other: ${way}`])))
+})
+
+test("before a great door one bows deep until it opens, looks in upright, and bows again once it is shutting", () => {
+  const times = [1.3, (HONOR.opens + HONOR.shut) / 2, (HONOR.shut + HONOR.lasts) / 2]
+  const [before, meanwhile, after] = times.map((time) => stanceOf("honor", time).bow)
+  expect(Math.min(before!, after!)).toBeGreaterThan(0.4)
+  expect(meanwhile).toBeLessThan(0.1)
 })
 
 test("the chef has turned all the way around to the oven whenever the pizza is on its way in or out", () => {

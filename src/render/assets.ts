@@ -178,10 +178,15 @@ const FLOOR = 0.04
 /** How high the middle of a doorway is. */
 const DOORWAY_MIDDLE = 0.8
 
-/** The aisle starts out of sight outside, and its second and third points are on either side of the doorway. */
+/** How far up one comes by a stair, at least, which is the way in then, without a doorway over it. */
+const STAIR_CLIMBS = 0.3
+
+/** The aisle starts out of sight outside, and its second and third points are on either side of the doorway, or on a stair. */
 export function entranceOf({ aisle }: Pick<RoomPlan, "aisle">): Point3 {
   const [, outside, inside] = aisle as [Point3, Point3, Point3]
-  return { x: (outside.x + inside.x) / 2, y: inside.y + DOORWAY_MIDDLE, z: (outside.z + inside.z) / 2 }
+  const isStair = inside.y - outside.y > STAIR_CLIMBS
+  const y = isStair ? (outside.y + inside.y) / 2 : inside.y + DOORWAY_MIDDLE
+  return { x: (outside.x + inside.x) / 2, y, z: (outside.z + inside.z) / 2 }
 }
 
 export async function loadRoom(room: RoomName): Promise<Room> {

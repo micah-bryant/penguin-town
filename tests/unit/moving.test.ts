@@ -2,7 +2,7 @@ import * as THREE from "three"
 import { expect, test } from "vitest"
 import { loadRoom } from "../../src/render/assets"
 import { Bits } from "../../src/render/held"
-import { addMoving, type MovingName } from "../../src/render/moving"
+import { addMoving, type Moving, type MovingName } from "../../src/render/moving"
 import { GREEN } from "../../src/sim/pets"
 import { type RoomName, ROOMS } from "../../src/sim/rooms"
 import { Visitors } from "../../src/sim/visitors"
@@ -312,6 +312,23 @@ test("in both tanks of the Surf Shop's juice machine, slices and ice go round an
   }
 })
 
+test("over the incense in the Dojo, smoke rises out of the bowl, and the glow goes from color to color without a flash", async () => {
+  const { marks, piecesAt } = await movingIn("dojo", "incense")
+  expect(marks).toHaveLength(1)
+  const bowl = surfaceOf(trianglesOf("rooms/dojo"))([marks[0]!.x, marks[0]!.y, marks[0]!.z], 0.1)
+  const pictures = during(30).map(piecesAt)
+  const seen = new Set<string>()
+  for (const [i, pieces] of pictures.entries()) {
+    for (const { at } of pieces) expect(at.y).toBeGreaterThan(bowl)
+    expect(Math.max(...pieces.map(({ at }) => at.y))).toBeGreaterThan(bowl + 0.6)
+    const [now, before] = [pieces, pictures[Math.max(0, i - 1)]!].map((all) => new THREE.Color(all[0]!.color))
+    const change = Math.max(...(["r", "g", "b"] as const).map((part) => Math.abs(now![part] - before![part])))
+    expect(change).toBeLessThan(0.02)
+    if (i % 420 === 60) seen.add(now!.getHexString())
+  }
+  expect(seen.size).toBe(3) // fire, water and snow
+})
+
 test("every graph on the screens of the Command Room moves all the time, never jumps, and is right on its screen", async () => {
   const meets = farTo(trianglesOf("rooms/commandRoom"))
   for (const [what, count, isStrip] of [
@@ -361,4 +378,37 @@ test("water runs down the rocks behind the Command Room's lift into the pool", a
     expect(lowest.y - (y - size)).toBeLessThan(0.1)
     expect(meets(lowest.clone().setY(y - size + 0.05), new THREE.Vector3(0, -1, 0))).toBeLessThan(0.1) // there is water
   }
+})
+
+test("snow drifts down behind a door of the Dojo, without a jump", async () => {
+  const { marks, piecesAt } = await movingIn("dojo", "snowfall")
+  expect(marks).toHaveLength(1)
+  const [{ y, size }] = marks as [Moving]
+  const pictures = during(12).map(piecesAt)
+  const steps = pictures
+    .slice(1)
+    .flatMap((picture, i) =>
+      picture.map((flake, k) => ({ size: flake.size.y, fallen: pictures[i]![k]!.at.y - flake.at.y })),
+    )
+  // Each begins again at the top while it is too small to be seen.
+  expect(Math.max(...steps.filter(({ fallen }) => fallen < 0).map((step) => step.size))).toBeLessThan(0.002)
+  expect(Math.max(...steps.map(({ fallen }) => fallen))).toBeLessThan(0.01)
+  expect(Math.max(...steps.map(({ fallen }) => fallen))).toBeGreaterThan(0.001) // it does fall
+  const heights = pictures.flat().map(({ at }) => at.y - y)
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...heights)).toBeLessThanOrEqual(size)
+})
+
+test("in the old game on the guard's screen, a paddle is there each time the ball comes", async () => {
+  const { marks, piecesAt } = await movingIn("commandRoom", "paddles")
+  const { size } = marks[0]!
+  let hits = 0
+  for (const pieces of during(20).map(piecesAt)) {
+    const [ball, ...paddles] = pieces.slice(-3)
+    const near = paddles.find(({ at }) => Math.hypot(at.x - ball!.at.x, at.z - ball!.at.z) < size * 0.06)
+    if (!near) continue
+    hits++
+    expect(Math.abs(near.at.y - ball!.at.y)).toBeLessThan(size * 0.12)
+  }
+  expect(hits).toBeGreaterThan(10)
 })

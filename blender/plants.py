@@ -214,35 +214,86 @@ def little_tree(m, h, colors, tips, seed=0):
     clumps(m, high, tips, seed + 5, 0.05)
 
 
-BONSAI = (
-    ((0.0, 0, 0.455), (0.2, 0.16, 0.075)),
-    ((0.01, -0.01, 0.345), (0.31, 0.19, 0.065)),
-    ((-0.135, -0.03, 0.23), (0.18, 0.15, 0.065)),
-    ((0.16, 0.01, 0.24), (0.17, 0.15, 0.065)),
-    ((-0.1, 0.03, 0.165), (0.12, 0.11, 0.055)),
+OLD_PINE = (
+    ((0.0, 0.0, 0.47), (0.2, 0.15, 0.055)),
+    ((-0.1, -0.02, 0.37), (0.24, 0.17, 0.05)),
+    ((0.13, 0.02, 0.335), (0.2, 0.16, 0.045)),
+    ((-0.12, 0.02, 0.245), (0.2, 0.15, 0.045)),
+    ((0.17, -0.03, 0.235), (0.18, 0.14, 0.04)),
+    ((-0.08, -0.05, 0.155), (0.13, 0.1, 0.035)),
 )
-"""The pads of leaves of a `bonsai`, each its middle and its size."""
+"""The flat tiers of needles of an `old_pine`, each its middle and its size."""
 
 
-def bonsai(m, colors, seed=0):
-    """An old crooked tree with flat pads of leaves, in a tray on feet, 0.5 high."""
-    for w, d, z, h, color in ((0.18, 0.14, 0, 0.02, "#3a261e"), (0.23, 0.18, 0.015, 0.055, "#6b4a3a"), (0.25, 0.2, 0.06, 0.016, "#7d5846")):
+def old_pine(m, seed=0):
+    """A gnarled little pine in a square pot, 0.52 high, its needles in flat tiers that are light on top."""
+    luck, glaze = Random(seed), "#5a3a2c"
+    for w, d, z, h, color in (
+        (0.2, 0.15, 0, 0.02, "#2e1c16"),
+        (0.25, 0.19, 0.012, 0.075, glaze),
+        (0.275, 0.215, 0.075, 0.02, mixed(glaze, "#c08a60", 0.35)),
+    ):
         with m.at(z=z):
-            m.box(w, d, h, color, bevel=0.004)
-    with m.at(z=0.07):
-        m.box(0.22, 0.17, 0.01, SOIL)
-    trunk = [(0.045, 0, 0.07, 0.034), (0.02, 0, 0.13, 0.025), (0.045, 0, 0.2, 0.021), (0.03, 0, 0.27, 0.017), (-0.005, 0, 0.33, 0.012)]
-    bough(m, [*trunk, (-0.005, 0, 0.44, 0.007)], "#8a6444", seed)
-    for a in (200, 285, 350):  # roots
+            m.box(w, d, h, color, bevel=0.006)
+    with m.at(z=0.0955):
+        soil(m, 0.24, 0.18, seed)
+    trunk = [
+        (-0.05, 0, 0.08, 0.04),
+        (0.01, 0, 0.14, 0.03),
+        (0.055, 0, 0.2, 0.026),
+        (0.03, 0, 0.27, 0.021),
+        (-0.025, 0, 0.32, 0.017),
+        (-0.015, 0, 0.4, 0.012),
+    ]
+    bough(m, [*trunk, (0.0, 0, 0.46, 0.006)], "#8a6040", seed)
+    for a in (170, 250, 320, 20):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         bough(
-            m, [(0.045, 0, 0.1, 0.016), (0.045 + 0.04 * c, 0.04 * s, 0.085, 0.012), (0.045 + 0.075 * c, 0.065 * s, 0.077, 0.004)], "#8a6444"
+            m,
+            [(-0.045, 0, 0.115, 0.019), (-0.045 + 0.045 * c, 0.04 * s, 0.1, 0.013), (-0.045 + 0.08 * c, 0.065 * s, 0.09, 0.004)],
+            "#8a6040",
+            seed,
+            7,
         )
-    for (x, y, z), _ in BONSAI[2:]:
-        bough(m, [(0.03, 0, z - 0.07, 0.012), (x * 0.55, y * 0.5, z - 0.035, 0.009), (x, y, z - 0.01, 0.006)], "#8a6444", seed, 6)
-    clumps(m, BONSAI, colors, seed, 0.026)
-    with m.at(-0.06, -0.04, 0.09):  # moss
-        bush(m, 0.1, 0.07, 0.05, colors, seed + 7, 0.02)
+    starts = ((-0.02, 0.32), (0.03, 0.27), (0.045, 0.19), (0.05, 0.185), (0.0, 0.13))
+    for ((x, y, z), _), (from_x, from_z) in zip(OLD_PINE[1:], starts):
+        bough(
+            m,
+            [(from_x, 0, from_z, 0.014), ((from_x + x) * 0.55, y * 0.6, (from_z + z) / 2 + 0.012, 0.01), (x, y, z, 0.005)],
+            "#8a6040",
+            seed,
+            7,
+        )
+    for (x, y, z), size in OLD_PINE:
+        with m.at(x, y, z):
+            needles(m, *size, luck)
+
+
+def needles(m, w, d, h, luck, colors=("#2c5a34", "#9ccc6c")):
+    """A flat tier of a pine: tufts of pointed needles all over a soft dark body, which stand up on its top and out at its edge."""
+    dark, light = colors
+    m.ball(
+        0.5,
+        lambda at: mixed("#1f3f28", mixed(dark, light, 0.5), 0.35 + 1.3 * at.z / h),
+        scale=(w * 0.86, d * 0.86, h),
+        sides=14,
+        blend=True,
+    )
+    tufts, flakes, turn = round(w * d * 1900), [], math.pi * (3 - math.sqrt(5))
+    for k in range(tufts):
+        far = math.sqrt((k + 0.5) / tufts)
+        a = k * turn
+        foot = Vector((w * 0.45 * far * math.cos(a), d * 0.45 * far * math.sin(a), h * 0.42 * math.sqrt(1 - far * far * 0.95)))
+        out = Vector((math.cos(a) * far, math.sin(a) * far, 1.1 - far)).normalized()
+        frame, long, tone = out.to_track_quat("Z", "Y"), 0.027 * luck.uniform(0.8, 1.2), luck.uniform(-0.12, 0.12) + 0.85 - 0.5 * far
+        for i in range(5):
+            b = math.tau * i / 5 + k
+            way = frame @ Vector((math.cos(b) * 0.75, math.sin(b) * 0.75, 0.75)).normalized()
+            side = frame @ Vector((-math.sin(b), math.cos(b), 0)) * 0.0075
+            if side.cross(way).dot((0, -1, 1)) < 0:  # each is seen from one side only: from above and in front
+                side = -side
+            flakes.append(((foot - side, foot + side, foot + way * long), mixed(dark, light, tone + 0.12 * (i % 2))))
+    m.flakes(flakes)
 
 
 def fir_tiers(h):

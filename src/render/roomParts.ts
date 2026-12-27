@@ -15,6 +15,7 @@ import type { Visitors } from "../sim/visitors"
 import { boilerParts } from "./boilerRoom"
 import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
+import { crackLight, moveDojo } from "./dojo"
 import { moveHotel } from "./hotel"
 import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
@@ -1061,6 +1062,7 @@ const PARTS: Partial<
     if (press) newspapers(bits, press)
   },
   coffeeShop: (bits, _, { all }) => cafeDoor(bits, all),
+  dojo: (bits, time) => crackLight(bits, time),
   danceLounge: (bits, time, inside) => lounge(bits, time, inside.lounge?.match),
   nightClub(bits, time, { all }) {
     danceFloor(bits, time)
@@ -1126,6 +1128,7 @@ export function addRoomParts(
 
 const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: Inside) => void>> = {
   beacon: (pieces, time, { all }) => moveBeacon(pieces, time, all),
+  dojo: (pieces, _, { all }) => moveDojo(pieces, all),
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
 }

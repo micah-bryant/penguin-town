@@ -16,6 +16,7 @@ import {
   CAN,
   DRESSING,
   DUEL,
+  HONOR,
   HOOPS,
   LID,
   RACE,
@@ -690,6 +691,7 @@ test("in the Dojo, two on a mat duel in whole rounds, as far apart as what they 
   /** How far off a whole round each was last. */
   const off = new Map<Walker, number>()
   let lowest = Infinity
+  const bits = new Bits(20)
   watch(visitors, 600, () => {
     const all = visitors.all.filter(({ rest }) => rest?.pose === "duel")
     for (const walker of since.keys()) if (!all.includes(walker) && since.delete(walker)) ends.push(off.get(walker)!)
@@ -698,7 +700,7 @@ test("in the Dojo, two on a mat duel in whole rounds, as far apart as what they 
       const other = all.find((each) => each !== one && far(each) < 1)!
       expect(far(other)).toBeCloseTo(OPPONENT)
       const [own, others] = [one, other].map((each) => dueling(visitors.clock - currentStep(each)!.stay!.offset!))
-      const bits = new Bits(20)
+      bits.clear()
       addHeld(bits, "duel", visitors.clock - currentStep(one)!.stay!.offset!, { x: 0, y: 0, z: 0, heading: 0 })
       lowest = Math.min(lowest, ...bits.meshes.flatMap(drawn).map(({ y }) => y))
       off.set(one, Math.min(own!.t, DUEL.round - own!.t))
@@ -713,6 +715,41 @@ test("in the Dojo, two on a mat duel in whole rounds, as far apart as what they 
   expect(Math.max(...ends)).toBeLessThan(2 * STEP)
   expect(new Set(winners)).toEqual(new Set([1]))
   expect(lowest).toBeGreaterThan(0) // nothing bursts down through the mat
+})
+
+test("in the Dojo, hardly anybody waits alone at a mat, and each great door opens for whoever bows before it", async () => {
+  const { plan, pieces } = await loadRoom("dojo")
+  const visitors = new Visitors(plan, ROOMS.dojo!)
+  let [alone, atMats] = [0, 0]
+  /** The doors that have been wide open, each with the farthest that anybody was from it who had it open. */
+  const opened = new Map<string, number>()
+  let [before, fastest] = [0, 0]
+  watch(visitors, 1800, () => {
+    movePieces("dojo", pieces, visitors.clock, visitors)
+    const resting = visitors.all.filter(({ rest }) => rest)
+    const mats = resting.filter(({ outing }) => outing!.hangout.key.startsWith("duel"))
+    atMats += mats.length
+    alone += mats.filter(({ rest }) => rest!.pose === "stand").length
+    const turned = pieces["waterLeft"]!.rotation.y
+    if (visitors.clock > 1) fastest = Math.max(fastest, Math.abs(turned - before))
+    before = turned
+    for (const name of ["fire", "water", "snow"]) {
+      const [left, right] = [pieces[`${name}Left`]!, pieces[`${name}Right`]!]
+      expect(right.rotation.y).toBeCloseTo(-left.rotation.y) // both away from whoever stands there
+      expect(left.rotation.y).toBeGreaterThanOrEqual(0)
+      if (left.rotation.y < 0.01) continue
+      const middle = left.position.clone().lerp(right.position, 0.5)
+      const far = resting
+        .filter(({ rest }) => rest!.pose === "honor" && rest!.time > 1 && rest!.time < HONOR.lasts - 1)
+        .map(({ toX, toZ }) => Math.hypot(toX - middle.x, toZ - middle.z))
+      expect(Math.min(...far)).toBeLessThan(1.5)
+      if (left.rotation.y > 1.3) opened.set(name, Math.max(opened.get(name) ?? 0, ...far))
+    }
+  })
+  expect(fastest).toBeLessThan(0.25) // and never jumps
+  expect([...opened.keys()].toSorted()).toEqual(["fire", "snow", "water"])
+  expect(atMats).toBeGreaterThan(3 * 18000)
+  expect(alone / atMats).toBeLessThan(0.15)
 })
 
 test("in the Lighthouse, a band plays one song together, bows while those who listen clap, and nobody leaves in the middle", async () => {
@@ -1433,6 +1470,9 @@ test("in the Command Room, the lift's door is open for whoever goes through, shu
     const [one, other] = bits.meshes.flatMap(drawn).filter(({ y }) => y > floor.y + 0.4)
     const wide = dist(one!, other!)
     if (time > 0 && Math.abs(wide - last) > 0.15) wrong.add("it jumps")
+    if (Math.abs(one!.x + other!.x - 2 * floor.x) > 0.02) wrong.add("it isn't right before the lift")
+    const disc = bits.meshes.flatMap(drawn).filter((piece) => dist(piece, floor) < 0.01)
+    if (Math.abs(Math.max(...disc.map(({ y }) => y)) - visitors.shaft!.disc) > 0.03) wrong.add("the disc isn't there")
     last = wide
     if (visitors.shaft!.disc < below.y + 0.2 && wide > 0.1) wrong.add("it is open over a hole")
     for (const walker of visitors.all) {
@@ -1444,6 +1484,20 @@ test("in the Command Room, the lift's door is open for whoever goes through, shu
   }
   expect([...wrong]).toEqual([])
   expect(passes).toBeGreaterThan(100)
+})
+
+test("in the Command Room, all walk on its floors and decks, not in or over them", async () => {
+  const { plan } = await loadRoom("commandRoom")
+  const surface = surfaceOf(trianglesOf("rooms/commandRoom"))
+  const isSeat = (place: Point3) => plan.spots.some((spot) => spot === place && spot.activity === "work")
+  const level = stretchesIn(plan).filter(([a, b]) => Math.abs(a.y - b.y) < 0.01 && !isSeat(a) && !isSeat(b))
+  const off = level.flatMap(([a, b]) =>
+    Array.from({ length: 11 }, (_, i) => {
+      const [x, z] = [a.x + ((b.x - a.x) * i) / 10, a.z + ((b.z - a.z) * i) / 10]
+      return Math.abs(a.y - surface([x, a.y, z], 0.15))
+    }),
+  )
+  expect(Math.max(...off)).toBeLessThan(0.03)
 })
 
 test("in the Command Room, nobody waits for the lift inside somebody else, or walks through the rail beside the steps", async () => {

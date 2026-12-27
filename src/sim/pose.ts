@@ -93,6 +93,7 @@ export type Pose =
   | "type"
   | "tell"
   | "limbo"
+  | "honor"
   | "steer"
   | "stoke"
   | "mop"
@@ -116,6 +117,10 @@ export const THROW = { every: 3, lands: 1.6 }
  * drops, when it is taken out, thrown into the bin once empty, and lands there.
  */
 export const CAN = { pushes: [1.2, 2.3], bumps: 3.6, drops: 4.1, taken: 5.2, thrown: 12.9, gone: 13.5 }
+
+/** Before one of the great doors of the Dojo, in seconds: how long somebody is there, and when the door opens, has shut again, and how
+ * long either takes. */
+export const HONOR = { lasts: 11, opens: 2, shut: 9.2, takes: 1.5 }
 
 /** How long a round of a card duel lasts, in seconds, and how many of them the two play before they swap hands. */
 export const DUEL = { round: 6, rounds: 5 }
