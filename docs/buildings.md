@@ -91,6 +91,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `seaLife`                                                      | A crab, a fish and bubbles that pass behind three windows                              |
 | `juicer`                                                       | Slices, ice and bubbles that go round in a tank of juice                               |
 | `steam`                                                        | Puffs of steam that rise so high                                                       |
+| `suds`                                                         | Bubbles that rise from foam and are gone before they get so high                       |
 | `incense`                                                      | A glow over a bowl that changes its color, with thin smoke                             |
 | `barsTeal`, `barsYellow`                                       | Bars on a screen that rise and sink, so wide in all                                    |
 | `waveTeal`, `swellTeal`, `waveYellow`, `waveRed`, `blipYellow` | A line that runs across a screen, so wide                                              |

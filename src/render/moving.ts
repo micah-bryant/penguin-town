@@ -403,6 +403,18 @@ function steam(bits: Bits, time: number, size: number) {
   }
 }
 
+/** Bubbles that rise from foam one after the other, sway, and are gone before they get far. The mark is where they come loose. */
+function suds(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 7; k++) {
+    const up = (time * (0.16 + (k % 3) * 0.03) + k * 0.618) % 1
+    const wide = (0.045 + (k % 3) * 0.022) * size * Math.min(1, up * 6, (1 - up) * 12)
+    const [side, ahead] = [Math.sin(k * 2.4) * 0.3 + Math.sin(time * 0.9 + k * 2) * 0.05, Math.cos(k * 2.4) * 0.16]
+    const [x, y, z] = [side * size, up * 0.8 * size, ahead * size]
+    bits.add("ball", 0xc4ecfb, x, y, z, wide)
+    bits.add("light", 0xffffff, x - wide * 0.14, y + wide * 0.25, z + wide * 0.34, wide * 0.24)
+  }
+}
+
 /** The colors of what is on screens: of lines, and paler where they are newest. */
 const TEAL = [0x46d8cc, 0xc8fff6] as const
 const YELLOW = [0xffdf52, 0xfffbd8] as const
@@ -712,6 +724,7 @@ const MOVING = {
   seaLife,
   juicer,
   steam,
+  suds,
   incense,
   barsTeal: bars(TEAL),
   barsYellow: bars(YELLOW),

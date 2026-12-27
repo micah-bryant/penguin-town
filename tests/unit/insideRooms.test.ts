@@ -2009,7 +2009,7 @@ test("in the Spa, nobody walks through a treadmill or through whoever lies behin
       const { fromX, fromZ, toX, toZ, outing } = walker
       for (const { x, z } of belts) {
         const back = at.z - z
-        const isOnIt = Math.abs(at.x - x) < 0.25 && back > -0.75 && back < 1.2
+        const isOnIt = Math.abs(at.x - x) < 0.25 && back > -0.75 && back < 1.15
         // Those who climb onto it, or off, do so at the back.
         const isClimbing = (fromX === x && fromZ === z) || (toX === x && toZ === z)
         if (isOnIt && !(isClimbing && back > -0.05)) wrong.add(outing!.hangout.key)

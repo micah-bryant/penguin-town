@@ -116,6 +116,28 @@ test("steam rises from the Coffee Shop's machine all the time, never jumps, and 
   }
 })
 
+test("bubbles rise from all the foam in the Spa, never jump, and are gone before they get far", async () => {
+  const { marks, piecesAt } = await movingIn("spa", "suds")
+  expect(marks).toHaveLength(3)
+  const surface = surfaceOf(trianglesOf("rooms/spa"))
+  for (const { x, y, z } of marks) expect(Math.abs(surface([x, y, z], 0.3) - y)).toBeLessThan(0.15) // the foam is there
+  for (const time of during(6)) {
+    const [now, later] = [piecesAt(time), piecesAt(time + 1 / 60)]
+    const balls = now.filter(({ form }) => form === "SphereGeometry")
+    for (const { at } of now) expect(balls.some((ball) => ball.at.distanceTo(at) <= ball.size.x / 2)).toBe(true) // light, too
+    for (const { x, y, z, size } of marks) {
+      const its = now.flatMap(({ at }, i) => (Math.hypot(at.x - x, at.z - z) < 0.5 * size ? [i] : []))
+      expect(its.length).toBeGreaterThan(5)
+      for (const i of its) {
+        const [{ at, size: wide }, next] = [now[i]!, later[i]!]
+        expect(at.y - y).toBeLessThan(size)
+        expect(next.at.y > at.y || Math.max(wide.x, next.size.x) < 0.02 * size).toBe(true)
+        expect(next.at.distanceTo(at) < 0.02 * size || wide.x < 0.02 * size).toBe(true)
+      }
+    }
+  }
+})
+
 test.each([
   { from: "the pet in the Hotel", room: "hotel", what: "spout" },
   { from: "the fish in the Command Room", room: "commandRoom", what: "trickle" },

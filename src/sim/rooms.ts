@@ -109,6 +109,7 @@ const ACTIVITIES = {
   press: { seconds: 18, pose: "press" },
   television: { seconds: 36, pose: "laugh", inTime: true },
   salon: { seconds: 25, pose: "sit" },
+  shower: { seconds: 20, pose: "sway" },
   photograph: { seconds: 27, pose: "photo", inTime: true },
   announce: { seconds: 14, pose: "talk" },
   mine: { seconds: 16, pose: "drill", gear: "jackhammer" },
@@ -546,7 +547,8 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["sprint", "press"],
       ["chat", "exercise", "sleep"],
       ["salon", "sleep"],
-      ["train", "exercise"],
+      ["train", "exercise", "shower"],
+      ["shower", "sit"],
     ],
   },
   rooftop: {

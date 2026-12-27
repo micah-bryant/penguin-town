@@ -17,6 +17,7 @@ import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
 import { crackLight, moveDojo } from "./dojo"
 import { moveHotel } from "./hotel"
+import { moveSpa, spaParts } from "./spa"
 import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
@@ -640,7 +641,7 @@ function creamDoors(bits: Bits, { all, residents = new Map() }: Inside) {
 }
 
 /** Who sits somewhere in a room, if anybody does. */
-const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
+export const sitterAt = (all: Cast["all"], { x, z }: Pick<Point3, "x" | "z">) =>
   all.find(({ rest, toX, toZ }) => rest && Math.hypot(toX - x * ENLARGED, toZ - z * ENLARGED) < 0.1)
 
 /** Where a receiver is seen from: the seat while it is down, and the head that it is at while it is up. */
@@ -1079,6 +1080,7 @@ const PARTS: Partial<
     jewels(bits, all)
   },
   lighthouse: (bits, _, { all }) => archedDoor(bits, all),
+  spa: (bits, time, { all }) => spaParts(bits, time, all),
   theater: curtain,
   mall(bits, time, { all }) {
     escalators(bits, time)
@@ -1135,6 +1137,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   danceLounge: () => setLamp(1), // the shimmer of the neon, which is made of the same as the light of a lamp
   dojo: (pieces, _, { all }) => moveDojo(pieces, all),
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
+  spa: (pieces, _, { all }) => moveSpa(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
 }
 
