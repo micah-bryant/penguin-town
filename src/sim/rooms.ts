@@ -146,7 +146,7 @@ const ACTIVITIES = {
   rummage: { seconds: RUMMAGE.lasts, pose: "decorate", gear: "newspaper" },
   oldNews: { seconds: 25, pose: "read", gear: "newspaper" },
   sled: { seconds: 24, pose: "steer", hops: true },
-  swim: { seconds: 30, pose: "sway" },
+  swim: { seconds: 30, pose: "sway", hops: true },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
   lengths: { seconds: 12, pose: "stand" },
   /** Through a telescope that one has to step up to. */
@@ -561,11 +561,14 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     headcount: [9, 16],
     order: "🥤",
     doors: [{ to: "hotel", label: "Back to the lobby" }],
+    outdoors: { side: 5, front: 3.5, sky: 0x004b90 },
     visits: [
       ["swim", "sleep"],
-      ["order", "drink"],
+      ["order", "drink", "dance"],
       ["chat", "swim", "sit"],
+      ["lookout", "dance", "order", "drink"],
       ["play", "order", "drink"],
+      ["dance", "lookout", "swim"],
     ],
   },
   undergroundPool: {

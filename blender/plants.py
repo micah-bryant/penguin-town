@@ -331,6 +331,31 @@ def fir(m, h, seed=0):
         m.lathe([(0.035 * h, 0), (0.02 * h, 0.05 * h), (0, 0.1 * h)], SNOW, sides=8)
 
 
+def small_fir(m, h, seed=0):
+    """One of a forest far off, in few triangles: jagged tiers of boughs, each with snow on it, and a white tip."""
+    luck, tiers = Random(seed), 4
+    for k in range(tiers):
+        out, low = h * (0.3 - 0.06 * k) * luck.uniform(0.92, 1.08), h * (0.06 + 0.2 * k)
+        shift, tone = luck.uniform(0, 6), luck.uniform(0, 0.5)
+        ways = [shift + math.tau * i / 14 for i in range(14)]
+
+        def star(far, up, dent, drop, out=out, low=low, ways=ways):
+            """A ring whose points reach out and hang down."""
+            return [
+                (
+                    out * far * (1 - dent * (i % 2)) * math.cos(a),
+                    out * far * (1 - dent * (i % 2)) * math.sin(a),
+                    low + h * (up + drop * (i % 2)),
+                )
+                for i, a in enumerate(ways)
+            ]
+
+        top = [(0, 0, low + h * 0.34)]
+        m.loft([star(1.06, 0, 0.32, 0.035), top], mixed("#26503c", "#4f8a5c", tone), open_ends=(True, False))
+        m.loft([star(0.7, 0.1, 0.2, 0.03), top], SNOW, smooth=True, open_ends=(True, False))
+    m.lathe([(0.055 * h, 0.86 * h), (0.035 * h, 0.94 * h), (0, 1.04 * h)], SNOW, sides=7, open_ends=(True, False))
+
+
 def palm(m, h, seed=0):
     """A bent trunk in rings, `h` high, with long feathered leaves that hang over, and coconuts under them."""
     luck, rings = Random(seed), []

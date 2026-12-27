@@ -225,6 +225,7 @@ export async function loadRoom(room: RoomName): Promise<Room> {
       const place = { x, y, z, heading: Math.atan2(forward.x, forward.z) }
       if (kind === "petHome") plan.pets.push(place)
       else if (kind === "petBouncer") plan.pets.push({ ...place, bounces: GREEN })
+      else if (kind === "petCannon") plan.pets.push({ ...place, flies: scale.x })
       else if (kind === "lift") plan.lift = place
       else if (kind === "mat") plan.mat = place
       else if (kind === "backDoor") plan.backDoor = place

@@ -10,7 +10,7 @@ import {
   standingAt,
   type Walker,
 } from "./cast"
-import { type Pet, PET_COLORS, petAt, type PetHome } from "./pets"
+import { type Pet, PET_COLORS, RED, petAt, type PetHome } from "./pets"
 import type { Pace } from "./pace"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
@@ -27,6 +27,7 @@ import { Limbo } from "./limbo"
 import { rideCart } from "./mineCart"
 import { goFishing } from "./fishing"
 import { fly, openBeacon } from "./beacon"
+import { shoot } from "./cannon"
 import { playFourInARow } from "./fourInARow"
 import { Lounge } from "./lounge"
 import { isClear, isMovingIn, keepingRight, PetShop } from "./petShop"
@@ -100,6 +101,7 @@ type Rules = Pick<
 export const OTHER_MARKS = [
   "petHome",
   "petBouncer",
+  "petCannon",
   "petForSale",
   "petFloor",
   "petRacer",
@@ -204,7 +206,7 @@ export class Visitors extends Cast {
     if (start.x === next.x && start.z === next.z) this.shaft = new Shaft(start, next)
     const first = Math.floor(Math.random() * PET_COLORS) // so that others are on the play floor each time
     for (const [i, home] of plan.pets.entries())
-      this.residents.set(`pet ${i}`, petAt(home, home.bounces ?? (first + i) % PET_COLORS, home))
+      this.residents.set(`pet ${i}`, petAt(home, home.bounces ?? (home.flies ? RED : (first + i) % PET_COLORS), home))
     for (const spot of plan.spots) {
       const other = opposite(spot, plan.spots)
       if (other) this.#opposite.set(spot, other)
@@ -296,6 +298,7 @@ export class Visitors extends Cast {
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
     fly(spots)
+    shoot(clock, this.residents.values(), spots)
     rideCart(spots)
     this.lounge?.advance(clock, spots)
     this.#tellStory()

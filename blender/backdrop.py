@@ -39,15 +39,28 @@ def sea(m, r, z, bands):
         m.sheet([ring(high), ring(low)], color, material="glow")
 
 
-def cloud(m, width, puffs):
-    """White above and gray below, flat, facing -Y. `puffs` are (how far to the side, how high, how large), for a cloud 1 wide."""
+def cloud(m, width, puffs, is_far=False):
+    """White above and gray below, flat, facing -Y. `puffs` are (how far to the side, how high, how large), for a cloud 1 wide. One that
+    `is_far` has no back."""
     shade = [mixed("#b4bfcb", "#ffffff", k / 8) for k in range(9)]
     with m.at(scale=width):
         for i, (x, z, r) in enumerate(puffs):
+
+            def color(p, z=z):
+                return shade[max(0, min(8, round((z + p.z + 0.05) / 0.16 * 8)))]
+
             with m.at(x, 0.02 * (i % 3), z):
+                if is_far:
+                    ways, heights = ([math.pi * (k / n - 0.5) for k in range(n + 1)] for n in (6, 14))
+                    half = [
+                        [(r * math.sin(a) * math.cos(b), -0.4 * r * math.cos(a) * math.cos(b), 0.88 * r * math.sin(b)) for a in ways]
+                        for b in heights
+                    ]
+                    m.sheet(half, color, blend=True, smooth=True, material="glow")
+                    continue
                 m.ball(
                     r,
-                    lambda p, z=z: shade[max(0, min(8, round((z + p.z + 0.05) / 0.16 * 8)))],
+                    color,
                     scale=(1, 0.4, 0.88),
                     sides=18,
                     blend=True,

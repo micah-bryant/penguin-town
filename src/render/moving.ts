@@ -62,6 +62,42 @@ function loudspeaker(bits: Bits, time: number, size: number) {
   bits.add("speaker", 0xffffff, 0, 0, 0, size * swell)
 }
 
+/** How fast records turn, in radians a second. */
+const RECORD = 3.4
+
+/** A record that turns, with a sticker that is not quite in its middle and light in its grooves. */
+function record(bits: Bits, time: number, size: number) {
+  const turn = (time * RECORD) % (Math.PI * 2)
+  const round = (color: number, wide: number, up: number, far = 0) =>
+    bits.add(
+      "glow",
+      color,
+      Math.sin(turn) * far * size,
+      up * size,
+      Math.cos(turn) * far * size,
+      wide * size,
+      0.02 * size,
+    )
+  round(0x17161c, 2, 0.01)
+  for (const side of [-1, 1])
+    bits.add(
+      "light",
+      0x4c4a58,
+      0,
+      0.022 * size,
+      0,
+      0.09 * size,
+      0.004 * size,
+      1.8 * size,
+      0,
+      0.6 * side + Math.sin(turn) * 0.04,
+    )
+  round(0x17161c, 0.9, 0.022)
+  round(0xff9ade, 0.7, 0.03)
+  round(0x7a3a92, 0.16, 0.044, 0.2)
+  round(0xf4f2f8, 0.08, 0.044)
+}
+
 /** The shape of a tongue of a fire, 1 high, which curls to its right. */
 export function flameTongue() {
   const profile = Array.from({ length: 9 }, (_, k) => {
@@ -742,6 +778,7 @@ function drip(bits: Bits, time: number, size: number) {
 
 const MOVING = {
   loudspeaker,
+  record,
   fire,
   embers,
   neonDancer,

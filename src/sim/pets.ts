@@ -14,6 +14,8 @@ export interface PetHome extends Point3 {
   round?: readonly PetStop[] | undefined
   /** The color of one that bounces there all the time, if it does. */
   bounces?: number | undefined
+  /** How much its room is enlarged, for a red one that is fired out of a cannon there: see cannon.ts. */
+  flies?: number | undefined
   /** Whether the one that lives there is for sale. */
   isForSale?: true | undefined
 }
@@ -59,6 +61,7 @@ export const RACING = 3.2
 
 /** How many colors of pets there are. */
 export const PET_COLORS = 10
+export const RED = 1
 export const GREEN = 2
 
 export const petAt = ({ x, y, z, heading }: PetHome, color: number, home?: PetHome): Pet => ({
@@ -138,7 +141,7 @@ export function playOn(pet: Pet, seconds: number): boolean {
 
 /** What a pet does while no penguin is out with it: goes home and waits there, wanders about near it, or plays. */
 export function waitAtHome(pet: Pet, seconds: number) {
-  if (playOn(pet, seconds)) return
+  if (pet.home!.flies || playOn(pet, seconds)) return
   if (movePet(pet, seconds)) return
   const { x, y, z, heading, roams, round, bounces } = pet.home!
   if (bounces !== undefined) return hop(pet, seconds)

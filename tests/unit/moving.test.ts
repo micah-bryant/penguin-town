@@ -50,6 +50,7 @@ test.each([
   ["danceLounge", 4],
   ["lighthouse", 13],
   ["spa", 4],
+  ["rooftop", 4],
 ] as const)("in the %s room, all %i cones of the loudspeakers swell a little twice a second", async (room, count) => {
   const { marks, piecesAt } = await movingIn(room, "loudspeaker")
   expect(marks).toHaveLength(count)

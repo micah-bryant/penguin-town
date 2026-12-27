@@ -17,6 +17,7 @@ import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
 import { crackLight, moveDojo } from "./dojo"
 import { moveHotel } from "./hotel"
+import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
 import { moveSpa, spaParts } from "./spa"
 import { moveSurfShop } from "./surfShop"
@@ -1095,6 +1096,7 @@ const PARTS: Partial<
     clockHands(bits, new Date())
     if (receivers) telephones(receivers, all, heads)
   },
+  rooftop: (bits, time, { all }) => rooftopParts(bits, time, all),
   skiLodge: lodge,
   boilerRoom(bits, time, { all }) {
     plankDoor(bits, all, BOILER_DOOR)
@@ -1138,6 +1140,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   danceLounge: () => setLamp(1), // the shimmer of the neon, which is made of the same as the light of a lamp
   dojo: (pieces, _, { all }) => moveDojo(pieces, all),
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
+  rooftop: (pieces, time, { all }) => moveRooftop(pieces, time, all),
   mineShack: (pieces, _, { all }) => moveMineShack(pieces, all),
   spa: (pieces, _, { all }) => moveSpa(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),

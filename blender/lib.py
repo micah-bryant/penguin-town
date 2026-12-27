@@ -66,6 +66,8 @@ class Model:
         """Rooms are seen from near: small bevels stay, and where things meet they are shaded softly."""
         self.is_glass_clear = False
         """Light gets through glass, such as down to the bottom of a pool: what is behind it is shaded as if it weren't there."""
+        self.is_glow_clear = False
+        """With clear glass, the same for what glows, such as a rainbow."""
         self.wall_at = None
         """How far back a wall is that faces the viewer and is made of many small faces: shaded evenly, as large ones are."""
 
@@ -258,9 +260,10 @@ class Model:
                 part.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
         self._commit(part, color, **kw)
 
-    def pierced(self, rows, holes, color, **kw):
-        """A level sheet through rows of points, with openings along outlines given as points (x, y)."""
-        around = [[Vector(p) for p in hole] for hole in holes]
+    def pierced(self, rows, holes, color, outline=None, **kw):
+        """A level sheet through rows of points, with openings along outlines given as points (x, y), and cut off along another
+        `outline` if there is one."""
+        around = [[Vector(p) for p in hole] for hole in (*holes, *([outline] if outline else []))]
         points = [Vector(p[:2]) for row in rows for p in row] + [p for hole in around for p in hole]
         edges, start = [], len(points) - sum(map(len, around))
         for hole in around:
@@ -270,7 +273,9 @@ class Model:
 
         def is_open(face):
             middle = sum((points[i] for i in face), Vector((0, 0))) / 3
-            return any(_is_within(middle, hole) for hole in around)
+            if outline and not _is_within(middle, around[-1]):
+                return True
+            return any(_is_within(middle, hole) for hole in around[: len(holes)])
 
         part = bmesh.new()
         corners = [part.verts.new((*p, rows[0][0][2])) for p in points]
@@ -282,7 +287,8 @@ class Model:
 
     def painted(self, outline, patches, color, place, step=0.08, **kw):
         """A surface with patterns, whose edges stay sharp: an outline (x, z), counter-clockwise from the front, and `patches` in it, each
-        an outline and its color, later ones on top. `place` gives the point for each (x, z), so that it can be curved."""
+        an outline and its color, later ones on top, or a hole without one. `place` gives the point for each (x, z), so that it can be
+        curved."""
         shapes = [[Vector(p) for p in shape] for shape in (outline, *(shape for shape, _ in patches))]
         points, edges = [], []
         for shape in shapes:
@@ -300,9 +306,10 @@ class Model:
         shades = []
         for face in faces:
             middle = sum((points[i] for i in face), Vector((0, 0))) / 3
-            if _is_within(middle, shapes[0]):
+            shade = next((shade for shape, (_, shade) in zip(shapes[:0:-1], patches[::-1]) if _is_within(middle, shape)), color)
+            if shade and _is_within(middle, shapes[0]):
                 part.faces.new([corners[i] for i in face])
-                shades.append(next((shade for shape, (_, shade) in zip(shapes[:0:-1], patches[::-1]) if _is_within(middle, shape)), color))
+                shades.append(shade)
         bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
         part.faces.index_update()
         self._commit(part, lambda face: shades[face.index], **kw)
@@ -541,7 +548,7 @@ class Model:
             hidden = [f for f in self.bm.faces if f.normal.z < -0.95]
             bmesh.ops.delete(self.bm, geom=hidden, context="FACES")
         if self.is_room:
-            shade_corners(self.bm, self.is_outdoors, self.is_glass_clear, self.wall_at)
+            shade_corners(self.bm, self.is_outdoors, self.is_glass_clear, self.wall_at, self.is_glow_clear)
             shine(self.bm, self.lamps)
             for shape in (self.bm, *(shape for _, shape, _ in self.limbs)):
                 round_off(shape)
@@ -611,7 +618,7 @@ def _cut_wide(shape, but_glowing):
                 bmesh.ops.bisect_plane(shape, geom=list(geometry), plane_co=normal * at, plane_no=normal, dist=0.0001)
 
 
-def shade_corners(shape, is_outdoors=False, is_glass_clear=False, wall_at=None):
+def shade_corners(shape, is_outdoors=False, is_glass_clear=False, wall_at=None, is_glow_clear=False):
     """Darkens the colors where little light gets to: in corners, under things and where they stand on something. It is
     worked out here once, so it costs nothing in the game."""
     shape.normal_update()
@@ -624,7 +631,8 @@ def shade_corners(shape, is_outdoors=False, is_glass_clear=False, wall_at=None):
     tree = BVHTree.FromBMesh(shape)
     if is_glass_clear:
         shape.verts.index_update()
-        solid = [[v.index for v in f.verts] for f in shape.faces if f.material_index != MATERIALS.index("glass")]
+        clear = [MATERIALS.index(name) for name in ("glass", *(("glow",) if is_glow_clear else ()))]
+        solid = [[v.index for v in f.verts] for f in shape.faces if f.material_index not in clear]
         tree = BVHTree.FromPolygons([v.co for v in shape.verts], solid)
     layer = shape.loops.layers.color["Color"]
     around, reach = _all_around(SHADE["rays"]), SHADE["reach"]
