@@ -14,6 +14,9 @@ export const LESSON = {
   ends: 45,
 }
 
+/** Where paper planes come down: the waste basket beside the School's teacher, at its rim, as in blender/rooms/school.py. */
+export const PAPER_BASKET = { x: -1.55, y: 0.36, z: -3.07 }
+
 /**
  * Has a class go on with its lesson: the teacher explains something and asks a question, for which the pupils raise a
  * flipper. One of them answers, all clap, and then the teacher writes on the board, with its back to whoever throws a

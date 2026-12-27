@@ -381,7 +381,7 @@ export const drying = (time: number) => Math.sin(time * 2.2) * 0.3
 export const flying = (time: number) => ({
   aim: clamp((time - 0.7) / 0.25),
   isAway: time > 0.95,
-  flown: clamp((time - 0.95) / 2.3),
+  flown: clamp((time - 0.95) / 3),
 })
 
 /** How long each of three tosses takes, in seconds. */

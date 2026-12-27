@@ -110,9 +110,9 @@ def ringed(m, r, rings):
     m.lathe([(share * r, z) for share, z, _ in rings], shade, sides=12)
 
 
-def boards(m, x1, x2, y1, y2, colors, seed=0, paint=lambda color, x, y: color):
+def boards(m, x1, x2, y1, y2, colors, seed=0, paint=lambda color, x, y: color, nails="", nailed=1.0):
     """A floor of boards of different widths and lengths that run away from the camera. `paint` can change the color of any
-    point, as for the light of a fire."""
+    point, as for the light of a fire. `nails` is the color of two at either end of each board, or of only a share of them."""
     luck = Random(seed)
     # What is seen between them, which goes on a little under whatever stands around.
     m.sheet([[(x1 - 0.05, y, 0), (x2 + 0.05, y, 0)] for y in (y1, y2 + 0.05)], mixed(colors[0], BARK_LINE, 0.6))
@@ -135,6 +135,10 @@ def boards(m, x1, x2, y1, y2, colors, seed=0, paint=lambda color, x, y: color):
                 start = luck.uniform(low + 0.02, high - length - 0.02)
                 line = [(at + 0.012 * math.sin(k * 0.9 + wave), start + length * k / 8, 0.0055) for k in range(9)]
                 m.sheet([[(px - 0.002, py, pz), (px + 0.002, py, pz)] for px, py, pz in line], grain)
+            if nails and (nailed == 1 or luck.random() < nailed):
+                heads = itertools.product((a + 0.05, b - 0.05), (low + 0.045, high - 0.045))
+                turns = [math.tau * k / 8 for k in range(8)]
+                m.flakes([([(px + 0.009 * math.cos(t), py + 0.009 * math.sin(t), 0.006) for t in turns], nails) for px, py in heads])
         x += wide
 
 

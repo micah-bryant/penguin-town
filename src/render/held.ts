@@ -4,6 +4,7 @@ import { BALL } from "../sim/ball"
 import { SEA_LEVEL } from "../sim/coast"
 import { BLADE } from "../sim/hockey"
 import { BOARD } from "../sim/fourInARow"
+import { PAPER_BASKET } from "../sim/lessons"
 import type { Disc, Point3, Trace } from "../sim/plan"
 import { between, BLEND, BREW, CAN, COOKING, type Pose, RALLY, READY, TURNS, TYPING } from "../sim/pose"
 import { NEWSPAPER } from "../sim/press"
@@ -307,17 +308,33 @@ const HELD: Partial<
       bits.add("ball", FOAM, side * (0.17 + wave), 0.005, 0.12 - wave, 0.1, 0.03, 0.3, 0, side * -0.35)
     bits.add("ball", FOAM, 0, 0.005, -0.1, 0.16, 0.05, 0.16)
   },
-  // Two wings and a fold below, in a long bow over the class and down to the floor, where it lies for a while.
-  plane(bits, time, { y }) {
+  // Two wings and a fold below, in a long bow across the class and into the waste basket.
+  plane(bits, time, { x, y, z, heading }) {
     const { flown } = flying(time)
-    const side = -0.16 + Math.sin(flown * 5) * 0.35
-    // The floor is lower than the chair, but it only comes down there past the desks in front.
-    const up = 0.44 * (1 - flown) + Math.sin(flown * Math.PI) * 0.55 + 0.02 - y * flown ** 6
-    const ahead = 0.14 + flown * 2.4
-    const tip = flown < 1 ? -0.35 + flown * 0.9 : 0
+    if (flown === 1) return
+    const [sin, cos, right, back] = [Math.sin(heading), Math.cos(heading), PAPER_BASKET.x - x, PAPER_BASKET.z - z]
+    const [toSide, toAhead] = [right * cos - back * sin + 0.16, right * sin + back * cos - 0.14]
+    const side = -0.16 + toSide * THREE.MathUtils.smoothstep(flown, 0, 1)
+    const up = 0.44 + (PAPER_BASKET.y - y - 0.44) * flown + Math.sin(flown * Math.PI) * 0.6
+    const ahead = 0.14 + toAhead * flown
+    // It looks where it flies, and leans into its bow.
+    const turn = Math.atan2(toSide * 6 * flown * (1 - flown), toAhead)
+    const [tip, lean] = [-0.35 + flown * 1.2, -turn * 0.5 * Math.cos(flown * Math.PI)]
     for (const wing of [-1, 1])
-      bits.add("box", PAPER, side + wing * 0.035, up, ahead, 0.07, 0.006, 0.17, tip, 0, wing * 0.25)
-    bits.add("box", PAPER, side, up - 0.015, ahead, 0.006, 0.035, 0.17, tip)
+      bits.add(
+        "box",
+        PAPER,
+        side + wing * 0.045 * Math.cos(turn),
+        up - wing * 0.045 * Math.sin(lean),
+        ahead - wing * 0.045 * Math.sin(turn),
+        0.09,
+        0.006,
+        0.22,
+        tip,
+        turn,
+        lean + wing * 0.25,
+      )
+    bits.add("box", PAPER, side, up - 0.02, ahead, 0.006, 0.045, 0.22, tip, turn, lean)
   },
   // Dust, and splinters of amber that come loose.
   drill(bits, time) {

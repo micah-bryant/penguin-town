@@ -5,7 +5,7 @@ import { type Limb, loadRoom, setLamp } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
 import { addRoomParts, AT_TELEPHONES, movePieces } from "../../src/render/roomParts"
 import { PropLayer, SLICES } from "../../src/render/props"
-import { currentStep, type Walker } from "../../src/sim/cast"
+import { ahead as inFrontOf, currentStep, type Walker } from "../../src/sim/cast"
 import type { Point3, Step } from "../../src/sim/plan"
 import { addCups, addHeld, Bits, OPPONENT } from "../../src/render/held"
 import { dueling, fitting, POSES, snowballAt, SPRINT, STANDING, wiping } from "../../src/render/poses"
@@ -1331,47 +1331,83 @@ test("in the School, pupils raise a flipper when asked, one answers, all clap, a
   expect(Math.max(...leaves)).toBeLessThan(6.5) // right after the end of a lesson
 })
 
-test("a paper plane flies forward from the thrower's flipper, down to the floor, and lies there", async () => {
+test("a paper plane glides from the thrower's flipper over the class into the waste basket", async () => {
   const { plan } = await loadRoom("school")
   const visitors = new Visitors(plan, ROOMS.school!)
-  /** How far ahead of the thrower and how high it is, picture by picture of one throw. */
-  const flight: { ahead: number; up: number }[] = []
-  const at = { x: 0, y: 0, z: 0 }
-  watch(visitors, 2 * LESSON.ends, () => {
+  const [at, bits] = [{ x: 0, y: 0, z: 0 }, new Bits(20)]
+  /** How far each is from the thrower at first, how far it gets from one picture to the next, and where it was last. */
+  const [starts, steps, ends]: [number[], number[], THREE.Vector3[]] = [[], [], []]
+  let [overHeads, lands]: [number, number] = [Infinity, 0]
+  let last: THREE.Vector3 | undefined
+  for (let time = 0; time < 900; time += 1 / 30) {
+    visitors.advance(1 / 30)
     const thrower = visitors.all.find(({ rest }) => rest?.pose === "plane")
-    if (!thrower || visitors.clock > LESSON.ends + 1) return
-    const bits = new Bits(20)
-    visitors.locate(thrower, at)
-    // As high as it is, on its chair, but in the middle and straight ahead, which makes it easier to measure.
-    const place = { x: 0, y: at.y, z: 0, heading: 0 }
-    addHeld(bits, "plane", visitors.clock - currentStep(thrower)!.stay!.offset!, place)
-    const [wing, ...others] = bits.meshes.flatMap(drawn)
-    expect(others).toHaveLength(2)
-    flight.push({ ahead: wing!.z, up: wing!.y })
-  })
-  expect(flight[0]!.ahead).toBeLessThan(0.3)
-  expect(flight[0]!.up).toBeGreaterThan(0.4)
-  for (const [i, { ahead }] of flight.slice(1).entries()) expect(ahead).toBeGreaterThanOrEqual(flight[i]!.ahead)
-  expect(flight.at(-1)!.ahead).toBeGreaterThan(2)
-  expect(flight.at(-1)!.up).toBeLessThan(0.05)
+    bits.clear()
+    if (thrower) {
+      visitors.locate(thrower, at)
+      const place = { ...at, heading: thrower.heading }
+      addHeld(bits, "plane", visitors.clock - currentStep(thrower)!.stay!.offset!, place)
+    }
+    const plane = bits.meshes.flatMap(drawn).at(-1)
+    if (plane && !last) starts.push(dist(plane, { ...at, y: plane.y }))
+    if (plane && last) steps.push(plane.distanceTo(last))
+    if (!plane && last) ends.push(last)
+    if (plane) lands = Math.max(lands, visitors.clock % LESSON.ends)
+    for (const { rest, toX, toY, toZ } of visitors.all)
+      if (plane && last && rest && rest.pose !== "plane" && dist(plane, { x: toX, y: 0, z: toZ }) < 0.2)
+        overHeads = Math.min(overHeads, plane.y - toY)
+    last = plane?.clone()
+  }
+  expect(ends.length).toBeGreaterThan(10)
+  expect(Math.max(...starts)).toBeLessThan(0.3)
+  expect(Math.max(...steps)).toBeLessThan(0.12)
+  expect(overHeads).toBeGreaterThan(0.6)
+  expect(lands).toBeLessThan(LESSON.innocent - 1) // it is in there, and not over it until the thrower sits still again
+  const basket = new THREE.Vector3(-1, 0.21, -1.98).multiplyScalar(1.55)
+  expect(Math.max(...ends.map((end) => end.distanceTo(basket)))).toBeLessThan(0.15)
 })
 
-test("in the School, nobody walks through the back wall beside the door, or through the half wall", async () => {
+test("in the School, there is room on the tables for the pizza of everybody who eats there", async () => {
   const { plan } = await loadRoom("school")
+  const pizzas = plan.spots
+    .filter(({ activity }) => activity === "eat")
+    .map(({ x, y, z, heading, scale }) => inFrontOf({ x, y, z }, heading, 0.3 * scale))
+  const apart = pizzas.flatMap((one, i) => pizzas.slice(i + 1).map((other) => dist(one, other)))
+  expect(Math.min(...apart)).toBeGreaterThan(0.3) // as far across as one is
+})
+
+test("in the School, all come and go by the open door on the left, and up and down its steps with their feet on them", async () => {
+  const { plan, pieces } = await loadRoom("school")
   const visitors = new Visitors(plan, ROOMS.school!)
-  const [door, scale] = [plan.aisle[1]!, 1.55]
-  const at = { x: 0, y: 0, z: 0 }
+  const surface = surfaceOf(trianglesOf("rooms/school"))
+  const [doorway, at] = [-3.2 * 1.55, { x: 0, y: 0, z: 0 }]
   const wrong = new Set<string>()
+  let [passes, fan] = [0, 0]
   watch(visitors, 1800, () => {
+    movePieces("school", pieces, visitors.clock, visitors)
+    const turned = pieces.fan!.rotation.y - fan
+    if (turned < 0.02 || turned > 0.2) wrong.add("a fan that doesn't turn slowly")
+    fan += turned
+    const isNobodyNear = visitors.all.every(
+      ({ rest, fromX, fromZ, toX, toZ }) =>
+        [fromX, toX].every((x) => x > doorway + 1.3) || rest !== undefined || (fromZ < 0 && toZ < 0),
+    )
+    if (isNobodyNear && pieces.door!.rotation.y > 0) wrong.add("a door open for nobody")
     for (const walker of visitors.all) {
+      if (walker.rest) continue
       visitors.locate(walker, at)
-      // Farther back they come and go outside.
-      const isInTheWall = at.z < -2.2 * scale && at.z > door.z + 0.1 && Math.abs(at.x - door.x) > 0.5
-      const isInTheHalfWall = Math.abs(at.x - 0.95 * scale) < 0.1 && at.z < -1.2 * scale && at.z > -2.2 * scale
-      if (isInTheWall || isInTheHalfWall) wrong.add(walker.outing!.hangout.key)
+      if (at.x < doorway - 0.2) continue // outside
+      if (at.x < doorway + 0.2) {
+        passes++
+        if (pieces.door!.rotation.y < 1.3) wrong.add("through a closed door")
+        if (Math.abs(at.z - 1.42 * 1.55) > 0.15) wrong.add("through the wall")
+      }
+      if (at.z > 1.1 * 1.55 && Math.abs(at.y - surface([at.x, at.y, at.z], 0.2)) > 0.09)
+        wrong.add("in or over the floor")
     }
   })
   expect([...wrong]).toEqual([])
+  expect(passes).toBeGreaterThan(20)
 })
 
 test("in the Command Room, the whole table listens and answers as in a lesson, but nobody throws paper planes", async () => {
@@ -2008,6 +2044,7 @@ test.each([
   "mineShack",
   "rooftop",
   "attic",
+  "school",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)

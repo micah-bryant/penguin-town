@@ -20,6 +20,7 @@ import { moveAttic } from "./attic"
 import { moveHotel } from "./hotel"
 import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
+import { moveSchool } from "./school"
 import { moveSpa, spaParts } from "./spa"
 import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
@@ -1143,6 +1144,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   hotel: (pieces, _, { all }) => moveHotel(pieces, all),
   rooftop: (pieces, time, { all }) => moveRooftop(pieces, time, all),
   mineShack: (pieces, _, { all }) => moveMineShack(pieces, all),
+  school: (pieces, time, { all }) => moveSchool(pieces, time, all),
   spa: (pieces, _, { all }) => moveSpa(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
   attic: (pieces, _time, { all }) => moveAttic(pieces, all),
