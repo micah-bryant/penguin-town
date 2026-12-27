@@ -16,6 +16,7 @@ import { boilerParts } from "./boilerRoom"
 import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
 import { crackLight, moveDojo } from "./dojo"
+import { moveAttic } from "./attic"
 import { moveHotel } from "./hotel"
 import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
@@ -1144,6 +1145,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   mineShack: (pieces, _, { all }) => moveMineShack(pieces, all),
   spa: (pieces, _, { all }) => moveSpa(pieces, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
+  attic: (pieces, _time, { all }) => moveAttic(pieces, all),
 }
 
 /** Moves the pieces of a room's model that `m.piece` made. */

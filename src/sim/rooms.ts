@@ -145,6 +145,9 @@ const ACTIVITIES = {
   /** Looking for an old paper in a drawer, to take it to where that is read. */
   rummage: { seconds: RUMMAGE.lasts, pose: "decorate", gear: "newspaper" },
   oldNews: { seconds: 25, pose: "read", gear: "newspaper" },
+  rockingHorse: { seconds: 30, pose: "rock", hops: true },
+  /** Over a treasure map, wondering where its trail leads. */
+  treasureMap: { seconds: 40, pose: "plot", forTwo: "beside" },
   sled: { seconds: 24, pose: "steer", hops: true },
   swim: { seconds: 30, pose: "sway", hops: true },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
@@ -495,13 +498,16 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     ],
   },
   attic: {
-    headcount: [6, 11],
+    headcount: [5, 9],
     pace: "stroll",
+    hasFourInARow: true,
     doors: [{ to: "skiLodge", label: "Go back down" }],
     visits: [
       ["browse", "game"],
       ["read", "chat"],
-      ["study", "browse"],
+      ["treasureMap", "browse"],
+      ["rockingHorse", "read"],
+      ["game", "rockingHorse"],
     ],
   },
   commandRoom: {

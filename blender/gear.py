@@ -42,18 +42,20 @@ def door_leaf(m, w, h, color, light, is_round=False):
                 m.ball(0.026, "#f0c04a", sides=10)
 
 
-def armchair(m, color, kind, is_grand=False, taller=0.0):
+def armchair(m, color, kind, is_grand=False, taller=0.0, wider=0.0):
     """Soft and round, with a high back and rolled arms. Faces -Y. The grand one has a roll over its back, and a skirt. One that is
-    `taller` has a plain back so much higher, with four buttons."""
+    `taller` has a plain back so much higher, with four buttons. One that is so much `wider` is a sofa for two."""
     dark, light = mixed(color, "#120c20", 0.38), mixed(color, "#ffffff", 0.1)
     with m.at(z=0.03):
-        m.box(0.44, 0.38, 0.1, dark, bevel=0.02)
-    with m.at(y=-0.035, z=f.SEAT - 0.065):
-        m.box(0.33, 0.36, 0.075, light, bevel=0.034)
+        m.box(0.44 + wider, 0.38, 0.1, dark, bevel=0.02)
+    seats = (-(0.33 + wider) / 4, (0.33 + wider) / 4) if wider else (0,)
+    for x in seats:
+        with m.at(x, -0.035, f.SEAT - 0.065):
+            m.box((0.33 + wider) / len(seats) - 0.004 * (len(seats) - 1), 0.36, 0.075, light, bevel=0.034)
     # The back is round at the top, and its middle bulges.
     high = 0.06 if is_grand else taller
     outline = [(0.21 * math.cos(a), 0.31 + high + 0.12 * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
-    outline = [(-0.195, 0.02), (0.195, 0.02), *outline]
+    outline = [(x + math.copysign(wider / 2, x), z) for x, z in ((-0.195, 0.02), (0.195, 0.02), *outline)]
     with m.at(y=0.17, z=f.SEAT - 0.06, tilt=-10):
         m.loft(
             [
@@ -64,7 +66,7 @@ def armchair(m, color, kind, is_grand=False, taller=0.0):
             smooth=True,
             blend=True,
         )
-        buttons = [(x, z + taller) for x in (-0.075, 0.075) for z in (0.22, 0.33)] if taller else [(0, 0.24)]
+        buttons = [(x, z + taller) for x in (-0.075, 0.075) for z in (0.22, 0.33)] if taller else [(x, 0.24) for x in seats]
         for x, z in ((-0.07, 0.21), (0.07, 0.21)) if is_grand else buttons:
             with m.at(x, -0.124, z):
                 m.ball(0.015, dark, scale=(1, 0.6, 1), sides=8)
@@ -87,21 +89,47 @@ def armchair(m, color, kind, is_grand=False, taller=0.0):
                     rounds=((1, 0), (1, 0.4), (0.96, 0.75), (0.85, 0.95), (0.5, 1)),
                 )
     for s in (-1, 1):
-        with m.at(s * 0.205, -0.02):
+        with m.at(s * (0.205 + wider / 2), -0.02):
             m.box(0.085, 0.36, 0.2, dark, bevel=0.015)
         rings = []
         for y, share in ((-0.222, 0.72), (-0.212, 0.95), (-0.19, 1), (0.13, 1.04), (0.17, 0.8)):
             turns = (math.tau * k / 18 for k in range(18))
-            rings.append([(s * 0.212 + 0.066 * share * math.cos(a), y, 0.22 + 0.066 * share * math.sin(a)) for a in turns])
+            rings.append([(s * (0.212 + wider / 2) + 0.066 * share * math.cos(a), y, 0.22 + 0.066 * share * math.sin(a)) for a in turns])
         m.loft(rings[::-1], color, smooth=True)
-        with m.at(s * 0.212, -0.221, 0.22, tilt=90):
+        with m.at(s * (0.212 + wider / 2), -0.221, 0.22, tilt=90):
             m.lathe([(0.043, 0), (0.036, 0.006), (0, 0.007)], dark, sides=14)
     if is_grand:
         for k in range(9):
             with m.at(-0.2 + k * 0.05, -0.215, 0.012):
                 m.lathe([(0.03, 0), (0.023, 0.07), (0, 0.07)], (dark, color)[k % 2], sides=8, squash=0.6)
-    if kind:
-        m.spot(kind, y=-0.04, z=f.SEAT)
+    for x in seats if kind else ():
+        m.spot(kind, x, -0.04, f.SEAT)
+
+
+def four_table(m, leg="#6b4630", wood=("#c9a24a", "#9c7a30")):
+    """A round table with a standing board, whose discs are in src/render/held.ts: five columns of four, as in src/sim/fourInARow.ts."""
+    green, dark = "#8a9a4a", "#5d6a30"
+    for a in (45, 135, 225, 315):
+        with m.at(turn=a):
+            m.tube([(0.02, 0, 0.17), (0.07, 0, 0.12), (0.115, 0, 0.035), (0.16, 0, 0.018)], 0.024, leg, sides=8)
+    m.cyl(0.05, f.TABLE - 0.13, leg, sides=10)
+    with m.at(z=0.13):
+        m.cyl(0.062, f.TABLE - 0.17, leg, top=0.075, sides=12)
+    with m.at(z=f.TABLE - 0.05):
+        m.lathe([(0.175, 0), (0.2, 0.012), (0.203, 0.034), (0.192, 0.047)], dark, sides=28)
+        with m.at(z=0.044):
+            m.lathe([(0.193, 0), (0.186, 0.006), (0, 0.006)], green, sides=28, smooth=False)
+    with m.at(z=f.TABLE):
+        yellow, shade = wood
+        m.box(0.31, 0.036, 0.27, yellow)
+        with m.at(z=0.262):
+            m.box(0.316, 0.044, 0.016, shade)
+        for x in (-0.151, 0.165):  # what holds it up
+            with m.at(x, turn=90):
+                m.slab([(-0.075, 0), (0.075, 0), (0.016, 0.17), (-0.016, 0.17)], 0.014, shade, back_face=True)
+        for k in range(20):
+            with m.at(-0.11 + (k % 5) * 0.055, -0.0185, 0.055 + (k // 5) * 0.055, tilt=90):
+                m.cyl(0.021, 0.002, "#5a4524", sides=12)
 
 
 def files(m):

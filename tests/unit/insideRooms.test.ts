@@ -2007,6 +2007,7 @@ test.each([
   "commandRoom",
   "mineShack",
   "rooftop",
+  "attic",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)
@@ -2943,9 +2944,12 @@ test.each(Object.keys(ROOMS) as RoomName[])(
   },
 )
 
-test("in the Night Club, everybody's feet are on the light floor and the steps, not in or over them", async () => {
-  const { plan } = await loadRoom("nightClub")
-  const surface = surfaceOf(trianglesOf("rooms/nightClub"))
+test.each([
+  ["nightClub", 0.09],
+  ["attic", 0.12], // on a steep stair
+] as const)("in the %s, everybody's feet are on the floor and the steps, not in or over them", async (room, most) => {
+  const { plan } = await loadRoom(room)
+  const surface = surfaceOf(trianglesOf(`rooms/${room}`))
   const isSeat = (place: Point3) => plan.spots.some((spot) => spot === place && spot.y > 0.2)
   const off = stretchesIn(plan)
     .filter((ends) => !ends.some(isSeat) && !ends.includes(plan.aisle[0]!)) // which is behind the door
@@ -2955,7 +2959,7 @@ test("in the Night Club, everybody's feet are on the light floor and the steps, 
         return Math.abs(y! - surface([x!, y!, z!], 0.15))
       }),
     )
-  expect(Math.max(...off)).toBeLessThan(0.09)
+  expect(Math.max(...off)).toBeLessThan(most)
 })
 
 test("in the Night Club, nobody walks along inside somebody else who goes the same way", async () => {
@@ -3021,44 +3025,47 @@ test("of two at a board of four in a row, whoever began has four in a row in the
   }
 })
 
-test("in the Ski Lodge, a disc after the other lands in the board between two who play, and only one of them celebrates", async () => {
-  const { plan } = await loadRoom("skiLodge")
-  const visitors = new Visitors(plan, ROOMS.skiLodge!)
-  const { crowd, draw } = layer()
-  /** The most discs drawn between two, and whether one celebrated while the other clapped, for each game. */
-  const games = new Map<object, { most: number; ends: Set<string> }>()
-  let off = 0
-  watch(visitors, 600, () => {
-    draw(visitors)
-    const pieces = crowd.bits.meshes.flatMap(drawn)
-    for (const one of visitors.all) {
-      const stay = one.rest && currentStep(one)!.stay!
-      const other = visitors.all.find(({ outing }) => outing!.hangout.key === stay?.company?.[0])
-      const theirs = other?.rest && currentStep(other)!.stay!
-      if (!stay?.discs || !theirs?.discs || Math.sin(stay.heading) < 0) continue
-      if (stay.color === theirs.color) off++
-      if (!games.has(stay)) games.set(stay, { most: 0, ends: new Set() })
-      const game = games.get(stay)!
-      const landed = [...stay.discs, ...theirs.discs].filter(({ up, reached }) => reached === 1 && up < BOARD.rows)
-      game.most = Math.max(game.most, landed.length)
-      const poses = [one.rest!.pose, other!.rest!.pose].toSorted().join()
-      if (/clap|rejoice/.test(poses)) game.ends.add(poses)
-      const winner = [one, other!].find(({ rest }) => rest!.pose === "rejoice")
-      if (winner && !hasFour(currentStep(winner)!.stay!.discs!)) off++
-      // They are drawn halfway between the two, over the table.
-      const [x, z] = [(one.toX + other!.toX) / 2, (one.toZ + other!.toZ) / 2]
-      const near = pieces.filter((piece) => Math.hypot(piece.x - x, piece.z - z) < 0.25 && piece.y > one.toY + 0.25)
-      if (new Set(near.map((piece) => `${piece.x.toFixed(2)} ${piece.y.toFixed(2)}`)).size < landed.length) off++
+test.each(["skiLodge", "attic"] as const)(
+  "in the %s, a disc after the other lands in the board between two who play, and only one of them celebrates",
+  async (room) => {
+    const { plan } = await loadRoom(room)
+    const visitors = new Visitors(plan, ROOMS[room]!)
+    const { crowd, draw } = layer()
+    /** The most discs drawn between two, and whether one celebrated while the other clapped, for each game. */
+    const games = new Map<object, { most: number; ends: Set<string> }>()
+    let off = 0
+    watch(visitors, 600, () => {
+      draw(visitors)
+      const pieces = crowd.bits.meshes.flatMap(drawn)
+      for (const one of visitors.all) {
+        const stay = one.rest && currentStep(one)!.stay!
+        const other = visitors.all.find(({ outing }) => outing!.hangout.key === stay?.company?.[0])
+        const theirs = other?.rest && currentStep(other)!.stay!
+        if (!stay?.discs || !theirs?.discs || Math.sin(stay.heading) < 0) continue
+        if (stay.color === theirs.color) off++
+        if (!games.has(stay)) games.set(stay, { most: 0, ends: new Set() })
+        const game = games.get(stay)!
+        const landed = [...stay.discs, ...theirs.discs].filter(({ up, reached }) => reached === 1 && up < BOARD.rows)
+        game.most = Math.max(game.most, landed.length)
+        const poses = [one.rest!.pose, other!.rest!.pose].toSorted().join()
+        if (/clap|rejoice/.test(poses)) game.ends.add(poses)
+        const winner = [one, other!].find(({ rest }) => rest!.pose === "rejoice")
+        if (winner && !hasFour(currentStep(winner)!.stay!.discs!)) off++
+        // They are drawn halfway between the two, over the table.
+        const [x, z] = [(one.toX + other!.toX) / 2, (one.toZ + other!.toZ) / 2]
+        const near = pieces.filter((piece) => Math.hypot(piece.x - x, piece.z - z) < 0.25 && piece.y > one.toY + 0.25)
+        if (new Set(near.map((piece) => `${piece.x.toFixed(2)} ${piece.y.toFixed(2)}`)).size < landed.length) off++
+      }
+    })
+    const played = [...games.values()].filter(({ ends }) => ends.size > 0)
+    expect(played.length).toBeGreaterThan(5)
+    for (const { most, ends } of played) {
+      expect(most).toBe(9)
+      expect(ends).toEqual(new Set(["clap,rejoice"]))
     }
-  })
-  const played = [...games.values()].filter(({ ends }) => ends.size > 0)
-  expect(played.length).toBeGreaterThan(5)
-  for (const { most, ends } of played) {
-    expect(most).toBe(9)
-    expect(ends).toEqual(new Set(["clap,rejoice"]))
-  }
-  expect(off).toBe(0)
-})
+    expect(off).toBe(0)
+  },
+)
 
 /** The two sides of the door that is drawn in a room, seen from above. It is the widest box there. */
 function doorOf(room: RoomName, visitors: Visitors) {
@@ -3739,6 +3746,47 @@ test("in the Surf Shop, whoever is in a hammock lies in its cloth and sways with
   })
   expect(lain.size).toBeGreaterThan(2)
   expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(0.08)
+})
+
+test("in the Attic, whoever is on the rocking horse sits in its saddle all the time, and rocks with it", async () => {
+  const { plan, pieces } = await loadRoom("attic")
+  const visitors = new Visitors(plan, { ...ROOMS.attic!, visits: [["rockingHorse"]] })
+  const [horse, at] = [pieces["horse"]!, { x: 0, y: 0, z: 0 }]
+  const tipped: number[] = []
+  let [saddle, last]: (THREE.Vector3 | undefined)[] = []
+  watch(visitors, 120, () => {
+    movePieces("attic", pieces, visitors.clock, visitors)
+    const rider = visitors.all.find(({ rest }) => rest?.pose === "rock")
+    if (!rider?.rest!.time) return void (last = undefined) // none, or one that just lands in the saddle
+    visitors.locate(rider, at)
+    const here = new THREE.Vector3(at.x, at.y, at.z)
+    expect(here.distanceTo(last ?? here)).toBeLessThan(0.06) // it never jumps
+    last = here
+    horse.updateMatrixWorld()
+    const onHorse = horse.worldToLocal(here.clone())
+    saddle ??= onHorse
+    expect(onHorse.distanceTo(saddle)).toBeLessThan(0.005)
+    tipped.push(here.x)
+  })
+  expect(Math.max(...tipped) - Math.min(...tipped)).toBeGreaterThan(0.12)
+})
+
+test("in the Attic, of two over the treasure map one follows the trail while the other one wonders", async () => {
+  const { plan } = await loadRoom("attic")
+  const visitors = new Visitors(plan, { ...ROOMS.attic!, visits: [["treasureMap"]] })
+  /** Which flipper each of the two has up, as both follow the trail with the left one. */
+  const seen = new Set<string>()
+  watch(visitors, 120, () => {
+    const two = visitors.all.filter(({ rest }) => rest?.pose === "plot")
+    if (two.length < 2) return
+    const up = two.map((one) => {
+      const stance = { ...STANDING }
+      POSES.plot(visitors.clock - currentStep(one)!.stay!.offset!, stance)
+      return stance.leftForward > 1 ? "trail" : stance.rightForward > 1 ? "chin" : ""
+    })
+    if (!up.includes("")) seen.add(up.join())
+  })
+  expect([...seen].toSorted()).toEqual(["chin,trail", "trail,chin"])
 })
 
 test("in the Surf Shop, breakers roll in below the hatch, a mobile turns, and empty hammocks hang shallower in the wind", async () => {

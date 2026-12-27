@@ -1004,6 +1004,31 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.nod = 0.1 + theirs * 0.12 - during(t, 3.2, turn + 1.4) * 0.3
     stance.cock = thinking * 0.17 - decides * 0.1
   },
+  /** Over a map: following the trail on it with a flipper and looking up at the other one, and else wondering, a flipper at its chin. */
+  plot(time, stance) {
+    sit(stance)
+    const t = time % (2 * TURNS.plot)
+    const traces = upFor(t, 0.3, 3.6, 0.7)
+    const shows = during(t, 3.4, TURNS.plot)
+    const thinking = upFor(t, TURNS.plot + 0.6, 2 * TURNS.plot - 0.3, 0.8)
+    stance.bow = 0.1 + traces * 0.24 + thinking * 0.06
+    stance.leftForward = 0.35 + traces * (0.95 + Math.sin(t * 5.2) * 0.07)
+    stance.leftOut = traces * (0.12 - t * 0.17)
+    stance.rightForward = 0.35 + thinking * (1.05 + Math.sin(time * 5) * 0.05)
+    stance.rightOut = -thinking * 0.95
+    stance.look = traces * (0.25 - t * 0.12)
+    stance.nod = 0.08 + traces * 0.12 - shows * 0.3
+    stance.cock = thinking * 0.15 - shows * 0.12
+  },
+  /** On a rocking horse, both flippers on its bar, leaning back when it tips forward. */
+  rock(time, stance) {
+    sit(stance)
+    stance.leftForward = stance.rightForward = 1.1
+    stance.leftOut = stance.rightOut = 0.1
+    stance.bow = 0.1 - Math.sin(time * 2.2 + 0.4) * 0.07
+    stance.nod = Math.sin(time * 2.2 - 0.5) * 0.05
+    stance.lids = during(time % 9, 5.5, 8) * 0.6
+  },
   /** Bowing to those who listened, and looking up at them again. */
   bow(time, stance) {
     const deep = bowing(time)

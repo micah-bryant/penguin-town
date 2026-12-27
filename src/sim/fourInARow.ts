@@ -3,7 +3,7 @@ import { MEETINGS } from "./company"
 import type { Disc } from "./plan"
 import { TURNS } from "./pose"
 
-// Four in a row at the tables of the Ski Lodge: two who `ponder` there drop discs in turn until whoever began has won.
+// Four in a row at the tables of the Ski Lodge and the Attic: two who `ponder` there drop discs in turn until whoever began has won.
 
 /** How many columns and rows a board has. */
 export const BOARD = { columns: 5, rows: 4 }

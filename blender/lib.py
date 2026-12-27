@@ -121,6 +121,18 @@ class Model:
                     v.co[axis] = sign * (far - 0.1 * soft - 0.9 * soft * math.exp(-over / (0.9 * soft)))
 
     @contextmanager
+    def toned(self, tone):
+        """Paints over everything made inside that doesn't shine: `tone` gives how much of its red, green and blue is left at a point,
+        such as less in the dark corners of a room. The point is as seen from here."""
+        known, back = len(self.bm.faces), self._matrix.inverted()
+        yield
+        layer, body = self.bm.loops.layers.color["Color"], MATERIALS.index("body")
+        for face in itertools.islice(self.bm.faces, known, None):
+            for corner in face.loops if face.material_index == body else ():
+                *color, alpha = corner[layer]
+                corner[layer] = (*[c * left for c, left in zip(color, tone(back @ corner.vert.co))], alpha)
+
+    @contextmanager
     def limb(self, name, x, y, z):
         """Keeps everything made inside as a part of its own, which the game turns around the given joint."""
         body, self.bm = self.bm, bmesh.new()

@@ -493,32 +493,6 @@ def cuckoo_clock(m):
             r.pine_cone(m, 0.12)
 
 
-def four_table(m):
-    """A round table with a standing board, whose discs are in src/render/held.ts: five columns of four, as in src/sim/fourInARow.ts."""
-    green, dark = "#8a9a4a", "#5d6a30"
-    for a in (45, 135, 225, 315):
-        with m.at(turn=a):
-            m.tube([(0.02, 0, 0.17), (0.07, 0, 0.12), (0.115, 0, 0.035), (0.16, 0, 0.018)], 0.024, TRIM, sides=8)
-    m.cyl(0.05, f.TABLE - 0.13, TRIM, sides=10)
-    with m.at(z=0.13):
-        m.cyl(0.062, f.TABLE - 0.17, TRIM, top=0.075, sides=12)
-    with m.at(z=f.TABLE - 0.05):
-        m.lathe([(0.175, 0), (0.2, 0.012), (0.203, 0.034), (0.192, 0.047)], dark, sides=28)
-        with m.at(z=0.044):
-            m.lathe([(0.193, 0), (0.186, 0.006), (0, 0.006)], green, sides=28, smooth=False)
-    with m.at(z=f.TABLE):
-        yellow, shade = "#c9a24a", "#9c7a30"
-        m.box(0.31, 0.036, 0.27, yellow)
-        with m.at(z=0.262):
-            m.box(0.316, 0.044, 0.016, shade)
-        for x in (-0.151, 0.165):  # what holds it up
-            with m.at(x, turn=90):
-                m.slab([(-0.075, 0), (0.075, 0), (0.016, 0.17), (-0.016, 0.17)], 0.014, shade, back_face=True)
-        for k in range(20):
-            with m.at(-0.11 + (k % 5) * 0.055, -0.0185, 0.055 + (k // 5) * 0.055, tilt=90):
-                m.cyl(0.021, 0.002, "#5a4524", sides=12)
-
-
 def moose(m):
     """A friendly trophy head on a wall, facing -Y, with a patch on its nose."""
     fur, nose, horn, dark = "#94747a", "#a98c8f", "#d6c8a6", "#6e5258"
@@ -899,7 +873,7 @@ def by_the_fire(m):
     with m.at(1.3, -0.5):
         for x, y in ((-0.72, 0.31), (0.3, 0.38), (-0.15, -0.45)):
             with m.at(x, y):
-                four_table(m)
+                g.four_table(m)
                 m.spot("frostyFour", 0, 0, 0.4)
                 for s in (-1, 1):
                     with m.at(s * 0.36):

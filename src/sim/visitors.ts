@@ -41,6 +41,7 @@ import { show } from "./show"
 import { openBook, tellStory } from "./story"
 import { surf } from "./surfing"
 import { sway } from "./hammocks"
+import { rock } from "./rockingHorse"
 import { watchCell } from "./cell"
 import { Shaft } from "./shaft"
 import { isSamePlace, type Floor, nearest, overMat, wayThrough } from "./ways"
@@ -305,6 +306,7 @@ export class Visitors extends Cast {
     surf(clock, spots, this.#knowsWhen)
     this.limbo?.advance(clock, spots)
     sway(spots)
+    rock(spots)
     watchCell(clock, spots)
   }
 

@@ -1209,7 +1209,7 @@ export function addTrolley(bits: Bits, place: Place, isLoaded: boolean) {
   bits.add("box", 0x8a5ac0, -0.02, 0.47, 0.47, 0.17, 0.08, 0.2, 0, -0.25)
 }
 
-/** The boards of the Ski Lodge, as in blender/rooms/skiLodge.py, enlarged: how far before those who play the middle is, how high over
+/** The boards for four in a row, `four_table` in blender/gear.py, enlarged: how far before those who play the middle is, how high over
  * their seats the lowest discs are, and how far apart they all are. */
 const DISCS = { ahead: 0.558, up: 0.333, apart: 0.085, wide: 0.066 }
 

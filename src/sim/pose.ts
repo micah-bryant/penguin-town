@@ -101,6 +101,9 @@ export type Pose =
   | "fly"
   | "switch"
   | "tow"
+  // In the Attic.
+  | "rock"
+  | "plot"
   // In the hockey match.
   | "hockey"
   | "shoot"
@@ -316,7 +319,7 @@ export function between(time: number, from: number, to: number): number {
 }
 
 /** How long one of two takes before it is the other one's turn, in seconds: to speak, to move, to try on a hat, to throw, to strike, to have
- * the other hand of cards, and to read from the newspaper; and by how much one is ahead where that is not one turn. */
+ * the other hand of cards, to read from the newspaper, and to point at the map; and by how much one is ahead where that is not one turn. */
 export const TURNS = {
   chat: 3.2,
   ponder: 4,
@@ -325,6 +328,7 @@ export const TURNS = {
   swing: 0.45,
   duel: DUEL.round * DUEL.rounds,
   share: 5,
+  plot: 5,
   hoops: HOOPS.lasts * (HOOPS.turns + 1),
   dress: DRESSING.lasts * (DRESSING.turns + 1),
   race: RACE.ahead,

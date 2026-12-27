@@ -788,6 +788,16 @@ def mountains(m, w, h):
                 )
 
 
+def boat(m, size):
+    """Of wood, with two sails."""
+    m.slab([(-size * 0.6, 0), (size * 0.6, 0), (size * 0.95, size * 0.38), (-size * 0.85, size * 0.38)], 0.008, "#9a4a2c")
+    with m.at(0, -0.001, size * 0.26):
+        m.box(size * 1.6, 0.004, size * 0.08, "#f0d9a8")
+    m.tube([(0, 0, size * 0.38), (0, 0, size * 1.45)], 0.005, "#5a3628", sides=6)
+    m.slab([(-size * 0.62, size * 0.5), (-size * 0.05, size * 0.5), (-size * 0.05, size * 1.4)], 0.006, "#f7f3e6")
+    m.slab([(size * 0.05, size * 0.5), (size * 0.75, size * 0.5), (size * 0.05, size * 1.25)], 0.006, "#e2674a")
+
+
 def sailing_boat(m, w, h):
     """On waves, below a cloud."""
     for k, (z, shade) in enumerate(((-0.16, "#5f9fd0"), (-0.27, "#4c8cc0"), (-0.38, "#3f7cb0"))):
@@ -796,13 +806,25 @@ def sailing_boat(m, w, h):
             m.slab([(-w / 2, -h / 2), (w / 2, -h / 2), *crest], 0.004, shade)
     size = min(w, h) * 0.5
     with m.at(-w * 0.08, -0.008, -h * 0.27):
-        m.slab([(-size * 0.6, 0), (size * 0.6, 0), (size * 0.95, size * 0.38), (-size * 0.85, size * 0.38)], 0.008, "#9a4a2c")
-        with m.at(0, -0.001, size * 0.26):
-            m.box(size * 1.6, 0.004, size * 0.08, "#f0d9a8")
-        m.tube([(0, 0, size * 0.38), (0, 0, size * 1.45)], 0.005, "#5a3628", sides=6)
-        m.slab([(-size * 0.62, size * 0.5), (-size * 0.05, size * 0.5), (-size * 0.05, size * 1.4)], 0.006, "#f7f3e6")
-        m.slab([(size * 0.05, size * 0.5), (size * 0.75, size * 0.5), (size * 0.05, size * 1.25)], 0.006, "#e2674a")
+        boat(m, size)
     for x, z, r in ((0.3, 0.27, 0.09), (0.37, 0.3, 0.11), (0.43, 0.26, 0.08)):
+        with m.at(w * x, -0.001, h * z):
+            dot(m, h * r, "#ffffff", corners=12)
+
+
+def boat_in_oval(m, w, h):
+    """A `sailing_boat` on a sea as round below as its frame."""
+    for k, (z, shade) in enumerate(((-0.12, "#5f9fd0"), (-0.24, "#4c8cc0"), (-0.36, "#3f7cb0"))):
+        a = math.asin(-2 * z)
+        shore = [(w / 2 * math.cos(t), h / 2 * math.sin(t)) for t in (math.pi + a + (math.pi - 2 * a) * i / 14 for i in range(15))]
+        wide = shore[-1][0]
+        crest = [(wide * (1 - i / 5), h * z + h * 0.02 * math.sin(i * 1.9 + k)) for i in range(1, 10)]
+        with m.at(0, -0.004 * (2 * k + 1) if k else -0.001):
+            m.slab([*shore, *crest], 0.004, shade)
+    size = min(w, h) * 0.4
+    with m.at(-w * 0.05, -0.008, -h * 0.24):
+        boat(m, size)
+    for x, z, r in ((0.12, 0.29, 0.05), (0.2, 0.31, 0.065), (0.28, 0.28, 0.045)):
         with m.at(w * x, -0.001, h * z):
             dot(m, h * r, "#ffffff", corners=12)
 
