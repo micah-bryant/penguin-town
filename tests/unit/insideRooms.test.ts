@@ -2531,21 +2531,32 @@ function stanceIn(visitors: Visitors, walker: Walker) {
   return stance
 }
 
-/** The Sport Shop with those in it, and what moves in it at some moment: its balls, and what its curtains hang in. */
+/** The Sport Shop with those in it, and what moves in it at some moment: its balls, and points on each of its curtains, at the height
+ * of who goes through. */
 async function sportShop() {
-  const { plan } = await loadRoom("sportShop")
+  const { plan, pieces } = await loadRoom("sportShop")
   const visitors = new Visitors(plan, ROOMS.sportShop!)
-  const parts = () => {
+  const balls = () => {
     const bits = new Bits(40)
     addRoomParts(bits, "sportShop", visitors.clock, visitors)
-    const [balls, sticks] = ["SphereGeometry", "CylinderGeometry"].map((type) =>
-      drawn(bits.meshes.find(({ geometry }) => geometry.type === type)!),
-    )
-    return { balls: balls!, folds: sticks!.slice(0, 15) }
+    return drawn(bits.meshes.find(({ geometry }) => geometry.type === "SphereGeometry")!)
+  }
+  const curtains = [0, 1, 2].map((k) => pieces[`curtain${k}`]!)
+  const cloth = curtains.map(({ geometry }) => {
+    const points = geometry.getAttribute("position")
+    const all = Array.from({ length: points.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(points, i))
+    return all.filter(({ y }) => y > 0.2 && y < 0.4)
+  })
+  const folds = () => {
+    movePieces("sportShop", pieces, visitors.clock, visitors)
+    return curtains.map((curtain, k) => {
+      curtain.updateMatrixWorld()
+      return cloth[k]!.map((point) => point.clone().applyMatrix4(curtain.matrixWorld))
+    })
   }
   const at = (activity: string) =>
     visitors.all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith(`${activity} `))
-  return { plan, visitors, parts, at }
+  return { plan, visitors, balls, folds, pieces, at }
 }
 
 /** How far somebody has turned away from a place, in radians. */
@@ -2553,7 +2564,7 @@ const lookingPast = ({ toX, toZ, heading }: Walker, x: number, z: number) =>
   Math.acos(Math.min(1, Math.cos(heading - Math.atan2(x - toX, z - toZ))))
 
 test("in the Sport Shop, two take turns with a ball that never vanishes or jumps, and two throws in three go in", async () => {
-  const { visitors, parts, at } = await sportShop()
+  const { visitors, balls: ballsNow, at } = await sportShop()
   const ring = edgePointsOf("rooms/sportShop", 0.05).filter(
     ([x, up, z]) => Math.abs(up - HOOP.y) < 0.04 && Math.hypot(x - HOOP.x, z - HOOP.z) < 0.26,
   )
@@ -2564,10 +2575,10 @@ test("in the Sport Shop, two take turns with a ball that never vanishes or jumps
   const isInside = solidsOf("rooms/sportShop")
   const throws: { time: number; by: Walker; far: number; isIn: boolean }[] = []
   const past: number[] = []
-  let before = parts().balls[0]!
+  let before = ballsNow()[0]!
   let fastest = 0
   watch(visitors, 1200, () => {
-    const { balls } = parts()
+    const balls = ballsNow()
     expect(balls).toHaveLength(1)
     const [ball] = balls as [THREE.Vector3]
     fastest = Math.max(fastest, ball.distanceTo(before) / STEP)
@@ -2595,24 +2606,33 @@ test("in the Sport Shop, two take turns with a ball that never vanishes or jumps
   expect(again).toEqual([])
 })
 
+/** How wide a curtain is just now. */
+const wideOf = (fold: THREE.Vector3[]) => new THREE.Box3().setFromPoints(fold).getSize(new THREE.Vector3()).length()
+
 test("in the Sport Shop, two change behind curtains that open for them, and keep on what they liked until they have left", async () => {
   const wrong = new Set<string>()
   let [changes, sales] = [0, 0]
+  /** How far a closed curtain moves in a step, while somebody changes behind it. */
+  const swings: number[] = []
   // Many short visits too, as those who are at it when the room opens have on what they came out in.
   for (const seconds of [1200, ...Array.from({ length: 20 }, () => 9)]) {
-    const { visitors, parts, at } = await sportShop()
+    const { visitors, folds: foldsNow, at } = await sportShop()
     const worn = new Map<Walker, string | undefined>()
     const back = new Set<Walker>()
+    let before = foldsNow()
     watch(visitors, seconds, () => {
-      const { folds } = parts()
+      const folds = foldsNow()
       for (const walker of visitors.all) {
         if (isAway(walker)) back.add(walker)
         else if (walker.rest && back.delete(walker) && walker.outing!.hangout.wears) wrong.add("comes back in it")
       }
-      // Folds are 0.17 apart, and closer in a curtain that is open. Two rooms have somebody before them, and the third none.
-      const shut = [0, 5, 10].filter((i) => folds[i]!.distanceTo(folds[i + 1]!) > 0.17).length
-      const isPassing = at("change").some(({ rest }) => rest!.pose === "walk")
+      // Two rooms have somebody before them. The third is never used, and its curtain is always a little open.
+      const shut = folds.slice(0, 2).filter((fold) => wideOf(fold) > 0.84).length + Number(wideOf(folds[2]!) > 0.6)
+      const isPassing = at("change").some((each) => each.rest!.pose === "walk" && !currentStep(each)!.stay!.hidden)
       if (shut < (isPassing ? 2 : 3)) wrong.add("a curtain is open for nobody")
+      const swing = Math.max(...folds.map(([point], k) => point!.distanceTo(before[k]![0]!)))
+      if (at("change").some((each) => currentStep(each)!.stay!.hidden) && shut === 3) swings.push(swing)
+      before = folds
       const [one, other] = at("change").map(({ outing }) => outing!.hangout.wears)
       if (one && one === other) wrong.add("both wear the same")
       for (const walker of at("change")) {
@@ -2632,8 +2652,8 @@ test("in the Sport Shop, two change behind curtains that open for them, and keep
         const isGoing = time % DRESSING.lasts < DRESSING.gone
         if (walker.rest!.pose === "walk" && !isHidden && lookingPast(walker, x, z) > 1 !== isGoing)
           wrong.add("walks backward")
-        const place = new THREE.Vector3(walker.toX, folds[0]!.y, walker.toZ)
-        if (!isHidden && folds.some((fold) => fold.distanceTo(place) < 0.15)) wrong.add("walks through the curtain")
+        const isNear = (fold: THREE.Vector3) => Math.hypot(fold.x - walker.toX, fold.z - walker.toZ) < 0.15
+        if (!isHidden && folds.flat().some(isNear)) wrong.add("walks through the curtain")
       }
       for (const [walker, wears] of worn) {
         if (walker.outing!.hangout.key.startsWith("change")) continue
@@ -2643,6 +2663,8 @@ test("in the Sport Shop, two change behind curtains that open for them, and keep
     })
   }
   expect([...wrong]).toEqual([])
+  expect(Math.max(...swings)).toBeGreaterThan(0.02)
+  expect(Math.max(...swings)).toBeLessThan(0.06)
   expect(changes).toBeGreaterThan(20)
   expect(sales).toBeGreaterThan(5)
 })
@@ -2674,18 +2696,37 @@ test("the ball of the Sport Shop never jumps, and is only bounced by whoever has
     expect(ballOfOne(k * HOOPS.lasts + 0.3).y).toBeCloseTo(ballOfOne(k * HOOPS.lasts + HOOPS.dribbles).y)
 })
 
-test("in the Sport Shop, whoever tries the sled hops in and out over its side", async () => {
-  const { plan, visitors } = await sportShop()
-  const { x, z } = plan.spots.find(({ activity }) => activity === "sled")!
-  const ways = new Set<string>()
+test.each(["sled", "swimRing"] as const)(
+  "in the Sport Shop, whoever tries the %s hops in and out over its side",
+  async (what) => {
+    const { plan, visitors } = await sportShop()
+    const { x, z } = plan.spots.find(({ activity }) => activity === what)!
+    const ways = new Set<string>()
+    watch(visitors, 600, () => {
+      for (const walker of visitors.all) {
+        const isIn = Math.hypot(walker.fromX - x, walker.fromZ - z) < 0.1
+        const isGoingIn = Math.hypot(walker.toX - x, walker.toZ - z) < 0.1
+        if (!walker.rest && isIn !== isGoingIn) ways.add(`${isIn ? "out" : "in"} ${currentStep(walker)!.gait}`)
+      }
+    })
+    expect([...ways].toSorted()).toEqual(["in hop", "out hop"])
+  },
+)
+
+test("the door of the Sport Shop is open for whoever goes through it, and else closed", async () => {
+  const { plan, visitors, pieces } = await sportShop()
+  const { x, z } = plan.aisle[1]!
+  const seen = new Set<string>()
   watch(visitors, 600, () => {
-    for (const walker of visitors.all) {
-      const isIn = Math.hypot(walker.fromX - x, walker.fromZ - z) < 0.1
-      const isGoingIn = Math.hypot(walker.toX - x, walker.toZ - z) < 0.1
-      if (!walker.rest && isIn !== isGoingIn) ways.add(`${isIn ? "out" : "in"} ${currentStep(walker)!.gait}`)
-    }
+    movePieces("sportShop", pieces, visitors.clock, visitors)
+    const far = visitors.all.map(({ rest, fromX, fromZ, toX, toZ, progress: t }) =>
+      rest ? Infinity : Math.hypot(fromX + (toX - fromX) * t - x, fromZ + (toZ - fromZ) * t - (z + 0.4 * 1.55)),
+    )
+    const turned = pieces["door"]!.rotation.y
+    if (Math.min(...far) < 0.4) seen.add(`somebody ${turned > 1.4}`)
+    if (Math.min(...far) > 1.3) seen.add(`nobody ${turned > 0}`)
   })
-  expect([...ways].toSorted()).toEqual(["in hop", "out hop"])
+  expect(seen).toEqual(new Set(["somebody true", "nobody false"]))
 })
 
 /** The Dance Lounge, with those there who are busy with something, and what is drawn of its own parts in one form. */

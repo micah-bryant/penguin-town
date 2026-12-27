@@ -31,7 +31,7 @@ Everything in `visits` needs a place marked in the script, and every marked plac
 
 Rooms are enlarged after they are built, so that penguins look as small in them as in Club Penguin. Building a room also packs it, so that it opens in half the time.
 
-Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, what a café has in `cafe.py`, other clothes in `clothes.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
+Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goods.py`, what a café has in `cafe.py`, other clothes in `clothes.py`, things for sports in `sport.py`, and furniture and small things in `furniture.py`, `gear.py` and `decor.py`. Lamps from these shine on what is near them. Walls of ice, snow on edges, icicles and tunnels are in `ice.py`. For anything else that shines, add `m.lamp(x, y, z)` where its light comes from; `color`, `strength` and `reach` can be set. Walls stay as they are, and it costs nothing in the game.
 
 ### Ways
 
@@ -80,6 +80,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `limbo`                  | Three go under a bar that gets lower (`limbo.ts`), which the game draws between two posts       |
 | `hammock`                | A guest sways in a hammock, a piece of the model (`hammocks.ts`)                                |
 | `rockingHorse`           | A guest rocks on a horse, a piece of the model (`rockingHorse.ts`)                              |
+| `sled`, `swimRing`       | A guest hops in over the side of a sled to try, or of a large swim ring                         |
 | `treasureMap`            | Two over a map: one follows its trail, and the other one wonders                                |
 | `tip`                    | A guest tips the amber it brings into a bin right before it                                     |
 | `cartRide`               | A guest rides a mine cart into the mountain and back (`mineCart.ts`)                            |

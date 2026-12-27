@@ -22,6 +22,7 @@ import { moveRooftop, rooftopParts } from "./rooftop"
 import { moveMineShack } from "./mineShack"
 import { moveSchool } from "./school"
 import { moveSpa, spaParts } from "./spa"
+import { moveSportShop } from "./sportShop"
 import { moveSurfShop } from "./surfShop"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
@@ -363,9 +364,6 @@ function plankDoor(bits: Bits, all: Cast["all"], door: Door) {
   at(0.2, 0.575, 0.11, 0.026, 0.12, 0xc3c6cc, "ball")
 }
 
-/** The three fitting rooms of the Sport Shop: the middle of their front and which way that faces, how far apart they are, how
- * wide each is, and how high up the curtains hang, as in blender/rooms/sportShop.py. */
-const FITTING_ROOMS = { x: -2.5, z: -1.15, heading: (65 * Math.PI) / 180, apart: 0.6, wide: 0.56, top: 1.39 }
 /** How many folds each curtain has, and how much of its width is left when it is open. */
 const PLEATS = { count: 5, gathered: 0.22 }
 
@@ -386,32 +384,6 @@ function pleats(
 
 /** How a curtain moves while somebody changes behind it. */
 const swaying = (time: number, much: number) => (fold: number) => Math.sin(time * 9 + fold * 1.3) * much
-
-/** How near to its curtain somebody is when it is wide open, and how much farther away when it is closed, before it and behind. */
-const OPENS = { near: 0.17, before: 0.35, behind: 0.13 }
-
-/** Curtains that open for whoever goes in or out, and sway while somebody changes behind them. */
-function fittingRooms(bits: Bits, time: number, all: Cast["all"]) {
-  const { heading, apart, wide, top } = FITTING_ROOMS
-  const [x, z] = [FITTING_ROOMS.x * ENLARGED, FITTING_ROOMS.z * ENLARGED]
-  const [sin, cos] = [Math.sin(heading), Math.cos(heading)]
-  bits.from({ x, y: 0, z, heading })
-  for (const room of [-1, 0, 1]) {
-    const middle = room * apart * ENLARGED
-    let [open, isChanging] = [0, false]
-    for (const walker of all) {
-      const { toX, toZ, rest, outing } = walker
-      if (!rest || !outing!.hangout.key.startsWith("change")) continue
-      const side = (toX - x) * cos - (toZ - z) * sin
-      if (Math.abs(side - middle) > 0.2) continue
-      const far = (toX - x) * sin + (toZ - z) * cos
-      open = Math.min(1, Math.max(0, 1 - (Math.abs(far) - OPENS.near) / (far > 0 ? OPENS.before : OPENS.behind)))
-      isChanging ||= currentStep(walker)!.stay!.hidden === true
-    }
-    const hangs = { side: middle + (wide * ENLARGED) / 2, wide: -wide * ENLARGED, up: 0.02, high: top * ENLARGED }
-    pleats(bits, open, hangs, [0xa8453a, 0x93382f], swaying(time, isChanging ? 0.02 : 0))
-  }
-}
 
 /** The ball with its two seams, which rolls as it goes. */
 function basketball(bits: Bits, time: number, all: Cast["all"]) {
@@ -1118,7 +1090,6 @@ const PARTS: Partial<
       bits.add("box", 0xffffff, BAR.x, up, BAR.z + side, 0.037, 0.037, 0.07, 0, 0, roll)
   },
   sportShop(bits, time, { all }) {
-    fittingRooms(bits, time, all)
     basketball(bits, time, all)
   },
   undergroundPool: (bits, _, { all }) => plankDoor(bits, all, GREEN_DOOR),
@@ -1146,6 +1117,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   mineShack: (pieces, _, { all }) => moveMineShack(pieces, all),
   school: (pieces, time, { all }) => moveSchool(pieces, time, all),
   spa: (pieces, _, { all }) => moveSpa(pieces, all),
+  sportShop: (pieces, time, { all }) => moveSportShop(pieces, time, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
   attic: (pieces, _time, { all }) => moveAttic(pieces, all),
 }

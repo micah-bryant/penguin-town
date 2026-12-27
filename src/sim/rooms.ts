@@ -149,6 +149,8 @@ const ACTIVITIES = {
   /** Over a treasure map, wondering where its trail leads. */
   treasureMap: { seconds: 40, pose: "plot", forTwo: "beside" },
   sled: { seconds: 24, pose: "steer", hops: true },
+  /** In a swim ring, over whose side one hops. */
+  swimRing: { seconds: 30, pose: "sit", hops: true },
   swim: { seconds: 30, pose: "sway", hops: true },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
   lengths: { seconds: 12, pose: "stand" },
@@ -330,7 +332,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["hoops", "browse"],
       ["ride", "hoops"],
       ["sled", "change", "order"],
-      ["chat", "ride", "sit"],
+      ["chat", "ride", "swimRing"],
     ],
   },
   mineShack: {
