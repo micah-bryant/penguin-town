@@ -619,9 +619,10 @@ def microphone(m):
             m.lathe([(0.037, -0.006), (0.037, 0.006)], "#55565c", sides=14)
 
 
-def grand_piano(m):
-    """Keys toward -Y, with the spot of the player in front of them."""
-    wood, dark, light = "#8d5a4a", "#5f362c", "#a87463"
+def grand_piano(m, colors=("#8d5a4a", "#5f362c", "#a87463", "#7a4a3a", "#bd826a"), kind="play", sits=0.56):
+    """Keys toward -Y, with the spot of the player in front of them, `sits` from its middle. The colors are those of its wood, what is dark and
+    light of it, the stick under its lid and the bench."""
+    wood, dark, light, stick, bench = colors
     side = curve([(0.38, 0.06, 0), (0.34, 0.2, 0), (0.2, 0.3, 0), (0.1, 0.43, 0), (-0.06, 0.54, 0), (-0.24, 0.54, 0), (-0.38, 0.42, 0)], 22)
     body = [(-0.38, -0.2), (0.38, -0.2), *((x, y) for x, y, _ in side)]
     for x, y in ((-0.31, -0.15), (0.31, -0.15), (-0.17, 0.4)):
@@ -663,7 +664,7 @@ def grand_piano(m):
         gleam = curve([(-0.3, 0.36, 0), (-0.12, 0.38, 0), (0.06, 0.26, 0), (0.2, 0.08, 0), (0.3, -0.05, 0)], 14)
         thick = [0.045 * math.sin(math.pi * k / 13) for k in range(14)]
         m.sheet([[(x - side * by, y - side * by, 0.0275) for (x, y, _), by in zip(gleam, thick)] for side in (1, 0)], light)
-    m.tube([(0.24, 0.02, 0.33), (0.06, 0.02, 0.83)], 0.017, "#7a4a3a", sides=8)
+    m.tube([(0.24, 0.02, 0.33), (0.06, 0.02, 0.83)], 0.017, stick, sides=8)
     with m.at(0, -0.1, 0.345, tilt=-18):
         m.box(0.3, 0.014, 0.03, dark, bevel=0.004)
         for s in (-1, 1):  # an open book of music
@@ -672,15 +673,15 @@ def grand_piano(m):
                 for k in range(4):
                     with m.at(0, -0.005, 0.035 + k * 0.032):
                         m.box(0.09, 0.002, 0.007, "#5a5560")
-    with m.at(0, -0.56):
+    with m.at(0, -sits):
         for x, y in itertools.product((-0.14, 0.14), (-0.07, 0.07)):
             with m.at(x, y):
                 m.cyl(0.013, SEAT - 0.03, dark, top=0.02, sides=8)
         with m.at(z=SEAT - 0.045):
             m.box(0.34, 0.2, 0.03, dark, bevel=0.006)
             with m.at(z=0.015):
-                m.box(0.35, 0.21, 0.03, "#bd826a", bevel=0.012)
-        m.spot("play", z=SEAT, turn=180)
+                m.box(0.35, 0.21, 0.03, bench, bevel=0.012)
+        m.spot(kind, z=SEAT, turn=180)
 
 
 def folding_chair(m):

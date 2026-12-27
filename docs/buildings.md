@@ -73,6 +73,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `treasure`               | A guest looks into a chest, which opens for that (`roomParts.ts`)                               |
 | `fly`                    | A guest flies around the tower with a jet pack (`beacon.ts`)                                    |
 | `switch`                 | A guest turns the great light off for a while (`src/render/beacon.ts`)                          |
+| `pianist`                | Plays the piano to the play, but not while the snowman stands still (`play.ts`)                 |
+| `lights`                 | A guest works the lever for the lights of the stage (`src/render/theater.ts`)                   |
 | `stoke`, `gauge`         | One shovels coal into a fire, and a friend turns the valve once it is too hot (`boilerRoom.ts`) |
 | `rummage`, `oldNews`     | A guest finds an old paper in a drawer, and sits down to read it                                |
 | `coach`, `surf`          | A surfing lesson, in which one after another falls off (`surfing.ts`)                           |

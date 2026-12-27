@@ -8,6 +8,7 @@ import {
   HONOR,
   HOOPS,
   LID,
+  LIGHTS,
   MOPPING,
   type Pose,
   RACE,
@@ -160,6 +161,8 @@ const ACTIVITIES = {
   fly: { seconds: FLIGHT.lasts, pose: "stand" },
   /** Turning its great light off for a while. */
   switch: { seconds: SWITCH.lasts, pose: "switch" },
+  /** At the box with the lights of the Theater's stage: see src/render/theater.ts. */
+  lights: { seconds: LIGHTS.lasts, pose: "dim" },
   /** A surfing lesson on the sand: see surfing.ts. */
   surf: { pace: "run", seconds: SURFING.ends, pose: "stand", inTime: true, color: SAND },
   /** Under a bar that goes lower and lower: see limbo.ts. */
@@ -171,6 +174,8 @@ const ACTIVITIES = {
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "stand", inTime: true },
   snowman: { seconds: Infinity, pose: "stand", inTime: true, wears: "snowman" },
+  /** Plays the piano to that, in the pit before the stage. */
+  pianist: { seconds: Infinity, pose: "piano", inTime: true },
   guard: { seconds: Infinity, pose: "sit" },
   /** The guard of a cell and the one inside: see cell.ts. */
   jailer: { seconds: Infinity, pose: "sit" },
@@ -422,7 +427,12 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["chat", "buyLunch", "lunch"],
     ],
   },
-  theater: { headcount: [10, 16], pace: "stroll", program: "play", visits: [["watch"], ["chat", "watch"]] },
+  theater: {
+    headcount: [13, 19],
+    pace: "stroll",
+    program: "play",
+    visits: [["watch"], ["chat", "watch"], ["lights", "watch"]],
+  },
   igloo: {
     headcount: [7, 11],
     visits: [

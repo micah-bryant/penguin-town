@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { MOST_PENGUINS, MOST_PETS } from "../../src/inside"
-import { type Limb, loadRoom, setLamp } from "../../src/render/assets"
+import { type Limb, loadRoom, type Pieces, setLamp } from "../../src/render/assets"
 import { CrowdLayer } from "../../src/render/crowd"
 import { addRoomParts, AT_TELEPHONES, movePieces } from "../../src/render/roomParts"
 import { PropLayer, SLICES } from "../../src/render/props"
@@ -41,7 +41,7 @@ import { CART } from "../../src/sim/mineCart"
 import { BAR, HEIGHTS } from "../../src/sim/limbo"
 import { aimOf, scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { notesOf } from "../../src/sim/office"
-import { actorAt, curtainAt, PLAY } from "../../src/sim/play"
+import { actorAt, curtainAt, PLAY, playAt } from "../../src/sim/play"
 import { OUTFITS, TURN } from "../../src/sim/show"
 import { edgePointsOf, loadFromDisk, type Point, solidsOf, surfaceOf, trianglesOf } from "./glb"
 import { seedChance } from "./luck"
@@ -1671,36 +1671,120 @@ test("an experiment bubbles more and more, ends in a cloud, and has a flask only
   expect(highest(60, 105)).toBeGreaterThan(highest(0, 30) + 0.03)
 })
 
-/** How far the curtain goes to the left and to the right after so many seconds, whichever way it is drawn. */
-function curtainOf(time: number) {
-  const bits = new Bits(40)
-  addRoomParts(bits, "theater", time, { all: [], lounge: undefined })
-  const folds = bits.meshes.flatMap((mesh) =>
-    Array.from({ length: mesh.count }, (_, i) => {
-      const matrix = new THREE.Matrix4()
-      mesh.getMatrixAt(i, matrix)
-      const { x } = new THREE.Vector3().setFromMatrixPosition(matrix)
-      const half = new THREE.Vector3().setFromMatrixScale(matrix).x / 2
-      return [x - half, x + half] as const
-    }),
-  )
-  folds.sort(([a], [b]) => a - b)
-  /** The widest gap between two folds side by side. */
-  const gap = Math.max(...folds.slice(1).map(([left], i) => left - folds[i]![1]))
-  return { min: folds[0]![0], max: Math.max(...folds.map(([, right]) => right)), gap }
+/** How far to either side the opening of the Theater's stage goes, and the room behind it. */
+const [OPENING, BEHIND_IT] = [2.4 * 1.55, 3.1 * 1.55]
+
+/** Where both halves of the curtain begin and end after so many seconds. */
+function curtainOf(pieces: Pieces, time: number) {
+  movePieces("theater", pieces, time, { all: [], lounge: undefined })
+  return ["curtainLeft", "curtainRight"].map((name) => {
+    pieces[name]!.updateMatrixWorld()
+    const { min, max } = new THREE.Box3().setFromObject(pieces[name]!)
+    return [min.x, max.x] as const
+  }) as [readonly [number, number], readonly [number, number]]
 }
 
-/** How much of its whole width is open at each moment that it is drawn so far apart. */
-const shown = (apart: number) =>
-  Array.from({ length: PLAY.ends }, (_, time) => time)
-    .filter((time) => curtainAt(time) === apart)
-    .map(curtainOf)
-    .map(({ min, max, gap }) => gap / (max - min))
+test("the curtain of the Theater leaves no gap when it is closed, not even before the cloth on the boards, and shows most of the stage when it is open", async () => {
+  const { pieces } = await loadRoom("theater")
+  /** How far the cloth of the set on show comes out before the curtain. */
+  const clothAhead = () => {
+    const cloth = pieces[pieces.coast!.visible ? "coastCloth" : "woodsCloth"]!
+    cloth.updateMatrixWorld()
+    const [front, curtain] = [cloth, pieces.curtainLeft!].map((piece) => new THREE.Box3().setFromObject(piece).max.z)
+    return front! - curtain!
+  }
+  const times = Array.from({ length: 2 * PLAY.ends }, (_, time) => time)
+  const [closed, open] = [0, 1].map((apart) => times.filter((time) => curtainAt(time) === apart))
+  expect(closed!.length).toBeGreaterThan(5)
+  for (const time of closed!) {
+    const [left, right] = curtainOf(pieces, time)
+    expect([left[0] < -OPENING, left[1] >= right[0], right[1] > OPENING]).toEqual([true, true, true])
+    expect(clothAhead()).toBeLessThan(0)
+  }
+  for (const time of open!) {
+    const [left, right] = curtainOf(pieces, time)
+    expect((right[0] - left[1]) / (2 * OPENING)).toBeGreaterThan(0.9)
+    expect(clothAhead()).toBeGreaterThan(0.4)
+  }
+})
 
-test("the curtain of the Theater leaves no gap when it is closed, and shows most of the stage when it is open", () => {
-  expect(shown(0).length).toBeGreaterThan(5)
-  expect(Math.max(...shown(0))).toBeLessThan(0)
-  expect(Math.min(...shown(1))).toBeGreaterThan(0.7)
+test("in the Theater, the set only changes behind the closed curtain, and the sun is down while the snowman sneaks", async () => {
+  const { pieces } = await loadRoom("theater")
+  const sets = new Set<string>()
+  const suns: Partial<Record<string, number>> = {}
+  /** How far the curtain was open whenever the set changed. */
+  const open: number[] = []
+  let last = ""
+  for (let time = 0; time < 3 * PLAY.ends; time += 0.1) {
+    movePieces("theater", pieces, time, { all: [], lounge: undefined })
+    const set = ["coast", "woods", "sun", "moon"].filter((name) => pieces[name]!.visible).join()
+    if (last && set !== last) open.push(curtainAt(time))
+    sets.add((last = set))
+    const { pose } = actorAt("snowman", playAt(time).now)
+    if (time > 25) suns[pose] = Math.max(suns[pose] ?? -9, playAt(time).now < 20 ? -9 : pieces.sun!.position.y)
+  }
+  expect(sets).toEqual(new Set(["coast,sun", "woods,moon"]))
+  expect(Math.max(...open)).toBeLessThan(0.04)
+  expect(suns.sneak).toBeLessThan(suns.dance! - 1)
+})
+
+test("at Christmas, every play at the Theater is in the town, under the moon", async () => {
+  const { pieces } = await loadRoom("theater")
+  pieces.town = pieces.townCloth = new THREE.Mesh() // as from the model of its decorations
+  for (let time = 0; time < 2 * PLAY.ends; time++) {
+    movePieces("theater", pieces, time, { all: [], lounge: undefined })
+    const shown = ["coast", "coastCloth", "sun", "boat", "woods", "woodsCloth", "town", "moon"]
+    expect(shown.filter((name) => pieces[name]!.visible)).toEqual(["town", "moon"])
+  }
+})
+
+test("in the Theater, the pianist plays while the snowman moves, and the lights change when a guest throws their lever", async () => {
+  const { plan, pieces } = await loadRoom("theater")
+  const visitors = new Visitors(plan, ROOMS.theater!)
+  const doing = (kind: string) => visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith(kind))
+  const beams = new Set<string>()
+  const wrong = new Set<string>()
+  watch(visitors, 8 * PLAY.ends, () => {
+    movePieces("theater", pieces, visitors.clock, visitors)
+    const { now } = playAt(visitors.clock)
+    const lit = ["beamsWarm", "beamsBlue", "beamsRose"].filter((name) => pieces[name]!.visible)
+    if (lit.length !== (curtainAt(visitors.clock) > 0.5 ? 1 : 0)) wrong.add("not one color")
+    const lever = pieces.lever!.rotation.x < 0 ? "away" : "back"
+    if (doing("lights") && now > PLAY.sneaks && now < PLAY.scares) beams.add(`${lit[0]} ${lever}`)
+    const isSneaking = actorAt("snowman", now).pose === "sneak"
+    if (now > PLAY.sneaks && now < PLAY.scares && (doing("pianist")!.rest!.pose === "piano") !== isSneaking)
+      wrong.add("music while the snowman stands still, or none")
+  })
+  expect([...wrong]).toEqual([])
+  expect(beams).toEqual(new Set(["beamsBlue away", "beamsRose back"]))
+})
+
+test("in the Theater, all come and go by the open door on the left, which is closed otherwise", async () => {
+  const { plan, pieces } = await loadRoom("theater")
+  const visitors = new Visitors(plan, ROOMS.theater!)
+  const [doorway, at] = [-3.2 * 1.55, { x: 0, y: 0, z: 0 }]
+  const wrong = new Set<string>()
+  let [passes, closed] = [0, 0]
+  watch(visitors, 1800, () => {
+    movePieces("theater", pieces, visitors.clock, visitors)
+    if (pieces.door!.rotation.y === 0) closed++
+    for (const walker of visitors.all) {
+      if (walker.rest) continue
+      visitors.locate(walker, at)
+      if (Math.abs(at.x - doorway) > 0.2) continue
+      passes++
+      if (pieces.door!.rotation.y < 1.3) wrong.add("through a closed door")
+      if (Math.abs(at.z - 0.94 * 1.55) > 0.15) wrong.add("through the wall")
+    }
+  })
+  expect([...wrong]).toEqual([])
+  expect(passes).toBeGreaterThan(20)
+  expect(closed).toBeGreaterThan(100)
+  // It is closed as somebody sets out from where they wait outside, or it would jump open.
+  for (const walker of visitors.all.filter(isAway)) {
+    movePieces("theater", pieces, 0, { all: [{ ...walker, rest: undefined }], lounge: undefined })
+    expect(pieces.door!.rotation.y).toBe(0)
+  }
 })
 
 test("the snowman's costume goes along when it bows", async () => {
@@ -1720,7 +1804,7 @@ test("the snowman's costume goes along when it bows", async () => {
   expect(ahead.stand).toBeLessThan(0.05)
 })
 
-test("in the Theater, actors are always on the stage behind the curtain's line, and never jump from place to place", async () => {
+test("in the Theater, actors are always behind the opening of the stage, out of sight when it opens, and never jump from place to place", async () => {
   const { plan } = await loadRoom("theater")
   const visitors = new Visitors(plan, ROOMS.theater!)
   const actors = visitors.all.filter(({ outing }) => /^(act|snowman)/.test(outing!.hangout.key))
@@ -1729,7 +1813,7 @@ test("in the Theater, actors are always on the stage behind the curtain's line, 
   /** What each was seen doing, the farthest any went in one picture, and how near two came to each other. */
   const seen = actors.map(() => new Set<string>())
   const across: number[] = []
-  let [farthest, nearest] = [0, Infinity]
+  let [farthest, nearest, nearestToMiddle] = [0, Infinity, Infinity]
   watch(visitors, 2 * PLAY.ends, () => {
     for (const [i, actor] of actors.entries()) {
       seen[i]!.add(actor.rest!.pose)
@@ -1739,11 +1823,11 @@ test("in the Theater, actors are always on the stage behind the curtain's line, 
     const places = actors.map(({ toX }) => toX).toSorted((a, b) => a - b)
     nearest = Math.min(nearest, places[1]! - places[0]!, places[2]! - places[1]!)
     across.push(...places)
+    if (playAt(visitors.clock).now < PLAY.walks)
+      nearestToMiddle = Math.min(nearestToMiddle, ...places.map((x) => Math.abs(x)))
   })
-  // The curtain hides all of the stage they use, half a penguin's width included.
-  const { min, max } = curtainOf(visitors.clock)
-  expect(Math.min(...across)).toBeGreaterThan(min + 0.1)
-  expect(Math.max(...across)).toBeLessThan(max - 0.1)
+  expect(Math.max(...across.map((x) => Math.abs(x)))).toBeLessThan(BEHIND_IT - 0.15)
+  expect(nearestToMiddle).toBeGreaterThan(OPENING)
   expect(farthest / STEP).toBeLessThan(2) // tiles a second
   expect(nearest).toBeGreaterThan(0.35)
   for (const poses of seen) for (const pose of ["rejoice", "dance", "bow", "walk"]) expect(poses).toContain(pose)
@@ -2045,6 +2129,7 @@ test.each([
   "rooftop",
   "attic",
   "school",
+  "theater",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)

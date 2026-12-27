@@ -12,6 +12,8 @@ import {
   HOOPS,
   MOPPING,
   leverAt,
+  LIGHTS,
+  lightsAt,
   LIMBO,
   type Pose,
   RACE,
@@ -668,6 +670,28 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightOut = 0.12
     stance.lean = 0.03 + stroke * 0.03
     stance.cock = Math.sin(time * 0.8) * 0.13
+  },
+  /** Sitting at a piano and swaying to what it plays, with a glance at the stage now and then. */
+  piano(time, stance) {
+    sit(stance)
+    const beat = Math.sin(time * BEAT)
+    stance.leftForward = 1.1 + Math.sin(time * BEAT * 2) * 0.16
+    stance.rightForward = 1.1 - Math.sin(time * BEAT * 2) * 0.16
+    stance.leftOut = -0.1 + beat * 0.14
+    stance.rightOut = -0.1 - beat * 0.14
+    stance.lean = beat * 0.06
+    stance.bow = 0.06 + Math.sin(time * BEAT * 0.5) * 0.06
+    stance.look = during(time % 9, 5, 7.5) * 0.6
+  },
+  /** One flipper on the lever that dims lights, and a look up at them once that is over. */
+  dim(time, stance) {
+    const over = lightsAt(time)
+    stance.rightForward = 2.2 - over * 0.25
+    stance.rightOut = 0.1
+    stance.leftForward = 0.75 + Math.sin(time * 2.6) * 0.1
+    stance.bow = 0.42 - over * 0.26
+    stance.nod = -during(time % LIGHTS.every, 0.2, 2.2) * 0.35
+    stance.lean = over * 0.05
   },
   play(time, stance) {
     const beat = Math.sin(time * BEAT * 2)

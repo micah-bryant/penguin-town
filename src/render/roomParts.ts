@@ -4,7 +4,6 @@ import { ESCALATOR, stepsAt } from "../sim/escalator"
 import { doorAt } from "../sim/fishing"
 import { BASKETBALL, basketballAt, gameOf, ON_THE_FLOOR } from "../sim/hoops"
 import { BAR, HEIGHTS } from "../sim/limbo"
-import { curtainAt } from "../sim/play"
 import { type Match, scoreOf, TARGETS, targetsAt, timeLeft } from "../sim/lounge"
 import type { Point3 } from "../sim/plan"
 import type { RoomName } from "../sim/rooms"
@@ -24,6 +23,7 @@ import { moveSchool } from "./school"
 import { moveSpa, spaParts } from "./spa"
 import { moveSportShop } from "./sportShop"
 import { moveSurfShop } from "./surfShop"
+import { moveTheater } from "./theater"
 import { addNewspapers, type Bits, type Form, NEWS_IN_FLIPPERS } from "./held"
 import { calling, onThePhone } from "./poses"
 import { tileColor } from "./moving"
@@ -140,24 +140,6 @@ function clubDoor(bits: Bits, all: Cast["all"]) {
   ] as const)
     for (let k = 0; k < 5; k++)
       bits.add("cone", color, 0, 1.05, 0.09 - size / 22, size / 5, size / 3, 0.06, 0, 0, (k * Math.PI * 2) / 5)
-}
-
-/** The curtain of the Theater: its middle, how far it goes to either side, how high it hangs and how far down, as in blender/rooms/theater.py. */
-const CURTAIN = { x: 0.55, z: -0.86, half: 2.6, bottom: 0.27, top: 1.65 }
-/** How many folds each half of it has, and how much of its width is left when it is open. */
-const [FOLDS, GATHERED] = [9, 0.17]
-
-/** Two halves in folds, which move apart and together. */
-function curtain(bits: Bits, time: number) {
-  const { x, z, half, bottom, top } = CURTAIN
-  const wide = (half * (1 - curtainAt(time) * (1 - GATHERED))) / FOLDS
-  for (const side of [-1, 1])
-    for (let k = 0; k < FOLDS; k++) {
-      const across = x + side * (half - (k + 0.5) * wide)
-      const color = k % 2 ? 0xc23a42 : 0xb02a34
-      const [w, deep] = [Math.max(0.07, wide * 1.15) * ENLARGED, 0.13 * ENLARGED]
-      bits.add("stick", color, across * ENLARGED, bottom * ENLARGED, z * ENLARGED, w, (top - bottom) * ENLARGED, deep)
-    }
 }
 
 /** The Mall's escalators: how far to either side, where they start and end, how high they go and how wide a step is, as in blender/rooms/mall.py, and how much that is enlarged. */
@@ -1057,7 +1039,6 @@ const PARTS: Partial<
   },
   lighthouse: (bits, _, { all }) => archedDoor(bits, all),
   spa: (bits, time, { all }) => spaParts(bits, time, all),
-  theater: curtain,
   mall(bits, time, { all }) {
     escalators(bits, time)
     slidingDoors(bits, all)
@@ -1119,6 +1100,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   spa: (pieces, _, { all }) => moveSpa(pieces, all),
   sportShop: (pieces, time, { all }) => moveSportShop(pieces, time, all),
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
+  theater: (pieces, time, { all }) => moveTheater(pieces, time, all),
   attic: (pieces, _time, { all }) => moveAttic(pieces, all),
 }
 

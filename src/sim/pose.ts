@@ -43,6 +43,8 @@ export type Pose =
   | "doze"
   | "pet"
   | "play"
+  | "piano"
+  | "dim"
   | "strum"
   | "blow"
   | "shake"
@@ -289,6 +291,16 @@ export const SWITCH = {
   on: { reaches: 9, throws: 9.6, lets: 10.8 },
   fades: 0.9,
   lasts: 11.6,
+}
+
+/** Working the lights of a stage, in seconds: how often the lever goes over to its other side, how long that takes, and how long somebody
+ * does that, which is an even number of times. */
+export const LIGHTS = { every: 6, takes: 0.9, lasts: 24 }
+
+/** How far over the lever is after so many seconds of that, 0 to 1. */
+export function lightsAt(time: number) {
+  const over = between(time % LIGHTS.every, LIGHTS.every - LIGHTS.takes, LIGHTS.every)
+  return Math.floor(time / LIGHTS.every) % 2 ? 1 - over : over
 }
 
 /** How far up the lever is after so many seconds of that, 0 to 1. The light is off then. */

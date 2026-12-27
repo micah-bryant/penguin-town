@@ -34,8 +34,8 @@ type Cue = [from: number, x: number, pose: Pose, heading?: number]
 
 const PARTS: Record<"first" | "second" | "snowman", Cue[]> = {
   first: [
-    [PLAY.opens, -2.2, "stand"],
-    [PLAY.walks, -2.2, "walk"],
+    [PLAY.opens, -2.9, "stand"],
+    [PLAY.walks, -2.9, "walk"],
     [9, 0.3, "talk", FRONT],
     [PLAY.sneaks, 0.3, "stand", FRONT],
     [17.6, 0.3, "stand", RIGHT],
@@ -52,11 +52,11 @@ const PARTS: Record<"first" | "second" | "snowman", Cue[]> = {
     [PLAY.bows, 0, "bow", FRONT],
     [PLAY.closes, 0, "stand", FRONT],
     [66.5, 0, "walk"],
-    [71, -2.2, "stand", RIGHT],
+    [71, -2.9, "stand", RIGHT],
   ],
   second: [
-    [PLAY.opens, -2.5, "stand"],
-    [5, -2.5, "walk"],
+    [PLAY.opens, -3.2, "stand"],
+    [5, -3.2, "walk"],
     [10, -0.35, "wave", FRONT],
     [PLAY.sneaks, -0.35, "talk", FRONT],
     [PLAY.scares, -0.35, "rejoice", RIGHT],
@@ -67,15 +67,15 @@ const PARTS: Record<"first" | "second" | "snowman", Cue[]> = {
     [PLAY.bows, -1, "bow", FRONT],
     [PLAY.closes, -1, "stand", FRONT],
     [65.5, -1, "walk"],
-    [69, -2.5, "stand", RIGHT],
+    [69, -3.2, "stand", RIGHT],
   ],
   snowman: [
-    [PLAY.opens, 1.6, "stand", FRONT],
-    [PLAY.sneaks, 1.6, "sneak", LEFT],
-    [17.2, 1.35, "stand", LEFT],
-    [20, 1.35, "sneak", LEFT],
-    [23.2, 1.1, "stand", LEFT],
-    [26, 1.1, "sneak", LEFT],
+    [PLAY.opens, 2.35, "stand", FRONT],
+    [PLAY.sneaks, 2.35, "sneak", LEFT],
+    [17.2, 1.7, "stand", LEFT],
+    [20, 1.7, "sneak", LEFT],
+    [23.2, 1.25, "stand", LEFT],
+    [26, 1.25, "sneak", LEFT],
     [29.2, 0.85, "stand", LEFT],
     [PLAY.scares, 0.85, "rejoice", LEFT],
     [34.5, 0.85, "wave", LEFT],
@@ -84,12 +84,18 @@ const PARTS: Record<"first" | "second" | "snowman", Cue[]> = {
     [PLAY.bows, 1, "bow", FRONT],
     [PLAY.closes, 1, "stand", FRONT],
     [66, 1, "walk"],
-    [68, 1.6, "stand", FRONT],
+    [69, 2.35, "stand", FRONT],
   ],
 }
 type Part = keyof typeof PARTS
 
 const nowAt = (clock: number) => (clock + HEAD_START) % PLAY.ends
+
+/** How far the play is after so many seconds in the room, and how many there were before it. */
+export const playAt = (clock: number) => ({
+  now: nowAt(clock),
+  before: Math.floor((clock + HEAD_START) / PLAY.ends),
+})
 
 /** Where an actor is on the stage so far into the play, and what it does. */
 export function actorAt(part: Part, now: number): { x: number; pose: Pose; heading: number } {
@@ -113,6 +119,12 @@ function watching(now: number): Pose {
   return now >= PLAY.bows && now < PLAY.rests ? "clap" : "sit"
 }
 
+/** The music stops whenever the snowman stands still, and goes on as it sneaks up again. */
+function playing(now: number): Pose {
+  if (now >= PLAY.bows && now < PLAY.closes) return "clap"
+  return now < PLAY.closes && actorAt("snowman", now).pose === "stand" && now > PLAY.sneaks ? "sit" : "piano"
+}
+
 /**
  * Has the actors play and the others watch. Whoever sits down stays until the curtain has closed, and half of them for
  * the next play too, so that they don't all leave at once; `knowsWhen` holds the stays that have been told when.
@@ -132,6 +144,7 @@ export function play(
     walker.rest!.pose = pose
   }
   for (const [{ rest }, { activity }] of spots) {
+    if (activity === "pianist") rest!.pose = playing(now)
     if (activity !== "watch" || !rest) continue
     rest.pose = watching(now)
     if (knowsWhen.has(rest)) continue
