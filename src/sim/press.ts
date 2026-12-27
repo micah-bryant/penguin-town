@@ -10,7 +10,7 @@ type Place = Point3 & { heading: number }
 type Spots = ReadonlyMap<Walker, Place & { activity: Activity }>
 
 /** How long a paper takes to print, in seconds, how many fit into the bin, by which the press stops, and how many make a stack. */
-export const PRINTS = { every: 12, most: 8, stack: 6 }
+export const PRINTS = { every: 16, most: 8, stack: 6 }
 /** How thick a folded newspaper is. */
 export const NEWSPAPER = 0.02
 /** With how few on the news desk more are fetched. */

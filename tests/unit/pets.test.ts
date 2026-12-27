@@ -179,7 +179,7 @@ test("a pet slides down the slide again and again", () => {
 test("penguins that start out busy there have their pet with them", () => {
   for (const hangout of visits)
     for (const share of [0, 0.3, 0.6, 0.99]) {
-      vi.mocked(Math.random).mockReturnValue(0.2).mockReturnValueOnce(0.5).mockReturnValueOnce(0.5) // speed, heading
+      vi.mocked(Math.random).mockReturnValue(0.2).mockReturnValueOnce(0.5) // heading
       vi.mocked(Math.random).mockReturnValueOnce(0.2).mockReturnValueOnce(0).mockReturnValueOnce(share) // out, visit, step
       const walkers = new Walkers(5, () => 1)
       walkers.settle(1, [hangout])

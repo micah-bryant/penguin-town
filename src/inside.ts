@@ -6,14 +6,12 @@ import { addMoving } from "./render/moving"
 import { addRoomParts, movePieces } from "./render/roomParts"
 import { createView, LONGEST_STEP, ROOMLIGHT, START_VIEW, type View } from "./render/scene"
 import { ROOM_SHADOWS } from "./render/shadows"
-import { currentStep, type Walker } from "./sim/cast"
 import type { Point3 } from "./sim/plan"
 import { type GameName, GAMES, hasFrontDoor, type RoomEntry, type RoomName, ROOMS, roomTitle } from "./sim/rooms"
 import { Visitors } from "./sim/visitors"
 import { createRoomDialog } from "./ui/roomDialog"
 
 export const MOST_PENGUINS = 40
-const BUBBLE_SECONDS = 3
 const BUBBLE_HEIGHT = 0.62
 /** Room for this many balls, sticks, cones and boxes each, more than are ever drawn at once in a room. */
 const MOST_BITS = 400
@@ -132,12 +130,12 @@ export function createVisits(
   }
 
   const head = { x: 0, y: 0, z: 0 }
-  function drawBubble(on: Stage, i: number, visitors: Visitors, walker: Walker) {
-    const text = walker.rest && walker.rest.time <= BUBBLE_SECONDS && currentStep(walker)?.stay?.bubble
-    if (!text) return dialog.showBubble(i, undefined)
-    visitors.locate(walker, head)
+  function drawBubble(on: Stage, visitors: Visitors) {
+    const thought = visitors.thoughts.at(visitors.clock, visitors.all)
+    if (!thought) return dialog.showBubble(undefined)
+    visitors.locate(thought.walker, head)
     const { x, y } = onPage(on, head.x, head.y + BUBBLE_HEIGHT, head.z)
-    dialog.showBubble(i, text, x, y)
+    dialog.showBubble(thought.text, x, y)
   }
 
   const sideways = new THREE.Vector3()
@@ -169,12 +167,12 @@ export function createVisits(
     addMoving(crowd.bits, moving, visitors.clock)
     movePieces(name, pieces, visitors.clock, visitors)
     crowd.show()
-    for (const [i, walker] of visitors.all.entries()) drawBubble(on, i, visitors, walker)
+    drawBubble(on, visitors)
   }
 
   /** Takes away the room and everybody in it. */
   function clearStage() {
-    for (let i = 0; i < MOST_PENGUINS; i++) dialog.showBubble(i, undefined)
+    dialog.showBubble(undefined)
     if (!stage || !room) return
     stage.view.scene.remove(room)
     room = undefined

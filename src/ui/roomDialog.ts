@@ -65,7 +65,10 @@ export function createRoomDialog(onClose: () => void, extras: readonly HTMLEleme
   new ResizeObserver(forget).observe(panel)
   /** Where each door's button is, for the next ones to stay clear of. */
   const placed: { x: number; y: number; halfWidth: number; halfHeight: number }[] = []
-  const bubbles: HTMLElement[] = []
+  const bubble = document.createElement("span")
+  bubble.className = "bubble gone"
+  bubble.setAttribute("aria-hidden", "true")
+  canvas.after(bubble) // under the panel
   /**
    * Where a door's button goes when it can't be on its doorway: around a point of the page, or at the nearest edge if
    * that is out of view. It never goes behind the panel, and moves below or above the doors before it if they are in
@@ -182,17 +185,9 @@ export function createRoomDialog(onClose: () => void, extras: readonly HTMLEleme
       status.hidden = text === ""
       forget() // the panel may have changed size
     },
-    /** Shows a thought bubble with its bottom at a point of the page, or hides it when there is no text. */
-    showBubble(i: number, text: string | undefined, x = 0, y = 0) {
-      let bubble = bubbles[i]
-      if (!bubble) {
-        if (!text) return
-        bubble = bubbles[i] = document.createElement("span")
-        bubble.className = "bubble"
-        bubble.setAttribute("aria-hidden", "true")
-        canvas.after(bubble) // under the panel
-      }
-      bubble.hidden = !text
+    /** Shows a thought in the bubble, with its bottom at a point of the page, or lets it fade when there is no text. */
+    showBubble(text: string | undefined, x = 0, y = 0) {
+      bubble.classList.toggle("gone", !text)
       if (!text) return
       if (bubble.textContent !== text) bubble.textContent = text
       bubble.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`

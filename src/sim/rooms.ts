@@ -1,4 +1,5 @@
 import { catalogEntry, type ThingType } from "./catalog"
+import type { Pace } from "./pace"
 import type { Costume, Headcount, Gear } from "./plan"
 import {
   DRESSING,
@@ -19,8 +20,10 @@ interface ActivityEntry {
   /** How long it lasts. What is `forTwo` lasts as long as MEETINGS says, once both are there. */
   seconds: number
   pose: Pose
-  /** Shown above the penguin when it starts. */
+  /** What it thinks of when it starts, where one can't see that from what it does: see thoughts.ts. */
   bubble?: string
+  /** How penguins get there, if not as they usually walk in that room. */
+  pace?: Pace
   /** All in the room who do this keep the same time. */
   inTime?: true
   /** Done by two who face each other, or are beside each other: see MEETINGS. */
@@ -53,107 +56,106 @@ const ACTIVITIES = {
   smoothie: { seconds: 20, pose: "drink", bubble: "🥤" },
   buyLunch: { seconds: 4, pose: "stand", bubble: "🍔" },
   lunch: { seconds: 35, pose: "munch", gear: "tray" },
-  browse: { seconds: 5, pose: "stand" },
-  tryHat: { seconds: 30, pose: "fit", bubble: "🎩", forTwo: true },
-  balloon: { seconds: 20, pose: "stand", bubble: "🎈", gear: "balloon", takesHome: true },
+  browse: { seconds: 9, pose: "stand" },
+  tryHat: { seconds: 30, pose: "fit", forTwo: true },
+  balloon: { seconds: 20, pose: "stand", gear: "balloon", takesHome: true },
   parcels: { seconds: 24, pose: "sit", gear: "parcels", takesHome: true },
-  sit: { seconds: 16, pose: "sit" },
-  read: { seconds: 25, pose: "read" },
+  sit: { seconds: 30, pose: "sit" },
+  read: { seconds: 45, pose: "read" },
   /** Gets a newspaper at the news desk: see press.ts. */
   paper: { seconds: 20, pose: "stand", bubble: "📰" },
   /** Listens to a story: see story.ts. */
-  listen: { seconds: 60, pose: "sit", bubble: "📖" },
-  news: { seconds: 30, pose: "share", bubble: "📰", forTwo: true },
-  game: { seconds: 40, pose: "ponder", bubble: "🎲", forTwo: true },
-  toast: { seconds: 36, pose: "toast", bubble: "🔥", forTwo: "beside" },
-  call: { seconds: 12, pose: "stand", bubble: "☎️" },
+  listen: { seconds: 60, pose: "sit" },
+  news: { seconds: 30, pose: "share", forTwo: true },
+  game: { seconds: 40, pose: "ponder", forTwo: true },
+  toast: { seconds: 36, pose: "toast", forTwo: "beside" },
+  call: { seconds: 12, pose: "stand" },
   /** At a desk of the Phone Office: see office.ts. */
-  desk: { seconds: 32, pose: "phone", bubble: "☎️" },
+  desk: { seconds: 32, pose: "phone" },
   vend: { seconds: 6, pose: "stand", bubble: "☕" },
-  work: { seconds: 30, pose: "sit", bubble: "☎️" },
-  tinker: { seconds: 20, pose: "play", bubble: "🔧" },
-  arcade: { seconds: 25, pose: "play", bubble: "🕹️", forTwo: "beside", other: "cheerOn" },
-  cheerOn: { seconds: 25, pose: "talk", bubble: "👏", forTwo: "beside", other: "arcade" },
-  study: { seconds: 35, pose: "sit", bubble: "✏️" },
-  watch: { seconds: 35, pose: "sit", bubble: "👏", between: "clap" },
-  lookout: { seconds: 15, pose: "stand", bubble: "🔭" },
-  sleep: { seconds: 30, pose: "doze", bubble: "💤" },
+  work: { seconds: 30, pose: "sit" },
+  tinker: { seconds: 20, pose: "play" },
+  arcade: { seconds: 25, pose: "play", forTwo: "beside", other: "cheerOn" },
+  cheerOn: { seconds: 25, pose: "talk", forTwo: "beside", other: "arcade" },
+  study: { seconds: 35, pose: "sit" },
+  watch: { seconds: 35, pose: "sit", between: "clap" },
+  lookout: { seconds: 25, pose: "stand" },
+  sleep: { seconds: 45, pose: "doze", bubble: "💤" },
   hammock: { seconds: 32, pose: "nap", bubble: "💤", hops: true },
   pet: { seconds: 12, pose: "pet", bubble: "❤️" },
   /** A ball for a pet on the play floor, which brings it back: see ball.ts. */
-  fetch: { seconds: 20, pose: "stand", bubble: "🎾", gear: "ball", takesHome: true },
+  fetch: { seconds: 20, pose: "stand", gear: "ball", takesHome: true },
   cuddle: { seconds: 20, pose: "sit", bubble: "❤️", lap: true },
-  play: { seconds: 25, pose: "play", bubble: "🎵", inTime: true, between: "bow" },
-  drum: { seconds: 30, pose: "play", bubble: "🥁", gear: "drumsticks", inTime: true, between: "bow", takesHome: true },
-  sing: { seconds: 25, pose: "sway", bubble: "🎤", inTime: true, between: "bow" },
-  guitar: { seconds: 35, pose: "strum", bubble: "🎸", gear: "guitar", inTime: true, between: "bow", takesHome: true },
-  tuba: { seconds: 30, pose: "blow", bubble: "🎶", gear: "tuba", inTime: true, between: "bow", takesHome: true },
-  maracas: { seconds: 30, pose: "shake", bubble: "🎶", gear: "maracas", inTime: true, between: "bow", takesHome: true },
-  chat: { seconds: 16, pose: "chat", bubble: "💬", forTwo: true },
-  dance: { seconds: 24, pose: "dance", bubble: "🎵", inTime: true, between: "wave" },
-  throw: { seconds: 24, pose: "throw", forTwo: "beside" },
+  play: { seconds: 25, pose: "play", inTime: true, between: "bow" },
+  drum: { seconds: 30, pose: "play", gear: "drumsticks", inTime: true, between: "bow", takesHome: true },
+  sing: { seconds: 25, pose: "sway", inTime: true, between: "bow" },
+  guitar: { seconds: 35, pose: "strum", gear: "guitar", inTime: true, between: "bow", takesHome: true },
+  tuba: { seconds: 30, pose: "blow", gear: "tuba", inTime: true, between: "bow", takesHome: true },
+  maracas: { seconds: 30, pose: "shake", gear: "maracas", inTime: true, between: "bow", takesHome: true },
+  chat: { seconds: 16, pose: "chat", forTwo: true },
+  dance: { seconds: 24, pose: "dance", inTime: true, between: "wave" },
+  throw: { pace: "run", seconds: 24, pose: "throw", forTwo: "beside" },
   /** Watching the dancers of the Night Club through a window in the floor. */
-  lookDown: { seconds: 16, pose: "stoop", bubble: "👀" },
+  lookDown: { seconds: 16, pose: "stoop" },
   can: { seconds: 14, pose: "getCan", bubble: "🥤" },
-  train: { seconds: 18, pose: "swing", bubble: "💪" },
-  duel: { seconds: 30, pose: "duel", bubble: "🃏", forTwo: true },
+  train: { seconds: 18, pose: "swing" },
+  duel: { seconds: 30, pose: "duel", forTwo: true },
   /** Bowing before a great door of the Dojo, which opens for that: see src/render/dojo.ts. */
-  honor: { seconds: HONOR.lasts, pose: "honor", bubble: "🙏" },
-  experiment: { seconds: 32, pose: "mix", bubble: "🧪" },
-  gadget: { seconds: 20, pose: "propel", bubble: "⚙️" },
-  exercise: { seconds: 32, pose: "aerobics", bubble: "💪", inTime: true },
-  sprint: { seconds: 20, pose: "sprint", bubble: "💦" },
-  press: { seconds: 18, pose: "press", bubble: "💪" },
-  television: { seconds: 36, pose: "laugh", bubble: "📺", inTime: true },
-  salon: { seconds: 25, pose: "sit", bubble: "💇" },
-  photograph: { seconds: 27, pose: "photo", bubble: "📷", inTime: true },
-  announce: { seconds: 14, pose: "talk", bubble: "📣" },
-  mine: { seconds: 16, pose: "drill", bubble: "💎", gear: "jackhammer" },
-  ride: { seconds: RACE.lasts, pose: "race", bubble: "💪", forTwo: "beside" },
+  honor: { seconds: HONOR.lasts, pose: "honor" },
+  experiment: { seconds: 32, pose: "mix" },
+  gadget: { seconds: 20, pose: "propel" },
+  exercise: { seconds: 32, pose: "aerobics", inTime: true },
+  sprint: { seconds: 20, pose: "sprint" },
+  press: { seconds: 18, pose: "press" },
+  television: { seconds: 36, pose: "laugh", inTime: true },
+  salon: { seconds: 25, pose: "sit" },
+  photograph: { seconds: 27, pose: "photo", inTime: true },
+  announce: { seconds: 14, pose: "talk" },
+  mine: { seconds: 16, pose: "drill", gear: "jackhammer" },
+  ride: { pace: "run", seconds: RACE.lasts, pose: "race", forTwo: "beside" },
   /** At the basketball hoop: see hoops.ts. */
-  hoops: { seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", bubble: "🏀", forTwo: "beside" },
+  hoops: { pace: "run", seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", forTwo: "beside" },
   /** At the fitting rooms: see fittingRooms.ts. */
-  change: { seconds: DRESSING.turns * DRESSING.lasts, pose: "dress", bubble: "👕", forTwo: "beside" },
+  change: { seconds: DRESSING.turns * DRESSING.lasts, pose: "dress", forTwo: "beside" },
   /** Alone behind the curtain of a changing room: see fittingRooms.ts. */
-  tryOn: { seconds: 9, pose: "stand", bubble: "👕" },
+  tryOn: { seconds: 9, pose: "stand" },
   /** Looking into a chest, which opens for that. */
-  treasure: { seconds: LID.lasts, pose: "stoop", bubble: "✨" },
+  treasure: { seconds: LID.lasts, pose: "stoop" },
   /** At the boiler, one with a shovel and one at the gauge: see boilerRoom.ts. */
   stoke: {
+    pace: "run",
     seconds: STOKING.rounds * STOKING.round,
     pose: "stoke",
-    bubble: "🔥",
     forTwo: "beside",
     other: "gauge",
   },
   gauge: {
     seconds: STOKING.rounds * STOKING.round,
     pose: "peek",
-    bubble: "🌡️",
     forTwo: "beside",
     other: "stoke",
   },
-  mop: { seconds: MOPPING.lasts, pose: "mop", bubble: "💧" },
+  mop: { seconds: MOPPING.lasts, pose: "mop" },
   /** Looking for an old paper in a drawer, to take it to where that is read. */
-  rummage: { seconds: RUMMAGE.lasts, pose: "decorate", bubble: "🗄️", gear: "newspaper" },
-  oldNews: { seconds: 25, pose: "read", bubble: "📰", gear: "newspaper" },
-  sled: { seconds: 24, pose: "steer", bubble: "🛷", hops: true },
-  swim: { seconds: 30, pose: "sway", bubble: "🏊" },
+  rummage: { seconds: RUMMAGE.lasts, pose: "decorate", gear: "newspaper" },
+  oldNews: { seconds: 25, pose: "read", gear: "newspaper" },
+  sled: { seconds: 24, pose: "steer", hops: true },
+  swim: { seconds: 30, pose: "sway" },
   /** To and fro in a lane of a pool, after waiting a while for somebody to race against. */
-  lengths: { seconds: 12, pose: "stand", bubble: "🏊" },
+  lengths: { seconds: 12, pose: "stand" },
   /** Through a telescope that one has to step up to. */
-  stargaze: { seconds: 20, pose: "stand", bubble: "🔭", hops: true },
+  stargaze: { seconds: 20, pose: "stand", hops: true },
   /** Round the Beacon with a jet pack: see beacon.ts. */
-  fly: { seconds: FLIGHT.lasts, pose: "stand", bubble: "🚀" },
+  fly: { seconds: FLIGHT.lasts, pose: "stand" },
   /** Turning its great light off for a while. */
-  switch: { seconds: SWITCH.lasts, pose: "switch", bubble: "💡" },
+  switch: { seconds: SWITCH.lasts, pose: "switch" },
   /** A surfing lesson on the sand: see surfing.ts. */
-  surf: { seconds: SURFING.ends, pose: "stand", bubble: "🌊", inTime: true, color: SAND },
+  surf: { pace: "run", seconds: SURFING.ends, pose: "stand", inTime: true, color: SAND },
   /** Under a bar that goes lower and lower: see limbo.ts. */
-  limbo: { seconds: 60, pose: "limbo", bubble: "🎶", forTwo: "beside" },
-  dig: { seconds: 26, pose: "dig", bubble: "🏰", forTwo: "beside", other: "build", color: SAND },
+  limbo: { seconds: 60, pose: "limbo", forTwo: "beside" },
+  dig: { seconds: 26, pose: "dig", forTwo: "beside", other: "build", color: SAND },
   build: { seconds: 26, pose: "decorate", forTwo: "beside", other: "dig" },
-  wax: { seconds: 14, pose: "wash", bubble: "✨", color: 0xf07ab8 },
+  wax: { seconds: 14, pose: "wash", color: 0xf07ab8 },
   /** These belong to the room: they stay where they are. */
   staff: { seconds: Infinity, pose: "stand" },
   act: { seconds: Infinity, pose: "stand", inTime: true },
@@ -171,7 +173,7 @@ const ACTIVITIES = {
   master: { seconds: Infinity, pose: "teach" },
   /** Comes and goes by a door of its own: see fishing.ts. */
   fisher: { seconds: Infinity, pose: "show", gear: "catch" },
-  operator: { seconds: Infinity, pose: "phone", bubble: "☎️" },
+  operator: { seconds: Infinity, pose: "phone" },
   typist: { seconds: Infinity, pose: "phone" },
   boss: { seconds: Infinity, pose: "doze", bubble: "☎️" },
   messenger: { seconds: Infinity, pose: "stand", wears: "bellhop" },
@@ -223,6 +225,8 @@ export type GameName = keyof typeof GAMES
 export interface RoomEntry {
   /** How many penguins are in the room, besides those who belong there. */
   headcount: Headcount
+  /** How penguins get about in it, if not at a walk. */
+  pace?: Pace
   /** What penguins ask for at the counter. */
   order?: string
   /** Lit by lamps only, as nobody dances by daylight. */
@@ -331,6 +335,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   petShop: {
     headcount: [4, 7],
+    pace: "stroll",
     order: "🐾",
     sellsPets: true,
     visits: [
@@ -384,6 +389,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   skiLodge: {
     headcount: [8, 13],
+    pace: "stroll",
     hasFourInARow: true,
     doors: [{ to: "attic", label: "Climb to the attic" }],
     visits: [
@@ -404,7 +410,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["chat", "buyLunch", "lunch"],
     ],
   },
-  theater: { headcount: [10, 16], program: "play", visits: [["watch"], ["chat", "watch"]] },
+  theater: { headcount: [10, 16], pace: "stroll", program: "play", visits: [["watch"], ["chat", "watch"]] },
   igloo: {
     headcount: [7, 11],
     visits: [
@@ -429,6 +435,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   dojo: {
     headcount: [6, 10],
+    pace: "stroll",
     visits: [
       ["honor", "duel", "sit"],
       ["duel", "honor", "chat"],
@@ -469,6 +476,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   bookRoom: {
     headcount: [8, 12],
+    pace: "stroll",
     doors: [{ to: "coffeeShop", label: "Go downstairs" }],
     visits: [
       ["paper", "read"],
@@ -481,6 +489,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   attic: {
     headcount: [6, 11],
+    pace: "stroll",
     doors: [{ to: "skiLodge", label: "Go back down" }],
     visits: [
       ["browse", "game"],
@@ -490,6 +499,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   commandRoom: {
     headcount: [6, 11],
+    pace: "run",
     doors: [{ to: "phoneOffice", label: "Back to the phones" }],
     hasLessons: "briefing",
     visits: [
@@ -527,6 +537,7 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   spa: {
     headcount: [6, 12],
+    pace: "stroll",
     doors: [{ to: "hotel", label: "Back to the lobby" }],
     visits: [
       ["sprint", "sit"],

@@ -1,6 +1,7 @@
 import { SEA_LEVEL } from "./coast"
 import { meetingAt } from "./company"
 import { hop, land, movePet, type Pet, petAt, PET_COLORS, playOn, turnPet, waitAtHome, TRICK_CHANCE } from "./pets"
+import { type Pace, speedAt } from "./pace"
 import type { Direction, Hangout, Point3, Stay, Step, Trace } from "./plan"
 import { type Pose, RALLY } from "./pose"
 
@@ -33,8 +34,9 @@ export interface Walker {
   asideZ: number
   /** What it stopped to do, if anything. */
   rest?: Rest | undefined
-  /** Tiles per second, when walking. */
-  readonly speed: number
+  /** How it gets where it is going, and how brisk it always is at that, 0 to 1. */
+  pace: Pace
+  readonly brisk: number
   /** The pet with it, if any, which trots along behind: its own, or one that lives there. */
   pet?: Pet | undefined
   /** What it is out to do, and which step of that it is on: -1 while still on the way there. */
@@ -99,6 +101,11 @@ export abstract class Cast {
   protected abstract decide(walker: Walker, aheadX: number, aheadZ: number): void
   /** A penguin is through with all steps of what it was out to do. */
   protected abstract finish(walker: Walker): void
+
+  /** How they walk there when nothing hurries them. */
+  protected get pace(): Pace {
+    return "walk"
+  }
 
   /** What there is to see to now and then. */
   protected everySecond() {}
@@ -218,8 +225,7 @@ export abstract class Cast {
       return
     }
     if (this.waits(walker)) return
-    const step = currentStep(walker)
-    const distance = (step?.speed ?? walker.speed) * seconds
+    const distance = speedOf(walker) * seconds
     walker.progress += distance / walker.length
     walker.walked += distance
     if (walker.progress >= 1) this.#arrive(walker)
@@ -339,7 +345,7 @@ export abstract class Cast {
   }
 
   /** A new penguin, already busy at one step of an outing. */
-  protected atStep(hangout: Hangout, index: number, speed: number): Walker {
+  protected atStep(hangout: Hangout, index: number): Walker {
     const { x, y, z, stay, lap } = hangout.steps[index]!
     const rest: Rest = {
       pose: stay!.pose,
@@ -349,7 +355,7 @@ export abstract class Cast {
       hitUp: stay!.aimUp,
     }
     if (stay!.partner !== undefined) rest.seconds = rest.time + this.#untilOtherHits(stay!)
-    const walker = { ...standingAt(x, y, z, stay!.heading, speed), rest, outing: { hangout, step: index } }
+    const walker = { ...standingAt(x, y, z, stay!.heading, this.pace), rest, outing: { hangout, step: index } }
     // What it would have made there by then.
     const stage = hangout.steps.slice(0, index + 1).findLast(({ mark }) => mark !== undefined)?.mark
     if (hangout.trace && stage) this.traces.set(hangout.key, { ...hangout.trace, stage, age: 0 })
@@ -389,9 +395,9 @@ function inLap(penguin: Point3, heading: number): Point3 {
 const headingTo = (from: Point3, to: Point3) => Math.atan2(to.x - from.x, to.z - from.z)
 
 /** A new penguin, before it moves. */
-export function standingAt(x: number, y: number, z: number, heading: number, speed: number): Walker {
+export function standingAt(x: number, y: number, z: number, heading: number, pace: Pace): Walker {
   const at = { fromX: x, fromZ: z, fromY: y, toX: x, toZ: z, toY: y, fromNormal: UP, toNormal: UP }
-  return { ...at, length: 1, progress: 0, walked: 0, heading, asideX: 0, asideZ: 0, speed }
+  return { ...at, length: 1, progress: 0, walked: 0, heading, asideX: 0, asideZ: 0, pace, brisk: Math.random() }
 }
 
 /** The step of an outing that a penguin is on, if it is out at a place. */
@@ -403,14 +409,14 @@ export function pick<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)]!
 }
 
-/** How fast penguins step aside. */
-const SIDEWAYS = 0.5
+/** How fast somebody goes when it isn't resting, in tiles a second. */
+export const speedOf = (walker: Walker) => currentStep(walker)?.speed ?? speedAt(walker.pace, walker.brisk)
 
-/** Moves a penguin toward so far to the right of the line it walks along. */
-export function keepRight(walker: Walker, far: number, seconds: number) {
+/** Moves a penguin toward so far to the right of the line it walks along, but by no more than `most`. */
+export function keepRight(walker: Walker, far: number, most: number) {
   const [toX, toZ] = [-Math.cos(walker.heading) * far - walker.asideX, Math.sin(walker.heading) * far - walker.asideZ]
   const left = Math.hypot(toX, toZ)
-  const share = left > 0 ? Math.min(1, (SIDEWAYS * seconds) / left) : 0
+  const share = left > 0 ? Math.min(1, most / left) : 0
   walker.asideX += toX * share
   walker.asideZ += toZ * share
 }

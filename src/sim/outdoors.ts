@@ -65,7 +65,16 @@ export function hangoutsAt(things: readonly (Thing | PlaySpot)[], wayTo: WayTo):
       ]
       const resident = pet && residentOf(keyOf(i), pet, plan.hub, plans, toIsland, turns.length)
       const left = trace && { kind: trace.kind, place: facing(trace.at, trace.look, toIsland) }
-      hangouts.push({ key: keyOf(i), place, door, steps, pets: pet !== undefined, pet: resident, trace: left })
+      hangouts.push({
+        key: keyOf(i),
+        place,
+        door,
+        steps,
+        pets: pet !== undefined,
+        pet: resident,
+        trace: left,
+        pace: plan.pace,
+      })
     }
   }
   return hangouts

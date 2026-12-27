@@ -252,6 +252,15 @@ dialog::backdrop {
   background: #fff;
   font-size: 1.1rem;
   pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.room .bubble.gone {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.4s,
+    visibility 0s 0.4s;
 }
 
 /* A doorway, stairs or ladder that can be tapped. Its name shows when it is pointed at, or when it is out of reach. */

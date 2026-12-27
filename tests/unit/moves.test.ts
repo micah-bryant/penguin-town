@@ -225,3 +225,21 @@ test("whoever turns takes the shorter way", () => {
     expect(Math.cos(movers.now.turn)).toBeLessThan(-0.9)
   }
 })
+
+test("whoever starts to run takes longer steps, and its feet never jump", () => {
+  const movers = new Movers()
+  const step = 1 / 60
+  const longest = { walk: 0, run: 0 }
+  let [z, last, most] = [0, 0, 0]
+  for (let time = 0; time < 6; time += step) {
+    const [pace, speed] = time < 3 ? (["walk", 1] as const) : (["run", 2] as const)
+    z += speed * step
+    movers.move(0, { ...HERE, z }, "walk", z, step, FAR)
+    const { leftStep } = movers.now
+    if (time > 0) most = Math.max(most, Math.abs(leftStep - last) / speed / step)
+    longest[pace] = Math.max(longest[pace], leftStep)
+    last = leftStep
+  }
+  expect(most).toBeLessThan(2.5) // times as fast as it goes
+  expect(longest.run).toBeGreaterThan(longest.walk * 1.15)
+})

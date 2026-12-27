@@ -86,10 +86,10 @@ test("three side by side on ways that come together don't wait for each other fo
     const to = { x: x! + along * 5, y: 0, z: z! + right * 5 }
     const outing = { hangout: { key: "", steps: [to], pets: false }, step: 0 }
     const going = { asideX: -right * 0.13, asideZ: along * 0.13, toX: to.x, toZ: to.z, length: 5, outing }
-    return Object.assign(standingAt(x!, 0, z!, heading!, 1.7), going)
+    return Object.assign(standingAt(x!, 0, z!, heading!, "walk"), going)
   })
   visitors.all = [...all]
-  watch(visitors, 2, () => {})
+  watch(visitors, 4, () => {})
   for (const { walked } of all) expect(walked).toBeGreaterThan(2)
 })
 

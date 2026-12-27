@@ -29,6 +29,8 @@ const MOVES = {
   weight: { bow: 0.13, flippers: 0.3, starts: 14, settles: 4.5 },
   /** Going round a corner: how far it leans into that, at most too. */
   corner: { lean: 0.022, most: 0.16 },
+  /** Running is a quicker walk: from how fast on, all out at how fast, how much longer its steps are, and how far it bows. */
+  run: { from: 1.3, all: 1.7, longer: 0.35, bow: 0.08 },
   /** Turning on the spot, it steps from foot to foot: from how fast on, how many steps, and how high. */
   shuffle: { from: 0.9, steps: 4.6, toes: 0.45, lean: 0.045 },
   /** Sitting down and getting up again: how hard it bows forward and pushes itself up. */
@@ -154,6 +156,8 @@ interface Mover {
   /** How fast it walks, and has walked for a while. */
   walks: number
   walked: number
+  /** By how many tiles its feet are behind, as its steps are longer when it runs. */
+  saved: number
   /** How far it has turned in all. */
   turned: number
   /** For how long it has been seen, and how much at ease it is, 0 to 1. */
@@ -175,6 +179,7 @@ const newMover = (i: number): Mover => ({
   z: 0,
   walks: 1,
   walked: 1,
+  saved: 0,
   turned: 0,
   seen: 0,
   ease: 0,
@@ -230,7 +235,8 @@ export class Movers {
     mover.z = place.z
     const pose = mover.walks < HALT ? (HALTS[wanted] ?? wanted) : wanted
     Object.assign(goal, STANDING)
-    POSES[pose](time, goal)
+    if (WALKS.has(pose)) hurry(mover, goal, pose, time, seconds)
+    else POSES[pose](time, goal)
     carryWeight(mover, goal, WALKS.has(pose), seconds)
     if (!far) live(i, mover, goal, pose, place, seconds)
     goal.turn += place.heading
@@ -290,6 +296,18 @@ function measure(mover: Mover, { x, z }: Place, isWalking: boolean, seconds: num
   if (pace > LEAP) return
   mover.walks += (pace - mover.walks) * Math.min(1, starts * seconds)
   mover.walked += (mover.walks - mover.walked) * Math.min(1, settles * seconds)
+}
+
+/** Walks, having walked so many tiles, or runs when it goes that fast. */
+function hurry(mover: Mover, goal: Stance, pose: Pose, tiles: number, seconds: number) {
+  const { from, all, longer, bow } = MOVES.run
+  const runs = Math.min(1, Math.max(0, mover.walks - from) / (all - from))
+  const stride = 1 + longer * runs
+  mover.saved += mover.walks * seconds * (1 - 1 / stride)
+  POSES[pose](tiles - mover.saved, goal)
+  goal.leftStep *= stride
+  goal.rightStep *= stride
+  goal.bow += bow * runs
 }
 
 /** Its weight: it leans into setting out, stopping and corners, and steps from foot to foot when it turns on the spot. */

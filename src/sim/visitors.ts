@@ -1,10 +1,23 @@
-import { ahead, Cast, currentStep, keepRight, PET_DISTANCE, pick, type Rest, standingAt, type Walker } from "./cast"
+import {
+  ahead,
+  Cast,
+  currentStep,
+  keepRight,
+  PET_DISTANCE,
+  pick,
+  type Rest,
+  speedOf,
+  standingAt,
+  type Walker,
+} from "./cast"
 import { type Pet, PET_COLORS, petAt, type PetHome } from "./pets"
+import type { Pace } from "./pace"
 import type { Gear, Hangout, Point3, Resident, Stay, Step } from "./plan"
 import { type Activity, activityEntry, type RoomEntry } from "./rooms"
 import { FLAVORS, give, openBar, takeCoffee, tendBar, waiting } from "./bar"
 import { seatFor, throwBall } from "./ball"
 import { MEETINGS } from "./company"
+import { Thoughts } from "./thoughts"
 import { board, ridden } from "./escalator"
 import { changeClothes, putOnGifts } from "./fittingRooms"
 import { findPapers, IN_DRAWER, mindBoiler } from "./boilerRoom"
@@ -68,6 +81,7 @@ type Rules = Pick<
   | "visits"
   | "order"
   | "headcount"
+  | "pace"
   | "hasEscalators"
   | "sellsPets"
   | "hasConcerts"
@@ -102,9 +116,8 @@ export const OTHER_MARKS = [
   "paperFeed",
 ]
 
-const WALKING_SPEED = 1.7
-/** How fast a waiter walks who has a kitchen to go to as well. */
-const BRISK = 2.4
+/** How fast a waiter hurries from table to table. */
+const BRISK = 2.1
 /** How far behind the start of a lane penguins step up onto the edge of the pool. */
 const BEHIND_START = 0.5
 /** How long a song and the applause after it last, in seconds. */
@@ -113,7 +126,7 @@ export const APPLAUSE = 9
 /** How near to the seat of a guest the waiter comes. With coffee, it stops right before that. */
 const AT_TABLE = 0.95
 /** How near to somebody at a desk the messenger comes, and how fast. */
-const [AT_DESK, RUNS] = [0.4, 2.7]
+const [AT_DESK, RUNS] = [0.4, 2.1]
 /** How long the waiter is at the counter between two guests, at least, and in the kitchen. */
 const [AT_COUNTER, IN_KITCHEN] = [1, 0.8]
 /** From how near a pet hops straight to somebody, and from how high up on it is in the hutch of the Pet Shop. */
@@ -140,6 +153,8 @@ const AROUND_TUBA = 0.62
 const LADDER = { speed: 0.75, share: 0.5 }
 /** How far to the right of the aisle penguins walk, so that those who meet get past each other. */
 const ASIDE = 0.13
+/** How far they step aside for each tile they walk, until they are there. */
+const SIDEWAYS = 0.3
 
 /** The penguins in one room. They come in, follow a list of things to do, and leave again. */
 export class Visitors extends Cast {
@@ -170,6 +185,7 @@ export class Visitors extends Cast {
   readonly #knowsWhen = new WeakSet<Rest>()
   /** What each will do after this, first things first. */
   readonly #todo = new Map<Walker, Activity[]>()
+  readonly thoughts = new Thoughts()
 
   /** The room starts out busy: everyone is already doing something or away, except one who is just coming in. */
   constructor(plan: RoomPlan, room: Rules) {
@@ -195,10 +211,10 @@ export class Visitors extends Cast {
     const [least, most] = room.headcount
     const inside = least + Math.floor(Math.random() * (most - least + 1))
     for (let i = 1; i < most; i++) {
-      if (i >= inside || !this.#start()) this.all.push(this.atStep(this.#away([]), 0, WALKING_SPEED))
+      if (i >= inside || !this.#start()) this.all.push(this.atStep(this.#away([]), 0))
     }
     const { x, y, z } = plan.aisle[0]!
-    const newcomer = standingAt(x, y, z, 0, WALKING_SPEED)
+    const newcomer = standingAt(x, y, z, 0, this.pace)
     this.all.push(newcomer)
     this.#visit(newcomer)
     // For the first picture, which is the only one with less motion.
@@ -231,8 +247,17 @@ export class Visitors extends Cast {
     return true
   }
 
+  protected override get pace(): Pace {
+    return this.#room.pace ?? "walk"
+  }
+
   override advance(seconds: number) {
-    for (const walker of this.all) keepRight(walker, walker.rest || currentStep(walker)?.gait ? 0 : ASIDE, seconds)
+    for (const walker of this.all) {
+      const isWalking = !walker.rest && !currentStep(walker)?.gait
+      // By how far it walks, so that the ways past tables and others are the same at every pace.
+      if (isWalking) keepRight(walker, ASIDE, SIDEWAYS * speedOf(walker) * seconds)
+      else keepRight(walker, 0, seconds / 2)
+    }
     super.advance(seconds)
     this.shaft?.advance(this.all, seconds)
     if (this.#room.hasEscalators) board(this.all, this.clock, seconds)
@@ -379,6 +404,7 @@ export class Visitors extends Cast {
     if (last && activityEntry(last.activity).hops) hangout.steps.splice(0, 1, ...hopOver(from, hangout.steps[0]!, 0.25))
     if (last) hangout.wears = walker.outing!.hangout.wears // it keeps on what it has tried on until it has left
     walker.outing = { hangout, step: -1 }
+    walker.pace = (spot && activityEntry(spot.activity).pace) ?? this.pace
     this.onward(walker)
   }
 
@@ -387,7 +413,7 @@ export class Visitors extends Cast {
     const hangout = this.#doing(spot)
     const isSwim = hangout.steps.some(({ gait }) => gait === "swim")
     const first = hangout.steps.findIndex(({ stay }) => stay)
-    const walker = isSwim ? this.#inTheWater(hangout) : this.atStep(hangout, first, WALKING_SPEED)
+    const walker = isSwim ? this.#inTheWater(hangout) : this.atStep(hangout, first)
     this.#spots.set(walker, spot)
     this.all.push(walker)
     return walker
@@ -440,7 +466,7 @@ export class Visitors extends Cast {
     const lengths = hangout.steps.flatMap(({ gait }, i) => (gait === "swim" ? [i] : []))
     const step = pick(lengths) - 1
     const { x, y, z } = hangout.steps[step]!
-    const walker: Walker = { ...standingAt(x, y, z, 0, WALKING_SPEED), outing: { hangout, step } }
+    const walker: Walker = { ...standingAt(x, y, z, 0, this.pace), outing: { hangout, step } }
     this.onward(walker)
     walker.progress = Math.random()
     return walker
@@ -490,7 +516,6 @@ export class Visitors extends Cast {
       if (isCoffee && !takeCoffee(this.#spots)) return
       const [full, empty]: Gear[] = isCoffee ? ["coffee", "emptyTray"] : ["pizza"]
       const { kitchen } = this.#plan
-      const speed = kitchen && BRISK
       const pizza = !isCoffee && kitchen ? takePizza(this.#spots) : undefined
       const start = !isCoffee && kitchen && !pizza ? kitchen : post
       const way = wayThrough(this.#plan, start, table)
@@ -518,14 +543,14 @@ export class Visitors extends Cast {
         : start === post
           ? []
           : [
-              ...wayThrough(this.#plan, post, start).map(carrying(undefined, speed)),
+              ...wayThrough(this.#plan, post, start).map(carrying(undefined, BRISK)),
               { ...at(start), stay: { pose: "stand", seconds: IN_KITCHEN, heading: 0 } },
             ]
       this.#errand(waiter, [
         ...fetches,
-        ...[...way, ...(isSamePlace(last, beside) ? [] : [beside])].map(carrying(full, speed)),
+        ...[...way, ...(isSamePlace(last, beside) ? [] : [beside])].map(carrying(full, BRISK)),
         there,
-        ...(start === post ? way : wayThrough(this.#plan, post, table)).toReversed().map(carrying(empty, speed)),
+        ...(start === post ? way : wayThrough(this.#plan, post, table)).toReversed().map(carrying(empty, BRISK)),
         home,
       ])
     } else if (waiter.rest && this.#served && currentStep(waiter) === this.#served.there) {

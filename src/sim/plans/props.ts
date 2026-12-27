@@ -312,6 +312,7 @@ export const PROPS: Plans = {
     ],
   },
   snowSlide: {
+    pace: "run",
     ways: [{ via: [] }],
     hub: [0.98, -2.1],
     visits: [sliding()],
@@ -516,6 +517,7 @@ export const PROPS: Plans = {
     visits: [grinding()],
   },
   volleyball: {
+    pace: "run",
     ways: [{ via: [] }],
     hub: [1.2, 0],
     visits: [

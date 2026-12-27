@@ -34,6 +34,8 @@ export const LONGEST_TRIP = 14
 export const CROWD = 3
 /** How far to its right a penguin walks to let one that comes toward it pass. */
 const ASIDE = 0.16
+/** How fast it steps aside for that, in tiles a second. */
+const SIDEWAYS = 0.5
 /** How near another penguin that is out at something may be to a tile that one wants to stroll to. */
 const ROOM = 0.45
 const NO_TOUR: Route = { tiles: [], stops: new Map() }
@@ -79,11 +81,10 @@ export class Walkers extends Cast {
         this.#distances.set(doorKey(hangout), this.#distancesTo(hangout.door))
     const free = this.#freeTiles()
     while (this.all.length < count && free.length > 0) {
-      const speed = 0.6 + Math.random() * 0.5
       const heading = Math.random() * Math.PI * 2
       const start = this.#startingOuting()
       if (start) {
-        this.all.push(this.atStep(start.hangout, start.step, speed))
+        this.all.push(this.atStep(start.hangout, start.step))
         continue
       }
       const [[x, z]] = free.splice(Math.floor(Math.random() * free.length), 1) as [[number, number]]
@@ -91,7 +92,7 @@ export class Walkers extends Cast {
       const y = this.#heightAt(x, z)
       const behind = { x: x - Math.sin(heading) * PET_DISTANCE, y, z: z - Math.cos(heading) * PET_DISTANCE, heading }
       const pet = Math.random() < PET_CHANCE ? petAt(behind, Math.floor(Math.random() * PET_COLORS)) : undefined
-      this.all.push({ ...standingAt(x, y, z, heading, speed), rest, pet })
+      this.all.push({ ...standingAt(x, y, z, heading, this.pace), rest, pet })
     }
     this.#match.advance(0, this.all)
     this.meet()
@@ -123,7 +124,7 @@ export class Walkers extends Cast {
   /** Keeps to the right while another penguin comes toward it from tile to tile, and else to the middle. */
   #stepAside(walker: Walker, seconds: number) {
     const isMeeting = isStrolling(walker) && this.all.some((other) => isNear(walker, other) && isPassing(walker, other))
-    keepRight(walker, isMeeting ? ASIDE : 0, seconds)
+    keepRight(walker, isMeeting ? ASIDE : 0, SIDEWAYS * seconds)
   }
 
   /** Rests, sets off for a place, or picks the next step: usually straight on or along a path, seldom back. */
@@ -169,12 +170,18 @@ export class Walkers extends Cast {
         steps !== undefined && steps >= 0 && steps <= LONGEST_TRIP && crowd < CROWD && (hangout.pets || !walker.pet)
       )
     })
-    if (choices.length > 0) walker.outing = { hangout: pick(choices), step: -1 }
+    if (choices.length > 0) this.#goTo(walker, pick(choices))
+  }
+
+  #goTo(walker: Walker, hangout: Hangout) {
+    walker.outing = { hangout, step: -1 }
+    walker.pace = hangout.pace ?? this.pace
   }
 
   protected override onward(walker: Walker) {
     const { hangout, step } = walker.outing!
     const { steps, door } = hangout
+    if (steps[step]?.stay) walker.pace = this.pace // it was in a hurry only to get there
     const next = steps[step + 1]
     // Only the door itself has to be free. Two who are done at once by the same door would else wait for each other.
     const isDoor = door !== undefined && step + 1 === steps.length - 1
@@ -188,6 +195,7 @@ export class Walkers extends Cast {
   protected finish(walker: Walker) {
     if (walker.outing!.hangout.door) {
       walker.outing = undefined
+      walker.pace = this.pace
       walker.length = 1
     } else {
       walker.outing!.step = -1
@@ -284,7 +292,7 @@ export class Walkers extends Cast {
       if (walker.outing || steps < 0 || (walker.pet && !hangout.pets)) continue
       if (!nearest || steps < nearest.steps) nearest = { walker, steps }
     }
-    if (nearest) nearest.walker.outing = { hangout, step: -1 }
+    if (nearest) this.#goTo(nearest.walker, hangout)
   }
 
   /** For a new penguin: a free place that can't be walked to, or where there are too few, else sometimes another. */

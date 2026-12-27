@@ -1,6 +1,7 @@
 import type { ThingType } from "./catalog"
 import type { Side } from "./hockey"
 import type { Play, PlaySpot, Thing } from "./layout"
+import type { Pace } from "./pace"
 import type { PetHome, PetStop } from "./pets"
 import type { Pose } from "./pose"
 
@@ -89,7 +90,7 @@ export interface Stay {
   tour?: "guide" | "guest" | undefined
   /** Where on the table before it its food is, seen from the penguin. */
   table?: { ahead: number; up: number } | undefined
-  /** Shown above it when it starts. */
+  /** What it thinks of when it starts: see thoughts.ts. */
   bubble?: string | undefined
   /** The color of what it eats, reads, digs up, shakes off, plays with or has caught. */
   color?: number | undefined
@@ -169,6 +170,8 @@ export interface Hangout {
   pet?: Resident | undefined
   /** What is left behind there, and where. */
   trace?: Pick<Trace, "kind" | "place"> | undefined
+  /** How penguins get there, if not at a walk. */
+  pace?: Pace | undefined
   /** What whoever does this has on all the time. */
   wears?: Costume | undefined
 }
@@ -212,6 +215,8 @@ export interface Visit {
 }
 
 export interface PlacePlan {
+  /** How penguins get there, if not at a walk. */
+  pace?: Pace
   /** How many penguins it is to have, where there is much to do. Any other place is empty at times, and full at others. */
   headcount?: Headcount
   /**
