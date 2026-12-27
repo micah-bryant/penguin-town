@@ -39,7 +39,18 @@ import {
 } from "./held"
 import { addCostume } from "./costumes"
 import { leaning, PenguinLayer, type Place, standOn } from "./penguins"
-import { ballAt, bowing, DEEPEST_BOW, maracasAt, type Offset, propelled, rocking, snowballAt, sprinting } from "./poses"
+import {
+  ballAt,
+  bowing,
+  DEEPEST_BOW,
+  maracasAt,
+  marveling,
+  type Offset,
+  propelled,
+  rocking,
+  snowballAt,
+  sprinting,
+} from "./poses"
 import { addTrick } from "./tricks"
 import { addPizza, PetLayer, type PetModels, PropLayer, SLICES } from "./props"
 
@@ -73,6 +84,8 @@ const IN_LEFT_FLIPPER = new Set<Gear>(["mug", "ball", "brush"])
 const BALL_IN_FLIPPER = { ahead: 0.19, up: 0.17, side: 0.12 }
 const NOTE_IN_FLIPPERS = { ahead: 0.27, up: 0.21 }
 const AMBER_IN_FLIPPERS = { ahead: 0.25, up: 0.19 }
+/** How much higher it is held up in delight. */
+const HELD_UP = 0.32
 const TRAY_IN_FLIPPERS = { ahead: 0.3, up: 0.19 }
 /** Over the edge of the sofa of whoever it is brought to. */
 const COFFEE_IN_FLIPPERS = { ahead: 0.29, up: 0.27 }
@@ -325,9 +338,9 @@ export class CrowdLayer {
       const at = this.#passed(NOTE_IN_FLIPPERS, time, stay, [0, HANDS_OVER])
       if (at) addNote(this.bits, at)
     },
-    amber: (_, time, { stay }) => {
+    amber: (pose, time, { stay }) => {
       const at = this.#passed(AMBER_IN_FLIPPERS, time, stay, [0, REACH.there])
-      if (at) addAmber(this.bits, at)
+      if (at) addAmber(this.bits, pose === "marvel" ? { ...at, y: at.y + marveling(time) * HELD_UP } : at)
     },
     jetpack: (_, time) =>
       addJetpack(this.bits, this.#where, true, time > FLIGHT.fires && time < FLIGHT.lands ? time : undefined),

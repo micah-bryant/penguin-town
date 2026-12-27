@@ -33,6 +33,7 @@ import {
   pulling,
   shaking,
   sinceMixed,
+  shovelAt,
   sipping,
   snacking,
   stroking,
@@ -603,6 +604,22 @@ const HELD: Partial<
     const heap = Math.min(1, 0.3 + time / 12)
     bits.add("ball", color, 0.36, 0, 0.3, 0.3 * heap, 0.2 * heap, 0.3 * heap)
     bits.add("ball", 0x55463e, 0.02, 0, 0.42, 0.24, 0.012, 0.2)
+  },
+  // Upright in the earth between two loads, each of which falls on the heap at its left.
+  shovel(bits, time, place, color = SHADE) {
+    const { push, held, aside, isLoaded, fallen } = shovelAt(time)
+    bits.from({ ...place, heading: place.heading + aside })
+    const lean = 2.85 - held * 1.1 - push * 0.1
+    const [up, ahead] = [0.05 - push * 0.04 + held * 0.14, 0.38 + held * 0.17]
+    const [down, out] = [Math.cos(lean), Math.sin(lean)]
+    bits.add("stick", WOOD, 0.03, up - down * 0.42, ahead - out * 0.42, 0.03, 0.36, 0.03, lean)
+    bits.add("stick", STEEL, -0.03, up - down * 0.42, ahead - out * 0.42, 0.028, 0.12, 0.028, Math.PI / 2, Math.PI / 2)
+    bits.add("box", STEEL, 0.03, up, ahead, 0.15, 0.18, 0.02, lean)
+    if (isLoaded) bits.add("ball", color, 0.03, up + 0.035, ahead, 0.13, 0.02 + 0.06 * Math.min(1, held * 2), 0.13)
+    if (fallen === undefined) return
+    const [far, high] = [0.55 + 0.25 * fallen, 0.225 + 0.2 * fallen - 1.1 * fallen ** 2] // off its tip
+    if (fallen < 0.6)
+      bits.from({ ...place, heading: place.heading + 0.75 }).add("ball", color, 0.03, high, far, 0.12, 0.09)
   },
   wash(bits, time, _, wax) {
     if (wax !== undefined) return bits.add("box", wax, Math.sin(time * 4.5) * 0.12, 0.33, 0.36, 0.1, 0.05, 0.07)

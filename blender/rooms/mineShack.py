@@ -44,6 +44,8 @@ CORNERS = ((-2.05, 1.0), (-1.5, 0.45), (-0.35, 1.3), (1.0, 1.3), (1.05, 2.3), (-
 """The deck at the back, from its left corner along its front, with its steps between the second and the third."""
 RIGHT = ((2.35, -0.05), (1.35, -1.35), (3.2, -1.75), (3.2, -0.05))
 """The deck at the right front, with its steps between the first two."""
+HATCH = (2.75, -0.71, 52.4, 0.24, 0.19)
+"""The way down to the Cave Mine in that deck: its middle, how it is turned, and how far it goes to each side."""
 
 
 def soft(value):
@@ -284,7 +286,7 @@ def ground(m):
         shade = mixed(shade, "#4a5a80", 0.8 * soft(1.35 - math.dist((x, y), CLEFT) / 0.62))
         return lit(shade, x, y, [(-1.75, 0.3, "#c3c8d0", 0.4), (1.5, -0.35, "#b7b9b4", 0.5), (2.0, 1.1, "#b3b2b0", 0.6)])
 
-    m.sheet([[(x, y, 0) for x, y in row] for row in grid(-W / 2, W / 2, -D / 2, D / 2, 0.09)], color, blend=True)
+    m.pierced([[(x, y, 0) for x, y in row] for row in grid(-W / 2, W / 2, -D / 2, D / 2, 0.1)], [by_hatch(0.03)], color, blend=True)
     # In front, where it is cut open.
     levels = (BELOW, -0.15, -0.06, 0.0)
     rows = [[(-W / 2 - 0.14 + (W + 0.28) * k / 90, -D / 2 - 0.015 * (z < 0) - 0.05 * abs(wave(k * 0.3, z * 7, 3)) * (z < 0), z) for k in range(91)] for z in levels]  # fmt: skip
@@ -1197,10 +1199,69 @@ def ore_box(m):
 # --- the deck at the right ---
 
 
+def by_hatch(more=0.0):
+    """The corners of the hatch, or of what is so much larger all around, counterclockwise from its left front one."""
+    x, y, turn, u, v = HATCH
+    a = math.radians(turn)
+    corners = ((-u - more, -v - more), (u + more, -v - more), (u + more, v + more), (-u - more, v + more))
+    return [(x + p * math.cos(a) - q * math.sin(a), y + p * math.sin(a) + q * math.cos(a)) for p, q in corners]
+
+
+def hatch(m):
+    """Open, with a ladder down to a light far below."""
+    x, y, turn, u, v = HATCH
+    low = -0.75
+    corners = by_hatch()
+    levels = (low, -0.4, -0.1, DECK - 0.01)
+    # Narrower farther down, clear of the ice.
+    rows = [
+        [(x + (px - x) * wide, y + (py - y) * wide, z) for px, py in (*corners[::-1], corners[-1])]
+        for z, wide in zip(levels, (0.62, 0.68, 0.76, 1))
+    ]
+    tinted(m, rows, [[shade] * 5 for shade in ("#ffc56a", "#d08a4a", "#7d5034", "#5a4030")])
+    m.sheet([[(*corners[0], low), (*corners[1], low)], [(*corners[3], low), (*corners[2], low)]], "#ffd27a", material="glow")
+    with m.at(x, y, DECK, turn=turn):
+        for k, (px, py, w, deep) in enumerate(
+            ((0, -v - 0.03, 2 * u + 0.12, 0.06), (0, v + 0.03, 2 * u + 0.12, 0.06), (-u - 0.03, 0, 0.06, 2 * v), (u + 0.03, 0, 0.06, 2 * v))
+        ):
+            with m.at(px, py, -0.03):
+                beam(m, w, deep, 0.06, ("#8d5f3e", "#7d5236")[k // 2], k + 2, 0.008, 1, sides=("top",))
+        for s in (-0.09, 0.09):  # the ladder, against its far side
+            m.tube([(u - 0.16, s, low), (u - 0.03, s, 0.24)], 0.017, "#c39a68", sides=6)
+        for k in range(6):
+            z = 0.16 - 0.13 * k
+            at = u - 0.16 + 0.13 * (z - low) / (0.24 - low)
+            m.tube([(at, -0.09, z), (at, 0.09, z)], 0.013, "#a87c4c", sides=5)
+        with m.at(u + 0.05, 0, 0.03, turn=-90), m.at(tilt=-9):  # its lid, turned up behind the ladder
+            for k in range(3):
+                with m.at((k - 1) * 2 * v / 3, 0, 0):
+                    beam(m, 2 * v / 3 - 0.006, 0.03, 2 * u, GOLDEN_PLANKS[k], k + 30, 0.007, 2, sides=("front",))
+            for z in (0.1, 0.36):
+                with m.at(0, -0.022, z):
+                    beam(m, 2 * v - 0.06, 0.02, 0.05, POST, 7, 0.005, 1, sides=("front",))
+            m.tube(
+                [(0.045 * math.cos(t), -0.035, 0.2 + 0.045 * math.sin(t)) for t in (math.tau * i / 16 for i in range(13))],
+                0.008,
+                IRON_LIGHT,
+                sides=5,
+            )
+    m.lamp(x, y, 0.05, "#ffc46a", 0.7, 0.5)
+    m.way_to("caveMine", x, y, DECK + 0.12)
+
+
 def right_deck(m):
     a, b, c, e = RIGHT
-    m.flakes([([(*at, DECK - 0.045) for at in (b, c, e, a)], "#4a3820")])
-    boarding(m, (b, c, e, a), 52.4, 0.17, 0.75, DECK, GOLDEN_PLANKS, 12)
+    x, y, turn, u, v = HATCH
+    way = Vector((math.cos(math.radians(turn)), math.sin(math.radians(turn))))
+    along = lambda p: (p[0] - x) * way.x + (p[1] - y) * way.y  # noqa: E731
+    across = lambda p: (p[1] - y) * way.x - (p[0] - x) * way.y  # noqa: E731
+    before, after = (clipped((b, c, e, a), lambda p, s=s: s * across(p) + v) for s in (1, -1))
+    beside = clipped(clipped((b, c, e, a), lambda p: across(p) - v), lambda p: -across(p) - v)
+    left, right = (clipped(beside, lambda p, s=s: s * along(p) + u) for s in (1, -1))
+    for k, outline in enumerate((before, after, left, right)):  # around the hatch
+        m.flakes([([(*at, DECK - 0.045) for at in outline], "#4a3820")])
+        boarding(m, outline, turn, 0.17, 0.75, DECK, GOLDEN_PLANKS, 12 + k)
+    hatch(m)
     under_deck(m, a, b)
     under_deck(m, b, c)
     with edge(m, a, b) as long:
@@ -1261,7 +1322,7 @@ def ways(m):
     (x1, y1), (x2, y2) = RIGHT[:2]
     x, y = x1 + (x2 - x1) * 0.72, y1 + (y2 - y1) * 0.72
     m.stairs(
-        "right", (x + out[0] * 0.46, y + out[1] * 0.46, 0), (x, y, DECK), (x - out[0] * 0.3, y - out[1] * 0.3, DECK), (2.5, -0.86, DECK)
+        "right", (x + out[0] * 0.46, y + out[1] * 0.46, 0), (x, y, DECK), (x - out[0] * 0.3, y - out[1] * 0.3, DECK), (2.38, -0.97, DECK)
     )
     for x, y, turn in ((-1.42, -1.1, -100), (-1.24, -1.62, -80), (-0.76, -1.5, 62), (0.04, -1.42, -48)):
         m.spot("mine", x, y, turn=turn)

@@ -345,7 +345,11 @@ class Model:
         bmesh.ops.dissolve_limit(part, angle_limit=math.radians(14), verts=part.verts[:], edges=part.edges[:])
         part.normal_update()
         large = [face.normal.copy() for face in part.faces]
+        sides = [(face.normal.copy(), face.calc_center_median()) for face in part.faces]
         bmesh.ops.bevel(part, geom=part.edges[:], offset=blunt, segments=1, affect="EDGES", profile=0.5)
+        for v in part.verts:  # between edges closer than that it would stick out in a thin point
+            for way, on in sides:
+                v.co -= way * max(0, (v.co - on).dot(way))
         self._commit(part, lambda face: (colors if max(face.normal.dot(way) for way in large) > 0.9995 else edge)(face))
 
     def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):

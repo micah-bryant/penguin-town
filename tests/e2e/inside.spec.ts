@@ -147,6 +147,7 @@ for (const [name, way, beyond, back] of [
   ["Hotel", "Lift to the spa", "Spa", "Back to the lobby"],
   ["Hotel", "Lift to the roof", "Rooftop", "Back to the lobby"],
   ["Mine Shack", "Into the cave", "Underground Pool", "To the mine"],
+  ["Mine Shack", "Down into the mine", "Cave Mine", "Up to the Mine Shack"],
 ] as const) {
   test(`the ${beyond} is reached from inside, and leads back`, async ({ page }) => {
     await visit(page, name)

@@ -107,6 +107,13 @@ export type Pose =
   // In the Attic.
   | "rock"
   | "plot"
+  // In the Cave Mine.
+  | "shovel"
+  | "crank"
+  | "gaze"
+  | "marvel"
+  | "putOn"
+  | "takeOff"
   // In the hockey match.
   | "hockey"
   | "shoot"
@@ -221,6 +228,16 @@ export const DRESSING = { goes: 0.4, gone: 1.5, comes: 3.1, back: 4.2, turned: 5
 export const LID = { opens: 0.3, open: 1.2, closes: 6.6, closed: 7.4, lasts: 7.8 }
 /** Reaching out for something or to put it down, in seconds: when it is there, and when that is over. */
 export const REACH = { there: 0.8, ends: 1.6 }
+/** A helmet from the trough of the Cave Mine, in seconds: when it is taken out, when it is on, and when that is over. */
+export const HELMET = { takes: 0.6, there: 1.4, lasts: 2 }
+/** Digging with a shovel, in seconds: when it is in the earth, up with a load and turned aside, when that falls off, when the shovel is
+ * back, how long all that takes, and how many times it is done. */
+export const SHOVELING = { pushed: 0.6, lifted: 1.2, aside: 1.7, drops: 1.75, back: 2.5, load: 2.6, loads: 12 }
+/** At the winch, in seconds: when the hook starts to go up and is there, when it starts to go down and is there, and when that is over;
+ * and how many times the crank goes round for each way. */
+export const WINCH = { starts: 1, up: 10, lowers: 14, down: 23, lasts: 24, turns: 7 }
+/** How far up the hook is, 0 to 1, for whoever has been at the winch for so long. */
+export const winched = (time: number) => between(time, WINCH.starts, WINCH.up) - between(time, WINCH.lowers, WINCH.down)
 /** Typing a page, in seconds: how long a line takes and how many there are, when the page is torn out and read through, when it is
  * crumpled up, thrown and in the basket, and when the next one begins. Every other one is good, and taken to the press at `decides`. */
 export const TYPING = { line: 1.9, lines: 8, torn: 16, decides: 19.6, thrown: 21.6, lands: 22.3, ends: 24.5 }

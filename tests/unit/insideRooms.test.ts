@@ -1539,6 +1539,169 @@ test("in the Mine Shack, miners in helmets carry amber to the box, which ends up
   expect(helmets).toBeGreaterThan(5)
 })
 
+test("no room looks small because something sticks out at its right", async () => {
+  for (const name of Object.keys(ROOMS) as RoomName[]) {
+    const { outdoors, side } = ROOMS[name]!
+    const { geometry } = (await loadRoom(name)).model
+    geometry.computeBoundingBox()
+    expect(outdoors?.side ?? side ?? geometry.boundingBox!.max.x, name).toBeLessThan(6.2)
+  }
+})
+
+test("in the Cave Mine, all who dig wear a helmet from the trough, where they put it back before they leave", async () => {
+  const { plan } = await loadRoom("caveMine")
+  const visitors = new Visitors(plan, ROOMS.caveMine!)
+  const [wrong, before] = [new Set<string>(), new Map<object, boolean>()]
+  let [on, off] = [0, 0]
+  watch(visitors, 1800, () => {
+    for (const walker of visitors.all) {
+      const { key, wears } = walker.outing!.hangout
+      const has = wears === "digger"
+      const isAtTrough = walker.rest && key.startsWith("helmet ")
+      if (before.get(walker) === !has) {
+        if (!isAtTrough) wrong.add(`it changes on the way to ${key}`)
+        if (has) on++
+        else off++
+      }
+      if (walker.rest && /^(shovel|hammer|winch|stash) /.test(key) && !has) wrong.add(`none at ${key}`)
+      if (key === AWAY && has) wrong.add("it takes one along")
+      before.set(walker, has)
+    }
+  })
+  expect([...wrong]).toEqual([])
+  expect(on).toBeGreaterThan(20)
+  expect(off).toBeGreaterThan(20)
+})
+
+test("in the Cave Mine, amber that has been dug up is held up in delight and fills the cart, which takes it away", async () => {
+  const { plan, pieces } = await loadRoom("caveMine")
+  const visitors = new Visitors(plan, ROOMS.caveMine!)
+  const cart = pieces.oreCart!
+  const home = cart.position.x
+  const inCart = surfaceOf(trianglesOf("rooms/caveMine", "piece_oreCart"))
+  const [wrong, before] = [new Set<string>(), new Map<object, string>()]
+  let [found, brought, trips, farthest, fastest] = [0, 0, 0, 0, 0]
+  let [amber, last] = [visitors.oreCart!.amber, home]
+  watch(visitors, 1800, () => {
+    movePieces("caveMine", pieces, visitors.clock, visitors)
+    for (const walker of visitors.all) {
+      const { key } = walker.outing!.hangout
+      const was = before.get(walker) ?? key
+      if (key !== was && key.startsWith("stash ")) {
+        if (/^(shovel|hammer) /.test(was)) found++
+        else wrong.add(`amber from ${was}`)
+        if (currentStep(walker)?.stay?.pose !== "marvel") wrong.add("no delight")
+      }
+      before.set(walker, key)
+      const puts = currentStep(walker)?.stay?.puts
+      if (!puts) continue
+      if (Math.abs(cart.position.x - home) > 0.01) wrong.add("the cart is gone")
+      const over = puts.y - inCart([puts.x, puts.y, puts.z], 0.4)
+      if (over < -0.05 || over > 0.25) wrong.add(`it lands ${over.toFixed(2)} over the cart`)
+    }
+    const now = visitors.oreCart!.amber
+    if (now > amber) brought += now - amber
+    if (now < amber) {
+      trips++
+      if (cart.position.x < home + 1.5) wrong.add("it is emptied where one sees it")
+    }
+    amber = now
+    farthest = Math.max(farthest, cart.position.x - home)
+    fastest = Math.max(fastest, Math.abs(cart.position.x - last) / STEP)
+    last = cart.position.x
+  })
+  expect([...wrong]).toEqual([])
+  expect(Math.abs(found - brought)).toBeLessThan(3) // all of it but what is on its way
+  expect(found).toBeGreaterThan(10)
+  expect(trips).toBeGreaterThan(1)
+  expect(farthest).toBeGreaterThan(1.5)
+  expect(fastest).toBeLessThan(1.5) // it never jumps
+})
+
+test("in the Cave Mine, the hook goes up and down with the crank, and hangs still while nobody winds", async () => {
+  const { plan, pieces } = await loadRoom("caveMine")
+  const visitors = new Visitors(plan, ROOMS.caveMine!)
+  const { crank, hook } = pieces
+  const [low, seen] = [hook!.position.y, new Set<object>()]
+  let [highest, fastest, unwound, idle, last, turned] = [0, 0, 0, 0, low, 0]
+  watch(visitors, 900, () => {
+    movePieces("caveMine", pieces, visitors.clock, visitors)
+    const winder = visitors.all.find(({ rest }) => rest?.pose === "crank")
+    if (visitors.clock <= STEP) [last, turned] = [hook!.position.y, crank!.rotation.z] // somebody may be halfway through
+    const moved = Math.abs(hook!.position.y - last)
+    if (moved > 0.001 && Math.abs(crank!.rotation.z - turned) < 0.01) unwound++
+    if (!winder) idle = Math.max(idle, hook!.position.y - low)
+    else if (hook!.position.y > low + 1) seen.add(winder.outing!)
+    highest = Math.max(highest, hook!.position.y - low)
+    fastest = Math.max(fastest, moved / STEP)
+    last = hook!.position.y
+    turned = crank!.rotation.z
+  })
+  expect(seen.size).toBeGreaterThan(3)
+  expect(highest).toBeGreaterThan(1.2)
+  expect(fastest).toBeLessThan(0.5)
+  expect(unwound).toBe(0)
+  expect(idle).toBeLessThan(0.05)
+})
+
+test("in the Cave Mine, a shovel stands in the earth wherever nobody digs with it, and somebody stands in the light", async () => {
+  const { plan } = await loadRoom("caveMine")
+  const visitors = new Visitors(plan, ROOMS.caveMine!)
+  const { crowd } = layer()
+  const spots = plan.spots.filter(({ activity }) => activity === "shovel")
+  let [missing, basking] = [0, 0]
+  watch(visitors, 300, () => {
+    if (visitors.all.some(({ rest }) => rest?.pose === "gaze")) basking++
+    crowd.clear()
+    addRoomParts(crowd.bits, "caveMine", visitors.clock, visitors)
+    crowd.show()
+    const boxes = drawn(crowd.bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!)
+    for (const { x, z } of spots) {
+      const isUsed = visitors.all.some(
+        ({ rest, toX, toZ }) => rest?.pose === "shovel" && Math.hypot(toX - x, toZ - z) < 0.1,
+      )
+      if (isUsed === boxes.some((box) => Math.hypot(box.x - x, box.z - z) < 0.6)) missing++
+    }
+  })
+  expect(missing).toBe(0)
+  expect(basking).toBeGreaterThan(100)
+})
+
+test("in the Cave Mine, no helmet, jackhammer or amber is there twice or gone, and the trough never fills up for good", async () => {
+  const { plan } = await loadRoom("caveMine")
+  const visitors = new Visitors(plan, ROOMS.caveMine!)
+  const bits = new Bits(400)
+  const spotsOf = (activity: Activity) => plan.spots.filter((spot) => spot.activity === activity).length
+  const helmets = new Set<number>()
+  let [wrongTools, wrongAmber, mostPuttingOn] = [0, 0, 0]
+  watch(visitors, 1800, () => {
+    bits.clear()
+    addRoomParts(bits, "caveMine", visitors.clock, visitors)
+    const colors = bits.meshes.flatMap((mesh) =>
+      Array.from({ length: mesh.count }, (_, i) => {
+        const color = new THREE.Color()
+        mesh.getColorAt(i, color)
+        return color.getHex()
+      }),
+    )
+    const drawnIn = (color: number) => colors.filter((each) => each === color).length
+    const { all, oreCart } = visitors
+    helmets.add(drawnIn(0xfff3c0) + all.filter(({ outing }) => outing!.hangout.wears === "digger").length)
+    const drilling = all.filter(({ rest, outing }) => rest && outing!.hangout.key.startsWith("hammer ")).length
+    if (drawnIn(0xf2d21f) !== spotsOf("hammer") - drilling) wrongTools++
+    if (drawnIn(0x64799b) !== oreCart!.amber) wrongAmber++
+    const puttingOn = all.filter(({ rest, outing }) => {
+      const { key, wears } = outing!.hangout
+      return key.startsWith("helmet ") && (rest ? rest.pose === "putOn" : !wears)
+    })
+    mostPuttingOn = Math.max(mostPuttingOn, puttingOn.length)
+  })
+  expect(helmets.size).toBe(1) // as many as ever
+  expect(wrongTools).toBe(0)
+  expect(wrongAmber).toBe(0)
+  expect(mostPuttingOn).toBeLessThan(spotsOf("helmet")) // or nobody could put one back
+})
+
 test("in the Command Room, one at a time comes and goes by the lift, with its disc under its feet all the way", async () => {
   const { plan } = await loadRoom("commandRoom")
   const [below, floor] = plan.aisle as [Point3, Point3]
@@ -2129,6 +2292,7 @@ test.each([
   "surfShop",
   "commandRoom",
   "mineShack",
+  "caveMine",
   "rooftop",
   "attic",
   "school",

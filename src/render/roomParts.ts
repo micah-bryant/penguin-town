@@ -14,6 +14,7 @@ import type { Visitors } from "../sim/visitors"
 import { boilerParts } from "./boilerRoom"
 import { commandLift } from "./commandRoom"
 import { launchPad, moveBeacon } from "./beacon"
+import { caveMineParts, moveCaveMine } from "./caveMine"
 import { crackLight, moveDojo } from "./dojo"
 import { moveAttic } from "./attic"
 import { moveHotel } from "./hotel"
@@ -32,9 +33,10 @@ import { conveyor, frontDoors, swingDoors } from "./pizzaParlor"
 import type { PropLayer } from "./props"
 import type { Place } from "./penguins"
 
-/** Those in a room and the pets that live there, the match in the Dance Lounge, the newspapers of the Book Room, the limbo in the Surf
- * Shop, and the lift of the Command Room. */
-type Inside = Pick<Visitors, "all" | "lounge"> & Partial<Pick<Visitors, "press" | "residents" | "limbo" | "shaft">>
+/** Those in a room, what there is to do and the pets that live there, the match in the Dance Lounge, the newspapers of the Book Room, the
+ * limbo in the Surf Shop, the lift of the Command Room, and the cart of the Cave Mine. */
+export type Inside = Pick<Visitors, "all" | "lounge"> &
+  Partial<Pick<Visitors, "places" | "press" | "residents" | "limbo" | "shaft" | "oreCart">>
 
 /** How much rooms are enlarged after they are built: ROOM_SCALE in blender/build_all.py. */
 export const ENLARGED = 1.55
@@ -1075,6 +1077,7 @@ const PARTS: Partial<
     basketball(bits, time, all)
   },
   undergroundPool: (bits, _, { all }) => plankDoor(bits, all, GREEN_DOOR),
+  caveMine: (bits, _, inside) => caveMineParts(bits, inside),
 }
 
 /** Adds what changes in a room itself, such as its lights, after so many seconds there, or for those who are in it. Telephones need
@@ -1104,6 +1107,7 @@ const PIECES: Partial<Record<RoomName, (pieces: Pieces, time: number, inside: In
   surfShop: (pieces, time, { all }) => moveSurfShop(pieces, time, all),
   theater: (pieces, time, { all }) => moveTheater(pieces, time, all),
   attic: (pieces, _time, { all }) => moveAttic(pieces, all),
+  caveMine: moveCaveMine,
 }
 
 /** Moves the pieces of a room's model that `m.piece` made. */

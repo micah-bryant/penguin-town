@@ -5,6 +5,7 @@ import { CART } from "./mineCart"
 import {
   DRESSING,
   FLIGHT,
+  HELMET,
   HONOR,
   HOOPS,
   LID,
@@ -13,9 +14,11 @@ import {
   type Pose,
   RACE,
   RUMMAGE,
+  SHOVELING,
   STOKING,
   SURFING,
   SWITCH,
+  WINCH,
 } from "./pose"
 
 interface ActivityEntry {
@@ -49,6 +52,7 @@ interface ActivityEntry {
 }
 
 const SAND = 0xd9b468
+const EARTH = 0x7a5a50
 
 /** Everything penguins do indoors. The scripts in blender/rooms mark where, using the same names. */
 const ACTIVITIES = {
@@ -121,6 +125,16 @@ const ACTIVITIES = {
   tip: { seconds: 2.4, pose: "stand", gear: "amber", wears: "miner" },
   /** Into the mountain and back: see mineCart.ts. */
   cartRide: { seconds: CART.lasts, pose: "sit", hops: true, wears: "miner" },
+  /** At the trough with the helmets of the Cave Mine: see caveMine.ts. */
+  helmet: { seconds: HELMET.lasts, pose: "stand" },
+  /** Digs in the earth with what stands there. */
+  shovel: { seconds: SHOVELING.load * SHOVELING.loads, pose: "shovel", wears: "digger", color: EARTH },
+  hammer: { seconds: 28, pose: "drill", gear: "jackhammer", wears: "digger" },
+  /** Has found amber, and brings it to the cart. */
+  stash: { seconds: 2.4, pose: "stand", gear: "amber", wears: "digger" },
+  winch: { seconds: WINCH.lasts, pose: "crank", wears: "digger" },
+  /** Stands in the light and looks up. */
+  bask: { seconds: 36, pose: "gaze" },
   ride: { pace: "run", seconds: RACE.lasts, pose: "race", forTwo: "beside" },
   /** At the basketball hoop: see hoops.ts. */
   hoops: { pace: "run", seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", forTwo: "beside" },
@@ -216,7 +230,16 @@ export function activityEntry(activity: Activity): ActivityEntry {
 
 /** Rooms that are reached from inside another one. */
 export type HiddenRoom =
-  "beacon" | "bookRoom" | "attic" | "commandRoom" | "danceLounge" | "boilerRoom" | "spa" | "rooftop" | "undergroundPool"
+  | "beacon"
+  | "bookRoom"
+  | "attic"
+  | "commandRoom"
+  | "danceLounge"
+  | "boilerRoom"
+  | "spa"
+  | "rooftop"
+  | "undergroundPool"
+  | "caveMine"
 
 /** The room behind a building's front door has the building's own name. */
 export type RoomName = ThingType | HiddenRoom
@@ -274,6 +297,8 @@ export interface RoomEntry {
   /** In the open air there is something to see all around, so the room's model is larger than the room itself: how far that goes to the
    * side and to the front, in tiles, for the view to fit it. And the color of the sky, high up. */
   outdoors?: { side: number; front: number; sky: number }
+  /** How far the room itself goes to the side, in tiles, if something sticks out farther at its right, for the view to fit it. */
+  side?: number
   /** Each visit follows one of these lists. */
   visits: Activity[][]
   /** The ways to other rooms, and the words on their buttons. The room's model marks each by the other room's name. */
@@ -350,7 +375,10 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
   },
   mineShack: {
     headcount: [5, 9],
-    doors: [{ to: "undergroundPool", label: "Into the cave" }],
+    doors: [
+      { to: "undergroundPool", label: "Into the cave" },
+      { to: "caveMine", label: "Down into the mine" },
+    ],
     visits: [
       ["mine", "tip", "chat"],
       ["mine", "tip", "sit"],
@@ -613,6 +641,21 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
       ["lengths", "chat"],
     ],
   },
+  caveMine: {
+    headcount: [7, 11],
+    pace: "stroll",
+    side: 5.2, // without the tunnel of the cart
+    doors: [{ to: "mineShack", label: "Up to the Mine Shack" }],
+    // Everybody wears a helmet from the trough while it digs, and puts it back in the end.
+    visits: [
+      ["helmet", "shovel", "stash", "drink", "helmet"],
+      ["browse", "helmet", "hammer", "drink", "helmet"],
+      ["helmet", "hammer", "stash", "chat", "helmet", "bask"],
+      ["helmet", "winch", "shovel", "chat", "helmet"],
+      ["bask", "helmet", "shovel", "winch", "helmet"],
+      ["browse", "bask", "drink"],
+    ],
+  },
 }
 
 const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
@@ -625,6 +668,7 @@ const HIDDEN_ROOM_TITLES: Record<HiddenRoom, string> = {
   spa: "Spa",
   rooftop: "Rooftop",
   undergroundPool: "Underground Pool",
+  caveMine: "Cave Mine",
 }
 
 /** What else on the island leads into a room. As in the original, the pool under the Plaza is reached by its manhole. */

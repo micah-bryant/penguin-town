@@ -681,6 +681,19 @@ function snowfall(bits: Bits, time: number, size: number) {
   }
 }
 
+/** Dust that sinks and glitters in a cone of light, seen from the middle of where that falls: so long up to where it comes from, as far
+ * across there as a quarter of that. Up is along the light. */
+function glitter(bits: Bits, time: number, size: number) {
+  for (let k = 0; k < 34; k++) {
+    const t = (time * (0.018 + (k % 5) * 0.004) + k * 0.618) % 1
+    const [far, turn] = [Math.sqrt((k * 0.382) % 1) * (0.36 - 0.26 * (1 - t)), k * 2.4 + time * 0.07]
+    const wide = (0.008 + (k % 4) * 0.003) * size * Math.max(0.12, Math.sin(time * (1.1 + (k % 7) * 0.23) + k * 1.9))
+    const [side, ahead] = [Math.sin(turn) * far * size, Math.cos(turn) * far * 0.6 * size]
+    const color = k % 3 ? 0xffe98a : 0xfffbe0
+    bits.add("light", color, side, (1 - t) * size, ahead, wide, wide, wide, 0, 0.6, Math.PI / 4)
+  }
+}
+
 /** Jets of water: how far ahead one lands for every bit it falls, how it rises first and then falls, and how thick it is. */
 const SPOUT = { reaches: 1.35, rises: 1.35, thick: 1 }
 const TRICKLE = { reaches: 0.17, rises: 0.42, thick: 0.3 }
@@ -885,6 +898,7 @@ const MOVING = {
   rocketGame,
   waterfall,
   snowfall,
+  glitter,
   spout: jet(SPOUT),
   trickle: jet(TRICKLE),
   lampGlow,

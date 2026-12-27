@@ -8,6 +8,7 @@ import {
   COOKING,
   DRESSING,
   DUEL,
+  HELMET,
   HONOR,
   HOOPS,
   MOPPING,
@@ -19,6 +20,7 @@ import {
   RACE,
   RALLY,
   REACH,
+  SHOVELING,
   STORY,
   STOKING,
   SWITCH,
@@ -26,6 +28,8 @@ import {
   turnOf,
   TURNS,
   TYPING,
+  WINCH,
+  winched,
   WIPE,
 } from "../sim/pose"
 
@@ -126,6 +130,31 @@ export const pulling = (time: number) => clamp((time % FISHING.every) - FISHING.
 
 /** How far a spade is up with its load, 0 to 1. */
 export const digging = (time: number) => during(time % 1.8, 0.5, 1.6)
+
+/** With a shovel: how far it is pushed into the earth and lifted out of it, how far around to the heap at its left whoever has it turns, and
+ * whether there is a load on it. */
+export function shovelAt(time: number) {
+  const { pushed, lifted, aside, drops, back, load } = SHOVELING
+  const t = time % load
+  return {
+    push: during(t, 0, lifted),
+    held: between(t, pushed, lifted) - between(t, drops + 0.1, back),
+    aside: 0.75 * (between(t, lifted - 0.1, aside) - between(t, drops + 0.1, back)),
+    isLoaded: t > pushed && t < drops,
+    fallen: t > drops && t < back ? (t - drops) / (back - drops) : undefined,
+  }
+}
+
+/** How high amber is held up, 0 to 1. */
+export const marveling = (time: number) => upFor(time, 0.9, 3.8, 0.7)
+
+/** Taking a helmet out of a trough, and putting it on. */
+function helmeting(time: number, stance: Stance) {
+  const [reach, up] = [during(time, 0, HELMET.there), during(time, HELMET.takes + 0.1, HELMET.lasts)]
+  stance.bow = reach * 0.35 - up * 0.05
+  stance.leftForward = stance.rightForward = reach * 1.1 + up * 1.5
+  stance.leftOut = stance.rightOut = -0.2 * reach + up * 0.15
+}
 
 /** How far a mug is up at the beak, 0 to 1. */
 export const sipping = (time: number) => upFor(time % 4, 1, 2.6, 0.55)
@@ -1389,6 +1418,51 @@ export const POSES: Record<Pose, (time: number, stance: Stance) => void> = {
     stance.rightOut = -out * 0.55 - leaning * 0.15
     stance.lean = side * 0.5
   },
+  /** Digging: a push into the earth, and up and aside with a load. */
+  shovel(time, stance) {
+    const { push, held, aside } = shovelAt(time)
+    stance.turn = aside
+    stance.bow = 0.22 + push * 0.2 - held * 0.08
+    stance.leftForward = stance.rightForward = 1.47 - push * 0.08 - held * 0.4 // both at the handle
+    stance.leftOut = -0.9 - held * 0.1
+    stance.rightOut = -1.15 - push * 0.1 - held * 0.25
+  },
+  /** At a winch before it, whose crank goes round at its right. */
+  crank(time, stance) {
+    const turn = winched(time) * WINCH.turns * FULL_TURN
+    stance.turn = 0.2
+    stance.bow = 0.3 + Math.sin(turn) * 0.15
+    stance.rightForward = 1.74 + Math.cos(turn - 0.48) * 0.4 // with the handle all the way round
+    stance.rightOut = -0.4
+    stance.leftForward = 0.85
+    stance.leftOut = -0.1
+    stance.nod = -upFor(time, WINCH.up - 3, WINCH.lowers + 3, 1.5) * 0.35 // up at the hook
+    stance.look = upFor(time, 2, WINCH.down - 1, 1.5) * 0.4
+  },
+  /** Standing in the light, looking up into it, with its flippers out a little for a while. */
+  gaze(time, stance) {
+    const up = between(time, 0.4, 2)
+    const enjoys = upFor(time % 12, 4, 10, 1.6)
+    stance.bow = -0.14 * up
+    stance.nod = -0.42 * up
+    stance.look = Math.sin(time * 0.5) * 0.22 * up
+    stance.leftOut = stance.rightOut = 0.12 + enjoys * 0.6
+    stance.leftForward = stance.rightForward = enjoys * 0.25
+    stance.lids = during(time % 12, 6, 9.5) * 0.9
+    stance.lean = Math.sin(time * 0.8) * 0.035 * up
+  },
+  /** Taking something out of the earth, holding it up in delight, and taking it to its belly. */
+  marvel(time, stance) {
+    const up = marveling(time)
+    stance.bow = 0.45 * (1 - between(time, 0.3, 1)) - up * 0.08
+    stance.leftForward = stance.rightForward = 1.05 + up * 1.15
+    stance.leftOut = stance.rightOut = -0.42 + up * 0.1
+    stance.nod = -up * 0.3
+    stance.lift = Math.abs(Math.sin(time * 5)) * 0.03 * up
+    stance.lean = Math.sin(time * 5) * 0.06 * up
+  },
+  putOn: helmeting,
+  takeOff: (time, stance) => helmeting(HELMET.lasts - time, stance),
   /** So far up or down a ladder, one flipper and one foot after the other, a rung with each. */
   climb(tiles, stance) {
     const reach = Math.sin((tiles / RUNG) * Math.PI)

@@ -152,6 +152,7 @@ export type Costume =
   | "cheerDress"
   | "raceVest"
   | "miner"
+  | "digger"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

@@ -107,13 +107,11 @@ const COSTUMES: Record<Costume, (bits: Bits, head: Place) => void> = {
   },
   // A yellow helmet with a brim and a lamp.
   miner(bits, head) {
-    if (CHRISTMAS) return
-    bits.from(head)
-    bits.add("stick", 0xe8b83a, 0, 0.415, 0, 0.31, 0.014, 0.33)
-    bits.add("ball", 0xe8b83a, 0, 0.42, 0, 0.26, 0.2, 0.27)
-    bits.add("ball", 0xf6d878, 0, 0.425, 0, 0.05, 0.215, 0.275)
-    bits.add("stick", 0x545064, 0, 0.455, 0.1, 0.075, 0.05, 0.075, Math.PI / 2)
-    bits.add("glow", 0xfff3c0, 0, 0.455, 0.153, 0.058, 0.008, 0.058, Math.PI / 2)
+    if (!CHRISTMAS) addHelmet(bits.from(head), ON_HEAD, 0xe8b83a, 0xf6d878)
+  },
+  // The same in orange, from the trough of the Cave Mine.
+  digger(bits, head) {
+    if (!CHRISTMAS) addHelmet(bits.from(head), ON_HEAD)
   },
   // Glasses for films in three dimensions, as the shop's fish wears them.
   movie(bits, head) {
@@ -137,6 +135,18 @@ const HAIR = [
 function addTopHat(bits: Bits) {
   bits.add("stick", BLACK, 0, 0.44, -0.01, 0.25, 0.015)
   bits.add("stick", BLACK, 0, 0.45, -0.01, 0.18, 0.13)
+}
+
+/** How high the brim of a helmet is on somebody's head. */
+const ON_HEAD = 0.415
+
+/** A helmet with a brim and a lamp, its brim so high up. */
+export function addHelmet(bits: Bits, up: number, shell = 0xf0841a, light = 0xffb04a) {
+  bits.add("stick", shell, 0, up, 0, 0.31, 0.014, 0.33)
+  bits.add("ball", shell, 0, up + 0.005, 0, 0.26, 0.2, 0.27)
+  bits.add("ball", light, 0, up + 0.01, 0, 0.05, 0.215, 0.275)
+  bits.add("stick", 0x545064, 0, up + 0.04, 0.1, 0.075, 0.05, 0.075, Math.PI / 2)
+  bits.add("glow", 0xfff3c0, 0, up + 0.04, 0.153, 0.058, 0.008, 0.058, Math.PI / 2)
 }
 
 /** Adds what it has on, which moves with its body and its head, given where they are. */

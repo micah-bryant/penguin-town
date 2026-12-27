@@ -88,6 +88,11 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `treasureMap`            | Two over a map: one follows its trail, and the other one wonders                                |
 | `tip`                    | A guest tips the amber it brings into a bin right before it                                     |
 | `cartRide`               | A guest rides a mine cart into the mountain and back (`mineCart.ts`)                            |
+| `helmet`                 | At a trough, guests put on a helmet, and put it back when they are done (`caveMine.ts`)         |
+| `shovel`, `hammer`       | Digging in the earth with a tool that stands there                                              |
+| `stash`                  | Whoever has dug up amber brings it to a cart, which leaves when it is full (`caveMine.ts`)      |
+| `winch`                  | Takes the load on a hook up and down                                                            |
+| `bask`                   | Stands in the light and looks up                                                                |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
@@ -110,6 +115,7 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `gearsGame`, `iceGame`, `rocketGame`                           | A game that plays by itself on the screen of an arcade machine, so wide                 |
 | `waterfall`                                                    | Water that runs down a wall so far                                                      |
 | `snowfall`                                                     | Snowflakes that drift down from so high                                                 |
+| `glitter`                                                      | Dust that sinks in a cone of light, so long up to where that comes from, along it       |
 | `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into  |
 | `lampGlow`                                                     | The glow around a lantern, which breathes a little                                      |
 | `lampFlame`                                                    | The flame of a lantern with clear glass, which breathes with its glow                   |
@@ -134,6 +140,7 @@ These options of a room in `src/sim/rooms.ts` bring its people together:
 | `hasMatches`    | Two `throw` against each other, and whoever plays at an `arcade` has a friend who cheers (`lounge.ts`)                  |
 | `hasEscalators` | Where the aisle goes up or down, penguins ride an escalator. Make the aisle a ring, as each escalator goes one way only |
 | `isHigh`        | The walls are high, so the view is farther off and less from above                                                      |
+| `side`          | How far the room goes to the side, if something sticks out farther at its right and the view should leave that out      |
 | `sellsPets`     | Whoever buys a pet leaves with it, and another one moves in (`petShop.ts`)                                              |
 
 Anything for two, such as a chat, a board game or a duel, needs two marks that face each other or are side by side. How long it lasts, and how long the first one waits, is in `MEETINGS` in `src/sim/company.ts`.

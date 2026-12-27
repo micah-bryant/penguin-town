@@ -47,11 +47,11 @@ function lookAtRoom(
   { camera, controls }: View,
   room: THREE.Mesh,
   { clientWidth, clientHeight }: HTMLElement,
-  { outdoors, isHigh }: RoomEntry,
+  { outdoors, side, isHigh }: RoomEntry,
 ) {
   room.geometry.computeBoundingBox()
   const { max } = room.geometry.boundingBox!
-  const { side: halfWidth, front } = outdoors ?? { side: max.x, front: max.z }
+  const { side: halfWidth, front } = outdoors ?? { side: side ?? max.x, front: max.z }
   const halfHeight = Math.tan(THREE.MathUtils.degToRad(START_VIEW.fov / 2))
   const { far, up, high, back } = LOOKS[outdoors ? "outdoors" : isHigh ? "high" : "room"]
   const distance = Math.max(halfWidth * far, (halfWidth * clientHeight) / (halfHeight * clientWidth) + front * 0.6)

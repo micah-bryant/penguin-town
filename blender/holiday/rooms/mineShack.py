@@ -44,9 +44,9 @@ def build(m):
         stocking(m, RED)
 
     # A tree and presents on the yellow deck, and one more by the telephone.
-    with m.at(2.92, -0.42, DECK):
-        small_tree(m, 0.78, 0.38)
-    for x, y, z, w, h, turn, color in ((2.98, -0.84, DECK, 0.18, 0.15, 14, TEAL), (2.8, -1.02, DECK, 0.13, 0.11, -20, RED), (-1.98, 1.42, DECK, 0.16, 0.13, 20, PURPLE)):  # fmt: skip
+    with m.at(2.97, -0.2, DECK):
+        small_tree(m, 0.74, 0.3)
+    for x, y, z, w, h, turn, color in ((2.98, -1.14, DECK, 0.18, 0.15, 14, TEAL), (2.7, -1.2, DECK, 0.13, 0.11, -20, RED), (-1.98, 1.42, DECK, 0.16, 0.13, 20, PURPLE)):  # fmt: skip
         with m.at(x, y, z, turn=turn):
             gift(m, w, w * 0.9, h, color, CREAM)
     with m.at(1.48, 1.44, 1.535, turn=-52), m.at(0, -0.04, 0.345):  # for the carved penguin over the sign

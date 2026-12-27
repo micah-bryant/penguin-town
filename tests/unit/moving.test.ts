@@ -498,3 +498,17 @@ test("in the old game on the guard's screen, a paddle is there each time the bal
   }
   expect(hits).toBeGreaterThan(10)
 })
+
+test("in the Cave Mine, dust sinks through the light and glitters, none of it outside", async () => {
+  const { marks, piecesAt } = await movingIn("caveMine", "glitter")
+  expect(marks).toHaveLength(1)
+  const { x, y, z, size } = marks[0]!
+  for (const { at } of piecesAt(0)) {
+    expect(at.y).toBeGreaterThan(y - 0.05)
+    expect(at.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(size * 1.1)
+  }
+  const [before, after] = [piecesAt(0), piecesAt(0.5)]
+  expect(after.filter(({ at }, i) => at.y < before[i]!.at.y).length).toBeGreaterThan(before.length * 0.9)
+  const widths = during(4).map((time) => piecesAt(time)[0]!.size.x)
+  expect(Math.min(...widths)).toBeLessThan(Math.max(...widths) * 0.4)
+})
