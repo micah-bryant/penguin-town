@@ -315,6 +315,20 @@ class Model:
         part.faces.index_update()
         self._commit(part, lambda face: faces[face.index][1], **kw)
 
+    def hull(self, points, colors, edge, blunt=0.02):
+        """The solid around some points, such as a stone or a gem: large faces, each colored by the first function, and `blunt` edges
+        between them, by the second."""
+        part = bmesh.new()
+        for p in points:
+            part.verts.new(p)
+        found = bmesh.ops.convex_hull(part, input=part.verts[:])
+        bmesh.ops.delete(part, geom=[v for v in found["geom_interior"] if isinstance(v, bmesh.types.BMVert)], context="VERTS")
+        bmesh.ops.dissolve_limit(part, angle_limit=math.radians(14), verts=part.verts[:], edges=part.edges[:])
+        part.normal_update()
+        large = [face.normal.copy() for face in part.faces]
+        bmesh.ops.bevel(part, geom=part.edges[:], offset=blunt, segments=1, affect="EDGES", profile=0.5)
+        self._commit(part, lambda face: (colors if max(face.normal.dot(way) for way in large) > 0.9995 else edge)(face))
+
     def lathe(self, profile, color, sides=None, smooth=True, squash: float = 1, **kw):
         """Spins (radius, height) points around Z. A radius of 0 closes an end. `squash` flattens it front to back."""
         sides = self._sides(sides or self.q(48, 12), max(r for r, _ in profile))

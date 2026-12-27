@@ -152,6 +152,11 @@ export class Bits {
     for (const mesh of this.meshes) mesh.count = 0
   }
 
+  /** Where that is, for things that each move in a time of their own. */
+  get origin(): Readonly<Place> {
+    return this.#place
+  }
+
   /** What is added from now on is placed as seen from here. */
   from(place: Place): this {
     this.#place = place
@@ -199,6 +204,7 @@ export class Bits {
 
 const [SNOW, SHADE, FOAM, DROP] = [0xf8fbff, 0xc6d3ea, 0xffffff, 0xbfe8f7]
 const [WOOD, STEEL, RED, PAPER, IRON, HOLE] = [0x8a5a34, 0x9fb0c0, 0xd8322e, 0xfdfbf2, 0x7a7b6e, 0x2b2b2f]
+const AMBERS = [0xf0a02e, 0xffd070, 0xc87f22]
 const [FISH, STICK] = [0xf08a35, 0xb5793f]
 
 /** Little things flying up from a point and falling back, over and over, `each` seconds apart from one another. */
@@ -312,6 +318,16 @@ const HELD: Partial<
     for (const wing of [-1, 1])
       bits.add("box", PAPER, side + wing * 0.035, up, ahead, 0.07, 0.006, 0.17, tip, 0, wing * 0.25)
     bits.add("box", PAPER, side, up - 0.015, ahead, 0.006, 0.035, 0.17, tip)
+  },
+  // Dust, and splinters of amber that come loose.
+  drill(bits, time) {
+    for (let k = 0; k < 6; k++) {
+      const t = (time * 0.9 + k * 0.381) % 1
+      const [turn, far] = [k * 2.4 + Math.floor(time * 0.9 + k * 0.381), 0.05 + t * 0.2]
+      const [side, ahead] = [Math.sin(turn) * far, 0.3 + Math.cos(turn) * far * 0.6]
+      if (k % 2) bits.add("ball", 0xaab8cf, side, 0.03 + t * 0.12, ahead, 0.1 * Math.sin(Math.PI * t))
+      else bits.add("cone", AMBERS[k / 2]!, side, 0.02 + 1.1 * t * (1 - t), ahead, 0.035, 0.07, 0.035, t * 7, turn)
+    }
   },
   // A flask with something green in it, which bubbles more and more and ends in a cloud.
   mix(bits, time) {
@@ -1166,6 +1182,14 @@ export function addJackhammer(bits: Bits, place: Place, time: number) {
   bits.add("stick", STEEL, 0, up, 0.24, 0.03, 0.14, 0.03)
   bits.add("box", 0xf2d21f, 0, 0.21 + up, 0.24, 0.1, 0.16, 0.1)
   bits.add("box", HOLE, 0, 0.3 + up, 0.24, 0.26, 0.03, 0.035)
+}
+
+/** Three pieces of amber in a lump of rock. */
+export function addAmber(bits: Bits, place: Place) {
+  bits.from(place).add("ball", 0x64799b, 0, 0, 0, 0.17, 0.1, 0.14)
+  bits.add("box", 0xf0a02e, 0, 0.055, 0, 0.09, 0.07, 0.07, 0.3, 0.5, 0.2)
+  bits.add("box", 0xffd070, -0.055, 0.035, 0.015, 0.055, 0.05, 0.05, 0.2, 0.2, 0.7)
+  bits.add("box", 0xd98a26, 0.055, 0.035, 0.01, 0.06, 0.045, 0.05, -0.2, 0.8, -0.5)
 }
 
 export function addSurfboard(bits: Bits, place: Place) {

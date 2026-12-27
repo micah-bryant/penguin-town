@@ -1,76 +1,53 @@
-"""Down in the mine at Christmas, after the original's party of 2008, when the mine was made of sweets: the posts of
-the cart rides striped like candy canes, gumdrops heaped in the cart, peppermints on its wheels, big bulbs along the
-shed's roof and under the snow at the top of the walls, and a wreath on the shed."""
+"""The Mine Shack at Christmas, after the original's party of 2008, when the mine was made of sweets: the posts of the cart rides striped
+like candy canes, bulbs along the shed's roof and below the snow, a wreath over the way in, and a tree on the yellow deck."""
 
 import math
 
-from furniture import D, H, W
-from holiday.kit import RED, WHITE, light_string, wreath
+from furniture import D
+from holiday.kit import RED, WHITE, gift, hang_bulbs, light_string, lit_garland, room_bow, santa_hat, small_tree, stocking, wreath
+from rooms.mineShack import CORNERS, DECK, RIGHT, SHED
 
-GUMDROPS = ("#e8323a", "#3fbf4a", "#f5c92e", "#2f8fe6", "#f0892a", "#b04fd6")
+TEAL, PURPLE, CREAM = "#2f8f8a", "#8f5fd0", "#efe2c4"
 
 
 def candy_sleeve(m, r, h, turns):
-    """A thin red and white sleeve around a post of radius r, from the ground to h, striped like a candy cane."""
-    rings = m.q(64, 14)
-    sleeve = r + 0.008
-
-    def stripe(face):
-        c = face.calc_center_median()
-        around = math.atan2(c.y, c.x) / (2 * math.pi)
-        return RED if math.floor(2 * (around + turns * c.z / h)) % 2 else WHITE
-
-    m.lathe([(sleeve, h * k / rings) for k in range(rings + 1)], stripe, sides=m.q(24, 6), smooth=False)
-
-
-def gumdrop(m, r, color):
-    """A sugared dome standing on its origin."""
-    m.lathe([(r, 0), (r * 0.95, r * 0.5), (r * 0.6, r * 1.0), (0, r * 1.1)], color, sides=m.q(14, 6), material="glow")
-
-
-def peppermint(m, r):
-    """A round white sweet with a red pinwheel, facing -Y and centered on the origin."""
-    with m.at(tilt=90), m.at(z=-0.01):
-        m.cyl(r, 0.02, WHITE, sides=m.q(16, 8))
-    for k in range(3):
-        with m.at(0, -0.012, 0, lean=60 * k), m.at(z=-r * 0.92):
-            m.box(r * 0.3, 0.006, r * 1.84, RED)
+    """Thin, red and white, around a post, striped like a candy cane."""
+    for color, start in ((RED, 0), (WHITE, math.pi)):  # each a band that winds up around it
+        rows = []
+        for k in range(31):
+            turned = start + math.tau * turns * k / 30
+            rows.append([(r * math.cos(turned + math.pi * j / 9), r * math.sin(turned + math.pi * j / 9), h * k / 30) for j in range(10)])
+        m.sheet(rows, color, smooth=True)
 
 
 def build(m):
-    # The posts that hold up the sign of the cart rides (rooms/mineShack.py: log posts of radius 0.07 at x 1.28 and
-    # 3.0, y 1.5), wound with red so they read as candy canes.
-    for x in (1.28, 3.0):
-        with m.at(x, 1.5, turn=x * 70):
-            candy_sleeve(m, 0.07, H - 0.32, 5)
+    for x, y, r, h in ((1.27, 1.62, 0.066, 1.44), (2.86, 1.24, 0.108, 1.66)):  # the posts of the sign
+        with m.at(x, y):
+            candy_sleeve(m, r, h, 5)
 
-    # Gumdrops heaped in the cart, and peppermints over its wheels.
-    with m.at(2.12, 1.25, turn=68), m.at(-0.35):
-        with m.at(z=0.2 + 0.36 + 0.054):
-            for k, (x, y, r) in enumerate(
-                ((-0.2, -0.1, 0.09), (0.0, -0.12, 0.1), (0.2, -0.08, 0.09), (-0.16, 0.1, 0.1), (0.06, 0.1, 0.09), (0.22, 0.12, 0.08))
-            ):
-                with m.at(x, y):
-                    gumdrop(m, r, GUMDROPS[k])
-            with m.at(-0.04, 0, 0.07):
-                gumdrop(m, 0.1, GUMDROPS[3])
-        for s in (-1, 1):
-            for x in (-0.22, 0.22):
-                with m.at(x, s * 0.28, 0.15, turn=90 + 90 * s):
-                    peppermint(m, 0.1)
+    # Along the edges of the shed's roof, and a wreath below its ridge.
+    eave, low, ridge, front = 0.87, 1.24, 1.9, 1.44
+    light_string(m, [(SHED - eave, front, low), (SHED, front, ridge), (SHED + eave, front, low)], droop=0.02, spacing=0.13, bulb=0.028)
+    with m.at(SHED, front - 0.03, 1.66):
+        wreath(m, 0.13, twisted=True)
 
-    # Bulbs along the eaves and the front edges of the shed's roof (rooms/mineShack.py: two slabs at 27 degrees).
-    eave_x, eave_z, ridge_z = 0.42 + 0.56 * math.cos(math.radians(27)), 1.36 - 0.56 * math.sin(math.radians(27)), 1.64
-    front = 1.8 - 0.46
-    light_string(m, [(-eave_x, front, eave_z), (0, front, ridge_z), (eave_x, front, eave_z)], droop=0.03, spacing=0.12, bulb=0.026)
-    for s in (-1, 1):
-        light_string(m, [(s * eave_x, front, eave_z), (s * eave_x, front + 0.9, eave_z)], droop=0.04, spacing=0.12, bulb=0.026, start=2)
-    # A wreath hung by a ribbon from the front of the shed's ridge, above the way in.
-    with m.at(0, front - 0.05, 1.42):
-        wreath(m, 0.12, baubles=False)
-        with m.at(0, 0.02, 0.12):
-            m.box(0.03, 0.012, 0.2, RED)
+    # Below the snow along the back wall, over the pictures, and along the beams of both decks.
+    hang_bulbs(m, [(x, D / 2 - 0.27, 1.99) for x in (-0.55, -1.2, -1.85)], droop=0.03, spacing=0.17, r=0.026)
+    lit_garland(m, [(-2.02, 1.86, 1.4), (-1.52, 1.89, 1.41), (-1.04, 1.93, 1.42)], droop=0.05, r=0.022)
+    for (ax, ay), (bx, by) in (CORNERS[2:4], RIGHT[1:3]):
+        ends = [(ax + (bx - ax) * t, ay + (by - ay) * t - 0.125, DECK - 0.015) for t in (0.13, 0.5, 0.87)]
+        lit_garland(m, ends[:2] if by < ay else ends, droop=0.05, r=0.022)
+    for x, y, h in ((*CORNERS[1], 0.24), (*CORNERS[3], 0.24), (*RIGHT[1], 0.24)):
+        with m.at(x, y - 0.155, h):
+            room_bow(m, 0.17)
+    with m.at(-1.72, 1.86, 0.66, scale=0.8):
+        stocking(m, RED)
 
-    # Bulbs hanging under the snow along the top of the back wall, as on the original's walls.
-    back = [(-W / 2 + 0.15 + k * (W - 0.3) / 4, D / 2 - 0.14, H - 0.1) for k in range(5)]
-    light_string(m, back, droop=0.06, spacing=0.2, bulb=0.03, start=4)
+    # A tree and presents on the yellow deck, and one more by the telephone.
+    with m.at(2.92, -0.42, DECK):
+        small_tree(m, 0.78, 0.38)
+    for x, y, z, w, h, turn, color in ((2.98, -0.84, DECK, 0.18, 0.15, 14, TEAL), (2.8, -1.02, DECK, 0.13, 0.11, -20, RED), (-1.98, 1.42, DECK, 0.16, 0.13, 20, PURPLE)):  # fmt: skip
+        with m.at(x, y, z, turn=turn):
+            gift(m, w, w * 0.9, h, color, CREAM)
+    with m.at(1.48, 1.44, 1.535, turn=-52), m.at(0, -0.04, 0.345):  # for the carved penguin over the sign
+        santa_hat(m, 0.052)

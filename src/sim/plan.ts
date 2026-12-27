@@ -39,6 +39,7 @@ export type Gear =
   | "newspaper"
   | "page"
   | "jetpack"
+  | "amber"
 
 /** A place on the island, in tiles, or in a room, in its own units, with the height. */
 export interface Point3 {
@@ -150,6 +151,7 @@ export type Costume =
   | "scarf"
   | "cheerDress"
   | "raceVest"
+  | "miner"
 
 /** One thing for a penguin to do. Outdoors only one does it at a time; in a room, each penguin has its own. */
 export interface Hangout {

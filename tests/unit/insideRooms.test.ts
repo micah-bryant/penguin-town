@@ -37,6 +37,7 @@ import { doorAt } from "../../src/sim/fishing"
 import { BOARD, discsAt, GAMES_PLAYED, WON } from "../../src/sim/fourInARow"
 import { basketballAt, HOOP } from "../../src/sim/hoops"
 import { LESSON } from "../../src/sim/lessons"
+import { CART } from "../../src/sim/mineCart"
 import { BAR, HEIGHTS } from "../../src/sim/limbo"
 import { aimOf, scoreOf, TARGETS, timeLeft } from "../../src/sim/lounge"
 import { notesOf } from "../../src/sim/office"
@@ -307,9 +308,9 @@ test("whoever reads has a book", () => {
 
 test("a jackhammer stands before whoever digs, and is nowhere on the way there", () => {
   const { crowd, see } = guestAt("mine")
-  const { onItsWay, busy } = see(crowd.bits.meshes)
+  const { onItsWay, busy } = see(crowd.bits.meshes.filter(({ geometry }) => geometry.type === "BoxGeometry")) // not its helmet
   expect(onItsWay.flat()).toEqual([])
-  for (const pieces of busy) expect(pieces.length).toBeGreaterThan(2)
+  for (const pieces of busy) expect(pieces.length).toBe(2)
   expect(Math.max(...busy.flat().map(({ z }) => z))).toBeLessThan(0.6)
 })
 
@@ -1427,6 +1428,78 @@ test("in the Command Room, nobody walks through the bench in the lab, or through
   expect([...wrong]).toEqual([])
 })
 
+test("in the Mine Shack, the cart takes one guest after another into the mountain and back, and stands still for nobody", async () => {
+  const { plan, pieces } = await loadRoom("mineShack")
+  const visitors = new Visitors(plan, ROOMS.mineShack!)
+  const { cart } = pieces
+  const home = cart!.position.clone()
+  const at = { x: 0, y: 0, z: 0 }
+  const riders = new Set<object>()
+  let [deepest, apart, strayed, fastest, askew] = [0, 0, 0, 0, 0]
+  let before: THREE.Vector3 | undefined
+  watch(visitors, 600, () => {
+    movePieces("mineShack", pieces, visitors.clock, visitors)
+    const rider = visitors.all.find(({ rest, outing }) => rest && outing!.hangout.key.startsWith("cartRide"))
+    if (rider) {
+      visitors.locate(rider, at)
+      apart = Math.max(apart, dist(at, cart!.position))
+      // Along its rails, and its rider looks the way it is turned.
+      const [x, z] = [cart!.position.x - (before ?? cart!.position).x, cart!.position.z - (before ?? cart!.position).z]
+      const across = x * Math.cos(cart!.rotation.y) - z * Math.sin(cart!.rotation.y)
+      askew = Math.max(askew, Math.abs(across), 1 - Math.cos(rider.heading - cart!.rotation.y))
+      if (rider.rest!.time > CART.inside && rider.rest!.time < CART.returns) riders.add(rider.outing!)
+    } else strayed = Math.max(strayed, cart!.position.distanceTo(home))
+    fastest = Math.max(fastest, cart!.position.distanceTo(before ?? cart!.position) / STEP)
+    before = cart!.position.clone()
+    deepest = Math.min(deepest, cart!.position.z)
+  })
+  expect(apart).toBeLessThan(0.1)
+  expect(strayed).toBeLessThan(0.01)
+  expect(askew).toBeLessThan(0.01)
+  expect(fastest).toBeLessThan(2) // it never jumps
+  expect(riders.size).toBeGreaterThan(5)
+  expect(deepest).toBeLessThan(plan.aisle[2]!.z - 1) // behind the back wall
+})
+
+test("in the Mine Shack, miners in helmets carry amber to the box, which ends up in it", async () => {
+  const { plan } = await loadRoom("mineShack")
+  const visitors = new Visitors(plan, ROOMS.mineShack!)
+  const { crowd, draw } = layer()
+  const inBin = surfaceOf(trianglesOf("rooms/mineShack"))
+  let [carried, tipped, helmets, unearned, lost, bare] = [0, 0, 0, 0, 0, 0]
+  const before = new Map<object, string>()
+  watch(visitors, 900, () => {
+    for (const walker of visitors.all) {
+      const { key, wears } = walker.outing!.hangout
+      if (key !== "away" && wears !== "miner") bare++
+      const last = before.get(walker) ?? key
+      if (key !== last && key.startsWith("tip ") && !last.startsWith("mine ")) unearned++
+      if (key !== last && last.startsWith("mine ") && !key.startsWith("tip ")) lost++
+      before.set(walker, key)
+    }
+    const miner = visitors.all.find(({ outing }) => outing!.hangout.key.startsWith("tip "))
+    if (!miner) return
+    draw(visitors)
+    const stay = currentStep(miner)?.stay
+    if (!stay) return void carried++
+    if (miner.rest && miner.rest.time > REACH.there) return // they are among the others by then
+    const { x, y, z } = stay.puts!
+    expect(y - inBin([x, y, z], 0.4)).toBeGreaterThan(-0.05)
+    expect(y - inBin([x, y, z], 0.4)).toBeLessThan(0.1)
+    if (miner.rest && miner.rest.time > REACH.there - 0.15) {
+      const balls = drawn(crowd.bits.meshes[0]!)
+      if (balls.some((ball) => Math.hypot(ball.x - miner.toX, ball.z - miner.toZ) < 0.15 && ball.y > 0.3)) helmets++
+      const near = drawn(crowd.bits.meshes.find(({ geometry }) => geometry.type === "BoxGeometry")!)
+      if (near.some((piece) => Math.hypot(piece.x - x, piece.z - z) < 0.25)) tipped++
+    }
+  })
+  expect([unearned, lost]).toEqual([0, 0]) // whoever has dug has something to tip, and nobody else
+  expect(bare).toBe(0) // all come in with a helmet on, so that none appears on a head in there
+  expect(carried).toBeGreaterThan(20)
+  expect(tipped).toBeGreaterThan(5)
+  expect(helmets).toBeGreaterThan(5)
+})
+
 test("in the Command Room, one at a time comes and goes by the lift, with its disc under its feet all the way", async () => {
   const { plan } = await loadRoom("commandRoom")
   const [below, floor] = plan.aisle as [Point3, Point3]
@@ -1932,6 +2005,7 @@ test.each([
   "pizzaParlor",
   "surfShop",
   "commandRoom",
+  "mineShack",
 ] as const)("in the %s, nobody walks through anybody who is busy", async (room) => {
   const { plan } = await loadRoom(room)
   const visitors = new Visitors(plan, ROOMS[room]!)

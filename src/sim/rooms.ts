@@ -1,6 +1,7 @@
 import { catalogEntry, type ThingType } from "./catalog"
 import type { Pace } from "./pace"
 import type { Costume, Headcount, Gear } from "./plan"
+import { CART } from "./mineCart"
 import {
   DRESSING,
   FLIGHT,
@@ -112,7 +113,11 @@ const ACTIVITIES = {
   shower: { seconds: 20, pose: "sway" },
   photograph: { seconds: 27, pose: "photo", inTime: true },
   announce: { seconds: 14, pose: "talk" },
-  mine: { seconds: 16, pose: "drill", gear: "jackhammer" },
+  mine: { seconds: 16, pose: "drill", gear: "jackhammer", wears: "miner" },
+  /** Tips what it has found into a bin. */
+  tip: { seconds: 2.4, pose: "stand", gear: "amber", wears: "miner" },
+  /** Into the mountain and back: see mineCart.ts. */
+  cartRide: { seconds: CART.lasts, pose: "sit", hops: true, wears: "miner" },
   ride: { pace: "run", seconds: RACE.lasts, pose: "race", forTwo: "beside" },
   /** At the basketball hoop: see hoops.ts. */
   hoops: { pace: "run", seconds: HOOPS.turns * HOOPS.lasts, pose: "hoops", forTwo: "beside" },
@@ -329,9 +334,10 @@ export const ROOMS: Partial<Record<ThingType, RoomEntry>> & Record<HiddenRoom, R
     headcount: [5, 9],
     doors: [{ to: "undergroundPool", label: "Into the cave" }],
     visits: [
-      ["mine", "chat", "mine"],
-      ["mine", "sit"],
-      ["call", "mine"],
+      ["mine", "tip", "chat"],
+      ["mine", "tip", "sit"],
+      ["cartRide", "mine", "tip"],
+      ["call", "cartRide", "chat"],
     ],
   },
   petShop: {

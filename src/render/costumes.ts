@@ -105,6 +105,16 @@ const COSTUMES: Record<Costume, (bits: Bits, head: Place) => void> = {
     bits.add("ball", GLOW, 0, 0.17, 0, 0.385, 0.3, 0.385)
     for (const up of [0.12, 0.2]) bits.add("stick", BLACK, 0, up, 0, 0.385, 0.022, 0.385)
   },
+  // A yellow helmet with a brim and a lamp.
+  miner(bits, head) {
+    if (CHRISTMAS) return
+    bits.from(head)
+    bits.add("stick", 0xe8b83a, 0, 0.415, 0, 0.31, 0.014, 0.33)
+    bits.add("ball", 0xe8b83a, 0, 0.42, 0, 0.26, 0.2, 0.27)
+    bits.add("ball", 0xf6d878, 0, 0.425, 0, 0.05, 0.215, 0.275)
+    bits.add("stick", 0x545064, 0, 0.455, 0.1, 0.075, 0.05, 0.075, Math.PI / 2)
+    bits.add("glow", 0xfff3c0, 0, 0.455, 0.153, 0.058, 0.008, 0.058, Math.PI / 2)
+  },
   // Glasses for films in three dimensions, as the shop's fish wears them.
   movie(bits, head) {
     bits.from(head)

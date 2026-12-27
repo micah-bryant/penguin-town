@@ -132,9 +132,10 @@ class IceWall:
                 toned(m, [back, front], [[0.05] * len(around), [0.3] * len(around)])
         return edges
 
-    def crest(self, m, back=lambda _: 0.14, low=0.0, ways=(), dip=lambda *_: 0.0):
+    def crest(self, m, back=lambda _: 0.14, low=0.0, ways=(), dip=lambda *_: 0.0, snowy=2.0):
         """Snow along its top, and its plain outer side down to `low`, but for the ways through it: from so far along to so far.
-        `back` is how far out it goes there, where it slopes down if that is far, and `dip` how much lower it is at a point."""
+        `back` is how far out it goes there, where it slopes down if that is far, and `dip` how much lower it is at a point. Snow
+        lies on it as far across as `snowy`, 1 being its outer edge, and beyond that is bare ice."""
         count = len(self.line)
         every = [self.long * k / (count - 1) for k in range(count)]
 
@@ -148,6 +149,10 @@ class IceWall:
         places = [[self.at(s, hill(s, t), self.out(s, self.h) * (1 - t) - back(s) * t) for s in every] for t in shares]
         blue = [[max(0, 0.1 - abs(wave(s * 1.4, t * 1.3, self.seed + 25))) for s in every] for t in shares]
         tones = [[0.94 - 1.1 * b + 0.06 * wave(s * 2, t * 2, self.seed) for s, b in zip(every, line)] for t, line in zip(shares, blue)]
+        for t, line in zip(shares, tones):
+            for k, s in enumerate(every):
+                bare = max(0, min(1, (t - snowy - 0.2 * wave(s * 1.1, 0.5, self.seed + 27)) / 0.16))
+                line[k] += (0.36 + 0.14 * wave(s * 1.3, t * 1.5, self.seed + 29) - line[k]) * bare
         toned(m, places, tones)
         for i, turned in ((0, 1), (-1, -1)):  # closed at both ends
             over = [line[i] for line in places][::-turned]
@@ -173,8 +178,9 @@ class IceWall:
         toned(m, rows, tones)
 
 
-def rim(m, points, size, seed=0.0, flat=0.8, tone=0.0, closed=False, tip=0.55):
-    """A soft edge of snow along a line: lumpy, white where light falls on it and blue below. `tip` is how thick its ends are."""
+def rim(m, points, size, seed=0.0, flat=0.8, tone=0.0, closed=False, tip=0.55, sides=12, hollows=0.0):
+    """A soft edge of snow along a line: lumpy, white where light falls on it and blue below. `tip` is how thick its ends are.
+    `hollows` makes it more uneven, and blue in its hollows."""
     line = [Vector(p) for p in points]
     long = sum((b - a).length for a, b in itertools.pairwise(line))
     count = max(3, round(long / 0.055))
@@ -184,7 +190,7 @@ def rim(m, points, size, seed=0.0, flat=0.8, tone=0.0, closed=False, tip=0.55):
         s = long * k / count
         i = min(len(line) - 2, max(0, sum(f <= s for f in far) - 1))
         path.append(line[i].lerp(line[i + 1], (s - far[i]) / max(1e-6, far[i + 1] - far[i])))
-    sides, rings, tones = 12, [], {}
+    rings, tones = [], {}
     along = path[1] - path[0]
     frame = along.to_track_quat("Z", "Y").to_matrix()
     for k, p in enumerate(path):
@@ -196,11 +202,12 @@ def rim(m, points, size, seed=0.0, flat=0.8, tone=0.0, closed=False, tip=0.55):
         for j in range(sides):
             a = math.tau * j / sides
             way = frame @ Vector((math.cos(a), math.sin(a), 0))
-            q = p + way * r * (1 + 0.12 * wave(k * 0.2, math.sin(a), seed + 7 + math.cos(a)))
+            hollow = hollows * max(0, wave(k * 0.15, math.sin(a) * 0.8, seed + 11 + math.cos(a) * 0.8) - 0.1)
+            q = p + way * r * (1 + 0.12 * wave(k * 0.2, math.sin(a), seed + 7 + math.cos(a)) - 0.5 * hollow)
             q.z = p.z + (q.z - p.z) * flat
             ring.append(tuple(q))
             light = way.dot(Vector((0, -0.5, 0.86)))
-            tones[corner(q)] = 0.9 + 0.5 * light + tone
+            tones[corner(q)] = 0.9 + 0.5 * light + tone - hollow
         rings.append(ring)
     if closed:
         rings[-1] = rings[0]

@@ -715,6 +715,31 @@ function incense(bits: Bits, time: number, size: number) {
   }
 }
 
+const breath = ({ x, z }: Readonly<Place>, time: number) =>
+  1 + 0.06 * Math.sin(time * 1.3 + x * 5) + 0.03 * Math.sin(time * 3.1 + z * 7)
+
+/** The light around a lantern, which breathes a little. */
+function lampGlow(bits: Bits, time: number, size: number) {
+  bits.add("flare", 0x4a3012, 0, 0, 0, size * 1.9 * breath(bits.origin, time))
+}
+
+/** And the flame of one with clear glass. */
+function lampFlame(bits: Bits, time: number, size: number) {
+  const tall = 0.32 * size * breath(bits.origin, time * 2)
+  bits.add("flame", 0xffb52e, 0, 0, 0, 0.2 * size, tall, 0.2 * size)
+}
+
+/** A drop that gathers at the mark now and then, falls as far as its size, and makes a ring on the floor. */
+function drip(bits: Bits, time: number, size: number) {
+  const [every, hangs, falls] = [7, 2.2, 0.62]
+  const t = (time + Math.abs(bits.origin.x) * 2) % every
+  if (t < hangs) return bits.add("ball", 0xbfe0f7, 0, -0.01, 0, 0.035 * (t / hangs))
+  const fallen = (t - hangs) / falls
+  if (fallen < 1) return bits.add("ball", 0xbfe0f7, 0, -size * fallen ** 2, 0, 0.032, 0.05)
+  const ring = (t - hangs - falls) / 0.8
+  if (ring < 1) bits.add("splash", 0xc4dcf0, 0, 0.012 - size, 0, 0.3 * ring ** 0.5 * (1 - ring ** 4))
+}
+
 const MOVING = {
   loudspeaker,
   fire,
@@ -742,6 +767,9 @@ const MOVING = {
   snowfall,
   spout: jet(SPOUT),
   trickle: jet(TRICKLE),
+  lampGlow,
+  lampFlame,
+  drip,
 }
 export type MovingName = keyof typeof MOVING
 export const isMoving = (name: string): name is MovingName => name in MOVING

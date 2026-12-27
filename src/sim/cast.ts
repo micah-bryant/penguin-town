@@ -99,6 +99,10 @@ export abstract class Cast {
    * came by led so far ahead along X and Z.
    */
   protected abstract decide(walker: Walker, aheadX: number, aheadZ: number): void
+  /** Whether somebody stays at what it does a little longer than it had in mind. */
+  protected goesOn(_walker: Walker): boolean {
+    return false
+  }
   /** A penguin is through with all steps of what it was out to do. */
   protected abstract finish(walker: Walker): void
 
@@ -219,7 +223,7 @@ export abstract class Cast {
     if (walker.rest) {
       walker.rest.time += seconds
       if (walker.rest.time < walker.rest.seconds) return
-      if (this.#wouldDropBall(walker)) return void (walker.rest.seconds += RALLY)
+      if (this.#wouldDropBall(walker) || this.goesOn(walker)) return void (walker.rest.seconds += RALLY)
       walker.rest = undefined
       if (walker.outing && walker.outing.step >= 0) this.onward(walker)
       return

@@ -24,6 +24,7 @@ import { findPapers, IN_DRAWER, mindBoiler } from "./boilerRoom"
 import { shootHoops } from "./hoops"
 import { teach } from "./lessons"
 import { Limbo } from "./limbo"
+import { rideCart } from "./mineCart"
 import { goFishing } from "./fishing"
 import { fly, openBeacon } from "./beacon"
 import { playFourInARow } from "./fourInARow"
@@ -145,6 +146,8 @@ const LONGEST_BREAK = 25
 const [SHAKES, SNOW] = [1.5, 0xffffff]
 /** The middle of a table, seen from the seat beside it, in the sizes of the scripts in blender/rooms. */
 const TO_TABLE = { ahead: 0.3, up: 0.17 }
+/** The middle of the bin that amber is tipped into, seen from the spot before it, in the sizes of the same scripts. */
+const IN_BIN = { ahead: 0.46, up: 0.3 }
 /** How far apart those stay who walk one after the other, in tiles. */
 const APART = 0.36
 /** The same where one of them has a tuba around it. */
@@ -293,6 +296,7 @@ export class Visitors extends Cast {
     if (this.#room.hasFourInARow) playFourInARow(clock, this.all)
     goFishing(clock, spots)
     fly(spots)
+    rideCart(spots)
     this.lounge?.advance(clock, spots)
     this.#tellStory()
     surf(clock, spots, this.#knowsWhen)
@@ -363,6 +367,13 @@ export class Visitors extends Cast {
   /** Everyone in a room is always out to do something. */
   protected decide() {}
 
+  /** Whoever digs goes on until the box for what it finds is free. */
+  protected override goesOn(walker: Walker): boolean {
+    return (
+      this.#spots.get(walker)?.activity === "mine" && this.#todo.get(walker)?.[0] === "tip" && !this.#freeSpot("tip")
+    )
+  }
+
   /** Goes to the next thing on its list that has a free spot, then on a break, and after that comes for another visit. */
   protected finish(walker: Walker) {
     const spot = this.#spots.get(walker)
@@ -384,15 +395,17 @@ export class Visitors extends Cast {
   #next(walker: Walker) {
     const last = this.#spots.get(walker)
     const todo = this.#todo.get(walker) ?? []
+    const dress = dressFor(todo)
     this.#spots.delete(walker)
     const hasOrdered = last !== undefined && isOrder(last.activity)
     const takesHome = last && activityEntry(last.activity).takesHome
     const paper = currentStep(walker)?.gear === "newspaper" ? "newspaper" : undefined
     let bought = takesHome ? activityEntry(last.activity).gear : paper
-    // Whoever is alone somewhere gets company first, but nobody lets the food get cold, or puts down what it has bought.
-    let spot = hasOrdered || bought ? undefined : this.#company(last)
+    // Whoever is alone somewhere gets company first, but nobody lets the food get cold, or puts down what it has bought or dug up.
+    let spot = hasOrdered || bought || todo[0] === "tip" ? undefined : this.#company(last)
     while (todo.length > 0 && !spot) {
       const activity = todo.shift()!
+      if (activity === "tip" && last?.activity !== "mine") continue // it hasn't dug up anything
       spot = this.#freeSpot(activity, last, todo[0])
       // With no free place to stay a while, it takes that home at once.
       if (!spot && hasOrdered && activityEntry(activity).takesHome) bought = activityEntry(activity).gear
@@ -402,7 +415,8 @@ export class Visitors extends Cast {
     if (spot) this.#spots.set(walker, spot)
     const hangout = spot ? this.#doing(spot, from, hasOrdered, paper) : this.#leaving(from, last === undefined, bought)
     if (last && activityEntry(last.activity).hops) hangout.steps.splice(0, 1, ...hopOver(from, hangout.steps[0]!, 0.25))
-    if (last) hangout.wears = walker.outing!.hangout.wears // it keeps on what it has tried on until it has left
+    // It keeps on what it has tried on until it has left, and comes in with what it needs later.
+    hangout.wears = (last && walker.outing!.hangout.wears) ?? hangout.wears ?? dress
     walker.outing = { hangout, step: -1 }
     walker.pace = (spot && activityEntry(spot.activity).pace) ?? this.pace
     this.onward(walker)
@@ -411,6 +425,7 @@ export class Visitors extends Cast {
   /** Puts a new penguin at a spot, already busy there. */
   #settle(spot: Spot): Walker {
     const hangout = this.#doing(spot)
+    hangout.wears ??= dressFor(this.#room.visits.find((visit) => visit.includes(spot.activity)) ?? [])
     const isSwim = hangout.steps.some(({ gait }) => gait === "swim")
     const first = hangout.steps.findIndex(({ stay }) => stay)
     const walker = isSwim ? this.#inTheWater(hangout) : this.atStep(hangout, first)
@@ -437,6 +452,8 @@ export class Visitors extends Cast {
       bubble: activity === "order" ? this.#room.order : bubble,
       color: activity === "smoothie" ? pick(FLAVORS) : color,
       takes: activity === "rummage" ? { ...ahead(spot, heading, IN_DRAWER.ahead), y: y + IN_DRAWER.up } : undefined,
+      puts:
+        activity === "tip" ? { ...ahead(spot, heading, IN_BIN.ahead * scale), y: y + IN_BIN.up * scale } : undefined,
       table: { ahead: TO_TABLE.ahead * scale, up: TO_TABLE.up * scale },
     }
     const here = { x, y, z }
@@ -790,6 +807,9 @@ const isAgain = (spot: Spot, last?: Spot) =>
 /** Whether one gets something there to take to where it is eaten or read. */
 const isOrder = (activity: Activity) =>
   activity === "order" || activity === "buyLunch" || activity === "vend" || activity === "rummage"
+
+/** What somebody puts on before it comes, for the first thing it will do that needs something. */
+const dressFor = (todo: readonly Activity[]) => todo.map((each) => activityEntry(each).wears).find(Boolean)
 
 /** A hop from one place to another, so high over the higher one. */
 const hopOver = (from: Point3, to: Point3, high: number): Step[] => [

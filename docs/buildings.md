@@ -78,6 +78,8 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `honor`                  | A guest bows before a great door, which opens for that (`src/render/dojo.ts`)                   |
 | `limbo`                  | Three go under a bar that gets lower (`limbo.ts`), which the game draws between two posts       |
 | `hammock`                | A guest sways in a hammock, a piece of the model (`hammocks.ts`)                                |
+| `tip`                    | A guest tips the amber it brings into a bin right before it                                     |
+| `cartRide`               | A guest rides a mine cart into the mountain and back (`mineCart.ts`)                            |
 
 `m.moving("<name>", <size>)` marks something that moves by itself, turned as the script is there (`src/render/moving.ts`):
 
@@ -100,6 +102,9 @@ Plants are in `blender/plants.py`, coats, hats, tills and food for shops in `goo
 | `waterfall`                                                    | Water that runs down a wall so far                                                     |
 | `snowfall`                                                     | Snowflakes that drift down from so high                                                |
 | `spout`, `trickle`                                             | A thick jet of water, or a thin one, from a mouth so high over the water it falls into |
+| `lampGlow`                                                     | The glow around a lantern, which breathes a little                                     |
+| `lampFlame`                                                    | The flame of a lantern with clear glass, which breathes with its glow                  |
+| `drip`                                                         | A drop that falls so far now and then, and the ring it makes                           |
 
 `with m.piece("<name>", x, y, z):` keeps what is made in it as a piece of its own that the game moves around that joint: see `PIECES` in `src/render/roomParts.ts`. Shapes made of `lamplight`, `lampglass` and `lampshine` shine until the game turns their lamp off with `setLamp`. A room in the open air sets `m.is_outdoors`, and `outdoors` in `src/sim/rooms.ts` says how it is looked at.
 
